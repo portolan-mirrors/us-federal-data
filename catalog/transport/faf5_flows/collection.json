@@ -155,7 +155,7 @@
     },
     {
       "name": "year",
-      "type": "int32",
+      "type": "int64",
       "description": "The Hive partition key: 2017-2024 (annual estimates) or 2030/2035/2040/2045/2050 (decadal forecasts)."
     },
     {
@@ -245,7 +245,7 @@
       "type": "application/zip",
       "title": "FAF5.7.1 regional database (CSV)",
       "roles": [
-        "metadata"
+        "source"
       ],
       "description": "The exact release this collection was built from: one wide CSV, one row per origin/destination/commodity/mode/trade-type/distance-band combination, with a tons/value/current_value/ton-miles column per year."
     },
@@ -473,12 +473,6 @@
       "type": "application/json"
     },
     {
-      "rel": "self",
-      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/collection.json",
-      "type": "application/json",
-      "title": "FAF5 flows"
-    },
-    {
       "rel": "describedby",
       "href": "./README.md",
       "type": "text/markdown",
@@ -505,11 +499,13 @@
     {
       "rel": "vcs",
       "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "type": "text/html",
       "title": "Source repository"
     },
     {
       "rel": "issues",
       "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "type": "text/html",
       "title": "Issue tracker"
     },
     {

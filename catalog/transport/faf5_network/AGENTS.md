@@ -29,7 +29,8 @@ Data: `https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_
 - **Two different "2050" files exist in the source download**
   ("...Commodity 2050.csv" and "...Commodity_2050Base.csv"); this
   builder used "...2050Base" because its file-modification date
-  (2022-04-05) is 12 days later than the other's (2022-03-24).
+  (2022-04-05) is 12 days later than the other's (2022-03-24). This
+  catalog could not determine which file FHWA considers canonical.
 - **No per-commodity detail here.** FHWA's own assignment download
   carries a 12-commodity-group breakdown and separate
   domestic/import/export and single-unit/combination-unit tables for

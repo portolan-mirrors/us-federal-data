@@ -116,7 +116,8 @@ discipline (attested/cited/derived):
   include). For 2050, the package carries two files,
   "...Commodity 2050.csv" (file-modified 2022-03-24) and
   "...Commodity_2050Base.csv" (file-modified 2022-04-05, 12 days later);
-  this builder uses the later "...2050Base" file.
+  this builder uses the later "...2050Base" file. This catalog could not
+  determine which file FHWA considers canonical.
 - **Derived** (measured): the live NTAD "Network Links" feature service
   carries 487,394 link features; the "Total Truck Flows by Commodity"
   assignment tables carry fewer distinct link IDs than that (not every
@@ -1623,7 +1624,7 @@ def _flows_columns() -> list:
         "fr_outmode": "int32", "fr_outmode_description": "string",
         "trade_type": "int32", "trade_type_description": "string",
         "dist_band": "int32", "dist_band_description": "string",
-        "year": "int32", "tons": "double", "value": "double",
+        "year": "int64", "tons": "double", "value": "double",
         "current_value": "double", "tmiles": "double",
     }
     return [
@@ -1797,6 +1798,14 @@ SELECT year, count(*) FROM {partition_expr} GROUP BY year ORDER BY year;
   are restricted to `trade_type = 1` (purely domestic) because their
   line endpoints are zone *points*, and the 8 foreign zones carry no
   point geometry in this catalog.
+- **SCTG2 12 (gravel) changed mode mid-series.** ORNL's own FAF5.7.1
+  release note states this release "reassigns foreign flows of gravel
+  (SCTG 12) from pipeline to Other/Unknown or Truck mode; previously,
+  small amounts of foreign gravel flows appeared as pipeline shipments
+  based on how they were originally coded in administrative records"
+  ([faf.ornl.gov/faf5/VersionDescription.aspx](https://faf.ornl.gov/faf5/VersionDescription.aspx)).
+  A `dms_mode` trend for gravel that straddles this release reflects a
+  recoding, not a real shift in how foreign gravel moves.
 
 ## Measured
 
@@ -2213,15 +2222,21 @@ def _network_columns() -> list:
         "speed_limit": "Posted speed limit, as NTAD publishes it.",
         "toll_type": "NTAD toll-type code, where one applies.",
     }
+    # Declarations follow storage, measured with DuckDB's DESCRIBE against
+    # the published Parquet file, not the NTAD source schema: several of
+    # these columns carry NULLs (a code with no verified sub-code table,
+    # a restriction that does not apply), and pandas/pyarrow upcast an
+    # int column with any NULL to float64 on the way to Parquet, so the
+    # NTAD source's integer codes land here as DOUBLE, not int32/int64.
     type_map = {
-        "link_id": "int64", "source_id": "int64", "length_miles": "double",
+        "link_id": "int64", "source_id": "int32", "length_miles": "double",
         "direction": "int32", "road_name": "string", "sign_route": "string",
-        "class_code": "int32", "class_description": "string", "state": "string",
+        "class_code": "double", "class_description": "string", "state": "string",
         "state_fips": "string", "county_name": "string", "county_fips": "string",
-        "faf_zone": "string", "faf_zone_name": "string", "functional_class": "int32",
-        "facility_type": "int32", "nhs_code": "int32", "strahnet_code": "int32",
-        "truck_restriction": "string", "ab_lanes": "int32", "ba_lanes": "int32",
-        "speed_limit": "int32", "toll_type": "int32",
+        "faf_zone": "string", "faf_zone_name": "string", "functional_class": "double",
+        "facility_type": "double", "nhs_code": "double", "strahnet_code": "double",
+        "truck_restriction": "string", "ab_lanes": "double", "ba_lanes": "double",
+        "speed_limit": "double", "toll_type": "double",
     }
     for year in ASSIGNMENT_YEAR_SUFFIX:
         for d, dname in (("ab", "AB"), ("ba", "BA"), ("tot", "total, both")):
@@ -2367,7 +2382,8 @@ Data: `{base_url}/faf5_network.parquet`
 - **Two different "2050" files exist in the source download**
   ("...Commodity 2050.csv" and "...Commodity_2050Base.csv"); this
   builder used "...2050Base" because its file-modification date
-  (2022-04-05) is 12 days later than the other's (2022-03-24).
+  (2022-04-05) is 12 days later than the other's (2022-03-24). This
+  catalog could not determine which file FHWA considers canonical.
 - **No per-commodity detail here.** FHWA's own assignment download
   carries a 12-commodity-group breakdown and separate
   domestic/import/export and single-unit/combination-unit tables for

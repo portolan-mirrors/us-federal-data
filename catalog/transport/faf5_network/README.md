@@ -88,12 +88,12 @@ Row count: 487,394 (`table:row_count` in
 | Column | Type | Description |
 |---|---|---|
 | `link_id` | int64 | FAF5 Model network link ID. Primary key; the join target for the assignment-results tonnage/trips columns. |
-| `source_id` | int64 | The same link ID as NTAD's own feature service publishes it (kept verbatim alongside link_id for traceability). |
+| `source_id` | int32 | The same link ID as NTAD's own feature service publishes it (kept verbatim alongside link_id for traceability). |
 | `length_miles` | double | Link length, miles, as NTAD publishes it. |
 | `direction` | int32 | NTAD's own directionality code for this link. |
 | `road_name` | string | Road name, as NTAD publishes it. |
 | `sign_route` | string | Signed route number/name, where one exists. |
-| `class_code` | int32 | NTAD road class code. |
+| `class_code` | double | NTAD road class code. |
 | `class_description` | string | NTAD's own decoded class description (e.g. 'Interstate', 'Arterial or Major Collector'). |
 | `state` | string | Two-letter state postal code. |
 | `state_fips` | string | 2-digit state FIPS code. |
@@ -101,15 +101,15 @@ Row count: 487,394 (`table:row_count` in
 | `county_fips` | string | 5-digit county FIPS code, as NTAD publishes it (county_fips, not independently verified against TIGER by this builder). |
 | `faf_zone` | string | Derived. The FAFZONE attribute NTAD publishes on this link, re-typed as a zero-padded string matching faf5_zones.faf_zone; NULL where NTAD's own value is absent. |
 | `faf_zone_name` | string | Derived. faf_zone decoded via faf5_zones' own code tables. |
-| `functional_class` | int32 | NTAD F_Class (functional classification) code. |
-| `facility_type` | int32 | NTAD Facility_Type code. |
-| `nhs_code` | int32 | NTAD National Highway System code. Not decoded by this catalog; no verified NHS sub-code table was found during this build. |
-| `strahnet_code` | int32 | NTAD STRAHNET (Strategic Highway Network) code. Not decoded by this catalog for the same reason. |
+| `functional_class` | double | NTAD F_Class (functional classification) code. |
+| `facility_type` | double | NTAD Facility_Type code. |
+| `nhs_code` | double | NTAD National Highway System code. Not decoded by this catalog; no verified NHS sub-code table was found during this build. |
+| `strahnet_code` | double | NTAD STRAHNET (Strategic Highway Network) code. Not decoded by this catalog for the same reason. |
 | `truck_restriction` | string | NTAD's own text ('Prohibited', 'Reserved', 'Restrictions') where this link carries a truck restriction; NULL where none applies. |
-| `ab_lanes` | int32 | Lane count, AB (forward topology) direction. |
-| `ba_lanes` | int32 | Lane count, BA (reverse topology) direction. |
-| `speed_limit` | int32 | Posted speed limit, as NTAD publishes it. |
-| `toll_type` | int32 | NTAD toll-type code, where one applies. |
+| `ab_lanes` | double | Lane count, AB (forward topology) direction. |
+| `ba_lanes` | double | Lane count, BA (reverse topology) direction. |
+| `speed_limit` | double | Posted speed limit, as NTAD publishes it. |
+| `toll_type` | double | NTAD toll-type code, where one applies. |
 | `ab_tons_2017` | double | Annual assigned truck tonnage (thousand tons), AB direction, model year 2017, from FHWA's Total Truck Flows assignment (all commodities, all trade types combined). NULL where this link carries no assigned truck volume in 2017 -- never a modeled zero. |
 | `ba_tons_2017` | double | Annual assigned truck tonnage (thousand tons), BA direction, model year 2017, from FHWA's Total Truck Flows assignment (all commodities, all trade types combined). NULL where this link carries no assigned truck volume in 2017 -- never a modeled zero. |
 | `tot_tons_2017` | double | Annual assigned truck tonnage (thousand tons), total, both direction, model year 2017, from FHWA's Total Truck Flows assignment (all commodities, all trade types combined). NULL where this link carries no assigned truck volume in 2017 -- never a modeled zero. |
@@ -148,7 +148,7 @@ Producer: [Bureau of Transportation Statistics](https://www.bts.gov/), [Federal 
 Original source: [FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Network Links and Highway Assignment Results](https://faf.ornl.gov/faf5/).
 - [NTAD Freight Analysis Framework (FAF5) Network Links (ArcGIS Feature Service item page)](https://www.arcgis.com/home/item.html?id=b33d6a096bb94ca6b5cf5d96bf68a682)
 - [FAF5 Highway Network Assignment Results (ArcGIS item; CSV collection)](https://www.arcgis.com/home/item.html?id=9343414b46794fb8be9867db2d1ccb75)
-- [FAF 5 Assignment Flow Tables Data Dictionary (bundled inside the assignment-results download)](https://faf.ornl.gov/faf5/)
+- [FAF5 landing page; the assignment dictionary ships inside the 750 MB assignment ZIP](https://faf.ornl.gov/faf5/)
 
 License: [Public domain (US government work)](https://www.arcgis.com/home/item.html?id=b33d6a096bb94ca6b5cf5d96bf68a682). The National Transportation Atlas Database (NTAD) item for the network link layer states: "This NTAD dataset is a work of the United States government as defined in 17 U.S.C. § 101 and as such are not protected by any U.S. copyrights. This work is available for unrestricted public use." The same item's accessInformation field asks for "Acknowledgment of the Federal Highway Administration (FHWA), the US Census Bureau, the Office Of Management and Budget (OMB), and the Bureau of Transportation Statistics (BTS) [distributor]," which this collection's attribution line follows. The separate highway-assignment-results item this collection joins truck tonnage from carries the identical licenseInfo statement.
 
@@ -156,5 +156,5 @@ Attribution: *Federal Highway Administration (FHWA), US Census Bureau, Office of
 
 Cite as: *U.S. Department of Transportation, Bureau of Transportation Statistics and Federal Highway Administration, Freight Analysis Framework, version 5 (FAF5) Network Links and Highway Assignment Results. National Transportation Atlas Database. https://faf.ornl.gov/faf5/*
 
-Changes from the source: network link geometry and attributes are queried from BTS's live NTAD ArcGIS feature service in pages of 1000 features (its own paging limit is 2000; this builder pages at half that for reliability) rather than downloaded as one file, because the service publishes no bulk shapefile/geodatabase export. Per-link truck tonnage and trips for model years 2017, 2022 and 2050 are extracted from the "FAF5 Total Truck Flows by Commodity" CSV in each year's assignment results (all trade types and truck classes combined; the 12 commodity-group and SU/CU/domestic/import/export breakdowns in that same download are not carried here, since this catalog's commodity detail lives in `faf5_flows`) and left-joined onto the network geometry on link `ID`; a link absent from the assignment output (fewer links carry assigned truck volume than exist in the full network) keeps NULL tonnage, never a zero. For model year 2050, the "...Commodity_2050Base" file is used rather than the sibling "...Commodity 2050" file in the same download, because it carries a later file-modification date (2022-04-05 vs. 2022-03-24); see AGENTS.md. Columns marked *Derived.* are computed by this catalog; every other value is as BTS/FHWA published it.
+Changes from the source: network link geometry and attributes are queried from BTS's live NTAD ArcGIS feature service in pages of 1000 features (its own paging limit is 2000; this builder pages at half that for reliability) rather than downloaded as one file, because the service publishes no bulk shapefile/geodatabase export. Per-link truck tonnage and trips for model years 2017, 2022 and 2050 are extracted from the "FAF5 Total Truck Flows by Commodity" CSV in each year's assignment results (all trade types and truck classes combined; the 12 commodity-group and SU/CU/domestic/import/export breakdowns in that same download are not carried here, since this catalog's commodity detail lives in `faf5_flows`) and left-joined onto the network geometry on link `ID`; a link absent from the assignment output (fewer links carry assigned truck volume than exist in the full network) keeps NULL tonnage, never a zero. For model year 2050, the "...Commodity_2050Base" file is used rather than the sibling "...Commodity 2050" file in the same download, because it carries a later file-modification date (2022-04-05 vs. 2022-03-24); see AGENTS.md. This catalog could not determine which file FHWA considers canonical. Columns marked *Derived.* are computed by this catalog; every other value is as BTS/FHWA published it.
 The producer does not endorse this mirror.

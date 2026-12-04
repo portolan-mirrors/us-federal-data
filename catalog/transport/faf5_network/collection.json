@@ -79,7 +79,7 @@
     },
     {
       "name": "source_id",
-      "type": "int64",
+      "type": "int32",
       "description": "The same link ID as NTAD's own feature service publishes it (kept verbatim alongside link_id for traceability)."
     },
     {
@@ -104,7 +104,7 @@
     },
     {
       "name": "class_code",
-      "type": "int32",
+      "type": "double",
       "description": "NTAD road class code."
     },
     {
@@ -144,22 +144,22 @@
     },
     {
       "name": "functional_class",
-      "type": "int32",
+      "type": "double",
       "description": "NTAD F_Class (functional classification) code."
     },
     {
       "name": "facility_type",
-      "type": "int32",
+      "type": "double",
       "description": "NTAD Facility_Type code."
     },
     {
       "name": "nhs_code",
-      "type": "int32",
+      "type": "double",
       "description": "NTAD National Highway System code. Not decoded by this catalog; no verified NHS sub-code table was found during this build."
     },
     {
       "name": "strahnet_code",
-      "type": "int32",
+      "type": "double",
       "description": "NTAD STRAHNET (Strategic Highway Network) code. Not decoded by this catalog for the same reason."
     },
     {
@@ -169,22 +169,22 @@
     },
     {
       "name": "ab_lanes",
-      "type": "int32",
+      "type": "double",
       "description": "Lane count, AB (forward topology) direction."
     },
     {
       "name": "ba_lanes",
-      "type": "int32",
+      "type": "double",
       "description": "Lane count, BA (reverse topology) direction."
     },
     {
       "name": "speed_limit",
-      "type": "int32",
+      "type": "double",
       "description": "Posted speed limit, as NTAD publishes it."
     },
     {
       "name": "toll_type",
-      "type": "int32",
+      "type": "double",
       "description": "NTAD toll-type code, where one applies."
     },
     {
@@ -360,7 +360,7 @@
       "type": "text/html",
       "title": "NTAD Freight Analysis Framework (FAF5) Network Links (ArcGIS Feature Service item page)",
       "roles": [
-        "metadata"
+        "source"
       ],
       "description": "The live ArcGIS Online feature service this collection's network link geometries and road attributes were queried from."
     },
@@ -369,18 +369,18 @@
       "type": "text/html",
       "title": "FAF5 Highway Network Assignment Results (ArcGIS item; CSV collection)",
       "roles": [
-        "metadata"
+        "source"
       ],
       "description": "FHWA's truck-tonnage/trip assignment by link, for model years 2017, 2022 and 2050, joined onto the network geometry on link `ID` at build time."
     },
     "source-assignment-dictionary": {
       "href": "https://faf.ornl.gov/faf5/",
       "type": "text/html",
-      "title": "FAF 5 Assignment Flow Tables Data Dictionary (bundled inside the assignment-results download)",
+      "title": "FAF5 landing page; the assignment dictionary ships inside the 750 MB assignment ZIP",
       "roles": [
-        "metadata"
+        "source"
       ],
-      "description": "\"FAF 5 Assignment Flow Tables Data Dictionary.pdf\", shipped inside the assignment-results ZIP itself, states \"all tons are in annual thousands of units and all trips are daily total truck trips,\" and defines the AB/BA/TOT topology-direction fields this collection keeps."
+      "description": "\"FAF 5 Assignment Flow Tables Data Dictionary.pdf\", shipped inside the assignment-results ZIP itself, states \"all tons are in annual thousands of units and all trips are daily total truck trips,\" and defines the AB/BA/TOT topology-direction fields this collection keeps. This href is the FAF5 landing page, not the dictionary itself: ORNL publishes no direct URL to the PDF outside that ZIP."
     }
   },
   "links": [
@@ -394,12 +394,6 @@
       "rel": "parent",
       "href": "../catalog.json",
       "type": "application/json"
-    },
-    {
-      "rel": "self",
-      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/collection.json",
-      "type": "application/json",
-      "title": "FAF5 network"
     },
     {
       "rel": "describedby",
@@ -428,11 +422,13 @@
     {
       "rel": "vcs",
       "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "type": "text/html",
       "title": "Source repository"
     },
     {
       "rel": "issues",
       "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "type": "text/html",
       "title": "Issue tracker"
     },
     {

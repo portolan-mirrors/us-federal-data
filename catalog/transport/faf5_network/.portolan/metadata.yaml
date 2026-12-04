@@ -66,7 +66,7 @@ source_assets:
     href: https://www.arcgis.com/home/item.html?id=b33d6a096bb94ca6b5cf5d96bf68a682
     type: text/html
     title: NTAD Freight Analysis Framework (FAF5) Network Links (ArcGIS Feature Service item page)
-    roles: [metadata]
+    roles: [source]
     description: >-
       The live ArcGIS Online feature service this collection's network
       link geometries and road attributes were queried from.
@@ -74,7 +74,7 @@ source_assets:
     href: https://www.arcgis.com/home/item.html?id=9343414b46794fb8be9867db2d1ccb75
     type: text/html
     title: FAF5 Highway Network Assignment Results (ArcGIS item; CSV collection)
-    roles: [metadata]
+    roles: [source]
     description: >-
       FHWA's truck-tonnage/trip assignment by link, for model years 2017,
       2022 and 2050, joined onto the network geometry on link `ID` at
@@ -82,14 +82,15 @@ source_assets:
   - key: source-assignment-dictionary
     href: https://faf.ornl.gov/faf5/
     type: text/html
-    title: FAF 5 Assignment Flow Tables Data Dictionary (bundled inside the assignment-results download)
-    roles: [metadata]
+    title: FAF5 landing page; the assignment dictionary ships inside the 750 MB assignment ZIP
+    roles: [source]
     description: >-
       "FAF 5 Assignment Flow Tables Data Dictionary.pdf", shipped inside
       the assignment-results ZIP itself, states "all tons are in annual
       thousands of units and all trips are daily total truck trips," and
       defines the AB/BA/TOT topology-direction fields this collection
-      keeps.
+      keeps. This href is the FAF5 landing page, not the dictionary
+      itself: ORNL publishes no direct URL to the PDF outside that ZIP.
 links:
   - rel: related
     href: https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/collection.json
@@ -116,6 +117,7 @@ changes_note: >-
   tonnage, never a zero. For model year 2050, the "...Commodity_2050Base"
   file is used rather than the sibling "...Commodity 2050" file in the
   same download, because it carries a later file-modification date
-  (2022-04-05 vs. 2022-03-24); see AGENTS.md. Columns marked *Derived.*
-  are computed by this catalog; every other value is as BTS/FHWA
-  published it.
+  (2022-04-05 vs. 2022-03-24); see AGENTS.md. This catalog could not
+  determine which file FHWA considers canonical. Columns marked
+  *Derived.* are computed by this catalog; every other value is as
+  BTS/FHWA published it.

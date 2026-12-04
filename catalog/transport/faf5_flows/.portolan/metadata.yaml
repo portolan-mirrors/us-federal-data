@@ -61,7 +61,7 @@ source_assets:
     href: https://faf.ornl.gov/faf5/Data/Download_Files/FAF5.7.1.zip
     type: application/zip
     title: FAF5.7.1 regional database (CSV)
-    roles: [metadata]
+    roles: [source]
     description: >-
       The exact release this collection was built from: one wide CSV, one
       row per origin/destination/commodity/mode/trade-type/distance-band

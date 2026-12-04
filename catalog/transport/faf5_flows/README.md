@@ -133,7 +133,7 @@ Row count: 34,728,018 (`table:row_count` in
 | `trade_type_description` | string | Derived. trade_type decoded. |
 | `dist_band` | int32 | Distance band of the domestic portion of the shipment (1-8; see dist_band_description for the mile ranges). |
 | `dist_band_description` | string | Derived. dist_band decoded. |
-| `year` | int32 | The Hive partition key: 2017-2024 (annual estimates) or 2030/2035/2040/2045/2050 (decadal forecasts). |
+| `year` | int64 | The Hive partition key: 2017-2024 (annual estimates) or 2030/2035/2040/2045/2050 (decadal forecasts). |
 | `tons` | double | Total weight shipped, thousand tons, ORNL's own unit and label (its FAF5_metadata.xlsx data dictionary says "Thousand Tons", not "short tons"; this builder does not assume the US short ton ORNL never states). |
 | `value` | double | Total value, million 2017-constant dollars. |
 | `current_value` | double | Total value, million nominal (current-year) dollars. NULL for 2017 and every forecast year: FAF5 does not publish a nominal-dollar figure for the base year or any forecast year -- not a withheld value. |

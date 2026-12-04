@@ -53,6 +53,14 @@ SELECT year, count(*) FROM read_parquet(list_transform([2017, 2018, 2019, 2020, 
   are restricted to `trade_type = 1` (purely domestic) because their
   line endpoints are zone *points*, and the 8 foreign zones carry no
   point geometry in this catalog.
+- **SCTG2 12 (gravel) changed mode mid-series.** ORNL's own FAF5.7.1
+  release note states this release "reassigns foreign flows of gravel
+  (SCTG 12) from pipeline to Other/Unknown or Truck mode; previously,
+  small amounts of foreign gravel flows appeared as pipeline shipments
+  based on how they were originally coded in administrative records"
+  ([faf.ornl.gov/faf5/VersionDescription.aspx](https://faf.ornl.gov/faf5/VersionDescription.aspx)).
+  A `dms_mode` trend for gravel that straddles this release reflects a
+  recoding, not a real shift in how foreign gravel moves.
 
 ## Measured
 
