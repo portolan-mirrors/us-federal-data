@@ -6,6 +6,11 @@ Will mirror the National Center for Education Statistics' [Integrated Postsecond
 
 ## Collections
 
+<!-- generated:collections-table:start -->
+<!-- generated:collections-table:end -->
+
+### Planned
+
 | Collection | Source | Geometry | Status |
 |---|---|---|---|
 | `ipeds_institutions` | NCES IPEDS | point | planned |

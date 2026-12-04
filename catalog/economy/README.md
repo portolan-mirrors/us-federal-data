@@ -6,10 +6,15 @@ Mirrors county- and area-level economic statistics from two federal statistical 
 
 ## Collections
 
-| Collection | Source | Rows | Geometry | Status |
-|---|---|---:|---|---|
-| [`qcew_county`](qcew_county/README.md) | BLS QCEW | 1,281,324 | polygon (county/state, TIGER-joined copies) | built |
-| [`bea_regional_accounts`](bea_regional_accounts/README.md) | BEA regional accounts | 13,831,898 | polygon (county/state, TIGER-joined copies) | built |
+Geometry and row count are measured from each collection's own
+published data and `collection.json`, never hand-typed:
+
+| Collection | Geometry | Rows | Description |
+|---|---|---:|---|
+<!-- generated:collections-table:start -->
+| [`bea_regional_accounts`](bea_regional_accounts/README.md) | none (multipolygon in a joined copy) | 13,831,898 | County, state and region GDP and personal income from BEA's regional accounts, reshaped from five wide bulk tables into one long table. |
+| [`qcew_county`](qcew_county/README.md) | none (multipolygon in a joined copy) | 1,281,324 | County establishments, employment and wages by NAICS sector and ownership, from BLS's quarterly census covering more than 95 percent of US jobs. |
+<!-- generated:collections-table:end -->
 
 Both collections are built. They share `geoid` and `year`, so one join
 gives GDP per covered job by county. Each README carries the recipe.

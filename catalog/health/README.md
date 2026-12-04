@@ -6,6 +6,11 @@ Will mirror the Centers for Disease Control and Prevention's [PLACES project](ht
 
 ## Collections
 
+<!-- generated:collections-table:start -->
+<!-- generated:collections-table:end -->
+
+### Planned
+
 | Collection | Source | Geometry | Status |
 |---|---|---|---|
 | `places_county` | CDC PLACES | polygon (county, TIGER-joined) | planned |

@@ -6,6 +6,11 @@ Will mirror National Park Service data served through [NPS IRMA, the Integrated 
 
 ## Collections
 
+<!-- generated:collections-table:start -->
+<!-- generated:collections-table:end -->
+
+### Planned
+
 | Collection | Source | Geometry | Status |
 |---|---|---|---|
 | `nps_parks` | NPS IRMA | polygon + table (visits) | planned |

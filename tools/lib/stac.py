@@ -74,19 +74,20 @@ def measured_geometry_type(parquet_path: Path) -> str | None:
     return ", ".join(sorted({t.lower() for t in types})) or None
 
 
-def catalog_table_row(sub_catalog: str, collection_id: str) -> str:
-    """One markdown row for a catalog- or sub-catalog-level collections table.
+def _measured_row_fields(sub_catalog: str, collection_id: str) -> tuple[str, int, str]:
+    """``(geometry, row_count, one_liner)`` for a collections-table row,
+    measured straight from the collection's own committed ``collection.json``
+    and published data file(s) — shared by ``catalog_table_row`` and
+    ``root_table_row`` so the two link formats never measure a geometry or
+    row count two different ways.
 
-    Columns: collection id, geometry, feature count, one-line description —
-    per portolan-spec documentation.md's "collections table (title, feature
-    count, geometry, one-line description)". Geometry and the feature count
-    are measured straight from the collection's own committed
-    ``collection.json`` and published data file. The one-line description is
-    the authored ``tagline`` in ``.portolan/metadata.yaml`` where present
-    (short authored prose belongs there, per the metadata split), falling
-    back to the first sentence of the STAC ``description`` field. Either
-    way this row is generated from committed files, never hand-typed into a
-    README, so a catalog table cannot drift from what is actually built.
+    `geometry` is the primary ``data`` asset's own measured geometry type,
+    or, when that asset carries none (a geometry-free long table whose
+    *joined copy* carries polygons, say — ``economy/qcew_county``,
+    ``economy/bea_regional_accounts``), the geometry type measured from
+    the first other asset in this collection that does carry one,
+    annotated as a joined copy. Never ``"none"`` when geometry genuinely
+    ships somewhere in the collection.
     """
     from . import metadata as meta_lib
 
@@ -97,14 +98,58 @@ def catalog_table_row(sub_catalog: str, collection_id: str) -> str:
         asset["href"] for asset in coll["assets"].values()
         if "data" in asset.get("roles", [])
     )
-    geometry = measured_geometry_type(coll_dir / data_href) or "none"
+    geometry = measured_geometry_type(coll_dir / data_href)
+    if geometry is None:
+        joined_geom = None
+        for key, asset in coll["assets"].items():
+            href = asset.get("href", "")
+            if key == "data" or not href.endswith(".parquet"):
+                continue
+            if "table:primary_geometry" not in asset:
+                continue
+            path = coll_dir / href.removeprefix("./")
+            if path.is_file():
+                joined_geom = measured_geometry_type(path)
+                if joined_geom:
+                    break
+        geometry = f"none ({joined_geom} in a joined copy)" if joined_geom else "none"
     meta = meta_lib.load_metadata(sub_catalog, collection_id)
     one_liner = meta.get("tagline") or (
         coll["description"].strip().split(". ")[0].rstrip(". ") + "."
     )
+    return geometry, coll["table:row_count"], one_liner
+
+
+def catalog_table_row(sub_catalog: str, collection_id: str) -> str:
+    """One markdown row for a sub-catalog-level collections table, linking
+    to ``<collection_id>/README.md`` (the collection is a direct child of
+    the catalog holding this table).
+
+    Columns: collection id, geometry, feature count, one-line description —
+    per portolan-spec documentation.md's "collections table (title, feature
+    count, geometry, one-line description)". See ``_measured_row_fields``
+    for how each column is measured; this row is generated from committed
+    files, never hand-typed into a README, so a catalog table cannot drift
+    from what is actually built.
+    """
+    geometry, row_count, one_liner = _measured_row_fields(sub_catalog, collection_id)
     return (
         f"| [`{collection_id}`]({collection_id}/README.md) | {geometry} | "
-        f"{coll['table:row_count']:,} | {one_liner} |"
+        f"{row_count:,} | {one_liner} |"
+    )
+
+
+def root_table_row(sub_catalog: str, collection_id: str) -> str:
+    """One markdown row for the *root* catalog's collections table, linking
+    to ``<sub_catalog>/<collection_id>/README.md`` (the collection is two
+    levels below the root catalog holding this table). Same columns and
+    the same measured fields as ``catalog_table_row``.
+    """
+    geometry, row_count, one_liner = _measured_row_fields(sub_catalog, collection_id)
+    cid = f"{sub_catalog}/{collection_id}"
+    return (
+        f"| [`{cid}`]({cid}/README.md) | {geometry} | "
+        f"{row_count:,} | {one_liner} |"
     )
 
 
@@ -373,4 +418,78 @@ def regenerate_links(catalog_root: Path = CATALOG) -> list:
                 json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
             )
         touched.append(catalog_json)
+    return touched
+
+
+# --- Generated Built-collections tables --------------------------------
+GENERATED_TABLE_START = "<!-- generated:collections-table:start -->"
+GENERATED_TABLE_END = "<!-- generated:collections-table:end -->"
+
+
+def _replace_between_markers(text: str, rows: list) -> str | None:
+    """`text` with the lines between the generated-table markers replaced
+    by `rows`. Returns ``None`` if `text` carries no marker pair (nothing
+    to do: this README has no generated table yet).
+    """
+    if GENERATED_TABLE_START not in text or GENERATED_TABLE_END not in text:
+        return None
+    before, rest = text.split(GENERATED_TABLE_START, 1)
+    _, after = rest.split(GENERATED_TABLE_END, 1)
+    body = "".join(f"{row}\n" for row in rows)
+    return f"{before}{GENERATED_TABLE_START}\n{body}{GENERATED_TABLE_END}{after}"
+
+
+def regenerate_catalog_docs(catalog_root: Path = CATALOG) -> list:
+    """Rewrite the Built-collections table between
+    ``<!-- generated:collections-table:start/end -->`` markers in
+    ``catalog/README.md`` and every sub-catalog ``README.md``, from the
+    actual ``collection.json`` files and measured counts
+    (``catalog_table_row``/``root_table_row``).
+
+    The root table lists every built collection in the whole tree, linked
+    as ``sub_catalog/collection_id`` (``root_table_row``); a sub-catalog
+    table lists only that sub-catalog's own direct child collections,
+    linked as ``collection_id`` (``catalog_table_row``). A README with no
+    marker pair is left alone. A sub-catalog can carry a marker pair with
+    zero rows between them while every one of its collections is still
+    planned, not built — this function never invents a row for a planned
+    collection; those stay hand-authored, outside the markers, wherever a
+    README already put them. Returns every README.md that carries a
+    marker pair (whether or not its content changed), so a test can diff
+    them against the committed copies, the same way ``regenerate_links``
+    does for catalog.json child links.
+    """
+    touched = []
+
+    root_readme = catalog_root / "README.md"
+    if root_readme.is_file():
+        text = root_readme.read_text()
+        collections = sorted(
+            (p.parent.parent.name, p.parent.name)
+            for p in catalog_root.glob("*/*/collection.json")
+        )
+        rows = [root_table_row(sub, cid) for sub, cid in collections]
+        new_text = _replace_between_markers(text, rows)
+        if new_text is not None:
+            touched.append(root_readme)
+            if new_text != text:
+                root_readme.write_text(new_text)
+
+    for sub_catalog_json in sorted(catalog_root.glob("*/catalog.json")):
+        sub_dir = sub_catalog_json.parent
+        sub_readme = sub_dir / "README.md"
+        if not sub_readme.is_file():
+            continue
+        text = sub_readme.read_text()
+        collection_ids = sorted(
+            p.parent.name for p in sub_dir.glob("*/collection.json")
+        )
+        rows = [catalog_table_row(sub_dir.name, cid) for cid in collection_ids]
+        new_text = _replace_between_markers(text, rows)
+        if new_text is None:
+            continue
+        touched.append(sub_readme)
+        if new_text != text:
+            sub_readme.write_text(new_text)
+
     return touched

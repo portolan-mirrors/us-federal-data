@@ -40,9 +40,11 @@ published data and `collection.json`, never hand-typed:
 
 | Collection | Geometry | Rows | Description |
 |---|---|---:|---|
-| [`economy/bea_regional_accounts`](economy/bea_regional_accounts/README.md) | none (county/state joined copies carry polygons) | 13,831,898 | County, state and region GDP and personal income from BEA's regional accounts, reshaped from five wide bulk tables into one long table. |
-| [`economy/qcew_county`](economy/qcew_county/README.md) | none (county/state joined copies carry polygons) | 1,281,324 | BLS county employment, wages and establishment counts, annual averages 2015-2025, partitioned by year. |
+<!-- generated:collections-table:start -->
+| [`economy/bea_regional_accounts`](economy/bea_regional_accounts/README.md) | none (multipolygon in a joined copy) | 13,831,898 | County, state and region GDP and personal income from BEA's regional accounts, reshaped from five wide bulk tables into one long table. |
+| [`economy/qcew_county`](economy/qcew_county/README.md) | none (multipolygon in a joined copy) | 1,281,324 | County establishments, employment and wages by NAICS sector and ownership, from BLS's quarterly census covering more than 95 percent of US jobs. |
 | [`energy/eia860m_generators`](energy/eia860m_generators/README.md) | point | 40,194 | Every US electric generator at a plant of 1 MW or greater combined nameplate capacity, from EIA's monthly preliminary inventory. |
+<!-- generated:collections-table:end -->
 
 ## Where the data comes from
 

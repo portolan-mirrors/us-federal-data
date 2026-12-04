@@ -6,6 +6,11 @@ Will mirror the Department of Defense's [DISDI Military Installations, Ranges an
 
 ## Collections
 
+<!-- generated:collections-table:start -->
+<!-- generated:collections-table:end -->
+
+### Planned
+
 | Collection | Source | Geometry | Status |
 |---|---|---|---|
 | `mirta_installations` | DISDI MIRTA | point | planned |

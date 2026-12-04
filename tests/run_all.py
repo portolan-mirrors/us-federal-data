@@ -15,12 +15,14 @@ HERE = Path(__file__).resolve().parent
 TESTS = [
     "test_links.py",
     "test_catalog_links.py",
+    "test_catalog_docs.py",
     "test_publish.py",
     "test_upload_data.py",
     "test_stac_valid.py",
     "test_conformance.py",
     "test_docs_generated.py",
     "test_no_data_numbers.py",
+    "test_doc_sql.py",
 ]
 
 failed = []

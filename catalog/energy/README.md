@@ -6,14 +6,21 @@ Mirrors two federal safety and generation datasets, grouped together because bot
 
 ## Collections
 
-Geometry and feature count are measured from each built collection's own
-published data; a planned collection carries no count yet, generated with
-`lib.stac.catalog_table_row`.
+Geometry and row count are measured from each built collection's own
+published data and `collection.json`, never hand-typed, via
+`lib.stac.catalog_table_row`:
 
-| Collection | Geometry | Features | Status | Description |
-|---|---|---:|---|---|
-| [`eia860m_generators`](eia860m_generators/README.md) | point | 40,194 | built | Every US electric generator at a plant of 1 MW or greater combined nameplate capacity, from EIA's monthly preliminary inventory. |
-| `msha_mines` | point | — | planned | MSHA's open mine data retrieval system, not built yet. |
+| Collection | Geometry | Rows | Description |
+|---|---|---:|---|
+<!-- generated:collections-table:start -->
+| [`eia860m_generators`](eia860m_generators/README.md) | point | 40,194 | Every US electric generator at a plant of 1 MW or greater combined nameplate capacity, from EIA's monthly preliminary inventory. |
+<!-- generated:collections-table:end -->
+
+### Planned
+
+| Collection | Source | Geometry | Status |
+|---|---|---|---|
+| `msha_mines` | MSHA mine data retrieval system | point | planned |
 
 See [`eia860m_generators`](eia860m_generators/README.md) for the generator
 collection's full schema and map styles. `msha_mines` is not built yet;

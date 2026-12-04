@@ -6,6 +6,11 @@ Gathers four federal transportation data programs under one theme. The [FAA's Na
 
 ## Collections
 
+<!-- generated:collections-table:start -->
+<!-- generated:collections-table:end -->
+
+### Planned
+
 | Collection | Source | Geometry | Status |
 |---|---|---|---|
 | `faa_airports` | FAA NASR | point | planned |

@@ -6,6 +6,11 @@ Will mirror FEMA's [OpenFEMA disaster declarations data](https://www.fema.gov/ab
 
 ## Collections
 
+<!-- generated:collections-table:start -->
+<!-- generated:collections-table:end -->
+
+### Planned
+
 | Collection | Source | Geometry | Status |
 |---|---|---|---|
 | `fema_disaster_declarations` | FEMA OpenFEMA | table + polygon (county rollup, TIGER-joined) | planned |
