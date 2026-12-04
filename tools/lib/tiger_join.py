@@ -277,6 +277,95 @@ def _write_geoparquet(gdf, out: Path) -> str:
     )
 
 
+def spatial_join(gdf, level: str = "county"):
+    """Point-in-polygon join of point GeoDataFrame `gdf` against the cached
+    TIGER geometry for `level`, for a source that ships its own point
+    geometry and has no GEOID of its own to join on (a mine, an
+    installation, an airport) — the complement of ``join_geoid``, which
+    joins a table that already carries a GEOID onto TIGER geometry.
+
+    Reuses ``cached_geometry_path``/``level_assets``, so it shares the
+    exact cached file and pinned vintage every GEOID-table join in this
+    catalog uses; a second call for the same `level` within one process
+    reads the same on-disk cache, no second download.
+
+    Adds one ``<level>_geoid`` column (for example ``county_geoid``). When
+    `level` is ``"county"``, also adds ``state_geoid``, derived as the
+    first two characters of ``county_geoid`` — a Census county GEOID is
+    always state FIPS (2 digits) + county FIPS (3 digits), so deriving it
+    this way needs no second TIGER layer or download. Both columns are
+    NULL for a row whose point geometry is NULL or falls outside every
+    polygon in `level`.
+
+    A point that lands exactly on a shared boundary between two polygons
+    can match more than one; this function keeps the first match
+    (geopandas' own sjoin order) and counts the rest as `multi_match`
+    rather than duplicating the row, so the returned GeoDataFrame always
+    has exactly ``len(gdf)`` rows, one in, one out.
+
+    Returns ``(gdf_with_geoids, report)``. `report` is measured, never
+    estimated: ``tiger_vintage``, ``level``, ``points`` (input row count),
+    ``no_geometry`` (rows with NULL/missing point geometry, never sent to
+    the join), ``matched``, ``unmatched`` (count + up to 20 example
+    identifying values, taken from `gdf`'s index, for a row whose point
+    geometry exists but fell outside every `level` polygon), and
+    ``multi_match`` (count of input rows whose point matched more than one
+    polygon).
+    """
+    import geopandas as gpd
+
+    geoid_col = f"{level}_geoid"
+    out = gdf.copy()
+    out["_sj_row_id"] = range(len(out))
+
+    has_geom = out.geometry.notna()
+    no_geometry = int((~has_geom).sum())
+    points = out[has_geom]
+
+    tiger = gpd.read_parquet(cached_geometry_path(level), columns=["GEOID", "geometry"])
+    if points.crs is not None and tiger.crs is not None and points.crs != tiger.crs:
+        points = points.to_crs(tiger.crs)
+
+    joined = gpd.sjoin(
+        points[["_sj_row_id", "geometry"]], tiger, how="left", predicate="intersects",
+    )
+    match_counts = joined.groupby("_sj_row_id").size()
+    multi_match = int((match_counts > 1).sum())
+    first_match = joined.sort_index().drop_duplicates(subset="_sj_row_id", keep="first")
+    geoid_by_row = dict(zip(first_match["_sj_row_id"], first_match["GEOID"]))
+
+    out[geoid_col] = out["_sj_row_id"].map(geoid_by_row)
+    out = out.drop(columns=["_sj_row_id"])
+    if level == "county":
+        out["state_geoid"] = out[geoid_col].str[:2]
+
+    matched = int(out[geoid_col].notna().sum())
+    unmatched_mask = has_geom & out[geoid_col].isna()
+    unmatched_examples = [str(v) for v in out.index[unmatched_mask][:20]]
+
+    report = {
+        "tiger_vintage": tiger_vintage(),
+        "level": level,
+        "points": int(len(gdf)),
+        "no_geometry": no_geometry,
+        "matched": matched,
+        "unmatched": {
+            "count": int(unmatched_mask.sum()),
+            "examples": unmatched_examples,
+        },
+        "multi_match": multi_match,
+    }
+    log(
+        "tiger_join",
+        f"spatial_join {level} vintage {report['tiger_vintage']}: "
+        f"{matched}/{report['points']} point(s) matched; "
+        f"{no_geometry} with no geometry; "
+        f"{report['unmatched']['count']} outside any polygon; "
+        f"{multi_match} matched more than one polygon (first match kept)",
+    )
+    return out, report
+
+
 def write_joined_copy(df, geoid_column: str, level: str, out_path: Path):
     """Join `df` to `level` geometry and write the GeoParquet joined copy
     at `out_path` (the plan's "middle path" asset).
