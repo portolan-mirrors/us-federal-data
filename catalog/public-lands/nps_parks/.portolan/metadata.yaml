@@ -67,7 +67,8 @@ source_assets:
     roles: [metadata]
     description: >-
       The same ArcGIS service's tract-level land-ownership layer
-      (`nps_tracts`, measured at 129,719 features), showing fee/easement/
+      (`nps_tracts`; see this collection's own collection.json for the
+      measured feature count), showing fee/easement/
       inholding status parcel by parcel inside and outside each unit's
       boundary. Not mirrored by this collection (out of scope: an order of
       magnitude more rows than the boundary layer, at a different grain);
