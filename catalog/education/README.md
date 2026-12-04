@@ -13,7 +13,7 @@ published data and `collection.json`, never hand-typed, via
 | Collection | Geometry | Rows | Description |
 |---|---|---:|---|
 <!-- generated:collections-table:start -->
-| [`ipeds_institutions`](ipeds_institutions/README.md) | point | 6,072 | Every US college, university and trade school that takes federal student aid, located and sized from IPEDS's own directory, enrollment, completions and graduation-rate files. |
+| [`ipeds_institutions`](ipeds_institutions/README.md) | point | 6,072 | Every institution in the IPEDS universe (not only Title IV participants), located and sized from IPEDS's own directory, enrollment, completions and graduation-rate files. |
 <!-- generated:collections-table:end -->
 
 See [`ipeds_institutions`](ipeds_institutions/README.md) for this

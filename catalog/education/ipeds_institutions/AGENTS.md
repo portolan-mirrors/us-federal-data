@@ -22,13 +22,13 @@ This collection's five source files are not the same collection year,
 on purpose. Every IPEDS enrollment/completions/graduation-rate file is
 first released **provisional**, then reissued a year later as
 **"Final/revised release"** once institutions have had a chance to
-correct it — each file's own dictionary Introduction sheet says so in
-these exact words:
+correct it — each file's own dictionary Introduction sheet explains
+this (GR2022's wording differs slightly from EFFY2023's and
+C2023_A's), but all three carry this sentence verbatim:
 
-> "Provisional release data are used for First Look web tables. Final
-> release data include revisions to the provisional release data that
-> have been made by institutions during the subsequent data collection
-> year."
+> "Final release data include revisions to the provisional release
+> data that have been made by institutions during the subsequent data
+> collection year."
 
 At build time, `HD2024` (institution directory) was the newest
 available; `EFFY2024` and `C2024_A` (completions) were each
@@ -48,6 +48,14 @@ preferring final data where available:
 An institution that opened or closed between these vintages can carry a
 real row with partially NULL survey-component columns; that is this
 mismatch surfacing, not a bug in the join.
+
+collection.json's own `temporal` extent is `2022-07-01` to
+`2023-06-30`: the `EFFY2023` collection year, the oldest
+and narrowest of the five files above. STAC's own temporal extent
+describes the data's time coverage, not the directory's own
+`HD2024` vintage this collection's name and tagline lead with; a
+reader filtering on `temporal` gets the enrollment/completions/
+graduation-rate window, not "2024-25."
 
 ## Quirks a query will hit
 
@@ -70,15 +78,24 @@ mismatch surfacing, not a bug in the join.
   `EFFYLEV = 1, LSTUDY = 999` row (the "all students total") instead,
   which is the one row both file schemas carry.
 - **`CIPCODE = 99` is NCES's own all-fields-of-study total**, not a
-  category this catalog invented: measured against `C2023_A`, the
-  sum of every other `CIPCODE` at a given `AWLEVEL`/`MAJORNUM` equals the
-  `CIPCODE = 99` row for that same `AWLEVEL`/`MAJORNUM`, for every
-  institution checked while building this collection.
-- **`grad_rate_150pct` is NULL, never 0, when an institution reports no
-  cohort.** A `grad_cohort_adjusted` of 0 or missing leaves the rate
-  NULL; treating a missing rate as a 0% rate would misread "no
-  first-time, full-time degree-seeking cohort that year" as "nobody
-  graduated."
+  category this catalog invented: checked exhaustively against every
+  `unitid`/`AWLEVEL` group in `C2023_A` (`MAJORNUM = 1`), not a
+  handful of spot-checked institutions —
+  19,310 groups across
+  5,960 institutions this release,
+  0 mismatch(es): summing every other
+  `CIPCODE` row equals the `CIPCODE = 99` row for that same
+  `unitid`/`AWLEVEL`.
+- **`grad_rate_150pct` is NULL exactly when `grad_cohort_completers_150pct`
+  is missing, which happens two ways.** 2,366
+  institutions report no cohort at all
+  (`grad_cohort_adjusted` is NULL — 3,706 of
+  6,072 do report one); of those that do,
+  52 report a cohort but no completers
+  figure (`grad_cohort_completers_150pct` is NULL). A
+  `grad_cohort_adjusted` of literal 0 does not occur in this release
+  (measured). Either way the rate is NULL, never a computed 0%, which
+  would misread "no reported completers" as "nobody graduated."
 - **`county_fips_ipeds` (IPEDS's own COUNTYCD) and `county_geoid` (this
   catalog's point-in-polygon spatial join against Census TIGER county
   polygons, via `tools/lib/tiger_join.py`'s `spatial_join`) do not

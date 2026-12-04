@@ -2,9 +2,10 @@
 
 [Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/education/ipeds_institutions/collection.json) · [View on Source Cooperative](https://source.coop/portolan-mirrors/us-federal-data) · [Source repository](https://github.com/portolan-mirrors/us-federal-data) · [Report a problem](https://github.com/portolan-mirrors/us-federal-data/issues)
 
-Every US postsecondary institution in the **2024-25**
-[IPEDS](https://nces.ed.gov/ipeds/use-the-data) directory that takes
-federal student aid: **6,072 institutions** as points, with
+Every institution in the **2024-25**
+[IPEDS](https://nces.ed.gov/ipeds/use-the-data) universe (HD2024's own
+wording, not only Title IV participants — see `title_iv_participant`):
+**6,072 institutions** as points, with
 location, sector, Carnegie classification, 12-month enrollment,
 completions and a graduation rate, joined from five IPEDS survey-component
 files on `UNITID`. NCES's own
@@ -39,9 +40,13 @@ Of these, Carnegie classifies the following as research universities:
 ## Coverage
 
 5,915 institutions carry a 12-month enrollment figure,
-3,654 a graduation-rate cohort (an institution with no first-time,
-full-time degree-seeking cohort that year reports none) and
-5,916 a completions total.
+3,706 a graduation-rate cohort (an institution with no
+first-time, full-time degree-seeking cohort that year reports none) and
+5,916 a completions total. Of the
+3,706 institutions with a cohort,
+3,654 also have a computed `grad_rate_150pct`; the remaining
+52 report a cohort but no completers
+figure, which leaves the rate NULL (see AGENTS.md).
 78 institutions are marked closed, combined or
 out-of-scope partway through this directory's own collection cycle — see
 AGENTS.md's quirk note on this before filtering on `is_active_cycle`.
@@ -77,11 +82,11 @@ Result:
 
 | Institution | State | 12-month enrollment |
 |---|---|---:|
-| Southern New Hampshire University | NH | 251,081.0 |
-| Western Governors University | UT | 236,992.0 |
-| Ivy Tech Community College | IN | 164,377.0 |
-| Grand Canyon University | AZ | 159,769.0 |
-| University of Phoenix-Arizona | AZ | 144,109.0 |
+| Southern New Hampshire University | NH | 251,081 |
+| Western Governors University | UT | 236,992 |
+| Ivy Tech Community College | IN | 164,377 |
+| Grand Canyon University | AZ | 159,769 |
+| University of Phoenix-Arizona | AZ | 144,109 |
 
 ## Suggested uses
 
@@ -107,9 +112,7 @@ collection's own `is_active_cycle = false` rows are institutions that
 closed *during* `HD2024`'s own cycle, not every closed institution
 IPEDS has ever recorded. `county_fips_ipeds` and `county_name_ipeds` are
 as NCES reports them; `county_geoid` is this catalog's own independent
-spatial join against Census TIGER county polygons, and the two disagree
-for a measured share of institutions (see AGENTS.md for the count and
-why).
+spatial join against Census TIGER county polygons. This release measured no disagreements: all 6,069 institutions with both columns present agree; see AGENTS.md for the full county-code comparison.
 
 ## Files
 
@@ -134,24 +137,27 @@ Row count: 6,072 (`table:row_count` in
 | `zip` | string | ZIP code. |
 | `website` | string | Institution's home page, as reported. NULL where none. |
 | `opeid` | string | US Department of Education Title IV OPE ID. Joins to Federal Student Aid data; distinct from unitid. |
-| `sector_code` | int32 | SECTOR numeric code, kept alongside the decoded sector for readers who want the source value. |
+| `opeflag_code` | int64 | OPEFLAG numeric code, kept alongside the decoded opeflag for readers who want the source value. |
+| `opeflag` | string | Derived. OPEFLAG decoded from HD2024's own data dictionary: whether and how this institution currently relates to Title IV federal student aid (full participant, a branch campus of one, deferment-only, or not currently participating, with or without an OPE ID on file). |
+| `title_iv_participant` | bool | Derived. True where opeflag_code is 1, 2 or 3 (participates in Title IV, is a branch campus of a participant, or has deferment-only limited participation); False where it is 5 or 6 (not currently participating). This collection's universe is every institution in the 2024-25 IPEDS universe (HD2024's own wording), not only Title IV participants -- filter on this column for participants only. |
+| `sector_code` | int64 | SECTOR numeric code, kept alongside the decoded sector for readers who want the source value. |
 | `sector` | string | Derived. SECTOR decoded from HD2024's own data dictionary: control crossed with level (e.g. 'Public, 4-year or above'). |
-| `control_code` | int32 | CONTROL numeric code. |
+| `control_code` | int64 | CONTROL numeric code. |
 | `control` | string | Derived. CONTROL decoded: Public, Private not-for-profit or Private for-profit. |
-| `iclevel_code` | int32 | ICLEVEL numeric code. |
+| `iclevel_code` | int64 | ICLEVEL numeric code. |
 | `iclevel` | string | Derived. ICLEVEL decoded: institution's own level (four-or-more years / at least 2 but less than 4 / less than 2 years). |
-| `locale_code` | int32 | LOCALE numeric code (NCES urban-centric locale). |
+| `locale_code` | int64 | LOCALE numeric code (NCES urban-centric locale). |
 | `locale` | string | Derived. LOCALE decoded (e.g. 'City: Large', 'Rural: Remote'). |
-| `inst_size_code` | int32 | INSTSIZE numeric code. |
+| `inst_size_code` | int64 | INSTSIZE numeric code. |
 | `inst_size` | string | Derived. INSTSIZE decoded, a banded total-enrollment category HD reports independently of the EFFY enrollment columns in this table. |
-| `carnegie_basic_2021_code` | int32 | C21BASIC numeric code (2021 edition of the Carnegie Basic Classification). |
+| `carnegie_basic_2021_code` | int64 | C21BASIC numeric code (2021 edition of the Carnegie Basic Classification). |
 | `carnegie_basic_2021` | string | Derived. C21BASIC decoded, verbatim from HD's own dictionary. See https://carnegieclassifications.acenet.edu/ for the classification's full methodology. |
 | `carnegie_research_tier` | string | Derived. 'R1' where carnegie_basic_2021_code = 15 ('Doctoral Universities: Highest Research Activity'), 'R2' where it is 16 ('...Higher Research Activity') — the common shorthand for those two codes, not an NCES column. NULL for every other institution. |
 | `hbcu` | bool | Historically Black College or University, as HD reports it. |
 | `tribal_college` | bool | Tribal college or university, as HD reports it. |
 | `is_active_cycle` | bool | Derived from CYACTIVE. False for an institution HD2024 itself marks closed, combined or out-of-scope mid-cycle (78 institutions in this release). A closed institution is dropped entirely from a later HD release, not kept with this flag set — see AGENTS.md. |
 | `cbsa_geoid` | string | Core-Based Statistical Area code (5-digit), as HD reports it. NULL where the institution is outside any CBSA. |
-| `cbsa_type_code` | int32 | CBSATYPE numeric code. |
+| `cbsa_type_code` | int64 | CBSATYPE numeric code. |
 | `cbsa_type` | string | Derived. CBSATYPE decoded: Metropolitan or Micropolitan. |
 | `county_fips_ipeds` | string | Derived. HD's own COUNTYCD, zero-padded to a 5-digit county FIPS, as the institution itself reported it. Compare to county_geoid, which this catalog measures independently via a spatial join; see that column's own description and AGENTS.md for what a disagreement usually means. |
 | `county_name_ipeds` | string | County name, as HD reports it (text, not a code). Do not string-match it to a Census county table; use county_geoid instead. |
@@ -166,7 +172,7 @@ Row count: 6,072 (`table:row_count` in
 | `grad_cohort_entry_year` | int32 | Derived. The cohort's entering year: 2016 for a 4-year institution, 2019 for a 2-year-or-less one, per GR2022's own dictionary Introduction sheet. |
 | `grad_cohort_adjusted` | int32 | Adjusted cohort size (revised cohort minus allowed exclusions): GRTYPE 2 for a 4-year institution, GRTYPE 29 for a 2-year-or-less one. |
 | `grad_cohort_completers_150pct` | int32 | Number of the adjusted cohort who completed any degree or certificate within 150% of normal time: GRTYPE 3 or GRTYPE 30. |
-| `grad_rate_150pct` | float64 | Derived. 100 * grad_cohort_completers_150pct / grad_cohort_adjusted, rounded to 1 decimal. This is the commonly cited '150% of normal time' graduation rate (6-year rate for a bachelor's cohort, 3-year rate for an associate's/certificate cohort). NULL where the adjusted cohort is 0 or missing, never a computed 0%. |
+| `grad_rate_150pct` | float64 | Derived. 100 * grad_cohort_completers_150pct / grad_cohort_adjusted, rounded to 1 decimal. This is the commonly cited '150% of normal time' graduation rate (6-year rate for a bachelor's cohort, 3-year rate for an associate's/certificate cohort). NULL whenever grad_cohort_completers_150pct is NULL -- no cohort at all, or a cohort with no completers figure -- never a computed 0%; see AGENTS.md for the counts. |
 | `completions_associate` | int32 | Associate's degrees conferred 2022-23 (AWLEVEL 3), all fields of study (CIPCODE = 99), first major only (MAJORNUM = 1). |
 | `completions_bachelor` | int32 | Bachelor's degrees conferred, same scope (AWLEVEL 5). |
 | `completions_master` | int32 | Master's degrees conferred, same scope (AWLEVEL 7). |

@@ -9,7 +9,7 @@
   ],
   "id": "education/ipeds_institutions",
   "title": "IPEDS institutions",
-  "description": "Every US postsecondary institution in the 2024-25 IPEDS directory (6,072 institutions) that takes federal student aid, as points with location, sector, Carnegie classification, 12-month enrollment, completions and the 150%-of-normal-time graduation rate. 5,915 institutions carry a 12-month enrollment figure, 3,654 a graduation-rate cohort and 5,916 a completions total. The directory itself is HD2024's latest release; the survey-component figures joined onto it use NCES's final/revised release rather than a newer still-provisional one, so they lag the directory by one to two collection years. Read the [AGENTS.md](AGENTS.md) guide for the UNITID join key and the provisional-vs-final and schema-change quirks. Source: Integrated Postsecondary Education Data System (IPEDS) (https://nces.ed.gov/ipeds/use-the-data). License: Public domain (US government work).",
+  "description": "Every institution in the 2024-25 IPEDS universe (6,072 institutions, HD2024's own wording; not only Title IV participants, see `title_iv_participant`), as points with location, sector, Carnegie classification, 12-month enrollment, completions and the 150%-of-normal-time graduation rate. 5,915 institutions carry a 12-month enrollment figure, 3,706 a graduation-rate cohort (3,654 of those with a computed rate) and 5,916 a completions total. The directory itself is HD2024's latest release; the survey-component figures joined onto it use NCES's final/revised release rather than a newer still-provisional one, so they lag the directory by one to two collection years. Read the [AGENTS.md](AGENTS.md) guide for the UNITID join key and the provisional-vs-final and schema-change quirks. Source: Integrated Postsecondary Education Data System (IPEDS) (https://nces.ed.gov/ipeds/use-the-data). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "education",
@@ -64,7 +64,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T18:12:02Z",
+  "updated": "2026-12-04T19:37:44Z",
   "table:row_count": 6072,
   "table:columns": [
     {
@@ -113,8 +113,23 @@
       "description": "US Department of Education Title IV OPE ID. Joins to Federal Student Aid data; distinct from unitid."
     },
     {
+      "name": "opeflag_code",
+      "type": "int64",
+      "description": "OPEFLAG numeric code, kept alongside the decoded opeflag for readers who want the source value."
+    },
+    {
+      "name": "opeflag",
+      "type": "string",
+      "description": "Derived. OPEFLAG decoded from HD2024's own data dictionary: whether and how this institution currently relates to Title IV federal student aid (full participant, a branch campus of one, deferment-only, or not currently participating, with or without an OPE ID on file)."
+    },
+    {
+      "name": "title_iv_participant",
+      "type": "bool",
+      "description": "Derived. True where opeflag_code is 1, 2 or 3 (participates in Title IV, is a branch campus of a participant, or has deferment-only limited participation); False where it is 5 or 6 (not currently participating). This collection's universe is every institution in the 2024-25 IPEDS universe (HD2024's own wording), not only Title IV participants -- filter on this column for participants only."
+    },
+    {
       "name": "sector_code",
-      "type": "int32",
+      "type": "int64",
       "description": "SECTOR numeric code, kept alongside the decoded sector for readers who want the source value."
     },
     {
@@ -124,7 +139,7 @@
     },
     {
       "name": "control_code",
-      "type": "int32",
+      "type": "int64",
       "description": "CONTROL numeric code."
     },
     {
@@ -134,7 +149,7 @@
     },
     {
       "name": "iclevel_code",
-      "type": "int32",
+      "type": "int64",
       "description": "ICLEVEL numeric code."
     },
     {
@@ -144,7 +159,7 @@
     },
     {
       "name": "locale_code",
-      "type": "int32",
+      "type": "int64",
       "description": "LOCALE numeric code (NCES urban-centric locale)."
     },
     {
@@ -154,7 +169,7 @@
     },
     {
       "name": "inst_size_code",
-      "type": "int32",
+      "type": "int64",
       "description": "INSTSIZE numeric code."
     },
     {
@@ -164,7 +179,7 @@
     },
     {
       "name": "carnegie_basic_2021_code",
-      "type": "int32",
+      "type": "int64",
       "description": "C21BASIC numeric code (2021 edition of the Carnegie Basic Classification)."
     },
     {
@@ -199,7 +214,7 @@
     },
     {
       "name": "cbsa_type_code",
-      "type": "int32",
+      "type": "int64",
       "description": "CBSATYPE numeric code."
     },
     {
@@ -275,7 +290,7 @@
     {
       "name": "grad_rate_150pct",
       "type": "float64",
-      "description": "Derived. 100 * grad_cohort_completers_150pct / grad_cohort_adjusted, rounded to 1 decimal. This is the commonly cited '150% of normal time' graduation rate (6-year rate for a bachelor's cohort, 3-year rate for an associate's/certificate cohort). NULL where the adjusted cohort is 0 or missing, never a computed 0%."
+      "description": "Derived. 100 * grad_cohort_completers_150pct / grad_cohort_adjusted, rounded to 1 decimal. This is the commonly cited '150% of normal time' graduation rate (6-year rate for a bachelor's cohort, 3-year rate for an associate's/certificate cohort). NULL whenever grad_cohort_completers_150pct is NULL -- no cohort at all, or a cohort with no completers figure -- never a computed 0%; see AGENTS.md for the counts."
     },
     {
       "name": "completions_associate",
@@ -326,8 +341,8 @@
       "roles": [
         "data"
       ],
-      "file:size": 665263,
-      "file:checksum": "1220062500aaae52f92d7919765a9d506f64fa46ef5973cc5091d3f9f58301e44d2c",
+      "file:size": 665257,
+      "file:checksum": "1220fd491643c8be97099b936067ec810b355852aa2bdbf9a409f50153b97b9ea61a",
       "description": "One row per institution in the IPEDS directory, joined to 12-month enrollment, completions and graduation-rate columns, with point geometry in OGC:CRS84. Query it in place over HTTP range requests with DuckDB; see AGENTS.md for tested recipes.",
       "table:primary_geometry": "geometry",
       "table:row_count": 6072
@@ -340,8 +355,8 @@
       "roles": [
         "visual"
       ],
-      "file:size": 3598182,
-      "file:checksum": "1220ac2bb10676269571fbbf58699aabdf62b33182b3ee11bfda6398a1f734841d55",
+      "file:size": 3577881,
+      "file:checksum": "122072d6e51987e8f0333a5d867252813faf1d87d3184c1b17fed86cd0fb127862f8",
       "pmtiles:layers": [
         "institutions"
       ]
@@ -474,7 +489,7 @@
       "roles": [
         "metadata"
       ],
-      "description": "NCES's own data dictionary for the Graduation Rates file, decoding the `GRTYPE` codes this collection pivots on to compute the 150%-of-normal-time graduation rate."
+      "description": "NCES's own data dictionary for the Graduation Rates file, decoding the `GRTYPE` codes this collection pivots on to compute the 150-percent-of-normal-time graduation rate (IPEDS's own named metric, not a measured figure)."
     },
     "source-c": {
       "href": "https://nces.ed.gov/ipeds/datacenter/data/C2023_A.zip",
@@ -492,7 +507,7 @@
       "roles": [
         "metadata"
       ],
-      "description": "NCES's own data dictionary for the Completions file, decoding the `AWLEVEL` codes this collection pivots on, and documenting that `CIPCODE = 99` is NCES's own all-fields-of-study total row at a given award level (measured: summing every other CIPCODE at the same AWLEVEL and MAJORNUM equals the CIPCODE=99 row, for every institution checked while building this collection)."
+      "description": "NCES's own data dictionary for the Completions file, decoding the `AWLEVEL` codes this collection pivots on, and documenting that `CIPCODE = 99` is NCES's own all-fields-of-study total row at a given award level. See AGENTS.md for this collection's own exhaustive check of that identity against every unitid/AWLEVEL group in the file this builder reads, not a handful of spot-checked institutions."
     }
   },
   "links": [
@@ -615,5 +630,10 @@
     "ipeds_only": 0,
     "spatial_only": 0
   },
-  "ipeds:extracted": "2026-12-04T18:12:02Z"
+  "ipeds:cipcode99_check": {
+    "groups_checked": 19310,
+    "institutions_checked": 5960,
+    "mismatches": 0
+  },
+  "ipeds:extracted": "2026-12-04T19:37:44Z"
 }

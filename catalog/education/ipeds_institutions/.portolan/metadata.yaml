@@ -5,9 +5,9 @@
 source_name: Integrated Postsecondary Education Data System (IPEDS)
 source_page: https://nces.ed.gov/ipeds/use-the-data
 tagline: >-
-  Every US college, university and trade school that takes federal student
-  aid, located and sized from IPEDS's own directory, enrollment,
-  completions and graduation-rate files.
+  Every institution in the IPEDS universe (not only Title IV
+  participants), located and sized from IPEDS's own directory,
+  enrollment, completions and graduation-rate files.
 suggested_uses:
   - >-
     NCES's own [College
@@ -163,9 +163,10 @@ source_assets:
       NCES's own data dictionary for the Completions file, decoding the
       `AWLEVEL` codes this collection pivots on, and documenting that
       `CIPCODE = 99` is NCES's own all-fields-of-study total row at a
-      given award level (measured: summing every other CIPCODE at the
-      same AWLEVEL and MAJORNUM equals the CIPCODE=99 row, for every
-      institution checked while building this collection).
+      given award level. See AGENTS.md for this collection's own
+      exhaustive check of that identity against every unitid/AWLEVEL
+      group in the file this builder reads, not a handful of
+      spot-checked institutions.
 links:
   - rel: related
     href: https://parquetry.geomermaids.com/census/catalog/catalog.json

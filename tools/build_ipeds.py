@@ -30,11 +30,11 @@ discipline (attested/cited/derived):
   release)" for cohort years 2017 (4-year) / 2020 (2-year). This
   collection instead uses EFFY2023, C2023_A and GR2022, each one
   collection-year older and each marked "(Final/revised release)" in its
-  own dictionary, following the explicit IPEDS data-quality note every
-  one of those dictionaries carries verbatim: "Provisional release data
-  are used for First Look web tables. Final release data include
-  revisions to the provisional release data that have been made by
-  institutions during the subsequent data collection year." HD carries no
+  own dictionary, following IPEDS's own data-quality note (wording
+  differs slightly per file; this sentence is verbatim in all three):
+  "Final release data include revisions to the provisional release data
+  that have been made by institutions during the subsequent data
+  collection year." HD carries no
   provisional/final split (it is revised in place through the collection
   year, "Release 1" through "Release 4" seen across years), so this
   collection uses the newest HD (HD2024) for the institution directory
@@ -243,6 +243,19 @@ def load_hd() -> pd.DataFrame:
     out["website"] = df["WEBADDR"].str.strip().replace({"": None})
     out["opeid"] = df["OPEID"].str.strip().replace({"": None})
 
+    # OPEFLAG: HD's own Title IV participation flag. 1/2/3 all mean "has
+    # some current Title IV relationship" (full participant, a branch
+    # campus of one, or deferment-only limited participation); 5/6 mean
+    # "not currently participating" (with or without an OPE ID on file).
+    # This collection's universe is every HD{HD_YEAR} institution, not
+    # only Title IV participants (see module docstring/AGENTS.md) -- ship
+    # this so a reader who does want only Title IV participants can
+    # filter instead of assuming every row already is one.
+    out["opeflag_code"] = pd.to_numeric(df["OPEFLAG"], errors="coerce").astype("Int64")
+    out["opeflag"] = _decode(df["OPEFLAG"].str.strip(), codes.get("OPEFLAG", {}))
+    out["title_iv_participant"] = out["opeflag_code"].isin([1, 2, 3]).astype("boolean")
+    out.loc[out["opeflag_code"].isna(), "title_iv_participant"] = pd.NA
+
     out["sector_code"] = pd.to_numeric(df["SECTOR"], errors="coerce").astype("Int64")
     out["sector"] = _decode(df["SECTOR"].str.strip(), codes.get("SECTOR", {}))
     out["control_code"] = pd.to_numeric(df["CONTROL"], errors="coerce").astype("Int64")
@@ -381,10 +394,13 @@ def load_gr() -> pd.DataFrame:
 
 
 # --- C completions -----------------------------------------------------------
-def load_completions() -> pd.DataFrame:
-    """Headline completions-by-award-level pivot, from ``CIPCODE = 99``
-    (NCES's own all-fields total; see module docstring), ``MAJORNUM = 1``
-    rows of ``C{C_YEAR}_A``."""
+def load_completions() -> tuple[pd.DataFrame, dict]:
+    """(Headline completions-by-award-level pivot, CIPCODE=99 identity
+    check). The pivot is built from ``CIPCODE = 99`` (NCES's own
+    all-fields total; see module docstring), ``MAJORNUM = 1`` rows of
+    ``C{C_YEAR}_A``. The identity check verifies that claim exhaustively
+    against every unitid/AWLEVEL group in the file this builder reads,
+    not a handful of spot-checked institutions."""
     csv_path = extracted_csv(f"C{C_YEAR}_A")
     df = pd.read_csv(csv_path, dtype=str, encoding="utf-8-sig")
     df["unitid"] = pd.to_numeric(df["UNITID"]).astype("int64")
@@ -412,13 +428,33 @@ def load_completions() -> pd.DataFrame:
 
     sub = pd.DataFrame({
         "unitid": df["unitid"], "cipcode": cipcode, "majornum": majornum,
-        "bucket": awlevel.apply(bucket), "value": value,
+        "awlevel": awlevel, "bucket": awlevel.apply(bucket), "value": value,
     })
-    sub = sub[(sub["cipcode"] == "99") & (sub["majornum"] == 1)]
-    sub = sub.dropna(subset=["bucket"])
+    majornum1 = sub[sub["majornum"] == 1]
+    total99 = (
+        majornum1[majornum1["cipcode"] == "99"]
+        .groupby(["unitid", "awlevel"])["value"].sum(min_count=1)
+    )
+    others = (
+        majornum1[majornum1["cipcode"] != "99"]
+        .groupby(["unitid", "awlevel"])["value"].sum(min_count=1)
+    )
+    compared = pd.concat(
+        [total99.rename("total99"), others.rename("others")], axis=1,
+    ).dropna()
+    mismatches = compared[compared["total99"] != compared["others"]]
+    cipcode99_check = {
+        "groups_checked": int(len(compared)),
+        "institutions_checked": int(
+            compared.index.get_level_values("unitid").nunique()
+        ),
+        "mismatches": int(len(mismatches)),
+    }
+
+    sub = majornum1[majornum1["cipcode"] == "99"].dropna(subset=["bucket"])
     grouped = sub.groupby(["unitid", "bucket"])["value"].sum(min_count=1).unstack("bucket")
     grouped["completions_total"] = grouped.sum(axis=1, min_count=1)
-    return grouped.reset_index()
+    return grouped.reset_index(), cipcode99_check
 
 
 # --- probe -------------------------------------------------------------------
@@ -462,6 +498,21 @@ def _table_columns(n_no_coords: int, n_closed: int, county_diff: dict) -> list:
         "website": "Institution's home page, as reported. NULL where none.",
         "opeid": "US Department of Education Title IV OPE ID. Joins to "
             "Federal Student Aid data; distinct from unitid.",
+        "opeflag_code": "OPEFLAG numeric code, kept alongside the decoded "
+            "opeflag for readers who want the source value.",
+        "opeflag": f"Derived. OPEFLAG decoded from HD{HD_YEAR}'s own data "
+            "dictionary: whether and how this institution currently "
+            "relates to Title IV federal student aid (full participant, "
+            "a branch campus of one, deferment-only, or not currently "
+            "participating, with or without an OPE ID on file).",
+        "title_iv_participant": "Derived. True where opeflag_code is 1, 2 "
+            "or 3 (participates in Title IV, is a branch campus of a "
+            "participant, or has deferment-only limited participation); "
+            "False where it is 5 or 6 (not currently participating). "
+            "This collection's universe is every institution in the "
+            f"{HD_YEAR}-{str(HD_YEAR + 1)[-2:]} IPEDS universe "
+            f"(HD{HD_YEAR}'s own wording), not only Title IV participants "
+            "-- filter on this column for participants only.",
         "sector_code": "SECTOR numeric code, kept alongside the decoded "
             "sector for readers who want the source value.",
         "sector": f"Derived. SECTOR decoded from HD{HD_YEAR}'s own data "
@@ -566,8 +617,9 @@ def _table_columns(n_no_coords: int, n_closed: int, county_diff: dict) -> list:
             "rounded to 1 decimal. This is the commonly cited '150% of "
             "normal time' graduation rate (6-year rate for a bachelor's "
             "cohort, 3-year rate for an associate's/certificate cohort). "
-            "NULL where the adjusted cohort is 0 or missing, never a "
-            "computed 0%.",
+            "NULL whenever grad_cohort_completers_150pct is NULL -- no "
+            "cohort at all, or a cohort with no completers figure -- "
+            "never a computed 0%; see AGENTS.md for the counts.",
         "completions_associate": "Associate's degrees conferred "
             f"{C_YEAR - 1}-{str(C_YEAR)[-2:]} (AWLEVEL 3), all fields of "
             "study (CIPCODE = 99), first major only (MAJORNUM = 1).",
@@ -600,15 +652,20 @@ def _table_columns(n_no_coords: int, n_closed: int, county_diff: dict) -> list:
         "unitid": "int64", "institution_name": "string", "alias": "string",
         "address": "string", "city": "string", "state": "string",
         "zip": "string", "website": "string", "opeid": "string",
-        "sector_code": "int32", "sector": "string",
-        "control_code": "int32", "control": "string",
-        "iclevel_code": "int32", "iclevel": "string",
-        "locale_code": "int32", "locale": "string",
-        "inst_size_code": "int32", "inst_size": "string",
-        "carnegie_basic_2021_code": "int32", "carnegie_basic_2021": "string",
+        "opeflag_code": "int64", "opeflag": "string",
+        "title_iv_participant": "bool",
+        # These 7 are cast with pandas' nullable "Int64" in load_hd()
+        # (not "Int32"), so they land as BIGINT in the Parquet file;
+        # declared int64 here to match, not int32.
+        "sector_code": "int64", "sector": "string",
+        "control_code": "int64", "control": "string",
+        "iclevel_code": "int64", "iclevel": "string",
+        "locale_code": "int64", "locale": "string",
+        "inst_size_code": "int64", "inst_size": "string",
+        "carnegie_basic_2021_code": "int64", "carnegie_basic_2021": "string",
         "carnegie_research_tier": "string",
         "hbcu": "bool", "tribal_college": "bool", "is_active_cycle": "bool",
-        "cbsa_geoid": "string", "cbsa_type_code": "int32", "cbsa_type": "string",
+        "cbsa_geoid": "string", "cbsa_type_code": "int64", "cbsa_type": "string",
         "county_fips_ipeds": "string", "county_name_ipeds": "string",
         "county_geoid": "string", "state_geoid": "string",
         "enrollment_12mo_total": "int32", "enrollment_12mo_undergrad": "int32",
@@ -763,9 +820,10 @@ def docs() -> None:
     con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{data_path}')")
     stats_rows = _measure_common(con)
     row_count = coll["table:row_count"]
+    cipcode99_check = coll["ipeds:cipcode99_check"]
     body = _readme_body(row_count, stats_rows)
     readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    _write_agents_md(row_count, stats_rows, con)
+    _write_agents_md(row_count, stats_rows, con, cipcode99_check)
     con.close()
     log(COLLECTION_ID, "README.md/AGENTS.md regenerated (docs-only; no network, no rebuild)")
 
@@ -791,6 +849,13 @@ def _measure_common(con) -> dict:
     ).fetchone()[0]
     n_gr = con.execute(
         "SELECT count(*) FROM t WHERE grad_rate_150pct IS NOT NULL"
+    ).fetchone()[0]
+    # n_gr (above) is institutions with a computed *rate*; n_grad_cohort
+    # is the larger set with a reported *cohort* -- some of those have a
+    # cohort but no completers figure, which is why n_grad_cohort > n_gr
+    # (see AGENTS.md's grad_rate_150pct quirk).
+    n_grad_cohort = con.execute(
+        "SELECT count(*) FROM t WHERE grad_cohort_adjusted IS NOT NULL"
     ).fetchone()[0]
     n_completions = con.execute(
         "SELECT count(*) FROM t WHERE completions_total IS NOT NULL"
@@ -840,7 +905,8 @@ def _measure_common(con) -> dict:
     return {
         "sector_counts": sector_counts, "tier_counts": tier_counts,
         "n_total": n_total, "n_closed": n_closed, "n_no_coords": n_no_coords,
-        "n_enroll": n_enroll, "n_gr": n_gr, "n_completions": n_completions,
+        "n_enroll": n_enroll, "n_gr": n_gr, "n_grad_cohort": n_grad_cohort,
+        "n_completions": n_completions,
         "n_county": n_county, "county_diff": county_diff,
         "disagree_examples": disagree_examples,
         "bbox": bbox_row, "top_enroll": top_enroll,
@@ -858,7 +924,8 @@ def build() -> None:
     effy_cur = load_effy_current()
     effy_prior = load_effy_prior()
     gr = load_gr()
-    completions = load_completions()
+    completions, cipcode99_check = load_completions()
+    log(COLLECTION_ID, f"CIPCODE=99 identity check: {cipcode99_check}")
 
     merged = hd.merge(effy_cur, on="unitid", how="left")
     merged = merged.merge(effy_prior, on="unitid", how="left")
@@ -872,6 +939,24 @@ def build() -> None:
         return round(100.0 * (cur - prior) / prior, 1)
 
     merged["enrollment_12mo_change_5yr_pct"] = merged.apply(pct_change, axis=1)
+
+    # These 13 are true counts (enrollment headcounts, cohort sizes,
+    # completions), but every one of them arrives here as float64 --
+    # pivot_table/groupby.sum both default to float, and a merge's left
+    # join introduces NaN for an institution missing from that survey
+    # component. Cast to a nullable 32-bit int (not plain int32: NaN has
+    # no int32 representation) so table:columns' own "int32" declaration
+    # matches what actually lands in the Parquet file (INTEGER, not
+    # DOUBLE) and a reader stops seeing "251,081.0" for a headcount.
+    for col in (
+        "enrollment_12mo_total", "enrollment_12mo_undergrad",
+        "enrollment_12mo_grad", "enrollment_12mo_total_5yr_prior",
+        "grad_cohort_entry_year", "grad_cohort_adjusted",
+        "grad_cohort_completers_150pct", "completions_associate",
+        "completions_bachelor", "completions_master", "completions_doctor",
+        "completions_certificate", "completions_total",
+    ):
+        merged[col] = merged[col].astype("Int32")
 
     n_no_coords = int(
         merged["longitude"].isna().sum() | merged["latitude"].isna().sum()
@@ -1042,13 +1127,14 @@ def build() -> None:
             "ipeds:completions_vintage": C_YEAR,
             "ipeds:county_spatial_join": sj_report,
             "ipeds:county_fips_vs_geoid": stats_rows["county_diff"],
+            "ipeds:cipcode99_check": cipcode99_check,
             "ipeds:extracted": now_iso(),
         },
     )
 
     body = _readme_body(row_count, stats_rows)
     readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    _write_agents_md(row_count, stats_rows, con)
+    _write_agents_md(row_count, stats_rows, con, cipcode99_check)
 
     touched = stac_lib.regenerate_links()
     log(COLLECTION_ID, f"regenerated child links in {len(touched)} catalog.json file(s)")
@@ -1060,13 +1146,15 @@ def build() -> None:
 
 def _description(stats: dict) -> str:
     body = (
-        f"Every US postsecondary institution in the {HD_YEAR}-"
-        f"{str(HD_YEAR + 1)[-2:]} IPEDS directory ({stats['n_total']:,} "
-        "institutions) that takes federal student aid, as points with "
-        "location, sector, Carnegie classification, 12-month enrollment, "
-        "completions and the 150%-of-normal-time graduation rate. "
+        f"Every institution in the {HD_YEAR}-{str(HD_YEAR + 1)[-2:]} "
+        f"IPEDS universe ({stats['n_total']:,} institutions, HD{HD_YEAR}'s "
+        "own wording; not only Title IV participants, see "
+        "`title_iv_participant`), as points with location, sector, "
+        "Carnegie classification, 12-month enrollment, completions and "
+        "the 150%-of-normal-time graduation rate. "
         f"{stats['n_enroll']:,} institutions carry a 12-month enrollment "
-        f"figure, {stats['n_gr']:,} a graduation-rate cohort and "
+        f"figure, {stats['n_grad_cohort']:,} a graduation-rate cohort "
+        f"({stats['n_gr']:,} of those with a computed rate) and "
         f"{stats['n_completions']:,} a completions total. The directory "
         f"itself is HD{HD_YEAR}'s latest release; the survey-component "
         "figures joined onto it use NCES's final/revised release rather "
@@ -1080,6 +1168,22 @@ def _description(stats: dict) -> str:
     )
 
 
+def _county_diff_readme_sentence(county_diff: dict) -> str:
+    agree = county_diff["agree"]
+    disagree = county_diff["disagree"]
+    both = agree + disagree
+    if disagree == 0:
+        return (
+            f"This release measured no disagreements: all {both:,} "
+            "institutions with both columns present agree; see AGENTS.md "
+            "for the full county-code comparison."
+        )
+    return (
+        f"The two disagree for {disagree:,} of {both:,} institutions with "
+        "both present; see AGENTS.md for the count and why."
+    )
+
+
 def _readme_body(row_count: int, s: dict) -> str:
     sector_rows = "\n".join(f"| {c or '(unknown)'} | {n:,} |" for c, n in s["sector_counts"])
     tier_rows = "\n".join(f"| {t} | {n:,} |" for t, n in s["tier_counts"])
@@ -1088,9 +1192,10 @@ def _readme_body(row_count: int, s: dict) -> str:
     )
     bbox = s["bbox"]
     return f"""
-Every US postsecondary institution in the **{HD_YEAR}-{str(HD_YEAR + 1)[-2:]}**
-[IPEDS](https://nces.ed.gov/ipeds/use-the-data) directory that takes
-federal student aid: **{row_count:,} institutions** as points, with
+Every institution in the **{HD_YEAR}-{str(HD_YEAR + 1)[-2:]}**
+[IPEDS](https://nces.ed.gov/ipeds/use-the-data) universe (HD{HD_YEAR}'s own
+wording, not only Title IV participants — see `title_iv_participant`):
+**{row_count:,} institutions** as points, with
 location, sector, Carnegie classification, 12-month enrollment,
 completions and a graduation rate, joined from five IPEDS survey-component
 files on `UNITID`. NCES's own
@@ -1121,9 +1226,13 @@ Of these, Carnegie classifies the following as research universities:
 ## Coverage
 
 {s['n_enroll']:,} institutions carry a 12-month enrollment figure,
-{s['n_gr']:,} a graduation-rate cohort (an institution with no first-time,
-full-time degree-seeking cohort that year reports none) and
-{s['n_completions']:,} a completions total.
+{s['n_grad_cohort']:,} a graduation-rate cohort (an institution with no
+first-time, full-time degree-seeking cohort that year reports none) and
+{s['n_completions']:,} a completions total. Of the
+{s['n_grad_cohort']:,} institutions with a cohort,
+{s['n_gr']:,} also have a computed `grad_rate_150pct`; the remaining
+{s['n_grad_cohort'] - s['n_gr']:,} report a cohort but no completers
+figure, which leaves the rate NULL (see AGENTS.md).
 {s['n_closed']:,} institutions are marked closed, combined or
 out-of-scope partway through this directory's own collection cycle — see
 AGENTS.md's quirk note on this before filtering on `is_active_cycle`.
@@ -1184,13 +1293,11 @@ collection's own `is_active_cycle = false` rows are institutions that
 closed *during* `HD{HD_YEAR}`'s own cycle, not every closed institution
 IPEDS has ever recorded. `county_fips_ipeds` and `county_name_ipeds` are
 as NCES reports them; `county_geoid` is this catalog's own independent
-spatial join against Census TIGER county polygons, and the two disagree
-for a measured share of institutions (see AGENTS.md for the count and
-why).
+spatial join against Census TIGER county polygons. {_county_diff_readme_sentence(s['county_diff'])}
 """.strip()
 
 
-def _write_agents_md(row_count: int, s: dict, con) -> None:
+def _write_agents_md(row_count: int, s: dict, con, cipcode99_check: dict) -> None:
     data_url = (
         "https://data.source.coop/portolan-mirrors/us-federal-data/"
         "education/ipeds_institutions/ipeds_institutions.parquet"
@@ -1236,13 +1343,13 @@ This collection's five source files are not the same collection year,
 on purpose. Every IPEDS enrollment/completions/graduation-rate file is
 first released **provisional**, then reissued a year later as
 **"Final/revised release"** once institutions have had a chance to
-correct it — each file's own dictionary Introduction sheet says so in
-these exact words:
+correct it — each file's own dictionary Introduction sheet explains
+this (GR2022's wording differs slightly from EFFY2023's and
+C2023_A's), but all three carry this sentence verbatim:
 
-> "Provisional release data are used for First Look web tables. Final
-> release data include revisions to the provisional release data that
-> have been made by institutions during the subsequent data collection
-> year."
+> "Final release data include revisions to the provisional release
+> data that have been made by institutions during the subsequent data
+> collection year."
 
 At build time, `HD{HD_YEAR}` (institution directory) was the newest
 available; `EFFY{HD_YEAR}` and `C{HD_YEAR}_A` (completions) were each
@@ -1262,6 +1369,14 @@ preferring final data where available:
 An institution that opened or closed between these vintages can carry a
 real row with partially NULL survey-component columns; that is this
 mismatch surfacing, not a bug in the join.
+
+collection.json's own `temporal` extent is `{EFFY_YEAR - 1}-07-01` to
+`{EFFY_YEAR}-06-30`: the `EFFY{EFFY_YEAR}` collection year, the oldest
+and narrowest of the five files above. STAC's own temporal extent
+describes the data's time coverage, not the directory's own
+`HD{HD_YEAR}` vintage this collection's name and tagline lead with; a
+reader filtering on `temporal` gets the enrollment/completions/
+graduation-rate window, not "{HD_YEAR}-{str(HD_YEAR + 1)[-2:]}."
 
 ## Quirks a query will hit
 
@@ -1284,15 +1399,24 @@ mismatch surfacing, not a bug in the join.
   `EFFYLEV = 1, LSTUDY = 999` row (the "all students total") instead,
   which is the one row both file schemas carry.
 - **`CIPCODE = 99` is NCES's own all-fields-of-study total**, not a
-  category this catalog invented: measured against `C{C_YEAR}_A`, the
-  sum of every other `CIPCODE` at a given `AWLEVEL`/`MAJORNUM` equals the
-  `CIPCODE = 99` row for that same `AWLEVEL`/`MAJORNUM`, for every
-  institution checked while building this collection.
-- **`grad_rate_150pct` is NULL, never 0, when an institution reports no
-  cohort.** A `grad_cohort_adjusted` of 0 or missing leaves the rate
-  NULL; treating a missing rate as a 0% rate would misread "no
-  first-time, full-time degree-seeking cohort that year" as "nobody
-  graduated."
+  category this catalog invented: checked exhaustively against every
+  `unitid`/`AWLEVEL` group in `C{C_YEAR}_A` (`MAJORNUM = 1`), not a
+  handful of spot-checked institutions —
+  {cipcode99_check['groups_checked']:,} groups across
+  {cipcode99_check['institutions_checked']:,} institutions this release,
+  {cipcode99_check['mismatches']:,} mismatch(es): summing every other
+  `CIPCODE` row equals the `CIPCODE = 99` row for that same
+  `unitid`/`AWLEVEL`.
+- **`grad_rate_150pct` is NULL exactly when `grad_cohort_completers_150pct`
+  is missing, which happens two ways.** {s['n_total'] - s['n_grad_cohort']:,}
+  institutions report no cohort at all
+  (`grad_cohort_adjusted` is NULL — {s['n_grad_cohort']:,} of
+  {s['n_total']:,} do report one); of those that do,
+  {s['n_grad_cohort'] - s['n_gr']:,} report a cohort but no completers
+  figure (`grad_cohort_completers_150pct` is NULL). A
+  `grad_cohort_adjusted` of literal 0 does not occur in this release
+  (measured). Either way the rate is NULL, never a computed 0%, which
+  would misread "no reported completers" as "nobody graduated."
 - **`county_fips_ipeds` (IPEDS's own COUNTYCD) and `county_geoid` (this
   catalog's point-in-polygon spatial join against Census TIGER county
   polygons, via `tools/lib/tiger_join.py`'s `spatial_join`) do not
