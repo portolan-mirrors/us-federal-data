@@ -63,7 +63,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T18:10:20Z",
+  "updated": "2026-12-04T19:34:01Z",
   "table:row_count": 437,
   "table:columns": [
     {
@@ -89,7 +89,7 @@
     {
       "name": "parkname",
       "type": "string",
-      "description": "NPS's PARKNAME field, measured identical to unit_name on every row in this release; kept because the source ships both."
+      "description": "NPS's PARKNAME field, measured identical to unit_name on 436/437 rows in this release (AFBG differ); kept because the source ships both."
     },
     {
       "name": "unit_type",
@@ -213,7 +213,7 @@
       "href": "./styles/seasonality.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Peak visitation month",
-      "description": "Categorical: the calendar month with the most recreation visits over the trailing 10 years, one color per month, cycling through the same green family. Grey where a unit has zero visitors in every month of that window.",
+      "description": "Categorical: the calendar month with the most recreation visits over the trailing 10 years, one color per month, cycling through the same green family. Grey (34 units, measured) where a unit has NO visitation row at all in that window, not a reported zero: 31 never have a visitation row in this release, and 3 (for example BRCR, NACA, TUPE) have historical rows that stopped before the window.",
       "roles": [
         "style"
       ],
@@ -239,8 +239,8 @@
       "roles": [
         "thumbnail"
       ],
-      "file:size": 27675,
-      "file:checksum": "122027af1e7f8af32b707206970a1d6099f23069f0754c645f2c9fda1ab358f8daf1"
+      "file:size": 36439,
+      "file:checksum": "12207a59f50702fda9044bf6eb49c075300537bc123cd3a0ef2e25e176326063ac68"
     },
     "source-boundary-service": {
       "href": "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/2",
@@ -258,7 +258,7 @@
       "roles": [
         "metadata"
       ],
-      "description": "The same ArcGIS service's tract-level land-ownership layer (`nps_tracts`, measured at 129,719 features), showing fee/easement/ inholding status parcel by parcel inside and outside each unit's boundary. Not mirrored by this collection (out of scope: an order of magnitude more rows than the boundary layer, at a different grain); linked here because it is the authoritative answer to \"does NPS own this parcel inside the boundary\", which this collection's boundary polygons alone cannot answer. See AGENTS.md's \"boundary is not ownership\" quirk."
+      "description": "The same ArcGIS service's tract-level land-ownership layer (`nps_tracts`; see this collection's own collection.json for the measured feature count), showing fee/easement/ inholding status parcel by parcel inside and outside each unit's boundary. Not mirrored by this collection (out of scope: an order of magnitude more rows than the boundary layer, at a different grain); linked here because it is the authoritative answer to \"does NPS own this parcel inside the boundary\", which this collection's boundary polygons alone cannot answer. See AGENTS.md's \"boundary is not ownership\" quirk."
     },
     "source-visitation-api": {
       "href": "https://irmaservices.nps.gov/v3/rest/stats/visitation",
@@ -534,12 +534,23 @@
     }
   ],
   "table:primary_geometry": "geometry",
-  "nps:boundary_fetched": "2026-12-04T18:10:20Z",
+  "nps:boundary_fetched": "2026-12-04T19:34:01Z",
   "nps:visitation_through_year": 2025,
   "nps:visitation_baseline_year": 2015,
   "nps:tract_layer_feature_count": 129719,
   "nps:seasonality_window_years": 10,
   "nps:change_window_years": 10,
   "nps:county_crosswalk_min_overlap_km2": 0.01,
-  "nps:county_crosswalk_dropped_slivers": 48
+  "nps:county_crosswalk_dropped_slivers": 48,
+  "nps:tiling_command": "tylertoo tiles nps_parks_latest_withlog.parquet nps_parks_latest.pmtiles --layer-name parks --max-zoom auto:12 --name \"NPS park units, latest visits\" --description \"NPS unit boundaries joined with latest-year recreation visits, visit change and peak month.\" --attribution \"NPS Land Resources Division / NPS Stats (public domain)\" --spill-dir <tmp dir> --memory-limit 1500MB -f --collapse --polygon-visibility 0 --include-property unit_code --include-property unit_name --include-property unit_type --include-property state --include-property status --include-property area_km2 --include-property area_acres --include-property visits_latest_year --include-property visits_per_km2 --include-property visits_change_10yr_pct --include-property peak_month --include-property peak_month_name --include-property area_km2_log10",
+  "nps:peak_month_null": {
+    "total": 34,
+    "never_reported": 31,
+    "stopped_reporting": 3,
+    "stopped_reporting_units": [
+      "BRCR",
+      "NACA",
+      "TUPE"
+    ]
+  }
 }

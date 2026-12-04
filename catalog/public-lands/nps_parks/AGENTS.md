@@ -82,8 +82,8 @@ counties:
   table and are simply absent from the boundary and joined-copy tables.
 - **31 unit(s) have a boundary polygon but no
   visitation row** at all in 1979-2025
-  (NULL, not 0, in every visits-derived joined-copy column) — mostly
-  Scenic/Historic Trails and Wild & Scenic Rivers.
+  (NULL, not 0, in every visits-derived joined-copy column) —
+  National Monuments (11 of 31, 35%) and National Historic Sites (5 of 31, 16%) together account for the majority, not only trails and rivers.
 - **`status`** is `Official` for 421 polygons and
   `Legacy` for 16 (437 total). The
   source service's own field metadata gives no definition of the
@@ -98,11 +98,17 @@ counties:
   `landsnet.nps.gov`, which did not resolve in this collection's own
   research (DNS failure from outside NPS's network); kept as published,
   not verified reachable.
-- **Visit-counting methods differ by unit type** (automated road/trail
-  counters, ticket or permit sales, aerial/sampled estimates). NPS's own
-  program materials describe this; a cross-type comparison of raw
-  recreation-visit counts (a drive-through parkway against a
-  reservation-only cave tour, say) is correspondingly rough.
+- **Visit-counting methods differ by unit type.** NPS's own [visitor
+  statistics FAQ](https://www.nps.gov/subjects/socialscience/statistics-faq.htm)
+  states: "The NPS employs a wide-variety of technologies for counting
+  visits. Counts can be automated, such as with traffic counters, door
+  counters, or trail counters, or they can be done manually by hand
+  counting the number of visitors in an area," and that "mathematical
+  relationships are used to estimate the number of visits to remote
+  areas based on a count of visits in a more accessible area." A
+  cross-type comparison of raw recreation-visit counts (a drive-through
+  parkway against a reservation-only cave tour, say) is correspondingly
+  rough.
 - **The IRMA Stats visitation endpoint ignores its own
   `unitCode`/`parkCode` parameters** (measured: three identical calls,
   one bare, one with each parameter set to `YELL`, returned
@@ -170,6 +176,16 @@ Result:
 | Ford's Theatre National Historic Site | National Historic Sites | 323,647,169 |
 | Lincoln Memorial | National Memorials | 262,510,582 |
 
+**This ranking is dominated by tiny denominators, not true density.**
+28 units (measured, this release) have `area_km2` under
+0.01 (Castle Clinton National Monument, this top row, sits on a
+0.00516 km2 boundary -- 708,500,931
+visits/km2 is that small a denominator, not genuinely heavy per-area
+traffic). Dividing by a near-zero area inflates a small urban monument
+far above any large park with real heavy visitation; read this column
+as "visits per km2 of a very small footprint" for the top rows, not a
+density comparison across unit types.
+
 Biggest 10-year visit growth:
 
 ```sql
@@ -226,17 +242,29 @@ WHERE unit_code = 'ACAD'
 ORDER BY overlap_share_of_unit DESC;
 ```
 
-<!-- not-runnable -->
-Join the crosswalk onward to a county-level collection elsewhere in this
-catalog once one is built (illustrative; no county-keyed collection is
-published in this catalog yet):
+Join the crosswalk onward to `economy/bea_regional_accounts` (published
+in this catalog) for per-capita income by the county a unit mostly sits
+in. **Two fan-out traps, both worked around below, neither an
+oversight:** (1) `joined` is at the *polygon* grain
+(437 rows for 429 unit codes --
+8 split units carry 2 rows each), so a naive
+`JOIN ... USING (unit_code)` against the crosswalk (862
+rows) returns more rows than the crosswalk has, not one row per
+crosswalk entry -- dedupe `joined` to one row per unit_code first. (2)
+`bea_regional_accounts_county.parquet` is itself not unique on `geoid`
+(a BEA quirk documented in that collection's own AGENTS.md, out of
+scope here) -- `GROUP BY` or otherwise aggregate it before joining, or
+expect a few units to fan out again on the BEA side too:
 
 ```sql
 SELECT j.unit_name, cw.county_geoid, econ.per_capita_personal_income
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks_latest.parquet') j
+FROM (SELECT DISTINCT unit_code, unit_name FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks_latest.parquet')) j
 JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks_county_crosswalk.parquet') cw USING (unit_code)
-JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_county.parquet') econ
-  ON econ.geoid = cw.county_geoid
+JOIN (
+  SELECT geoid, max(per_capita_personal_income) AS per_capita_personal_income
+  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_county.parquet')
+  GROUP BY 1
+) econ ON econ.geoid = cw.county_geoid
 WHERE cw.overlap_share_of_unit = (
   SELECT max(overlap_share_of_unit) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks_county_crosswalk.parquet') x
   WHERE x.unit_code = cw.unit_code
@@ -262,10 +290,13 @@ written with `geopandas.to_parquet(write_covering_bbox=True,
 schema_version="1.1.0")` directly (no `gpio sort hilbert`: at a few
 hundred rows there is no spatial-filter pushdown benefit, the same
 reasoning `tools/lib/tiger_join.py`'s own joined-copy writer documents).
-Tiling the joined copy:
+Tiling the joined copy (the exact command this build ran, including the
+tiling-only `area_km2_log10` property and its staged input file -- not
+the published `nps_parks_latest.parquet`, which does not carry that
+column):
 
 ```
-tylertoo tiles nps_parks_latest.parquet nps_parks_latest.pmtiles --layer-name parks --max-zoom auto:12 --name "NPS park units, latest visits" --attribution "NPS Land Resources Division / NPS Stats (public domain)" --collapse --polygon-visibility 0 --include-property unit_code --include-property unit_name --include-property unit_type --include-property state --include-property status --include-property area_km2 --include-property visits_latest_year --include-property visits_per_km2 --include-property visits_change_10yr_pct --include-property peak_month_name
+tylertoo tiles nps_parks_latest_withlog.parquet nps_parks_latest.pmtiles --layer-name parks --max-zoom auto:12 --name "NPS park units, latest visits" --description "NPS unit boundaries joined with latest-year recreation visits, visit change and peak month." --attribution "NPS Land Resources Division / NPS Stats (public domain)" --spill-dir <tmp dir> --memory-limit 1500MB -f --collapse --polygon-visibility 0 --include-property unit_code --include-property unit_name --include-property unit_type --include-property state --include-property status --include-property area_km2 --include-property area_acres --include-property visits_latest_year --include-property visits_per_km2 --include-property visits_change_10yr_pct --include-property peak_month --include-property peak_month_name --include-property area_km2_log10
 ```
 
 ## Related collections

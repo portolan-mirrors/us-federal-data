@@ -718,8 +718,13 @@ def _style_asset_docs(stats: dict) -> list:
              "Categorical: the calendar month with the most recreation "
              f"visits over the trailing {SEASONALITY_WINDOW_YEARS} years, "
              "one color per month, cycling through the same green family. "
-             "Grey where a unit has zero visitors in every month of that "
-             "window."
+             f"Grey ({stats['n_peak_null']} units, measured) where a unit "
+             "has NO visitation row at all in that window, not a reported "
+             f"zero: {stats['n_peak_null_never']} never have a visitation "
+             f"row in this release, and {stats['n_peak_null_stopped']} "
+             "(for example "
+             f"{', '.join(stats['peak_null_stopped_units'][:3]) or 'none'}) "
+             "have historical rows that stopped before the window."
          )},
         {"file": "area.json", "title": "Unit area (log scale)",
          "default": False, "description": (
@@ -734,7 +739,7 @@ def _style_asset_docs(stats: dict) -> list:
 
 
 # --- table:columns -------------------------------------------------------
-def _boundary_columns() -> list:
+def _boundary_columns(stats: dict) -> list:
     descr = {
         "objectid": "ArcGIS feature id for this row in the source "
             "service. Not a stable long-term key across a future NPS "
@@ -751,8 +756,10 @@ def _boundary_columns() -> list:
             "sub-area's name, for example 'Denali National Preserve' "
             "distinct from 'Denali National Park').",
         "parkname": "NPS's PARKNAME field, measured identical to "
-            "unit_name on every row in this release; kept because the "
-            "source ships both.",
+            f"unit_name on {stats['n_features'] - stats['n_parkname_mismatch']}"
+            f"/{stats['n_features']} rows in this release ("
+            f"{', '.join(stats['parkname_mismatch_units']) or 'none'} "
+            "differ); kept because the source ships both.",
         "unit_type": "NPS's own designation category (for example "
             "'National Parks', 'National Monuments', 'National Historic "
             "Sites'). 22 distinct values measured in this release.",
@@ -965,6 +972,23 @@ def _description(stats: dict) -> str:
     )
 
 
+def _no_visits_breakdown_phrase(stats: dict) -> str:
+    """Measured unit_type composition of the boundary-but-no-visits
+    units, as a short prose fragment -- never hand-typed, since which
+    designation categories dominate can shift release to release."""
+    by_type = stats.get("no_visits_by_type") or {}
+    total = len(stats["no_visits"]) or sum(by_type.values()) or 1
+    ranked = sorted(by_type.items(), key=lambda kv: -kv[1])
+    top = ranked[:2]
+    if not top:
+        return "composition not available in docs-only mode"
+    parts = [
+        f"{name} ({n} of {total}, {round(100 * n / total)}%)"
+        for name, n in top
+    ]
+    return " and ".join(parts) + " together account for the majority"
+
+
 def _readme_body(stats: dict) -> str:
     no_boundary_list = ", ".join(f"`{c}`" for c in stats["no_boundary"])
     no_visits_preview = ", ".join(f"`{c}`" for c in stats["no_visits"][:10])
@@ -987,10 +1011,10 @@ program](https://www.nps.gov/subjects/socialscience/visitor-use-statistics.htm)
 ([IRMA Stats](https://irma.nps.gov/Stats/)), joined on the 4-letter NPS
 unit code.
 
-**{stats['n_features']:,} boundary polygons** across
-**{stats['n_units']:,} distinct unit codes** ({stats['n_official']:,}
+**{stats['n_features']:,} boundary polygons** ({stats['n_official']:,}
 `Official` / {stats['n_legacy']} `Legacy`, NPS's own Status field — see
-AGENTS.md); **{stats['n_visits_rows']:,} monthly visitation rows**
+AGENTS.md) across **{stats['n_units']:,} distinct unit codes**;
+**{stats['n_visits_rows']:,} monthly visitation rows**
 spanning **{stats['earliest_year']}-{stats['latest_year']}** across
 {stats['n_visitation_units']:,} units; a **{stats['n_joined']:,}-row
 joined copy** (polygons plus {stats['latest_year']} recreation visits,
@@ -1017,8 +1041,8 @@ table and the county crosswalk, many-to-one from this grain.
   no geometry to put them in).
 - **{len(stats['no_visits'])} unit(s) have a boundary polygon but no
   visitation row** in {stats['earliest_year']}-{stats['latest_year']}
-  (mostly Scenic/Historic Trails and Wild & Scenic Rivers, which NPS
-  does not count recreation visits for the same way): {no_visits_preview}
+  ({_no_visits_breakdown_phrase(stats)}, measured this release -- not
+  only trails and rivers): {no_visits_preview}
   {'...' if len(stats['no_visits']) > 10 else ''}. Kept in the boundary
   table; NULL in every visits-derived column of the joined copy.
 
@@ -1054,9 +1078,11 @@ Boundaries are NPS's **legislated** extent, not a record of land
 ownership: inholdings (private or other-agency land inside a unit's
 boundary) and NPS interests outside it both exist and are not visible
 here — see the linked tract (ownership) layer in AGENTS.md. Visit-
-counting methods differ by unit type (road counters, ticket/permit sales,
-sampled estimates), so comparing raw recreation-visit counts across very
-different unit types is rough; NPS's own program materials say so.
+counting methods differ by unit type -- NPS's own [visitor statistics
+FAQ](https://www.nps.gov/subjects/socialscience/statistics-faq.htm)
+describes traffic, door and trail counters, hand counting, and
+mathematical estimation for remote areas -- so comparing raw
+recreation-visit counts across very different unit types is rough.
 `visits_per_km2`, `visits_change_10yr_pct` and `peak_month` are all this
 catalog's own derived metrics, not NPS-published figures. `county_geoid`
 is not a column here on purpose: most units span more than one county,
@@ -1084,6 +1110,13 @@ def _write_agents_md(stats: dict, con) -> None:
         "ORDER BY visits_per_km2 DESC LIMIT 5"
     ).fetchall()
     top_density_rows = "\n".join(f"| {n} | {t} | {v:,.0f} |" for n, t, v in top_visits_density)
+    n_tiny_area = con.execute(
+        "SELECT count(*) FROM boundary WHERE area_km2 < 0.01"
+    ).fetchone()[0]
+    top_density_name, _, top_density_vpk = top_visits_density[0]
+    top_density_area = con.execute(
+        "SELECT area_km2 FROM boundary WHERE unit_name = ?", [top_density_name],
+    ).fetchone()[0]
 
     top_growth = con.execute(
         "SELECT unit_name, round(visits_change_10yr_pct, 1) AS pct "
@@ -1186,8 +1219,8 @@ counties:
   table and are simply absent from the boundary and joined-copy tables.
 - **{len(stats['no_visits'])} unit(s) have a boundary polygon but no
   visitation row** at all in {stats['earliest_year']}-{stats['latest_year']}
-  (NULL, not 0, in every visits-derived joined-copy column) — mostly
-  Scenic/Historic Trails and Wild & Scenic Rivers.
+  (NULL, not 0, in every visits-derived joined-copy column) —
+  {_no_visits_breakdown_phrase(stats)}, not only trails and rivers.
 - **`status`** is `Official` for {stats['n_official']:,} polygons and
   `Legacy` for {stats['n_legacy']} ({stats['n_features']:,} total). The
   source service's own field metadata gives no definition of the
@@ -1202,11 +1235,17 @@ counties:
   `landsnet.nps.gov`, which did not resolve in this collection's own
   research (DNS failure from outside NPS's network); kept as published,
   not verified reachable.
-- **Visit-counting methods differ by unit type** (automated road/trail
-  counters, ticket or permit sales, aerial/sampled estimates). NPS's own
-  program materials describe this; a cross-type comparison of raw
-  recreation-visit counts (a drive-through parkway against a
-  reservation-only cave tour, say) is correspondingly rough.
+- **Visit-counting methods differ by unit type.** NPS's own [visitor
+  statistics FAQ](https://www.nps.gov/subjects/socialscience/statistics-faq.htm)
+  states: "The NPS employs a wide-variety of technologies for counting
+  visits. Counts can be automated, such as with traffic counters, door
+  counters, or trail counters, or they can be done manually by hand
+  counting the number of visitors in an area," and that "mathematical
+  relationships are used to estimate the number of visits to remote
+  areas based on a count of visits in a more accessible area." A
+  cross-type comparison of raw recreation-visit counts (a drive-through
+  parkway against a reservation-only cave tour, say) is correspondingly
+  rough.
 - **The IRMA Stats visitation endpoint ignores its own
   `unitCode`/`parkCode` parameters** (measured: three identical calls,
   one bare, one with each parameter set to `YELL`, returned
@@ -1266,6 +1305,16 @@ Result:
 |---|---|---:|
 {top_density_rows}
 
+**This ranking is dominated by tiny denominators, not true density.**
+{n_tiny_area} units (measured, this release) have `area_km2` under
+0.01 ({top_density_name}, this top row, sits on a
+{top_density_area:.5f} km2 boundary -- {top_density_vpk:,.0f}
+visits/km2 is that small a denominator, not genuinely heavy per-area
+traffic). Dividing by a near-zero area inflates a small urban monument
+far above any large park with real heavy visitation; read this column
+as "visits per km2 of a very small footprint" for the top rows, not a
+density comparison across unit types.
+
 Biggest {CHANGE_WINDOW_YEARS}-year visit growth:
 
 ```sql
@@ -1314,17 +1363,29 @@ WHERE unit_code = 'ACAD'
 ORDER BY overlap_share_of_unit DESC;
 ```
 
-<!-- not-runnable -->
-Join the crosswalk onward to a county-level collection elsewhere in this
-catalog once one is built (illustrative; no county-keyed collection is
-published in this catalog yet):
+Join the crosswalk onward to `economy/bea_regional_accounts` (published
+in this catalog) for per-capita income by the county a unit mostly sits
+in. **Two fan-out traps, both worked around below, neither an
+oversight:** (1) `joined` is at the *polygon* grain
+({stats['n_features']} rows for {stats['n_units']} unit codes --
+{stats['n_split']} split units carry 2 rows each), so a naive
+`JOIN ... USING (unit_code)` against the crosswalk ({stats['n_crosswalk']}
+rows) returns more rows than the crosswalk has, not one row per
+crosswalk entry -- dedupe `joined` to one row per unit_code first. (2)
+`bea_regional_accounts_county.parquet` is itself not unique on `geoid`
+(a BEA quirk documented in that collection's own AGENTS.md, out of
+scope here) -- `GROUP BY` or otherwise aggregate it before joining, or
+expect a few units to fan out again on the BEA side too:
 
 ```sql
 SELECT j.unit_name, cw.county_geoid, econ.per_capita_personal_income
-FROM read_parquet('{joined_url}') j
+FROM (SELECT DISTINCT unit_code, unit_name FROM read_parquet('{joined_url}')) j
 JOIN read_parquet('{crosswalk_url}') cw USING (unit_code)
-JOIN read_parquet('{stac_lib.coll_url("economy", "bea_regional_accounts")}/bea_regional_accounts_county.parquet') econ
-  ON econ.geoid = cw.county_geoid
+JOIN (
+  SELECT geoid, max(per_capita_personal_income) AS per_capita_personal_income
+  FROM read_parquet('{stac_lib.coll_url("economy", "bea_regional_accounts")}/bea_regional_accounts_county.parquet')
+  GROUP BY 1
+) econ ON econ.geoid = cw.county_geoid
 WHERE cw.overlap_share_of_unit = (
   SELECT max(overlap_share_of_unit) FROM read_parquet('{crosswalk_url}') x
   WHERE x.unit_code = cw.unit_code
@@ -1350,10 +1411,13 @@ written with `geopandas.to_parquet(write_covering_bbox=True,
 schema_version="1.1.0")` directly (no `gpio sort hilbert`: at a few
 hundred rows there is no spatial-filter pushdown benefit, the same
 reasoning `tools/lib/tiger_join.py`'s own joined-copy writer documents).
-Tiling the joined copy:
+Tiling the joined copy (the exact command this build ran, including the
+tiling-only `area_km2_log10` property and its staged input file -- not
+the published `nps_parks_latest.parquet`, which does not carry that
+column):
 
 ```
-tylertoo tiles nps_parks_latest.parquet nps_parks_latest.pmtiles --layer-name parks --max-zoom auto:12 --name "NPS park units, latest visits" --attribution "NPS Land Resources Division / NPS Stats (public domain)" --collapse --polygon-visibility 0 --include-property unit_code --include-property unit_name --include-property unit_type --include-property state --include-property status --include-property area_km2 --include-property visits_latest_year --include-property visits_per_km2 --include-property visits_change_10yr_pct --include-property peak_month_name
+{stats['tiling_command']}
 ```
 
 ## Related collections
@@ -1445,6 +1509,15 @@ def build() -> None:
 
     crosswalk = build_county_crosswalk(boundary)
 
+    peak_null_units = sorted(
+        joined.loc[joined["peak_month_name"].isna(), "unit_code"].tolist()
+    )
+    ever_visited = set(visits["unit_code"].unique())
+    peak_null_stopped_units = sorted(set(peak_null_units) & ever_visited)
+    n_peak_null = len(peak_null_units)
+    n_peak_null_stopped = len(peak_null_stopped_units)
+    n_peak_null_never = n_peak_null - n_peak_null_stopped
+
     # --- measured facts, every one computed here, none hand-typed ---------
     unit_counts = boundary["unit_code"].value_counts()
     split_units = sorted(unit_counts[unit_counts > 1].index)
@@ -1457,6 +1530,19 @@ def build() -> None:
     ].tolist()
 
     crosswalk_dropped = crosswalk.attrs.get("dropped_slivers", 0)
+
+    parkname_matches = (boundary["parkname"] == boundary["unit_name"]).sum()
+    n_parkname_mismatch = int(len(boundary) - parkname_matches)
+    parkname_mismatch_units = sorted(
+        boundary.loc[
+            boundary["parkname"] != boundary["unit_name"], "unit_code",
+        ].tolist()
+    )
+
+    no_visits_boundary = boundary[boundary["unit_code"].isin(no_visits)]
+    no_visits_by_type = (
+        no_visits_boundary["unit_type"].value_counts().to_dict()
+    )
 
     stats = {
         "n_features": len(boundary),
@@ -1477,8 +1563,15 @@ def build() -> None:
         "crosswalk_dropped": crosswalk_dropped,
         "no_boundary": no_boundary,
         "no_visits": no_visits,
+        "no_visits_by_type": no_visits_by_type,
         "antimeridian_units": antimeridian_units,
         "tract_count": tract_count,
+        "n_parkname_mismatch": n_parkname_mismatch,
+        "parkname_mismatch_units": parkname_mismatch_units,
+        "n_peak_null": n_peak_null,
+        "n_peak_null_stopped": n_peak_null_stopped,
+        "n_peak_null_never": n_peak_null_never,
+        "peak_null_stopped_units": peak_null_stopped_units,
     }
     log(COLLECTION_ID, f"measured: {stats['n_features']} boundary features, "
         f"{stats['n_units']} unit codes ({stats['n_split']} split), "
@@ -1531,12 +1624,32 @@ def build() -> None:
         include=include_props,
     )
     log(COLLECTION_ID, f"tylertoo: {tile_stats}")
+    stats["tiling_command"] = tile_stats["command"]
 
     styles_lib.write_style_files(COLL_DIR, _style_docs(pmtiles_path.name, breaks))
 
     default_style = COLL_DIR / "styles" / "unit-type.json"
-    thumb_lib.render_thumbnail(default_style, log_path, COLL_DIR / "thumbnail.png")
-    log(COLLECTION_ID, "thumbnail rendered from unit-type.json")
+    # lib.thumbnails.render_thumbnail's `conus=True` crop excludes Alaska
+    # entirely (its own docstring says so), which for this collection
+    # hides the 5 largest units (Wrangell-St Elias, Gates of the Arctic,
+    # Denali, Katmai, Lake Clark) and leaves a near-empty-looking image.
+    # `conus=False` fixes that but blows the bbox up to most of the
+    # globe's longitude, because American Samoa (~-170.7) and Guam/NMI
+    # (~+145.7) straddle the antimeridian and a plain min/max bbox does
+    # not know that. Render from a copy with only those 3 far-flung
+    # Pacific units dropped (still published in the real data, just not
+    # in this one static thumbnail) so the US+Alaska+Hawaii+Caribbean
+    # extent stays a normal, readable bbox.
+    thumb_units = gpd.read_parquet(log_path)
+    thumb_units = thumb_units[~thumb_units["state"].isin(["SAMOA", "GUAM", "NMI"])]
+    thumb_path_tmp = STAGE / "nps_parks_latest_thumbsrc.parquet"
+    _write_geoparquet(thumb_units, thumb_path_tmp)
+    thumb_lib.render_thumbnail(
+        default_style, thumb_path_tmp, COLL_DIR / "thumbnail.png", conus=False,
+    )
+    log(COLLECTION_ID,
+        "thumbnail rendered from unit-type.json, full US+AK+HI extent "
+        "(3 far-Pacific units excluded from the thumbnail only)")
 
     extra_assets = {
         "visits": stac_lib.data_asset(
@@ -1600,7 +1713,7 @@ def build() -> None:
             f"{stats['latest_year']}-12-31T23:59:59Z",
         ),
         row_count=stats["n_features"],
-        columns=_boundary_columns(),
+        columns=_boundary_columns(stats),
         data_path=paths["boundary"],
         data_title="NPS unit boundaries, GeoParquet (polygons)",
         data_description=(
@@ -1632,6 +1745,13 @@ def build() -> None:
             "nps:change_window_years": CHANGE_WINDOW_YEARS,
             "nps:county_crosswalk_min_overlap_km2": MIN_CROSSWALK_OVERLAP_KM2,
             "nps:county_crosswalk_dropped_slivers": int(crosswalk_dropped),
+            "nps:tiling_command": tile_stats["command"],
+            "nps:peak_month_null": {
+                "total": stats["n_peak_null"],
+                "never_reported": stats["n_peak_null_never"],
+                "stopped_reporting": stats["n_peak_null_stopped"],
+                "stopped_reporting_units": stats["peak_null_stopped_units"],
+            },
         },
     )
 
@@ -1660,6 +1780,8 @@ def docs() -> None:
     baseline_year = coll["nps:visitation_baseline_year"]
     tract_count = coll["nps:tract_layer_feature_count"]
     crosswalk_dropped = coll["nps:county_crosswalk_dropped_slivers"]
+    tiling_command = coll["nps:tiling_command"]
+    peak_null = coll["nps:peak_month_null"]
 
     boundary_path = COLL_DIR / "nps_parks.parquet"
     visits_path = COLL_DIR / "nps_parks_visits.parquet"
@@ -1692,6 +1814,25 @@ def docs() -> None:
         f"SELECT count(*), min(year) FROM read_parquet('{visits_path}')"
     ).fetchone()
 
+    n_parkname_mismatch = con.execute(
+        "SELECT count(*) FROM boundary WHERE parkname != unit_name"
+    ).fetchone()[0]
+    parkname_mismatch_units = [
+        r[0] for r in con.execute(
+            "SELECT unit_code FROM boundary WHERE parkname != unit_name "
+            "ORDER BY 1"
+        ).fetchall()
+    ]
+    no_visits_by_type = {}
+    if no_visits:
+        no_visits_rows = con.execute(
+            "SELECT unit_type, count(*) FROM boundary "
+            "WHERE unit_code IN ({}) GROUP BY 1".format(
+                ", ".join(f"'{u}'" for u in no_visits)
+            )
+        ).fetchall()
+        no_visits_by_type = {r[0]: r[1] for r in no_visits_rows}
+
     stats = {
         "n_features": coll["table:row_count"],
         "n_units": len(boundary_units),
@@ -1708,8 +1849,16 @@ def docs() -> None:
         "n_crosswalk_counties": con.execute("SELECT count(DISTINCT county_geoid) FROM crosswalk").fetchone()[0],
         "crosswalk_dropped": crosswalk_dropped,
         "no_boundary": no_boundary, "no_visits": no_visits,
+        "no_visits_by_type": no_visits_by_type,
         "antimeridian_units": [],
         "tract_count": tract_count,
+        "n_parkname_mismatch": int(n_parkname_mismatch),
+        "parkname_mismatch_units": parkname_mismatch_units,
+        "tiling_command": tiling_command,
+        "n_peak_null": peak_null["total"],
+        "n_peak_null_stopped": peak_null["stopped_reporting"],
+        "n_peak_null_never": peak_null["never_reported"],
+        "peak_null_stopped_units": peak_null["stopped_reporting_units"],
     }
 
     body = _readme_body(stats)

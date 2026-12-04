@@ -12,10 +12,10 @@ program](https://www.nps.gov/subjects/socialscience/visitor-use-statistics.htm)
 ([IRMA Stats](https://irma.nps.gov/Stats/)), joined on the 4-letter NPS
 unit code.
 
-**437 boundary polygons** across
-**429 distinct unit codes** (421
+**437 boundary polygons** (421
 `Official` / 16 `Legacy`, NPS's own Status field — see
-AGENTS.md); **193,696 monthly visitation rows**
+AGENTS.md) across **429 distinct unit codes**;
+**193,696 monthly visitation rows**
 spanning **1979-2025** across
 406 units; a **437-row
 joined copy** (polygons plus 2025 recreation visits,
@@ -42,8 +42,8 @@ table and the county crosswalk, many-to-one from this grain.
   no geometry to put them in).
 - **31 unit(s) have a boundary polygon but no
   visitation row** in 1979-2025
-  (mostly Scenic/Historic Trails and Wild & Scenic Rivers, which NPS
-  does not count recreation visits for the same way): `ALKA`, `AMME`, `BICR`, `BLRV`, `BLSC`, `CAJO`, `CAMO`, `CEBE`, `CIBS`, `COGA`
+  (National Monuments (11 of 31, 35%) and National Historic Sites (5 of 31, 16%) together account for the majority, measured this release -- not
+  only trails and rivers): `ALKA`, `AMME`, `BICR`, `BLRV`, `BLSC`, `CAJO`, `CAMO`, `CEBE`, `CIBS`, `COGA`
   .... Kept in the boundary
   table; NULL in every visits-derived column of the joined copy.
 
@@ -63,7 +63,7 @@ LIMIT 10;
 
 ## Suggested uses
 
-- NPS's own [Visitor Use Statistics program page](https://www.nps.gov/subjects/socialscience/visitor-use-statistics.htm) states the office "collects, manages and reports visitation data from all 400+ National Park Service units" for the same IRMA Stats series mirrored here, citing it as the source of record for the agency's own visitation reporting.
+- NPS's own [visitation numbers page](https://www.nps.gov/aboutus/visitation-numbers.htm) states "The National Park Service's Social Science Program coordinates the collection of visitor use statistics for more than 400 national parks throughout the year" -- the same IRMA Stats series mirrored here, and the source of record for the agency's own visitation reporting.
 - NPS's [Visitor Spending Effects reports](https://www.nps.gov/subjects/socialscience/vse.htm) (produced with the National Park Service Social Science Program) use this same recreation-visits series as the demand input to their local economic impact estimates.
 
 Beyond those attested uses: ranking units by 2025
@@ -80,9 +80,11 @@ Boundaries are NPS's **legislated** extent, not a record of land
 ownership: inholdings (private or other-agency land inside a unit's
 boundary) and NPS interests outside it both exist and are not visible
 here — see the linked tract (ownership) layer in AGENTS.md. Visit-
-counting methods differ by unit type (road counters, ticket/permit sales,
-sampled estimates), so comparing raw recreation-visit counts across very
-different unit types is rough; NPS's own program materials say so.
+counting methods differ by unit type -- NPS's own [visitor statistics
+FAQ](https://www.nps.gov/subjects/socialscience/statistics-faq.htm)
+describes traffic, door and trail counters, hand counting, and
+mathematical estimation for remote areas -- so comparing raw
+recreation-visit counts across very different unit types is rough.
 `visits_per_km2`, `visits_change_10yr_pct` and `peak_month` are all this
 catalog's own derived metrics, not NPS-published figures. `county_geoid`
 is not a column here on purpose: most units span more than one county,
@@ -110,7 +112,7 @@ Row count: 437 (`table:row_count` in
 | `area_id` | int64 | NPS Land Resources Division's own stable identifier for one polygon (sub-area) in this boundary layer. Primary key for a row in this table. `unit_code` is NOT unique: 8 unit codes each cover 2 rows, one per legally distinct sub-area sharing that administrative code (see AGENTS.md). |
 | `unit_code` | string | NPS's 4-letter alpha unit code. Joins to the visits table and the county crosswalk, many-to-one from this table's own grain (see AGENTS.md: 8 codes have 2 rows here). |
 | `unit_name` | string | This polygon's own name (for a split unit, the sub-area's name, for example 'Denali National Preserve' distinct from 'Denali National Park'). |
-| `parkname` | string | NPS's PARKNAME field, measured identical to unit_name on every row in this release; kept because the source ships both. |
+| `parkname` | string | NPS's PARKNAME field, measured identical to unit_name on 436/437 rows in this release (AFBG differ); kept because the source ships both. |
 | `unit_type` | string | NPS's own designation category (for example 'National Parks', 'National Monuments', 'National Historic Sites'). 22 distinct values measured in this release. |
 | `state` | string | State(s)/territory postal code(s), exactly as NPS publishes it: usually one code, sometimes hyphen-joined for a multi-state unit (for example 'ID-MT-WY'), and for at least one long linear unit a free-text direction instead of a clean list (the Appalachian National Scenic Trail's own row reads 'ME TO GA'). Do not split on '-' and assume every token is a 2-letter code without checking. |
 | `region` | string | NPS regional office code (for example IMR, PWR, NCR, AKR). |
@@ -133,7 +135,7 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 | Unit type (default) | Categorical by NPS's own unit-type designation (national park, monument, historic site and more; 22 measured in this release), green/teal/olive hues. |
 | Recreation visits per km2 | 2025 recreation visits divided by boundary area, sequential green, 6 buckets at measured quantile breaks; grey where a unit has no visitation data for 2025. |
 | 10-year visit change | Percent change in recreation visits, 2015-2025, diverging brown (shrinking) to green (growing), zero-anchored: every brown shade lost visits, every green shade held steady or grew; grey where either year has no data or the baseline year is 0. |
-| Peak visitation month | Categorical: the calendar month with the most recreation visits over the trailing 10 years, one color per month, cycling through the same green family. Grey where a unit has zero visitors in every month of that window. |
+| Peak visitation month | Categorical: the calendar month with the most recreation visits over the trailing 10 years, one color per month, cycling through the same green family. Grey (34 units, measured) where a unit has NO visitation row at all in that window, not a reported zero: 31 never have a visitation row in this release, and 3 (for example BRCR, NACA, TUPE) have historical rows that stopped before the window. |
 | Unit area (log scale) | Sequential green, 6 buckets at measured quantile breaks of log10(area_km2) — a linear scale would show almost every unit as the smallest bucket next to Wrangell-St Elias. The PMTiles carry a tiling-only `area_km2_log10` property (log10 of the GeoParquet's own area_km2, not a separately published column) for this one style's paint expression. |
 
 ## Source and license
