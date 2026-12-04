@@ -1,0 +1,144 @@
+# Per-source refresh cadence, probe type and tier for tools/refresh.py.
+#
+# Two tiers. "scheduled" sources run on refresh.yml's daily cron; the probe
+# step runs for every scheduled source every day, and the build step runs
+# only once min_days have passed since the last recorded build. "manual"
+# sources run only on workflow_dispatch (refresh.yml, source input), because
+# an annual cron would hit GitHub's 60-day workflow auto-disable before it
+# ever fired twice.
+#
+# min_days is a floor, not a schedule: the probe can still say "not due" on
+# a day that is past it, if the upstream has not actually changed. versioned
+# true means a successful build adds a snapshot under versions/ instead of
+# replacing the collection in place (see tools/lib/versions.py).
+#
+# tiger_vintage is the TIGER/Line year every GEOID join must use (see
+# tools/lib/tiger_join.py). Bump it as one deliberate edit, and re-gate every
+# dependent collection together — do not let sources drift onto different
+# vintages.
+
+tiger_vintage: 2026
+tiger_base_url: https://parquetry.geomermaids.com/census/catalog
+
+sources:
+  # --- scheduled --------------------------------------------------------
+  eia860m:
+    tier: scheduled
+    cadence: monthly
+    min_days: 25
+    probe: last-modified
+    versioned: true
+    upstream_url: https://www.eia.gov/electricity/data/eia860m/
+    sub_catalog: energy
+    collections: [eia860m_generators]
+
+  qcew:
+    tier: scheduled
+    cadence: quarterly
+    min_days: 80
+    probe: listing
+    versioned: false
+    upstream_url: https://www.bls.gov/cew/downloadable-data-files.htm
+    sub_catalog: economy
+    collections: [qcew_county]
+
+  openfema:
+    tier: scheduled
+    cadence: weekly
+    min_days: 6
+    probe: row-count
+    versioned: false
+    upstream_url: https://www.fema.gov/about/openfema/data-sets
+    sub_catalog: hazards
+    collections: [fema_disaster_declarations]
+
+  msha:
+    tier: scheduled
+    cadence: monthly
+    min_days: 25
+    probe: etag
+    versioned: false
+    upstream_url: https://www.msha.gov/data-and-reports/mine-data-retrieval-system
+    sub_catalog: energy
+    collections: [msha_mines]
+
+  faa_nasr:
+    tier: scheduled
+    cadence: every_28d
+    min_days: 25
+    probe: release-tag
+    versioned: false
+    upstream_url: https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/
+    sub_catalog: transport
+    collections: [faa_airports]
+
+  # --- manual -------------------------------------------------------------
+  bea:
+    tier: manual
+    cadence: annual
+    min_days: 300
+    probe: manual
+    versioned: true
+    upstream_url: https://apps.bea.gov/regional/downloadzip.cfm
+    sub_catalog: economy
+    collections: [bea_regional_accounts]
+
+  places:
+    tier: manual
+    cadence: annual
+    min_days: 300
+    probe: manual
+    versioned: false
+    upstream_url: https://www.cdc.gov/places/index.html
+    sub_catalog: health
+    collections: [places_county, places_tract, places_place, places_zcta]
+
+  ipeds:
+    tier: manual
+    cadence: annual
+    min_days: 300
+    probe: manual
+    versioned: false
+    upstream_url: https://nces.ed.gov/ipeds/use-the-data
+    sub_catalog: education
+    collections: [ipeds_institutions]
+
+  nps:
+    tier: manual
+    cadence: annual
+    min_days: 300
+    probe: manual
+    versioned: false
+    upstream_url: https://irma.nps.gov/DataStore/
+    sub_catalog: public-lands
+    collections: [nps_parks]
+
+  usace:
+    tier: manual
+    cadence: annual
+    min_days: 300
+    probe: manual
+    versioned: false
+    upstream_url: https://www.navigationdatacenter.us/
+    sub_catalog: transport
+    collections: [usace_ports]
+
+  mirta:
+    tier: manual
+    cadence: annual
+    min_days: 300
+    probe: manual
+    versioned: false
+    upstream_url: https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html
+    sub_catalog: defense
+    collections: [mirta_installations, mirta_ranges]
+
+  faf5:
+    tier: manual
+    cadence: annual
+    min_days: 300
+    probe: manual
+    versioned: true
+    upstream_url: https://faf.ornl.gov/faf5/
+    sub_catalog: transport
+    collections: [faf5_zones, faf5_flows, faf5_network]
