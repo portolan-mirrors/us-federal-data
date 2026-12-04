@@ -30,6 +30,10 @@ concurrency:
 
 jobs:
   publish:
+    # Skip until the SOURCE_SA_ID repository variable names the Source
+    # Cooperative service account. An unset variable must not fail every
+    # push to main.
+    if: vars.SOURCE_SA_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: source-coop
