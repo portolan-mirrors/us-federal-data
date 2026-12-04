@@ -1,0 +1,66 @@
+{
+  "version": 8,
+  "name": "Access to care: uninsured (18-64)",
+  "metadata": {
+    "portolan:collection": "health/places_county"
+  },
+  "sources": {
+    "places_county": {
+      "type": "vector",
+      "url": "pmtiles://../places_county.pmtiles",
+      "attribution": "CDC PLACES (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "places_county-no-data",
+      "type": "fill",
+      "source": "places_county",
+      "source-layer": "places_county",
+      "paint": {
+        "fill-color": "#2b2f36",
+        "fill-opacity": 0.35,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      },
+      "filter": [
+        "!",
+        [
+          "has",
+          "access2_adjprev"
+        ]
+      ]
+    },
+    {
+      "id": "places_county",
+      "type": "fill",
+      "source": "places_county",
+      "source-layer": "places_county",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "access2_adjprev"
+          ],
+          "#eafaf2",
+          7.5,
+          "#b7ecd6",
+          8.9,
+          "#72d2ae",
+          10.4,
+          "#34ab85",
+          12.6,
+          "#1a7a5c",
+          17.1,
+          "#0d4f3b"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      },
+      "filter": [
+        "has",
+        "access2_adjprev"
+      ]
+    }
+  ]
+}

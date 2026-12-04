@@ -29,6 +29,31 @@
       "href": "./AGENTS.md",
       "type": "text/markdown",
       "title": "Health agent guide"
+    },
+    {
+      "rel": "child",
+      "href": "./places_county/collection.json",
+      "type": "application/json",
+      "title": "PLACES county"
+    },
+    {
+      "rel": "child",
+      "href": "./places_place/collection.json",
+      "type": "application/json",
+      "title": "PLACES place"
+    },
+    {
+      "rel": "child",
+      "href": "./places_tract/collection.json",
+      "type": "application/json",
+      "title": "PLACES census tract"
+    },
+    {
+      "rel": "child",
+      "href": "./places_zcta/collection.json",
+      "type": "application/json",
+      "title": "PLACES ZCTA"
     }
-  ]
+  ],
+  "updated": "2026-12-04T18:07:08Z"
 }

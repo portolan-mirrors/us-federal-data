@@ -1,0 +1,66 @@
+{
+  "version": 8,
+  "name": "Social needs: food insecurity",
+  "metadata": {
+    "portolan:collection": "health/places_zcta"
+  },
+  "sources": {
+    "places_zcta": {
+      "type": "vector",
+      "url": "pmtiles://../places_zcta.pmtiles",
+      "attribution": "CDC PLACES (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "places_zcta-no-data",
+      "type": "fill",
+      "source": "places_zcta",
+      "source-layer": "places_zcta",
+      "paint": {
+        "fill-color": "#2b2f36",
+        "fill-opacity": 0.35,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      },
+      "filter": [
+        "!",
+        [
+          "has",
+          "foodinsecu_crudeprev"
+        ]
+      ]
+    },
+    {
+      "id": "places_zcta",
+      "type": "fill",
+      "source": "places_zcta",
+      "source-layer": "places_zcta",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "foodinsecu_crudeprev"
+          ],
+          "#e6fbf9",
+          8.5,
+          "#a3ebe3",
+          11.1,
+          "#52cfc3",
+          13.5,
+          "#1fa89d",
+          17.1,
+          "#0d7a71",
+          26.0,
+          "#07534c"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      },
+      "filter": [
+        "has",
+        "foodinsecu_crudeprev"
+      ]
+    }
+  ]
+}

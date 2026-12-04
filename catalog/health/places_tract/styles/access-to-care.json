@@ -1,0 +1,66 @@
+{
+  "version": 8,
+  "name": "Access to care: uninsured (18-64)",
+  "metadata": {
+    "portolan:collection": "health/places_tract"
+  },
+  "sources": {
+    "places_tract": {
+      "type": "vector",
+      "url": "pmtiles://../places_tract.pmtiles",
+      "attribution": "CDC PLACES (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "places_tract-no-data",
+      "type": "fill",
+      "source": "places_tract",
+      "source-layer": "places_tract",
+      "paint": {
+        "fill-color": "#2b2f36",
+        "fill-opacity": 0.35,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      },
+      "filter": [
+        "!",
+        [
+          "has",
+          "access2_crudeprev"
+        ]
+      ]
+    },
+    {
+      "id": "places_tract",
+      "type": "fill",
+      "source": "places_tract",
+      "source-layer": "places_tract",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "access2_crudeprev"
+          ],
+          "#eafaf2",
+          5.0,
+          "#b7ecd6",
+          7.1,
+          "#72d2ae",
+          9.3,
+          "#34ab85",
+          12.6,
+          "#1a7a5c",
+          20.2,
+          "#0d4f3b"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      },
+      "filter": [
+        "has",
+        "access2_crudeprev"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+# Authored facts for health/places_zcta. Never hand-type a measured
+# number here: tools/build_places.py injects those into collection.json,
+# README.md and AGENTS.md at build time.
+source_name: CDC PLACES, ZCTA Data (GIS Friendly Format), 2025 release
+source_page: https://www.cdc.gov/places/index.html
+tagline: >-
+  Forty modeled chronic-disease and health-outcome measures for every US
+  ZIP Code Tabulation Area.
+suggested_uses:
+  - >-
+    CDC's own [About PLACES](https://www.cdc.gov/places/about/index.html)
+    page states PLACES gives small-area estimates "for all counties,
+    places, census tracts, and ZCTAs across the entire United States";
+    ZCTA is the geography health plans and ZIP-code-oriented public health
+    reporting use most often.
+  - >-
+    The [interactive map tool](https://www.cdc.gov/places/tools/interactive-map-tool.html)
+    renders this same ZCTA release for ZIP-code-level exploration.
+license: other
+license_title: Public domain (US government work)
+license_url: https://www.usa.gov/government-copyright
+license_note: >-
+  CDC's [PLACES FAQ](https://www.cdc.gov/places/faqs/index.html) and
+  dataset pages carry no separate copyright notice; CDC statistical
+  products are a work of the US federal government and are not subject to
+  copyright in the United States (17 U.S.C. 105).
+attribution: >-
+  Centers for Disease Control and Prevention, PLACES: Local Data for Better
+  Health, in partnership with the Robert Wood Johnson Foundation and the
+  CDC Foundation
+citation: >-
+  Centers for Disease Control and Prevention (CDC). PLACES: Local Data for
+  Better Health, ZCTA Data, 2025 release. https://www.cdc.gov/places/index.html
+providers:
+  - name: U.S. Centers for Disease Control and Prevention
+    description: >-
+      Federal public health agency within the Department of Health and
+      Human Services. Produces PLACES, a partnership between CDC, the
+      Robert Wood Johnson Foundation and the CDC Foundation that models
+      small-area estimates of chronic disease and health-risk measures from
+      BRFSS survey data and census population counts, and publishes them as
+      Socrata Open Data datasets on data.cdc.gov.
+    roles: [producer, licensor]
+    url: https://www.cdc.gov/places/index.html
+source_assets:
+  - key: source-csv
+    href: https://data.cdc.gov/resource/kee5-23sr.csv?$limit=200000
+    type: text/csv
+    title: PLACES ZCTA Data (GIS Friendly Format), 2025 release, Socrata SODA export
+    roles: [source]
+    description: >-
+      The exact Socrata SODA CSV export this collection was built from
+      (dataset kee5-23sr on data.cdc.gov). CDC's older bulk
+      `rows.csv?accessType=DOWNLOAD` export carries its own `Deprecation`
+      and `Sunset: Tue, 22 Dec 2026` response headers (checked
+      2026-12-04), so this builder uses the SODA `/resource/` endpoint
+      instead. CDC replaces this URL's content on the next annual release;
+      the file at this URL today may no longer match what this collection
+      mirrors. This collection is current-only (no versions/ archive); see
+      tools/sources.yaml.
+links:
+  - rel: related
+    href: https://parquetry.geomermaids.com/census/catalog/catalog.json
+    type: application/json
+    title: US Census TIGER/Line boundaries (ZCTA520 geometry, PMTiles fallback target)
+  - rel: related
+    href: https://www.cdc.gov/places/methodology/index.html
+    type: text/html
+    title: PLACES methodology
+  - rel: related
+    href: https://www.cdc.gov/places/measure-definitions/index.html
+    type: text/html
+    title: PLACES measure definitions
+  - rel: related
+    href: https://www.cdc.gov/places/current-release-notes/index.html
+    type: text/html
+    title: PLACES current release notes (Kentucky/Pennsylvania BRFSS gap, geography vintage)
+  - rel: related
+    href: https://www.cdc.gov/places/about/index.html
+    type: text/html
+    title: About PLACES (RWJF and CDC Foundation partnership)
+  - rel: related
+    href: https://data.cdc.gov/d/kee5-23sr
+    type: text/html
+    title: Source dataset page on data.cdc.gov
+changes_note: >-
+  Changes from the source: CDC's wide GIS-Friendly CSV columns are
+  snake_cased (ACCESS2_CrudePrev -> access2_crude_prev); Geolocation is
+  dropped; a blank cell stays NULL, never 0. ZCTA data carries no
+  state/county fields and crude prevalence only (no age-adjusted columns);
+  see AGENTS.md. Measure full names and categories are decoded at build
+  time from this release's own Socrata metadata, never hand-typed. Columns
+  marked *Derived.* are computed by this catalog; every other value is as
+  published.

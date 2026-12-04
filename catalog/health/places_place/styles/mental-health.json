@@ -1,0 +1,66 @@
+{
+  "version": 8,
+  "name": "Mental health: frequent mental distress",
+  "metadata": {
+    "portolan:collection": "health/places_place"
+  },
+  "sources": {
+    "places_place": {
+      "type": "vector",
+      "url": "pmtiles://../places_place.pmtiles",
+      "attribution": "CDC PLACES (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "places_place-no-data",
+      "type": "fill",
+      "source": "places_place",
+      "source-layer": "places_place",
+      "paint": {
+        "fill-color": "#2b2f36",
+        "fill-opacity": 0.35,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      },
+      "filter": [
+        "!",
+        [
+          "has",
+          "mhlth_adjprev"
+        ]
+      ]
+    },
+    {
+      "id": "places_place",
+      "type": "fill",
+      "source": "places_place",
+      "source-layer": "places_place",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "mhlth_adjprev"
+          ],
+          "#e3f6fb",
+          15.2,
+          "#a9e3f0",
+          17.2,
+          "#5bc3e0",
+          18.5,
+          "#2a9ec2",
+          19.7,
+          "#166f8f",
+          21.6,
+          "#0a4a60"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      },
+      "filter": [
+        "has",
+        "mhlth_adjprev"
+      ]
+    }
+  ]
+}

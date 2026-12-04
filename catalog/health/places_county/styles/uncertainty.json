@@ -1,0 +1,66 @@
+{
+  "version": 8,
+  "name": "Uncertainty: diabetes confidence-interval width",
+  "metadata": {
+    "portolan:collection": "health/places_county"
+  },
+  "sources": {
+    "places_county": {
+      "type": "vector",
+      "url": "pmtiles://../places_county.pmtiles",
+      "attribution": "CDC PLACES (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "places_county-no-data",
+      "type": "fill",
+      "source": "places_county",
+      "source-layer": "places_county",
+      "paint": {
+        "fill-color": "#2b2f36",
+        "fill-opacity": 0.35,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      },
+      "filter": [
+        "!",
+        [
+          "has",
+          "ci_width"
+        ]
+      ]
+    },
+    {
+      "id": "places_county",
+      "type": "fill",
+      "source": "places_county",
+      "source-layer": "places_county",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "ci_width"
+          ],
+          "#eef6f5",
+          2.6,
+          "#bfe3de",
+          3.0,
+          "#82c9c0",
+          3.2,
+          "#459e94",
+          3.5,
+          "#1f6f67",
+          3.9,
+          "#0e4a44"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      },
+      "filter": [
+        "has",
+        "ci_width"
+      ]
+    }
+  ]
+}

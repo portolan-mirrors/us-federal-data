@@ -1,0 +1,66 @@
+{
+  "version": 8,
+  "name": "Mental health: frequent mental distress",
+  "metadata": {
+    "portolan:collection": "health/places_county"
+  },
+  "sources": {
+    "places_county": {
+      "type": "vector",
+      "url": "pmtiles://../places_county.pmtiles",
+      "attribution": "CDC PLACES (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "places_county-no-data",
+      "type": "fill",
+      "source": "places_county",
+      "source-layer": "places_county",
+      "paint": {
+        "fill-color": "#2b2f36",
+        "fill-opacity": 0.35,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      },
+      "filter": [
+        "!",
+        [
+          "has",
+          "mhlth_adjprev"
+        ]
+      ]
+    },
+    {
+      "id": "places_county",
+      "type": "fill",
+      "source": "places_county",
+      "source-layer": "places_county",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "mhlth_adjprev"
+          ],
+          "#e3f6fb",
+          16.0,
+          "#a9e3f0",
+          17.6,
+          "#5bc3e0",
+          18.6,
+          "#2a9ec2",
+          19.6,
+          "#166f8f",
+          21.0,
+          "#0a4a60"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      },
+      "filter": [
+        "has",
+        "mhlth_adjprev"
+      ]
+    }
+  ]
+}

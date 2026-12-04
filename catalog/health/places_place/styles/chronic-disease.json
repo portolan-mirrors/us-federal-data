@@ -1,0 +1,66 @@
+{
+  "version": 8,
+  "name": "Chronic disease: diabetes",
+  "metadata": {
+    "portolan:collection": "health/places_place"
+  },
+  "sources": {
+    "places_place": {
+      "type": "vector",
+      "url": "pmtiles://../places_place.pmtiles",
+      "attribution": "CDC PLACES (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "places_place-no-data",
+      "type": "fill",
+      "source": "places_place",
+      "source-layer": "places_place",
+      "paint": {
+        "fill-color": "#2b2f36",
+        "fill-opacity": 0.35,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      },
+      "filter": [
+        "!",
+        [
+          "has",
+          "diabetes_adjprev"
+        ]
+      ]
+    },
+    {
+      "id": "places_place",
+      "type": "fill",
+      "source": "places_place",
+      "source-layer": "places_place",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "diabetes_adjprev"
+          ],
+          "#e0f7f4",
+          7.6,
+          "#9fe3d8",
+          9.0,
+          "#4fb8ab",
+          10.0,
+          "#1f8a7f",
+          11.5,
+          "#0b5c54",
+          14.6,
+          "#063a35"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      },
+      "filter": [
+        "has",
+        "diabetes_adjprev"
+      ]
+    }
+  ]
+}

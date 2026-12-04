@@ -24,6 +24,7 @@ matches `level`.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -197,11 +198,36 @@ def join_geoid(df, geoid_column: str, level: str):
     # has only NAME): read what exists rather than hardcoding a column
     # list no layer is guaranteed to match.
     available = set(pq.ParquetFile(geo_path).schema_arrow.names)
-    name_col = "NAMELSAD" if "NAMELSAD" in available else "NAME"
-    tiger = gpd.read_parquet(geo_path, columns=["GEOID", name_col, "geometry"])
-    if name_col != "NAMELSAD":
-        tiger = tiger.rename(columns={name_col: "NAMELSAD"})
-    tiger = tiger.rename(columns={"GEOID": "_tiger_geoid"})
+    # LIB BUG, minimally patched here (found building health/places_zcta,
+    # flagged loudly per project convention rather than worked around in a
+    # builder): every substategeo layer (county, tract, place, state)
+    # carries plain "GEOID" and at least "NAME" columns, but the nationgeo
+    # zcta520 layer uses TIGER's per-vintage-suffixed names instead
+    # ("GEOID20", no "NAME"/"NAMELSAD" at all — a ZCTA has no name beyond
+    # its own code). The original code hardcoded "GEOID" and assumed "NAME"
+    # always exists, so join_geoid(..., level="zcta") raised a pyarrow
+    # column-not-found error for every caller, not just this one. Both
+    # fallbacks below read whichever column this layer actually has, or
+    # fall back to the geoid itself as the "name" when the layer has none.
+    name_col = "NAMELSAD" if "NAMELSAD" in available else (
+        "NAME" if "NAME" in available else None
+    )
+    geoid_col = "GEOID" if "GEOID" in available else next(
+        (c for c in available if re.fullmatch(r"GEOID\d+", c)), None
+    )
+    if geoid_col is None:
+        raise ValueError(
+            f"{geo_path} has neither a GEOID nor a GEOIDnn column; "
+            f"available columns: {sorted(available)}"
+        )
+    if name_col is None:
+        tiger = gpd.read_parquet(geo_path, columns=[geoid_col, "geometry"])
+        tiger["NAMELSAD"] = tiger[geoid_col]
+    else:
+        tiger = gpd.read_parquet(geo_path, columns=[geoid_col, name_col, "geometry"])
+        if name_col != "NAMELSAD":
+            tiger = tiger.rename(columns={name_col: "NAMELSAD"})
+    tiger = tiger.rename(columns={geoid_col: "_tiger_geoid"})
 
     left_geoids = set(df[geoid_column].dropna().unique())
     tiger_geoids = set(tiger["_tiger_geoid"].unique())
