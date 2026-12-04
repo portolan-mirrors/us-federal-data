@@ -62,6 +62,17 @@ def diverging_edges(
     ``step(field, edges[0][1], edges[1:])``, matching every other
     quantile-break helper in this codebase; `breaks` is the plain list of
     measured break values, for a build log or a style description.
+
+    When every value shares one sign (an all-positive growth series, say),
+    there is no real "shrinking" or "growing" side to divide at 0, so this
+    degrades to a plain sequential ramp over the populated side's own
+    colors alone, dropping the empty side's colors rather than leaving them
+    in the list unused. A caller that cannot tell in advance which side
+    might be empty can call this unconditionally and get a sequential
+    ramp back; a caller that already knows that (``faf5_zones``'
+    `growth_pct_2050`, which never goes negative) should prefer its own
+    plain quantile ramp instead, so the choice reads as intentional in the
+    build code rather than as a fallback nobody asked for.
     """
     neg = values[values < 0]
     pos = values[values >= 0]
@@ -72,10 +83,17 @@ def diverging_edges(
         qs = [(i + 1) / n_colors for i in range(n_colors - 1)]
         return [round(float(subset.quantile(q)), round_to) for q in qs]
 
-    breaks = _quantile_breaks(neg, len(neg_colors)) + [0] + _quantile_breaks(
-        pos, len(pos_colors),
-    )
-    colors = list(neg_colors) + list(pos_colors)
+    if len(neg) == 0:
+        breaks = _quantile_breaks(pos, len(pos_colors))
+        colors = list(pos_colors)
+    elif len(pos) == 0:
+        breaks = _quantile_breaks(neg, len(neg_colors))
+        colors = list(neg_colors)
+    else:
+        breaks = _quantile_breaks(neg, len(neg_colors)) + [0] + _quantile_breaks(
+            pos, len(pos_colors),
+        )
+        colors = list(neg_colors) + list(pos_colors)
     edges = [(None, colors[0])] + list(zip(breaks, colors[1:]))
     return edges, breaks
 
