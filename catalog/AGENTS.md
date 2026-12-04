@@ -17,10 +17,10 @@ PMTiles, organized into eight themed sub-catalogs: `economy/`, `energy/`
 `https://data.source.coop/portolan-mirrors/us-federal-data/catalog.json`
 (`catalog.publish.yaml`'s `public_base`).
 
-All 19 collections across the eight sub-catalogs are built. Three are
+All 18 collections across the eight sub-catalogs are built. Three are
 published so far: `energy/eia860m_generators` (Phase 1 of the build
 plan), plus `economy/qcew_county` and `economy/bea_regional_accounts`
-(Phase 2). The 16 Phase 3 collections await publication. Each
+(Phase 2). The 15 Phase 3 collections await publication. Each
 sub-catalog's own README lists its collections. Check a sub-catalog's
 `links` for `rel:child` entries before assuming a collection exists: a
 sub-catalog with none has an empty child list.
@@ -66,17 +66,24 @@ measured against the published files.
 
 ## Suppression: NULL, never 0
 
-Several sources here (BLS QCEW disclosure rules, PLACES' small-sample
-rules) withhold a value below a threshold instead of reporting it. This
-catalog replaces every such withheld value with NULL and adds a sibling
-`<column>_suppressed` column giving the withholding reason, via
-`tools/lib/nulls.py`'s `suppress_to_null`. A literal `0` in a
-suppression-eligible column is always a real measured zero: the same
-module's `assert_no_zero_filled` runs during every build to make sure a
-source's own zero-filled placeholder never survives as an unflagged zero.
-A query that `GROUP BY`s or averages a column without checking its
-`_suppressed` sibling for NULLs is reading right past this catalog's one
-load-bearing convention.
+A withheld value is always NULL in this catalog, never a source's own
+zero-filled placeholder. This rule is universal: `tools/lib/nulls.py`'s
+`assert_no_zero_filled` runs during every build to make sure a literal
+`0` in a suppression-eligible column is always a real measured zero.
+
+Where the source itself publishes a disclosure flag alongside the
+withheld value (BLS QCEW, BEA regional accounts), this catalog nulls the
+value from that flag via `suppress_to_null` and adds a sibling
+`<column>_suppressed` column giving the withholding reason, so a query
+can tell "withheld" apart from "not applicable." A query that `GROUP BY`s
+or averages such a column without checking its `_suppressed` sibling for
+NULLs is reading right past that reason. Not every source publishes a
+flag to carry over: CDC PLACES' small-sample rule leaves a withheld
+estimate blank in the source file with no accompanying flag, so
+`health/places_county` (and the other three PLACES geographies) cast
+that blank straight to NULL and ship no `_suppressed` column at all — see
+its own AGENTS.md. Check a collection's own AGENTS.md before assuming a
+`_suppressed` sibling exists.
 
 ## Partitioned collections: HTTPS does not glob
 

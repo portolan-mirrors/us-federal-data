@@ -24,11 +24,11 @@ catalog, including the join keys and the suppression convention below.
 | [Transport](transport/README.md) | FAA, US Army Corps of Engineers, Bureau of Transportation Statistics / ORNL | `faa_airports`, `usace_ports`, `faf5_zones`, `faf5_flows`, `faf5_network` |
 | [Defense](defense/README.md) | Department of Defense (DISDI) | `mirta_installations`, `mirta_ranges` |
 
-All 19 collections are built. `energy/eia860m_generators` came first
+All 18 collections are built. `energy/eia860m_generators` came first
 (Phase 1 of the build plan). `economy/qcew_county` and
 `economy/bea_regional_accounts` followed in Phase 2, which also added the
 shared TIGER GEOID join every later collection uses. Phase 3 added the
-remaining 16 collections across the other six themes. The build plan
+remaining 15 collections across the other six themes. The build plan
 tracks status at [portolan-sdi/portolan-data#91](https://github.com/portolan-sdi/portolan-data/issues/91).
 
 ## Built collections
