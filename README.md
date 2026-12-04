@@ -29,6 +29,7 @@ repository that builds it is organized.
 | `staging/` | Per-source scratch and downloads, one directory per source, gitignored |
 | `tests/` | The gates CI runs on every pull request |
 | `docs/conformance.md` | Any validator finding this catalog accepts, and why |
+| `tools/check_quotes.py` | Opt-in pre-publish check: fetches each quoted span's cited page and reports whether it occurs verbatim |
 
 ## How a build works
 
@@ -75,6 +76,15 @@ STAC-validity gates this runs, and
 [portolan-sdi/portolan-data#91](https://github.com/portolan-sdi/portolan-data/issues/91)
 and this repository's [issues](https://github.com/portolan-mirrors/us-federal-data/issues)
 for build status.
+
+`tools/check_quotes.py` is a separate, opt-in pre-publish check: it fetches
+every page a `.portolan/metadata.yaml` cites for a quoted span and reports
+whether the span occurs verbatim. It is network-dependent and slow, so it
+is not in `run_all.py` -- run it by hand before a publish:
+
+```bash
+python3 tools/check_quotes.py
+```
 
 ## License
 
