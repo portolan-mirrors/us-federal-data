@@ -18,7 +18,7 @@ Data: `https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_
 - **A link with NULL tonnage almost certainly carries no truck volume**,
   not a withheld one: FAF5's highway assignment is a model output with no
   disclosure-avoidance codes, so this builder calls no
-  `tools/lib/nulls.py` routine. 315,895 of 487,394 links
+  `tools/lib/nulls.py` routine. 316,070 of 487,394 links
   carry a value for at least one of the three years joined on; the rest
   are local/collector roads and similar links FHWA's own assignment does
   not route truck volume onto.
@@ -40,6 +40,11 @@ Data: `https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_
 - `nhs_code`/`strahnet_code` are kept as NTAD's own raw codes, not
   decoded: no verified NHS/STRAHNET sub-code table was found while
   building this collection.
+- **"CENTROID CONNECTOR" is not a real road.** `class_code` 50 marks the
+  model network's own link from a FAF5 zone's traffic centroid to the
+  real network; its tonnage is the zone's whole loaded traffic, not one
+  street's. Several rank above every named road in the heaviest-tonnage
+  query below for exactly this reason.
 
 ## Measured: heaviest tonnage growth, 2017 to 2050
 

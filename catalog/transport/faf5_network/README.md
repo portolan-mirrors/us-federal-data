@@ -9,7 +9,7 @@ Database (NTAD) item for the network itself states it "contains 487,394
 link features," all "topologically connected to permit network
 pathbuilding and vehicle assignment," covering "the 48 contiguous States
 plus the District of Columbia, Alaska, and Hawaii." This collection
-carries **487,394 links**; **315,895** of them carry an
+carries **487,394 links**; **316,070** of them carry an
 assigned truck tonnage/trips value for at least one of the three model
 years this builder joined on (2017, 2022, 2050). Read the
 [AGENTS.md](AGENTS.md) guide for the `link_id` join key, the
@@ -29,6 +29,12 @@ NULL-vs-zero convention, and this collection's commodity-detail scope.
 | CENTROID CONNECTOR | CA | 87,838 |
 | S CENTINELA AVE | CA | 87,243 |
 | S CENTINELA AVE | CA | 85,603 |
+
+A "CENTROID CONNECTOR" (NTAD class_code 50) is not a real road. It is
+the model network's own link from a FAF5 zone's traffic centroid to the
+real road network. Its assigned tonnage is the zone's whole loaded
+traffic, not traffic on one street, which is why these connectors often
+rank above every named road here.
 
 ## Quick Start
 

@@ -78,6 +78,7 @@ no-op rebuild.
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 import ssl
@@ -244,6 +245,22 @@ def source_modified() -> int:
     return doc.get("editingInfo", {}).get("dataLastEditDate") or 0
 
 
+def _iso_from_epoch_ms(value: int) -> str:
+    """`value` (epoch milliseconds, as the FeatureServer's own
+    ``editingInfo.dataLastEditDate`` reports it) as a STAC-style
+    ISO-8601 UTC timestamp, seconds precision -- the format
+    `mirta:source_modified` is stamped in, not a raw epoch-millisecond
+    integer no reader can tell apart from any other number without
+    consulting this docstring.
+    """
+    return (
+        dt.datetime.fromtimestamp(value / 1000, tz=dt.timezone.utc)
+        .replace(microsecond=0)
+        .isoformat()
+        .replace("+00:00", "Z")
+    )
+
+
 def fetch_layer_features(layer_url: str, page_size: int = 1000) -> list:
     """Every feature of `layer_url`, as GeoJSON feature dicts, paginated
     past the service's own 1000-record page size (737/825 rows in the
@@ -269,7 +286,7 @@ def probe() -> bool:
     """True when the FeatureServer's own last-edit timestamp differs from
     the value this builder stamped into mirta_installations/collection.json
     on the last build, or when no build has happened yet."""
-    live = source_modified()
+    live = _iso_from_epoch_ms(source_modified())
     coll_path = INSTALL_DIR / "collection.json"
     if not coll_path.is_file():
         log("mirta", f"no collection.json yet; due (live source edit {live})")
@@ -337,7 +354,15 @@ def _measure_join(pts, poly) -> dict:
         pts, poly[["geometry", "site_name"]], how="left",
         predicate="within", lsuffix="pt", rsuffix="poly",
     )
-    spatial_matched = int(joined["site_name_poly"].notna().sum())
+    # `spatial_matched_pairs` counts PAIRS (rows of the joined table), not
+    # distinct points: a point inside two overlapping boundaries produces
+    # two rows, both counted here. `spatial_matched_points` counts the
+    # distinct point rows with at least one match, by the join's own
+    # index (one entry per point in `pts`) -- the number comparable to
+    # `pts_rows`.
+    matched_mask = joined["site_name_poly"].notna()
+    spatial_matched_pairs = int(matched_mask.sum())
+    spatial_matched_points = int(joined.index[matched_mask].nunique())
     same_name = int(
         (joined["site_name_pt"].str.lower() == joined["site_name_poly"].str.lower())
         .sum()
@@ -352,7 +377,8 @@ def _measure_join(pts, poly) -> dict:
         "pts_name_only_examples": pts_only[:8],
         "poly_name_only_count": len(poly_only),
         "poly_name_only_examples": poly_only[:8],
-        "spatial_matched_rows": spatial_matched,
+        "spatial_matched_pairs": spatial_matched_pairs,
+        "spatial_matched_points": spatial_matched_points,
         "spatial_same_name": same_name,
     }
 
@@ -543,7 +569,7 @@ def build() -> None:
     import shutil
 
     log("mirta", "fetching MIRTA point and boundary layers")
-    live_modified = source_modified()
+    live_modified = _iso_from_epoch_ms(source_modified())
     fy_vintage = current_fy_vintage()
     log("mirta", f"FY{fy_vintage} release; source last edited {live_modified}")
 
@@ -700,7 +726,7 @@ def build() -> None:
                  "Categorical circles by DoD service reporting component "
                  "(Army, Navy, Air Force, Marine Corps, Army/Air National "
                  "Guard, the Reserve components, and Washington "
-                 "Headquarters Services)."
+                 "Headquarters Service)."
              )},
             {"file": "joint-bases.json", "title": "Joint bases",
              "default": False, "description": (
@@ -1150,10 +1176,12 @@ joint base.
 ## Coverage
 
 The spatial extent measured from the data is
-[{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (lon/lat),
-covering the 50 states, DC and US territories MIRTA's public release
-reaches. MIRTA is explicitly **not a complete list of DoD property**
-(the source's own description), and its locations are for planning
+[{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (lon/lat).
+The FeatureServer item's own listing describes this coverage as
+"Publicly releasable locations of DoD Sites in the 50 states, Puerto
+Rico, and Guam." MIRTA's own description is explicit that "this list
+does not necessarily represent a comprehensive collection of all
+Department of Defense facilities," and its locations are for planning
 purposes, not legal or surveyed parcel boundaries.
 
 ## Quick Start
@@ -1204,9 +1232,10 @@ personnel estimate.
 
 ## Limitations
 
-MIRTA is **not a complete list of DoD property** -- the source's own
-description. Point locations are for planning purposes; they are not
-legal or surveyed parcel boundaries. MIRTA carries **no personnel
+The source's own description is explicit: "this list does not
+necessarily represent a comprehensive collection of all Department of
+Defense facilities." Point locations are for planning purposes; they
+are not legal or surveyed parcel boundaries. MIRTA carries **no personnel
 counts** at the installation level; do not infer one from this
 collection. DMDC's own Defense Workforce reports publish personnel by
 state as a separate, non-joinable table (no shared key). This release's
@@ -1224,6 +1253,7 @@ def _readme_body_ranges(
     rows = "\n".join(f"| {name or code} | {c:,} |" for name, code, c in component_counts)
     top_rows = "\n".join(f"| {name} | {area:,.0f} |" for name, area in top_ranges)
     area_min, area_median, area_max = area_stats
+    area_min_text = "under 0.001 km²" if area_min < 0.001 else f"{area_min:.4f} km2"
     return f"""
 DoD installation, range and training-area boundaries from the
 **FY{fy_vintage}** [Military Installations, Ranges and Training Areas
@@ -1247,7 +1277,7 @@ One row per MIRTA boundary polygon, by service reporting component:
 {rows}
 
 {joint_count:,} of these {row_count:,} boundaries are flagged as part of
-a joint base. Measured area ranges from {area_min:.4f} km2 to
+a joint base. Measured area ranges from {area_min_text} to
 {area_max:,.0f} km2 (median {area_median:.2f} km2) -- hundreds of small
 sites alongside a handful of vast Western test and training ranges. The
 five largest boundaries by measured area:
@@ -1260,10 +1290,11 @@ five largest boundaries by measured area:
 
 The spatial extent measured from the data is
 [{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (lon/lat).
-MIRTA is explicitly **not a complete list of DoD property**, and its
-boundaries are for planning purposes, not legal or surveyed parcel
-boundaries -- DISDI's own release notes ask readers to check them for
-fitness before relying on them.
+MIRTA's own description is explicit that "this list does not
+necessarily represent a comprehensive collection of all Department of
+Defense facilities," and its boundaries are for planning purposes, not
+legal or surveyed parcel boundaries -- DISDI's own release notes ask
+readers to check them for fitness before relying on them.
 
 ## Quick Start
 
@@ -1297,9 +1328,11 @@ pre-joined table).
 
 ## Limitations
 
-MIRTA is **not a complete list of DoD property**, and these boundaries
-are generalized for planning purposes, not legal or surveyed parcel
-boundaries. This collection carries no `county_geoid`: a large range
+MIRTA's own description is explicit that "this list does not
+necessarily represent a comprehensive collection of all Department of
+Defense facilities," and these boundaries are generalized for planning
+purposes, not legal or surveyed parcel boundaries. This collection
+carries no `county_geoid`: a large range
 (see the table above) typically spans more than one county, and a
 single-county join key would misrepresent it; see AGENTS.md for why this
 catalog skips that join here rather than fabricating one. MIRTA carries
@@ -1335,12 +1368,13 @@ release:
   Reserve centers and similar sites MIRTA maps as a boundary with no
   matching point.
 - **Spatial join**: a point-in-polygon join independently matches
-  {j['spatial_matched_rows']:,} of {j['pts_rows']:,} point rows to at
-  least one boundary ({j['spatial_matched_rows']} exceeds
-  {j['pts_rows']} because some points sit inside more than one
-  overlapping boundary); {j['spatial_same_name']:,} of those spatial
-  matches share the point's own `site_name`, consistent with the
-  name-based join above.
+  {j['spatial_matched_points']:,} of {j['pts_rows']:,} distinct point rows
+  to at least one boundary, as {j['spatial_matched_pairs']:,}
+  point-boundary pairs ({j['spatial_matched_pairs']} exceeds
+  {j['spatial_matched_points']} because some points sit inside more than
+  one overlapping boundary); {j['spatial_same_name']:,} of those
+  point-boundary pairs share the point's own `site_name`, consistent with
+  the name-based join above.
 
 A query joining the two collections should use `site_name` (exact,
 case-insensitive match) or a point-in-polygon spatial join -- never
@@ -1423,14 +1457,6 @@ single column.
   (Space Force) or `uscg` (Coast Guard), though both codes exist in the
   FeatureServer's own domain -- a measured absence in this release, not
   a limitation of this catalog's schema.
-- `county_geoid` is not yet a column here. A spatial join against
-  [us-census-tiger]({tiger_catalog_url()}) counties is planned (the
-  `economy/qcew_county` and `economy/bea_regional_accounts` collections
-  in this same catalog already use `tools/lib/tiger_join.py` for a
-  GEOID-keyed join; MIRTA's points need a point-in-polygon spatial join
-  instead, which a sibling collection in this catalog's `energy/`
-  sub-catalog is adding to that library -- wire it in once it lands
-  rather than hand-rolling a second spatial-join implementation).
 
 ## Recipes (all run against this release's output)
 
@@ -1565,9 +1591,11 @@ locally, with a spatial overlay against
   polygon's exact vertices at the self-intersection; it does not change
   which site a polygon represents.
 - **{n_undecoded} row(s)** carry `operational_status_code = 'excs'`,
-  absent from the layer's own published domain; `operational_status` is
-  NULL for these rows (see the installations collection's AGENTS.md for
-  the same quirk on the point layer).
+  absent from the point layer's published domain, which this builder
+  also uses to decode the boundary layer (the boundary layer's own
+  FeatureServer field publishes no coded-value domain at all);
+  `operational_status` is NULL for these rows (see the installations
+  collection's AGENTS.md for the same quirk on the point layer).
 - **{n_multipart} site name(s)** have more than one boundary row in this
   release. Some are legitimate multi-part sites (Joint Base
   McGuire-Dix-Lakehurst's two rows have different measured areas, one

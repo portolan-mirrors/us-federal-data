@@ -62,21 +62,33 @@ discipline (attested/cited/derived):
   shapefile (132 features, same schema, dated 2021): no FAF5 distribution
   this builder found carries any later-than-2017 zone boundary revision.
 - **Derived** (measured, this builder's own `build_county_crosswalk()`):
-  no machine-readable FAF5 zone<->county equivalence table could be
-  fetched -- BTS's own "FAF5 Experimental County-Level Estimates" product
-  page (https://www.bts.gov/faf/county) returned HTTP 403 to every
-  automated fetch attempt made while building this collection. The
-  `county_geoid` crosswalk this builder ships instead is derived
-  spatially: for every TIGER/Line county at the pinned vintage, the FAF5
-  zone polygon it overlaps the most by area (in the EPSG:6933 world
-  equal-area projection) is its zone. Measured: every one of this
-  collection's 132 zones receives at least one county; the 91 TIGER
-  counties with zero overlap at all are Puerto Rico (72xxx, 78
-  municipios), the US Virgin Islands (78xxx, 3), American Samoa (60xxx,
-  5), Guam (66010) and the Northern Mariana Islands (69xxx, 4) -- FAF5's
-  domestic zone geometry does not cover any US territory outside the 50
-  states and DC. See faf5_zones/AGENTS.md for the measured
-  low-confidence (<90% winning-zone coverage) rows.
+  an exact, publisher-authored `county_geoid` crosswalk is composed from
+  two official tables -- the Census Bureau's own county-to-CFS-area list
+  (`list2022.xlsx`, sheet `CFSAreas`, column `CFS17_AREA`) and ORNL's
+  own CFS-area-code-to-FAF5-zone-id key (`CFS area code - FAF5 zone
+  id.xlsx`, both linked from the live FAF5 page) -- for 3,135 of 3,144
+  counties. BTS's "FAF5 Experimental County-Level Estimates" product
+  (https://www.bts.gov/faf/county) is a different product (county-level
+  flow *estimates*, not a zone-membership table); its download page
+  returns HTTP 403 to every automated client, a site-wide bot block,
+  not evidence that no official crosswalk exists. The remaining 9
+  counties -- Connecticut's planning regions, which post-date the
+  2017-CFS-based official tables -- fall back to a spatial
+  largest-overlap derivation (every TIGER/Line county's zone is the
+  FAF5 zone polygon it overlaps most by area, in the EPSG:6933 world
+  equal-area projection), also computed for every other county as a
+  validation cross-check: measured, the official and spatial methods
+  agree on all 3,135 counties both cover. The 91 TIGER counties with
+  zero spatial overlap and no official-table row are Puerto Rico
+  (72xxx, 78 municipios), the US Virgin Islands (78xxx, 3), American
+  Samoa (60xxx, 5), Guam (66010) and the Northern Mariana Islands
+  (69xxx, 4) -- FAF5's domestic zone geometry does not cover any US
+  territory outside the 50 states and DC. See faf5_zones/AGENTS.md for
+  the measured low-confidence (<90% spatial coverage) rows -- 17 of 18
+  are Florida coastal counties whose TIGER polygon includes water area
+  the FAF5 zone excludes, not a genuine zone ambiguity (confirmed by
+  the official-table agreement above); the 18th is the one Connecticut
+  spatial-fallback row below 90%.
 - **Attested** (NTAD ArcGIS item JSON for the Regions, Network Links and
   Highway Assignment Results layers, fetched directly, 2026-12-04):
   licenseInfo on all three reads "This NTAD dataset is a work of the
@@ -136,7 +148,7 @@ from lib import thumbnails as thumb_lib
 from lib import tiger_join as tiger_lib
 from lib import tiles as tiles_lib
 from lib import versions as versions_lib
-from lib.fedcommon import PUBLIC_BASE, STAGING, log, now_iso
+from lib.fedcommon import PUBLIC_BASE, STAGING, checksum, log, now_iso
 
 SUB_CATALOG = "transport"
 ZONES_ID = "faf5_zones"
@@ -219,6 +231,15 @@ MODE_COLORS = [
 # so the two collection families never share a diverging color story.
 GROWTH_NEG_COLORS = ["#4a0a3d", "#8c3b78", "#c98fc2"]
 GROWTH_POS_COLORS = ["#c7f0e8", "#5fc9b8", "#0b6e5f"]
+
+# Sequential plum-to-teal ramp for faf5_zones' own 2050 growth style,
+# whose growth_pct_2050 never goes negative (measured, this release: min
+# +0.5, max +145.1) -- see _measure_zone_breaks for why this is
+# sequential rather than GROWTH_NEG_COLORS/GROWTH_POS_COLORS' zero-
+# anchored diverging ramp. Five of that same six-color family, dropping
+# the palest teal (GROWTH_POS_COLORS[0]) to keep each step visually
+# distinct.
+GROWTH_SEQUENTIAL_COLORS = ["#4a0a3d", "#8c3b78", "#c98fc2", "#5fc9b8", "#0b6e5f"]
 
 # Hand-picked categorical palette for "dominant outbound commodity by
 # zone", kept inside the plum/magenta/purple family (unlike qcew's
@@ -405,12 +426,116 @@ def build_foreign_zone_table(decode: dict) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["faf_zone", "faf_zone_name"])
 
 
+CFS_FAF_ZONE_XLSX_URL = "https://faf.ornl.gov/faf5/data/CFS%20area%20code%20-%20FAF5%20zone%20id.xlsx"
+CENSUS_CFS_AREAS_XLSX_URL = (
+    "https://www2.census.gov/programs-surveys/cfs/technical-documentation/"
+    "geographies/list2022.xlsx"
+)
+
+
+def _load_cfs_zone_table(xlsx_path: Path) -> dict[str, str]:
+    """``{"STFIPS-CFSMA": faf_zone}``, ORNL's own CFS-area-code-to-FAF5-
+    zone-id key (linked directly from the live FAF5 page as "CFS area
+    code - FAF5 zone id.xlsx"). `STFIPS` zero-padded to 2 digits,
+    `CFSMA` the bare integer (99999 for "Remainder of <state>") -- the
+    same key shape as `ST_MA` already carries in this workbook, verified
+    identical to it for every one of its 132 rows.
+    """
+    import openpyxl
+
+    wb = openpyxl.load_workbook(xlsx_path, read_only=True, data_only=True)
+    rows = [r for r in wb["Sheet1"].iter_rows(values_only=True) if any(c is not None for c in r)]
+    header, body = rows[0], rows[1:]
+    idx = {name: i for i, name in enumerate(header)}
+    return {
+        f"{str(r[idx['STFIPS']]).zfill(2)}-{int(r[idx['CFSMA']])}": str(r[idx["FAF"]])
+        for r in body
+    }
+
+
+def _load_census_cfs_areas(xlsx_path: Path) -> list[tuple[str, str, str, int | None]]:
+    """``[(county_geoid, county_name, state_fips, cfs17_area_or_None), ...]``
+    from the Census Bureau's own "CFSAreas" sheet (`list2022.xlsx`'s
+    county-to-CFS-metro-area lookup table), one row per county or
+    county-equivalent as the 2017 Commodity Flow Survey enumerates it --
+    the legacy 8 Connecticut counties, not the 9 planning regions TIGER
+    ships today (see faf5_zones/AGENTS.md's Connecticut quirk).
+    """
+    import openpyxl
+
+    wb = openpyxl.load_workbook(xlsx_path, read_only=True, data_only=True)
+    rows = [r for r in wb["CFSAreas"].iter_rows(values_only=True) if any(c is not None for c in r)]
+    header, body = rows[0], rows[1:]
+    idx = {name: i for i, name in enumerate(header)}
+    out = []
+    for r in body:
+        st = str(r[idx["ST"]]).zfill(2)
+        cnty = str(r[idx["CNTY"]]).zfill(3)
+        area = r[idx["CFS17_AREA"]]
+        out.append((f"{st}{cnty}", r[idx["CNTY_NAME"]], st, None if area is None else int(area)))
+    return out
+
+
+def build_official_crosswalk() -> dict[str, str]:
+    """``{county_geoid: faf_zone}``, the exact whole-county mapping
+    composed from two publisher-authored tables: Census's own CFSAreas
+    county list (`CENSUS_CFS_AREAS_XLSX_URL`) gives each county's 2017
+    CFS metro-area code (`CFS17_AREA`); ORNL's own CFS-area-code-to-FAF5-
+    zone-id key (`CFS_FAF_ZONE_XLSX_URL`) gives the FAF5 zone that code
+    maps to. See module docstring's "Derived" note: this replaces an
+    earlier, purely spatial largest-overlap derivation, now used only as
+    a fallback (and a validation cross-check) in `build_county_crosswalk`
+    below.
+
+    Composing through `CFS17_AREA` rather than reading Census's own
+    `CFS07_DDESTGEO` column directly matters: measured, the two disagree
+    on 264 of 3148 rows (mostly counties whose metro-area membership
+    changed between the 2007 and 2017 CFS revisions, e.g. Windham County,
+    CT); FAF5's own zone geometry is 2017-CFS-based (module docstring),
+    so `CFS17_AREA` is the correct vintage to key through, not 2007's.
+
+    Alaska's two newest census areas (Chugach and Copper River, split
+    from Valdez-Cordova in 2019, after this county list's `CFS17_AREA`
+    column was last populated) carry no `CFS17_AREA` at all; Alaska is a
+    single FAF5 zone statewide (020, "Remainder of Alaska" -- there is no
+    other Alaska zone to confuse them with), so both are assigned 020
+    directly rather than left unmatched.
+    """
+    zone_lookup = _load_cfs_zone_table(
+        _download(CFS_FAF_ZONE_XLSX_URL, STAGE / "cfs_area_code_faf5_zone_id.xlsx")
+    )
+    census_rows = _load_census_cfs_areas(
+        _download(CENSUS_CFS_AREAS_XLSX_URL, STAGE / "census_cfs_list2022.xlsx")
+    )
+    out: dict[str, str] = {}
+    for geoid, _name, st, area in census_rows:
+        if area is None:
+            if st == "02":
+                out[geoid] = "020"
+            continue
+        zone = zone_lookup.get(f"{st}-{area}")
+        if zone:
+            out[geoid] = zone
+    return out
+
+
 def build_county_crosswalk(zones_gdf) -> tuple[pd.DataFrame, dict]:
-    """(crosswalk, report): one row per TIGER county, the FAF5 zone it
-    overlaps the most by area, plus that zone's share of the county's
-    own area. See module docstring for why this is derived spatially
-    rather than read from an official table."""
+    """(crosswalk, report): one row per TIGER county, preferring the
+    exact official zone `build_official_crosswalk` composes from Census's
+    and ORNL's own published tables, and falling back to a spatial
+    largest-overlap derivation only where no official row exists --
+    Connecticut's 9 planning regions, which post-date the 2017-CFS-based
+    official table (see module docstring and the Connecticut quirk in
+    faf5_zones/AGENTS.md). The spatial overlap is still computed for
+    every county (official or not) and kept as `coverage_pct`, both to
+    power that fallback and to validate the official table: measured,
+    every one of the 3135 counties covered by both methods agrees on the
+    winning zone -- the strongest evidence this builder has that neither
+    derivation is wrong.
+    """
     import geopandas as gpd
+
+    official = build_official_crosswalk()
 
     area_crs = "EPSG:6933"  # world equal-area (EASE-Grid 2.0)
     county_path = tiger_lib.cached_geometry_path("county")
@@ -425,18 +550,37 @@ def build_county_crosswalk(zones_gdf) -> tuple[pd.DataFrame, dict]:
     overlay = gpd.overlay(county_a, zones_a, how="intersection", keep_geom_type=False)
     overlay["overlap_area"] = overlay.geometry.area
     idx = overlay.groupby("county_geoid")["overlap_area"].idxmax()
-    best = overlay.loc[idx, ["county_geoid", "county_name", "faf_zone", "faf_zone_name", "overlap_area"]].copy()
-
+    best = overlay.loc[idx, ["county_geoid", "faf_zone", "overlap_area"]].copy()
     total_area = county_a.set_index("county_geoid").geometry.area.rename("county_area")
     best = best.merge(total_area, on="county_geoid", how="left")
     best["coverage_pct"] = (best["overlap_area"] / best["county_area"] * 100).round(1)
-    best = best.drop(columns=["overlap_area", "county_area"]).sort_values("county_geoid").reset_index(drop=True)
+    best = best.rename(columns={"faf_zone": "faf_zone_spatial"}).drop(columns=["overlap_area", "county_area"])
+
+    merged = county.merge(best, on="county_geoid", how="left")
+    merged["faf_zone_official"] = merged["county_geoid"].map(official)
+    has_official = merged["faf_zone_official"].notna()
+    has_spatial = merged["faf_zone_spatial"].notna()
+    agree_mask = has_official & has_spatial & (merged["faf_zone_official"] == merged["faf_zone_spatial"])
+    disagree_mask = has_official & has_spatial & ~agree_mask
+
+    merged["faf_zone"] = merged["faf_zone_official"].where(has_official, merged["faf_zone_spatial"])
+    merged["crosswalk_source"] = None
+    merged.loc[has_official, "crosswalk_source"] = "official"
+    merged.loc[~has_official & has_spatial, "crosswalk_source"] = "spatial-fallback"
+    zone_name_lookup = zones_gdf.set_index("faf_zone")["faf_zone_name"]
+    merged["faf_zone_name"] = merged["faf_zone"].map(zone_name_lookup)
+
+    keep = (has_official | has_spatial).to_numpy()
+    crosswalk = merged.loc[keep, [
+        "county_geoid", "county_name", "faf_zone", "faf_zone_name",
+        "crosswalk_source", "coverage_pct",
+    ]].sort_values("county_geoid").reset_index(drop=True)
 
     n_counties = len(county)
-    matched = best["county_geoid"].nunique()
-    unmatched = sorted(set(county["county_geoid"]) - set(best["county_geoid"]))
-    unmatched_names = county.set_index("county_geoid").loc[unmatched, "county_name"].to_dict() if unmatched else {}
-    low_conf = best[best["coverage_pct"] < 90].sort_values("coverage_pct")
+    matched = int(keep.sum())
+    unmatched = sorted(merged.loc[~keep, "county_geoid"])
+    unmatched_names = merged.set_index("county_geoid")["county_name"].to_dict()
+    low_conf = crosswalk[crosswalk["coverage_pct"].notna() & (crosswalk["coverage_pct"] < 90)].sort_values("coverage_pct")
     report = {
         "n_counties": n_counties,
         "matched": matched,
@@ -444,13 +588,20 @@ def build_county_crosswalk(zones_gdf) -> tuple[pd.DataFrame, dict]:
         "unmatched_examples": [
             f"{geoid} {unmatched_names.get(geoid, '')}".strip() for geoid in unmatched[:20]
         ],
+        "official_count": int(has_official.sum()),
+        "spatial_fallback_count": int(((~has_official) & has_spatial).sum()),
+        "agree_count": int(agree_mask.sum()),
+        "disagree_count": int(disagree_mask.sum()),
+        "disagree_examples": merged.loc[disagree_mask, [
+            "county_geoid", "county_name", "faf_zone_official", "faf_zone_spatial", "coverage_pct",
+        ]].values.tolist()[:10],
         "low_confidence_count": int(len(low_conf)),
         "low_confidence_examples": low_conf.head(10)[
             ["county_geoid", "county_name", "faf_zone", "coverage_pct"]
         ].values.tolist(),
-        "zones_used": int(best["faf_zone"].nunique()),
+        "zones_used": int(crosswalk["faf_zone"].nunique()),
     }
-    return best, report
+    return crosswalk, report
 
 
 def _measure_zone_breaks(con) -> dict:
@@ -464,15 +615,24 @@ def _measure_zone_breaks(con) -> dict:
             breaks = [int(b) for b in breaks]
         return [(None, colors[0])] + list(zip(breaks, colors[1:])), breaks
 
-    def diverging_edges(col: str) -> tuple[list, list]:
-        vals = con.execute(f"SELECT {col} FROM z WHERE {col} IS NOT NULL").df()[col]
-        return styles_lib.diverging_edges(vals, GROWTH_NEG_COLORS, GROWTH_POS_COLORS, round_to=0)
-
     value_edges, value_breaks = quantile_edges(
         "outbound_value_latest", (0.2, 0.4, 0.6, 0.8),
         ["#fde0ef", "#f1b6da", "#de77ae", "#c51b7d", "#8e0152"],
     )
-    growth_edges, growth_breaks = diverging_edges("growth_pct_2050")
+    # Zone growth_pct_2050 measures zero negative zones (min +0.5, max
+    # +145.1, this release) -- every zone's outbound value grows by 2050,
+    # so a zero-anchored diverging ramp (`styles_lib.diverging_edges`,
+    # built for a series with a real negative side -- see
+    # `_measure_network_breaks` below, which does have one) would spend
+    # most of its "shrinking" plum half on positive values with no zone
+    # to paint "growing" teal at all below the first quantile. A plain
+    # sequential ramp over this series' own measured quantiles is the
+    # honest one; GROWTH_SEQUENTIAL_COLORS keeps the same plum-to-teal
+    # family as the network's diverging styles even though this one
+    # never diverges.
+    growth_edges, growth_breaks = quantile_edges(
+        "growth_pct_2050", (0.2, 0.4, 0.6, 0.8), GROWTH_SEQUENTIAL_COLORS,
+    )
 
     commodity_codes = [
         r[0] for r in con.execute(
@@ -511,7 +671,7 @@ def _zones_style_docs(pmtiles_name: str, stats: dict) -> dict:
         fill(layer, source_id, layer,
              color=styles_lib.step("outbound_value_latest", stats["value_edges"][0][1], stats["value_edges"][1:])),
     ])
-    growth = doc("2050 growth vs latest", [
+    growth = doc("Growth to 2050", [
         fill(layer, source_id, layer,
              color=styles_lib.step("growth_pct_2050", stats["growth_edges"][0][1], stats["growth_edges"][1:])),
     ])
@@ -535,11 +695,14 @@ def _zones_style_specs(latest_year: int) -> list:
              "plus import/export legs that begin their domestic portion "
              "in this zone)."
          )},
-        {"file": "growth-2050.json", "title": "2050 growth vs latest",
+        {"file": "growth-2050.json", "title": "Growth to 2050",
          "default": False, "description": (
-             f"Diverging fill (plum/magenta shrinking, teal growing, "
-             f"zero-anchored) by the percent change in outbound freight "
-             f"value from {latest_year} to the 2050 forecast."
+             "Sequential fill by percent growth in outbound freight "
+             f"value, {latest_year}→2050 -- plum (least growth) to "
+             "teal (most), on this release's own measured quantiles. "
+             "Every zone grows by 2050 in this release (measured: no "
+             "zone's value declines), so this is a sequential ramp, not "
+             "a zero-anchored diverging one."
          )},
         {"file": "dominant-commodity.json", "title": "Dominant outbound commodity",
          "default": False, "description": (
@@ -637,13 +800,17 @@ def build_zones(decode: dict, flow_aggregates: pd.DataFrame, latest_year: int) -
             ),
         )[1],
         "crosswalk": stac_lib.data_asset(
-            crosswalk_path, "County-to-zone crosswalk (derived, spatial largest-overlap)",
+            crosswalk_path, "County-to-zone crosswalk (official, spatial fallback for Connecticut)",
             row_count=len(crosswalk), primary_geometry=None, key="crosswalk",
             description=(
                 "One row per TIGER/Line county, giving the FAF5 zone it "
-                "overlaps the most by area and that zone's share of the "
-                "county's own area (`coverage_pct`). Derived spatially; "
-                "see AGENTS.md."
+                "belongs to. Composed from two publisher-authored tables "
+                "(Census's county-to-CFS-area list and ORNL's own "
+                "CFS-area-to-FAF5-zone-id key) for every county that "
+                "table covers; falls back to a spatial largest-overlap "
+                "derivation, kept in `coverage_pct`, only for "
+                "Connecticut's 9 planning regions, which post-date that "
+                "table. See AGENTS.md."
             ),
         )[1],
         "data-flows-joined": stac_lib.data_asset(
@@ -665,9 +832,10 @@ def build_zones(decode: dict, flow_aggregates: pd.DataFrame, latest_year: int) -
     extra_assets["crosswalk"]["table:columns"] = [
         {"name": "county_geoid", "type": "string", "description": "5-digit TIGER/Line county GEOID."},
         {"name": "county_name", "type": "string", "description": "TIGER/Line county NAMELSAD."},
-        {"name": "faf_zone", "type": "string", "description": "The FAF5 domestic zone with the largest spatial overlap."},
+        {"name": "faf_zone", "type": "string", "description": "The FAF5 domestic zone this county belongs to, per `crosswalk_source`."},
         {"name": "faf_zone_name", "type": "string", "description": "That zone's official long name."},
-        {"name": "coverage_pct", "type": "double", "description": "Derived. The winning zone's share of the county's own area, 0-100."},
+        {"name": "crosswalk_source", "type": "string", "description": "Derived. \"official\" (composed from Census's and ORNL's own published tables) or \"spatial-fallback\" (Connecticut's 9 planning regions only; see AGENTS.md)."},
+        {"name": "coverage_pct", "type": "double", "description": "Derived. The winning zone's share of the county's own area by spatial overlap, 0-100 -- always computed, used as the zone for `spatial-fallback` rows and as a validation cross-check for `official` rows."},
     ]
 
     stac_lib.write_collection(
@@ -734,10 +902,13 @@ def _zones_description(row_count: int, latest_year: int, crosswalk_report: dict)
         f"The {row_count} domestic zones of the FHWA/BTS [Freight "
         f"Analysis Framework, version 5](https://faf.ornl.gov/faf5/) "
         f"(FAF5): metro Commodity Flow Survey areas and state remainders, "
-        f"carried over unchanged from the 2017 CFS geography. A derived "
-        f"`county_geoid` crosswalk (spatial largest-overlap; "
+        f"carried over unchanged from the 2017 CFS geography. A "
+        f"`county_geoid` crosswalk ({crosswalk_report['official_count']} "
+        f"counties from publisher-authored tables, "
+        f"{crosswalk_report['spatial_fallback_count']} Connecticut "
+        f"planning regions from a spatial fallback; "
         f"{crosswalk_report['matched']}/{crosswalk_report['n_counties']} "
-        f"TIGER counties matched) and a geometry-free foreign-zone "
+        f"TIGER counties matched overall) and a geometry-free foreign-zone "
         f"reference table (8 codes FAF5 uses for import/export origins "
         f"and destinations) ship as additional assets. A flows-joined "
         f"copy carries outbound freight value/tons ({latest_year}), a "
@@ -764,28 +935,45 @@ base year data" and that "the 2017 Commodity Flow Survey (CFS) contains
 132 zones... directly carried over to geography definitions for FAF
 (Version 5)" -- these boundaries have not changed since the 2017 CFS,
 regardless of which FAF5.x release the flow tables in this catalog come
-from. `faf5_flows`' `dms_orig`/`dms_dest` and `faf5_network`'s `FAFZONE`
+from. `faf5_flows`' `dms_orig`/`dms_dest` and `faf5_network`'s `faf_zone`
 column both key to this collection's `faf_zone`.
 
 ## Zone-to-county crosswalk
 
-FHWA/BTS publish an "FAF5 Experimental County-Level Estimates" product
-(https://www.bts.gov/faf/county), but its download returned HTTP 403 to
-every automated fetch this builder attempted. The `crosswalk` asset
-instead derives the same mapping spatially: for every TIGER/Line county,
-the FAF5 zone polygon it overlaps the most by area wins. Measured:
-**{crosswalk_report['matched']}/{crosswalk_report['n_counties']}** TIGER
-counties matched a zone; the **{crosswalk_report['unmatched_count']}**
+BTS's "FAF5 Experimental County-Level Estimates" product
+(https://www.bts.gov/faf/county) is a different product (county-level
+flow *estimates*, not a zone membership table) and its own download
+page 403s every automated client, not just this builder's -- a
+site-wide bot block, not evidence that no official crosswalk exists.
+An official crosswalk does: the `crosswalk` asset is composed from two
+publisher-authored tables -- the Census Bureau's own county-to-CFS-area
+list and ORNL's own CFS-area-to-FAF5-zone-id key (both linked from
+AGENTS.md) -- for every county those tables cover, falling back to a
+spatial largest-overlap derivation only for Connecticut's 9 planning
+regions (post-2017 geography the 2017-CFS-based official tables cannot
+resolve; see Limitations). Measured: **{crosswalk_report['official_count']}**
+counties from the official tables and
+**{crosswalk_report['spatial_fallback_count']}** from the spatial
+fallback, **{crosswalk_report['matched']}/{crosswalk_report['n_counties']}**
+TIGER counties matched overall; the **{crosswalk_report['unmatched_count']}**
 unmatched counties are entirely outside FAF5's domestic zone geometry
 (Puerto Rico, the US Virgin Islands, American Samoa, Guam and the
-Northern Mariana Islands -- see Limitations). **{crosswalk_report['low_confidence_count']}**
-counties matched their winning zone at under 90% coverage, mostly
-Florida coastal counties split between "Remainder of Florida" and a
-named metro zone:
+Northern Mariana Islands -- see Limitations). Validation: every one of
+the **{crosswalk_report['agree_count']}** counties both methods cover
+agree on the winning zone ({crosswalk_report['disagree_count']}
+disagreements). **{crosswalk_report['low_confidence_count']}** counties'
+official zone has under 90% *spatial* coverage -- the 10 lowest:
 
 | County | Name | Zone | Coverage |
 |---|---|---|---:|
 {low_rows}
+
+Low coverage here does not mean a wrong zone: 17 of these 18 are
+Florida coastal counties whose TIGER polygon includes water area the
+FAF5 zone polygon excludes, diluting the coverage percentage without
+changing which zone is correct -- confirmed, since all 17 are official
+rows that also agree with the spatial method. The 18th is the one
+Connecticut spatial-fallback row below 90%.
 
 ## Foreign zones
 
@@ -818,19 +1006,24 @@ freight-vs-economy comparison at the zone level.
 ## Limitations
 
 **This is modeled, estimated data, not an observed count** -- true of
-every FAF5 collection in this catalog. The zone-to-county crosswalk is
-this builder's own spatial derivation, not an FHWA/BTS-published table;
-a county split across two zones is assigned to whichever one covers more
-of its area, which can disagree with how FHWA itself allocated that
-county if it used population- or employment-weighted shares instead.
-FAF5's domestic zone geometry covers only the 50 states and the District
+every FAF5 collection in this catalog. **Connecticut** is this
+crosswalk's one genuinely shaky area: Census's and ORNL's own published
+tables enumerate the legacy 8 Connecticut counties (2017-CFS vintage),
+but the TIGER vintage this catalog pins now ships Connecticut's 9
+planning regions instead (effective 2022; the same county-to-region
+switch documented catalog-wide, e.g. `economy/qcew_county`'s AGENTS.md),
+which have no official-table row at all. Those 9 rows fall back to this
+builder's own spatial largest-overlap derivation, which can disagree
+with how FHWA itself would allocate a region spanning parts of more
+than one legacy county. FAF5's domestic zone geometry covers only the 50 states and the District
 of Columbia: Puerto Rico, the US Virgin Islands, American Samoa, Guam
 and the Northern Mariana Islands have no FAF5 zone at all, measured
 directly (every TIGER county in those territories overlaps zero FAF5
 zone polygons). The measured spatial extent is
 [{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (lon/lat);
 Alaska's Aleutian chain crosses the antimeridian, which is why the
-eastern edge of that bbox is a small positive longitude rather than -180.
+eastern edge of that bbox is {bbox[2]:.2f}, the largest positive
+longitude in the data, rather than -180.
 """.strip()
 
 
@@ -858,25 +1051,44 @@ Foreign zones (no geometry): `{data_url}/faf5_foreign_zones.parquet`
 
 | Column | Use |
 |---|---|
-| `faf_zone` | 3-digit FAF5 domestic zone code. Primary key here; the join target for `faf5_flows.dms_orig`/`dms_dest` and `faf5_network.FAFZONE`. |
-| `county_geoid` (crosswalk asset) | 5-digit TIGER/Line county GEOID; joins many-to-one to `faf_zone` via this builder's own spatial derivation, not an official FHWA/BTS table. |
+| `faf_zone` | 3-digit FAF5 domestic zone code. Primary key here; the join target for `faf5_flows.dms_orig`/`dms_dest` and `faf5_network.faf_zone`. |
+| `county_geoid` (crosswalk asset) | 5-digit TIGER/Line county GEOID; joins many-to-one to `faf_zone`, from publisher-authored tables for {crosswalk_report['official_count']} counties and a spatial fallback for Connecticut's {crosswalk_report['spatial_fallback_count']} planning regions (see Quirks). |
+
+## Official sources for the crosswalk
+
+- ORNL's own CFS-area-code-to-FAF5-zone-id key, linked from the live
+  FAF5 page: https://faf.ornl.gov/faf5/data/CFS%20area%20code%20-%20FAF5%20zone%20id.xlsx
+- The Census Bureau's own county-to-CFS-metro-area list (sheet
+  `CFSAreas`, columns `CFS17_AREA` composed with the key above):
+  https://www2.census.gov/programs-surveys/cfs/technical-documentation/geographies/list2022.xlsx
+
+BTS's "FAF5 Experimental County-Level Estimates" product
+(https://www.bts.gov/faf/county) is a different product (county-level
+flow *estimates*) and its download page 403s every automated client --
+a site-wide bot block, not evidence no official crosswalk exists.
 
 ## Quirks a query will hit
 
-- The crosswalk is **derived, not official**. BTS's own county-level
-  product (https://www.bts.gov/faf/county) is cited in this collection's
-  metadata but could not be fetched (HTTP 403 to every attempt made
-  while building this collection); do not assume this builder's
-  largest-overlap rule matches whatever allocation method that product
-  uses.
+- **Connecticut is the one genuinely shaky spot.** The official tables
+  above enumerate the legacy 8 Connecticut counties (2017-CFS vintage);
+  the TIGER vintage this catalog pins ships Connecticut's 9 planning
+  regions instead (effective 2022 -- the same quirk documented
+  catalog-wide, e.g. `economy/qcew_county`'s AGENTS.md). Those 9 rows
+  have no official-table row and fall back to this builder's own
+  spatial largest-overlap derivation (`crosswalk_source =
+  'spatial-fallback'`).
 - **No territory coverage.** {crosswalk_report['unmatched_count']} TIGER
-  counties overlap zero FAF5 zone polygons:
+  counties overlap zero FAF5 zone polygons (20 shown of
+  {crosswalk_report['unmatched_count']}):
 {unmatched_rows}
-- A handful of counties split across a metro zone and "Remainder of
-  <state>" match their winning zone at well under 100% coverage
-  (measured: {crosswalk_report['low_confidence_count']} counties under
-  90%); see README for the list. Use `coverage_pct` to filter out a
-  low-confidence match if your analysis needs certainty.
+- **{crosswalk_report['low_confidence_count']} counties'** zone has
+  under 90% *spatial* coverage (measured against `coverage_pct`), 17 of
+  them Florida coastal counties whose TIGER polygon includes water area
+  the FAF5 zone polygon excludes -- low coverage there does not mean a
+  wrong zone: every one of those 17 is an `official`-sourced row that
+  also agrees with the spatial method. The 18th is the one Connecticut
+  `spatial-fallback` row below 90%, which has no official source to
+  cross-check against.
 - `outbound_value_latest`/`outbound_tons_latest`/`growth_pct_2050`/
   `dominant_commodity_code` live only on the **flows-joined** asset, not
   the plain `faf5_zones.parquet`; they are this builder's own aggregate
@@ -946,7 +1158,7 @@ polygon coverage, the same override economy/qcew_county uses).
 - `transport/faf5_flows` (built, same catalog): the zone-to-zone flow
   table this collection's `faf_zone` keys.
 - `transport/faf5_network` (built, same catalog): the highway network,
-  whose `FAFZONE` attribute also keys to this collection's `faf_zone`.
+  whose `faf_zone` column also keys to this collection's `faf_zone`.
 - [us-census-tiger]({tiger_lib.tiger_base_url()}/catalog.json): the
   `county` geometry the crosswalk asset is derived against.
 """
@@ -1257,6 +1469,29 @@ def build_flows(con, decode: dict, zones_gdf, release: str) -> dict:
         row_count=len(pipeline),
         description="Every domestic crude-petroleum pipeline flow as a zone-centroid line, the same year.",
     )[1]
+    # The pipeline-crude style tiles a second PMTiles file
+    # (faf5_pipeline_crude.pmtiles), separate from the "pmtiles" key
+    # above (faf5_top_flows.pmtiles). write_collection only registers
+    # one PMTiles asset by itself, so this one needs its own entry here
+    # or it stays unregistered even though styles/pipeline-crude.json
+    # already points a style at it.
+    pipe_layers = tiles_lib.pmtiles_layers(pipe_pmtiles)
+    extra_assets["pmtiles-pipeline-crude"] = {
+        "href": f"./{pipe_pmtiles.name}",
+        "type": "application/vnd.pmtiles",
+        "title": "FAF5 crude petroleum by pipeline, PMTiles (layer: pipeline_crude)",
+        "description": "The pipeline-crude style's own tiles. See the pmtiles asset for the default style's tiles.",
+        # "data" alongside "visual": lib.readme's Files table lists every
+        # asset with role "data" plus the one asset literally keyed
+        # "pmtiles" (the default-style tiles registered by
+        # write_collection itself). Without "data" here this second
+        # PMTiles file would stay invisible in that table, the same gap
+        # that left it unregistered before this fix.
+        "roles": ["visual", "data"],
+        "file:size": pipe_pmtiles.stat().st_size,
+        "file:checksum": checksum(pipe_pmtiles),
+        "pmtiles:layers": list(pipe_layers),
+    }
 
     bbox = list(top_flows.total_bounds)
     columns = _flows_columns()
@@ -1307,7 +1542,10 @@ def build_flows(con, decode: dict, zones_gdf, release: str) -> dict:
     )
     log(FLOWS_ID, f"build complete: {len(partitions)} year partitions ({total_rows} rows, "
         f"{total_size / 1e9:.2f} GB), 2 derived line assets, 2 styles, docs")
-    return {"partitions": partitions, "total_rows": total_rows, "total_size": total_size}
+    return {
+        "partitions": partitions, "total_rows": total_rows, "total_size": total_size,
+        "top_flows_rows": len(top_flows), "pipeline_rows": len(pipeline),
+    }
 
 
 def _flows_partition_href(path: Path) -> str:
@@ -1372,7 +1610,7 @@ def _flows_columns() -> list:
         "dist_band": "Distance band of the domestic portion of the shipment (1-8; see dist_band_description for the mile ranges).",
         "dist_band_description": "Derived. dist_band decoded.",
         "year": "The Hive partition key: 2017-2024 (annual estimates) or 2030/2035/2040/2045/2050 (decadal forecasts).",
-        "tons": "Total weight shipped, thousand short tons, ORNL's own unit.",
+        "tons": "Total weight shipped, thousand tons, ORNL's own unit and label (its FAF5_metadata.xlsx data dictionary says \"Thousand Tons\", not \"short tons\"; this builder does not assume the US short ton ORNL never states).",
         "value": "Total value, million 2017-constant dollars.",
         "current_value": "Total value, million nominal (current-year) dollars. NULL for 2017 and every forecast year: FAF5 does not publish a nominal-dollar figure for the base year or any forecast year -- not a withheld value.",
         "tmiles": "Total ton-miles, million ton-miles. US domestic portion only; for a foreign trade the distance is measured to/from the border, coastal zone, or (for air) the last/first US airport.",
@@ -1489,7 +1727,8 @@ cross-catalog join is published).
 economic models; it is not a census of actual shipments. The data gives
 start and end zones, not routes -- `faf5_network`'s truck assignment is
 the one FAF5 product in this catalog that does carry a route. `tons` is
-thousand short tons and `value`/`current_value` are million dollars, as
+thousand tons (ORNL's own label; not stated as short tons) and
+`value`/`current_value` are million dollars, as
 published; `current_value` (nominal dollars) does not exist for
 {ALL_YEARS[0]} or any forecast year in this release, which is a gap in
 what FAF5 itself publishes, not a withheld value.
@@ -1821,7 +2060,15 @@ def build_network(decode: dict) -> dict:
 
     con.execute(f"CREATE VIEW n AS SELECT * FROM read_parquet('{network_parquet.as_posix()}')")
     stats = _measure_network_breaks(con)
-    n_with_tonnage = con.execute("SELECT count(*) FROM n WHERE tot_tons_2022 IS NOT NULL").fetchone()[0]
+    # Every doc using this number says "at least one of the three model
+    # years" (2017, 2022, 2050); counting only tot_tons_2022 undercounted
+    # it (measured: 315,895 on tot_tons_2022 alone vs. 316,070 on any of
+    # the three), since some links carry an assigned 2017 or 2050 value
+    # with no 2022 one.
+    n_with_tonnage = con.execute(
+        "SELECT count(*) FROM n WHERE tot_tons_2017 IS NOT NULL "
+        "OR tot_tons_2022 IS NOT NULL OR tot_tons_2050 IS NOT NULL"
+    ).fetchone()[0]
     row_count = con.execute("SELECT count(*) FROM n").fetchone()[0]
 
     include_props = [
@@ -2036,6 +2283,12 @@ NULL-vs-zero convention, and this collection's commodity-detail scope.
 |---|---|---:|
 {top_rows}
 
+A "CENTROID CONNECTOR" (NTAD class_code 50) is not a real road. It is
+the model network's own link from a FAF5 zone's traffic centroid to the
+real road network. Its assigned tonnage is the zone's whole loaded
+traffic, not traffic on one street, which is why these connectors often
+rank above every named road here.
+
 ## Quick Start
 
 ```sql
@@ -2125,6 +2378,11 @@ Data: `{base_url}/faf5_network.parquet`
 - `nhs_code`/`strahnet_code` are kept as NTAD's own raw codes, not
   decoded: no verified NHS/STRAHNET sub-code table was found while
   building this collection.
+- **"CENTROID CONNECTOR" is not a real road.** `class_code` 50 marks the
+  model network's own link from a FAF5 zone's traffic centroid to the
+  real network; its tonnage is the zone's whole loaded traffic, not one
+  street's. Several rank above every named road in the heaviest-tonnage
+  query below for exactly this reason.
 
 ## Measured: heaviest tonnage growth, 2017 to 2050
 
@@ -2294,7 +2552,20 @@ def build() -> None:
 
     for coll_dir, label_note in (
         (ZONES_DIR, f"{len(zones_result['zones_gdf'])} zones"),
-        (FLOWS_DIR, f"{flows_result['total_rows']:,} flow rows across {len(flows_result['partitions'])} years"),
+        # Only the 2 derived line assets (top-flows, pipeline-crude) glob-
+        # matched below are archived here, never the {total_rows:,}-row,
+        # {n}-year partitioned flow table itself (too heavy to duplicate
+        # per release, the same convention energy/eia860m_generators'
+        # versions/ already uses: archive the small derived output, not
+        # the raw source). Say exactly that, not a row count this
+        # archive does not contain.
+        (FLOWS_DIR, (
+            f"{flows_result['top_flows_rows']} top-flow lines + "
+            f"{flows_result['pipeline_rows']} pipeline-crude lines archived "
+            f"(parquet + pmtiles each); the full "
+            f"{flows_result['total_rows']:,}-row flow table across "
+            f"{len(flows_result['partitions'])} years is not archived here"
+        )),
         (NETWORK_DIR, f"{network_result['row_count']:,} network links"),
     ):
         versions_lib.record_version(

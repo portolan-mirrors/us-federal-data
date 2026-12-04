@@ -11,24 +11,34 @@ base year data" and that "the 2017 Commodity Flow Survey (CFS) contains
 132 zones... directly carried over to geography definitions for FAF
 (Version 5)" -- these boundaries have not changed since the 2017 CFS,
 regardless of which FAF5.x release the flow tables in this catalog come
-from. `faf5_flows`' `dms_orig`/`dms_dest` and `faf5_network`'s `FAFZONE`
+from. `faf5_flows`' `dms_orig`/`dms_dest` and `faf5_network`'s `faf_zone`
 column both key to this collection's `faf_zone`.
 
 ## Zone-to-county crosswalk
 
-FHWA/BTS publish an "FAF5 Experimental County-Level Estimates" product
-(https://www.bts.gov/faf/county), but its download returned HTTP 403 to
-every automated fetch this builder attempted. The `crosswalk` asset
-instead derives the same mapping spatially: for every TIGER/Line county,
-the FAF5 zone polygon it overlaps the most by area wins. Measured:
-**3144/3235** TIGER
-counties matched a zone; the **91**
+BTS's "FAF5 Experimental County-Level Estimates" product
+(https://www.bts.gov/faf/county) is a different product (county-level
+flow *estimates*, not a zone membership table) and its own download
+page 403s every automated client, not just this builder's -- a
+site-wide bot block, not evidence that no official crosswalk exists.
+An official crosswalk does: the `crosswalk` asset is composed from two
+publisher-authored tables -- the Census Bureau's own county-to-CFS-area
+list and ORNL's own CFS-area-to-FAF5-zone-id key (both linked from
+AGENTS.md) -- for every county those tables cover, falling back to a
+spatial largest-overlap derivation only for Connecticut's 9 planning
+regions (post-2017 geography the 2017-CFS-based official tables cannot
+resolve; see Limitations). Measured: **3135**
+counties from the official tables and
+**9** from the spatial
+fallback, **3144/3235**
+TIGER counties matched overall; the **91**
 unmatched counties are entirely outside FAF5's domestic zone geometry
 (Puerto Rico, the US Virgin Islands, American Samoa, Guam and the
-Northern Mariana Islands -- see Limitations). **18**
-counties matched their winning zone at under 90% coverage, mostly
-Florida coastal counties split between "Remainder of Florida" and a
-named metro zone:
+Northern Mariana Islands -- see Limitations). Validation: every one of
+the **3135** counties both methods cover
+agree on the winning zone (0
+disagreements). **18** counties'
+official zone has under 90% *spatial* coverage -- the 10 lowest:
 
 | County | Name | Zone | Coverage |
 |---|---|---|---:|
@@ -42,6 +52,13 @@ named metro zone:
 | 12123 | Taylor County | 129 | 81.6% |
 | 12017 | Citrus County | 129 | 82.1% |
 | 12029 | Dixie County | 129 | 82.3% |
+
+Low coverage here does not mean a wrong zone: 17 of these 18 are
+Florida coastal counties whose TIGER polygon includes water area the
+FAF5 zone polygon excludes, diluting the coverage percentage without
+changing which zone is correct -- confirmed, since all 17 are official
+rows that also agree with the spatial method. The 18th is the one
+Connecticut spatial-fallback row below 90%.
 
 ## Foreign zones
 
@@ -75,19 +92,24 @@ freight-vs-economy comparison at the zone level.
 ## Limitations
 
 **This is modeled, estimated data, not an observed count** -- true of
-every FAF5 collection in this catalog. The zone-to-county crosswalk is
-this builder's own spatial derivation, not an FHWA/BTS-published table;
-a county split across two zones is assigned to whichever one covers more
-of its area, which can disagree with how FHWA itself allocated that
-county if it used population- or employment-weighted shares instead.
-FAF5's domestic zone geometry covers only the 50 states and the District
+every FAF5 collection in this catalog. **Connecticut** is this
+crosswalk's one genuinely shaky area: Census's and ORNL's own published
+tables enumerate the legacy 8 Connecticut counties (2017-CFS vintage),
+but the TIGER vintage this catalog pins now ships Connecticut's 9
+planning regions instead (effective 2022; the same county-to-region
+switch documented catalog-wide, e.g. `economy/qcew_county`'s AGENTS.md),
+which have no official-table row at all. Those 9 rows fall back to this
+builder's own spatial largest-overlap derivation, which can disagree
+with how FHWA itself would allocate a region spanning parts of more
+than one legacy county. FAF5's domestic zone geometry covers only the 50 states and the District
 of Columbia: Puerto Rico, the US Virgin Islands, American Samoa, Guam
 and the Northern Mariana Islands have no FAF5 zone at all, measured
 directly (every TIGER county in those territories overlaps zero FAF5
 zone polygons). The measured spatial extent is
 [-179.2311, 18.8655, 179.8597, 71.4398] (lon/lat);
 Alaska's Aleutian chain crosses the antimeridian, which is why the
-eastern edge of that bbox is a small positive longitude rather than -180.
+eastern edge of that bbox is 179.86, the largest positive
+longitude in the data, rather than -180.
 
 ## Files
 
@@ -96,7 +118,7 @@ eastern edge of that bbox is a small positive longitude rather than -180.
 | GeoParquet | [`faf5_zones.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/faf5_zones.parquet) | 16.8 MB |
 | PMTiles | [`faf5_zones.pmtiles`](https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/faf5_zones.pmtiles) | 0.1 MB |
 | Parquet | [`faf5_foreign_zones.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/faf5_foreign_zones.parquet) | 1.9 KB |
-| Parquet | [`faf5_zones_county_crosswalk.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/faf5_zones_county_crosswalk.parquet) | 48.9 KB |
+| Parquet | [`faf5_zones_county_crosswalk.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/faf5_zones_county_crosswalk.parquet) | 49.5 KB |
 | GeoParquet | [`faf5_zones_flows_joined.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/faf5_zones_flows_joined.parquet) | 16.8 MB |
 
 Row count: 132 (`table:row_count` in
@@ -126,7 +148,7 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 | Style | What it shows |
 |---|---|
 | Outbound freight value (default) | Sequential plum/magenta fill by total outbound freight value (2024, every mode and commodity, domestic plus import/export legs that begin their domestic portion in this zone). |
-| 2050 growth vs latest | Diverging fill (plum/magenta shrinking, teal growing, zero-anchored) by the percent change in outbound freight value from 2024 to the 2050 forecast. |
+| Growth to 2050 | Sequential fill by percent growth in outbound freight value, 2024→2050 -- plum (least growth) to teal (most), on this release's own measured quantiles. Every zone grows by 2050 in this release (measured: no zone's value declines), so this is a sequential ramp, not a zero-anchored diverging one. |
 | Dominant outbound commodity | Categorical fill by each zone's highest-value outbound SCTG2 commodity in 2024. |
 
 ## Source and license

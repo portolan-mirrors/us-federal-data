@@ -9,7 +9,7 @@
   ],
   "id": "transport/faf5_zones",
   "title": "FAF5 zones",
-  "description": "The 132 domestic zones of the FHWA/BTS [Freight Analysis Framework, version 5](https://faf.ornl.gov/faf5/) (FAF5): metro Commodity Flow Survey areas and state remainders, carried over unchanged from the 2017 CFS geography. A derived `county_geoid` crosswalk (spatial largest-overlap; 3144/3235 TIGER counties matched) and a geometry-free foreign-zone reference table (8 codes FAF5 uses for import/export origins and destinations) ship as additional assets. A flows-joined copy carries outbound freight value/tons (2024), a 2050 growth forecast and each zone's dominant outbound commodity, the columns the three named map styles use. Read the [AGENTS.md](AGENTS.md) guide for the crosswalk's measured coverage and the territories it does not reach. Source: FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Regions (https://faf.ornl.gov/faf5/). License: Public domain (US government work).",
+  "description": "The 132 domestic zones of the FHWA/BTS [Freight Analysis Framework, version 5](https://faf.ornl.gov/faf5/) (FAF5): metro Commodity Flow Survey areas and state remainders, carried over unchanged from the 2017 CFS geography. A `county_geoid` crosswalk (3135 counties from publisher-authored tables, 9 Connecticut planning regions from a spatial fallback; 3144/3235 TIGER counties matched overall) and a geometry-free foreign-zone reference table (8 codes FAF5 uses for import/export origins and destinations) ship as additional assets. A flows-joined copy carries outbound freight value/tons (2024), a 2050 growth forecast and each zone's dominant outbound commodity, the columns the three named map styles use. Read the [AGENTS.md](AGENTS.md) guide for the crosswalk's measured coverage and the territories it does not reach. Source: FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Regions (https://faf.ornl.gov/faf5/). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "freight",
@@ -171,13 +171,13 @@
     "style-growth-2050": {
       "href": "./styles/growth-2050.json",
       "type": "application/vnd.mapbox.style+json",
-      "title": "2050 growth vs latest",
-      "description": "Diverging fill (plum/magenta shrinking, teal growing, zero-anchored) by the percent change in outbound freight value from 2024 to the 2050 forecast.",
+      "title": "Growth to 2050",
+      "description": "Sequential fill by percent growth in outbound freight value, 2024→2050 -- plum (least growth) to teal (most), on this release's own measured quantiles. Every zone grows by 2050 in this release (measured: no zone's value declines), so this is a sequential ramp, not a zero-anchored diverging one.",
       "roles": [
         "style"
       ],
-      "file:size": 788,
-      "file:checksum": "1220d84536ab1e7d152da2ba9629f2d12b682cbd3798bd59ff085cb7386dec92c77a"
+      "file:size": 814,
+      "file:checksum": "1220bc8dbdab947e83193e87d7c1bd17ba028ada47738079e4890a66834b94e53fc7"
     },
     "style-dominant-commodity": {
       "href": "./styles/dominant-commodity.json",
@@ -254,13 +254,13 @@
     "crosswalk": {
       "href": "./faf5_zones_county_crosswalk.parquet",
       "type": "application/vnd.apache.parquet",
-      "title": "County-to-zone crosswalk (derived, spatial largest-overlap)",
+      "title": "County-to-zone crosswalk (official, spatial fallback for Connecticut)",
       "roles": [
         "data"
       ],
-      "file:size": 48854,
-      "file:checksum": "12203571560595404736d778d24662817334a2f439580f23ae109602aec9c776c9f9",
-      "description": "One row per TIGER/Line county, giving the FAF5 zone it overlaps the most by area and that zone's share of the county's own area (`coverage_pct`). Derived spatially; see AGENTS.md.",
+      "file:size": 49505,
+      "file:checksum": "12204a7bafa2bbfdc24968cfcba0b9f14f6163c82d242188d029a461a272dcb85402",
+      "description": "One row per TIGER/Line county, giving the FAF5 zone it belongs to. Composed from two publisher-authored tables (Census's county-to-CFS-area list and ORNL's own CFS-area-to-FAF5-zone-id key) for every county that table covers; falls back to a spatial largest-overlap derivation, kept in `coverage_pct`, only for Connecticut's 9 planning regions, which post-date that table. See AGENTS.md.",
       "table:row_count": 3144,
       "table:columns": [
         {
@@ -276,7 +276,7 @@
         {
           "name": "faf_zone",
           "type": "string",
-          "description": "The FAF5 domestic zone with the largest spatial overlap."
+          "description": "The FAF5 domestic zone this county belongs to, per `crosswalk_source`."
         },
         {
           "name": "faf_zone_name",
@@ -284,9 +284,14 @@
           "description": "That zone's official long name."
         },
         {
+          "name": "crosswalk_source",
+          "type": "string",
+          "description": "Derived. \"official\" (composed from Census's and ORNL's own published tables) or \"spatial-fallback\" (Connecticut's 9 planning regions only; see AGENTS.md)."
+        },
+        {
           "name": "coverage_pct",
           "type": "double",
-          "description": "Derived. The winning zone's share of the county's own area, 0-100."
+          "description": "Derived. The winning zone's share of the county's own area by spatial overlap, 0-100 -- always computed, used as the zone for `spatial-fallback` rows and as a validation cross-check for `official` rows."
         }
       ]
     },
@@ -417,6 +422,11 @@
       "72017 Barceloneta Municipio",
       "72019 Barranquitas Municipio"
     ],
+    "official_count": 3135,
+    "spatial_fallback_count": 9,
+    "agree_count": 3135,
+    "disagree_count": 0,
+    "disagree_examples": [],
     "low_confidence_count": 18,
     "low_confidence_examples": [
       [

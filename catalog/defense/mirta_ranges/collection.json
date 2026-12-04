@@ -63,7 +63,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T18:04:43Z",
+  "updated": "2026-12-04T19:14:23Z",
   "table:row_count": 825,
   "table:columns": [
     {
@@ -212,8 +212,8 @@
       "roles": [
         "thumbnail"
       ],
-      "file:size": 21187,
-      "file:checksum": "12203fec11ee66bf33bde000727ef9b908ebbdae33fb9c75176db54c2832d979c91c"
+      "file:size": 60577,
+      "file:checksum": "1220383d5af5a905f4c0369016dbc8540cb5a9426904aa85a38af7a60468e08b518b"
     },
     "source-feature-service": {
       "href": "https://services7.arcgis.com/n1YM8pTrFmm7L4hs/ArcGIS/rest/services/mirta/FeatureServer/1",
@@ -231,12 +231,12 @@
       "roles": [
         "metadata"
       ],
-      "description": "DISDI's own release notes for the current MIRTA release, linked from the DISDI program page as \"Please examine the release notes to determine if this dataset is suitable for your needs.\" States that point and boundary locations \"are intended for planning purposes only, and do not represent the legal or surveyed land parcel boundaries.\""
+      "description": "DISDI's own release notes for the current MIRTA release, linked from the DISDI program page as \"Please examine the release notes to determine if this dataset is suitable for your needs.\" States that point and boundary locations \"are intended for planning purposes only, and do not necessarily represent the legal or surveyed land parcel boundaries.\" As of 2026-12-04 this link serves a \"November 16, 2026\" edition documenting the FY2025 DoW Real Property Inventory, even though the DISDI program page that links it still labels the release \"(2024)\"."
     },
     "source-bulk-download": {
       "href": "https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/installations_ranges.zip",
       "type": "application/zip",
-      "title": "MIRTA bulk download (the same FY2024 release, as a ZIP)",
+      "title": "MIRTA bulk download (as a ZIP, from the page's own \"(2024)\"-labeled link)",
       "roles": [
         "source"
       ],
@@ -319,7 +319,7 @@
   ],
   "table:primary_geometry": "geometry",
   "mirta:fy_vintage": "2024",
-  "mirta:source_modified": 1756907087566,
-  "mirta:extracted": "2026-12-04T18:04:43Z",
+  "mirta:source_modified": "2025-09-03T13:44:47Z",
+  "mirta:extracted": "2026-12-04T19:14:23Z",
   "mirta:repaired_geometries": 73
 }

@@ -9,7 +9,7 @@
   ],
   "id": "transport/faf5_network",
   "title": "FAF5 network",
-  "description": "The FAF5 highway network -- 487,394 links -- from FHWA/BTS's [Freight Analysis Framework, version 5](https://faf.ornl.gov/faf5/), with FHWA's own assigned total truck tonnage and trips for 2017, 2022 and 2050 joined on by link ID (315,895 of 487,394 links carry an assigned value for at least one of those years). The heaviest-tonnage links in the 2022 assignment include CENTROID CONNECTOR (TX), CENTROID CONNECTOR (TX), CENTROID CONNECTOR (NY). Read the [AGENTS.md](AGENTS.md) guide for the per-commodity detail this collection does not carry (it lives in faf5_flows) and the NULL-vs-zero convention for an unassigned link. Source: FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Network Links and Highway Assignment Results (https://faf.ornl.gov/faf5/). License: Public domain (US government work).",
+  "description": "The FAF5 highway network -- 487,394 links -- from FHWA/BTS's [Freight Analysis Framework, version 5](https://faf.ornl.gov/faf5/), with FHWA's own assigned total truck tonnage and trips for 2017, 2022 and 2050 joined on by link ID (316,070 of 487,394 links carry an assigned value for at least one of those years). The heaviest-tonnage links in the 2022 assignment include CENTROID CONNECTOR (TX), CENTROID CONNECTOR (TX), CENTROID CONNECTOR (NY). Read the [AGENTS.md](AGENTS.md) guide for the per-commodity detail this collection does not carry (it lives in faf5_flows) and the NULL-vs-zero convention for an unassigned link. Source: FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Network Links and Highway Assignment Results (https://faf.ornl.gov/faf5/). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "freight",
@@ -463,6 +463,6 @@
     2022,
     2050
   ],
-  "faf5:links_with_tonnage": 315895,
+  "faf5:links_with_tonnage": 316070,
   "faf5:extracted": "2026-12-04T18:29:32Z"
 }

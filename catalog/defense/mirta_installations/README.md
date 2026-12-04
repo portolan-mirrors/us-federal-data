@@ -42,10 +42,12 @@ joint base.
 ## Coverage
 
 The spatial extent measured from the data is
-[-167.9879, 13.4287, 174.1071, 71.3262] (lon/lat),
-covering the 50 states, DC and US territories MIRTA's public release
-reaches. MIRTA is explicitly **not a complete list of DoD property**
-(the source's own description), and its locations are for planning
+[-167.9879, 13.4287, 174.1071, 71.3262] (lon/lat).
+The FeatureServer item's own listing describes this coverage as
+"Publicly releasable locations of DoD Sites in the 50 states, Puerto
+Rico, and Guam." MIRTA's own description is explicit that "this list
+does not necessarily represent a comprehensive collection of all
+Department of Defense facilities," and its locations are for planning
 purposes, not legal or surveyed parcel boundaries.
 
 ## Quick Start
@@ -85,7 +87,7 @@ the same TIGER vintage (`economy/qcew_county`, `economy/bea_regional_accounts`).
 ## Suggested uses
 
 - DMDC's Defense Workforce reports (https://dwp.dmdc.osd.mil/dwp/app/dod-data-reports/workforce-reports) publish active-duty and reserve personnel counts by state; a planner combining a state's personnel total with this collection's installation points for that state gets a per-site starting point for local economic-impact and housing-demand analysis, since MIRTA itself carries no personnel counts.
-- HIFLD's own former listing of this dataset described its audience as "planners, land-use and environmental researchers, local governments near bases, and journalists" (quoted in this catalog's own proposal issue, portolan-sdi/portolan-data#99); land-use and community planning near a base is the suggested use this catalog can attest to directly from that issue.
+- This catalog's own proposal issue, portolan-sdi/portolan-data#99, describes this dataset's audience as "planners, land-use and environmental researchers, local governments near bases, and journalists" -- the issue author's own sentence, not a quote from HIFLD; land-use and community planning near a base is the suggested use this catalog can attest to directly from that issue.
 
 Beyond those attested uses: mapping installations by service component or
 joint-base status; joining `county_geoid` to QCEW or BEA county data in
@@ -97,9 +99,10 @@ personnel estimate.
 
 ## Limitations
 
-MIRTA is **not a complete list of DoD property** -- the source's own
-description. Point locations are for planning purposes; they are not
-legal or surveyed parcel boundaries. MIRTA carries **no personnel
+The source's own description is explicit: "this list does not
+necessarily represent a comprehensive collection of all Department of
+Defense facilities." Point locations are for planning purposes; they
+are not legal or surveyed parcel boundaries. MIRTA carries **no personnel
 counts** at the installation level; do not infer one from this
 collection. DMDC's own Defense Workforce reports publish personnel by
 state as a separate, non-joinable table (no shared key). This release's
@@ -146,7 +149,7 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 
 | Style | What it shows |
 |---|---|
-| Component (default) | Categorical circles by DoD service reporting component (Army, Navy, Air Force, Marine Corps, Army/Air National Guard, the Reserve components, and Washington Headquarters Services). |
+| Component (default) | Categorical circles by DoD service reporting component (Army, Navy, Air Force, Marine Corps, Army/Air National Guard, the Reserve components, and Washington Headquarters Service). |
 | Joint bases | Installations MIRTA flags as part of a joint base (established under the 2005 Base Realignment and Closure process, effective 2010-10-01) highlighted in dark olive and enlarged; every other installation in pale khaki. |
 | Operational status | Categorical circles by MIRTA's own operational-status code (active, semi-active, caretaker, closed, and the small set of other codes this release carries). |
 | Density | A heatmap of installation density, olive where installations cluster most densely, fading out at wider spacing; individual points appear once zoomed in past the heatmap's own max zoom. |
@@ -157,13 +160,13 @@ Producer: [Defense Installation Spatial Data Infrastructure (DISDI) Program](htt
 Original source: [DoD Military Installations, Ranges and Training Areas (MIRTA)](https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html).
 - [MIRTA FeatureServer, layer 0 (DoD Sites - Point)](https://services7.arcgis.com/n1YM8pTrFmm7L4hs/ArcGIS/rest/services/mirta/FeatureServer/0)
 - [MIRTA release notes](https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/release_notes.pdf)
-- [MIRTA bulk download (the same FY2024 release, as a ZIP)](https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/installations_ranges.zip)
+- [MIRTA bulk download (as a ZIP, from the page's own "(2024)"-labeled link)](https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/installations_ranges.zip)
 
-License: [Public domain (US government work)](https://www.usa.gov/publicdomain/label/1.0/). The FeatureServer this catalog mirrors (owner usace_crrel_als, item fc0f38c5a19a46dbacd92f2fb823ef8c on arcgis.com) carries no license override of its own; its description and copyright text ("DOD Components") identify it as DoD Components' work, consistent with data.gov's "us-pd" designation for this dataset and the companion US DOT/BTS National Transportation Atlas Database mirror's own copyright statement: "This NTAD dataset is a work of the United States government as defined in 17 U.S.C. section 101 and as such are not protected by any U.S. copyrights. This work is available for unrestricted public use." A separate Esri-hosted copy of this same dataset -- the Department of Homeland Security's HIFLD Open portal's "MIRTA DoD Sites" item, which the government decommissioned on 2025-08-25 -- applied HIFLD Open's standard CC BY 4.0 license overlay instead of a plain public-domain mark. This catalog mirrors the DISDI-run FeatureServer, not the HIFLD Open copy, and does not inherit that CC BY 4.0 term; both facts are recorded here rather than picking one.
+License: [Public domain (US government work)](https://www.usa.gov/publicdomain/label/1.0/). The FeatureServer this catalog mirrors (owner usace_crrel_als, item fc0f38c5a19a46dbacd92f2fb823ef8c on arcgis.com) carries no license override of its own; the service's root-level copyright text ("DOD Components") identifies it as DoD Components' work -- layers 0 and 1 themselves carry no copyrightText of their own. A live data.gov search turns up no entry for this dataset; a separate data.gov record for the companion US DOT/BTS National Transportation Atlas Database "Military Bases" layer carries a CC0 1.0 designation, consistent with public-domain treatment but not itself a statement about this dataset. This catalog's own proposal issue (portolan-sdi/portolan-data#99) says a separate Esri-hosted copy of this dataset -- the Department of Homeland Security's HIFLD Open portal's "MIRTA DoD Sites" item -- applied HIFLD Open's standard CC BY 4.0 license overlay instead of a plain public-domain mark, and that the government later decommissioned that HIFLD Open item; no readable source gives an exact decommission date, so none is stated here. This catalog mirrors the DISDI-run FeatureServer, not the HIFLD Open copy, and does not inherit that CC BY 4.0 term.
 
 Attribution: *U.S. Department of Defense, Defense Installation Spatial Data Infrastructure (DISDI) Program*
 
 Cite as: *U.S. Department of Defense, Defense Installation Spatial Data Infrastructure (DISDI) Program. Military Installations, Ranges and Training Areas (MIRTA). https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html*
 
-Changes from the source: snake_case column names; SITEREPORTINGCOMPONENT, SITEOPERATIONALSTATUS, ISJOINTBASE, ISFIRRMASITE and ISCUI values are lowercased before decoding (the raw service mixes casing, for example "No" and "no" for the same value); SITEREPORTINGCOMPONENT and SITEOPERATIONALSTATUS are decoded against the layer's own published domain into a derived `*_description` column, joined in at build time rather than hand-transcribed; the three yes/no/tbd flag columns become nullable booleans (`tbd` to NULL). Columns that are blank or constant-"na" on every row of this release (SE_ANNO_CAD_DATA, FEATUREDESCRIPTION, MEDIAID) are dropped, as are MIRTALOCATIONSIDPK (blank on every row despite its "Primary Key Identifier" alias) and SDSID (NULL on all but a handful of rows) -- see AGENTS.md for why neither can serve as the join key to `defense/mirta_ranges`. Columns marked *Derived.* are computed by this catalog; every other value is as published.
+Changes from the source: snake_case column names; SITEREPORTINGCOMPONENT, SITEOPERATIONALSTATUS, ISJOINTBASE, ISFIRRMASITE and ISCUI values are lowercased before decoding (the raw service mixes casing, for example "No" and "no" for the same value); SITEREPORTINGCOMPONENT and SITEOPERATIONALSTATUS are decoded against the layer's own published domain into derived `component` and `operational_status` columns, joined in at build time rather than hand-transcribed; the three yes/no/tbd flag columns become nullable booleans (`tbd` to NULL). Columns that are blank or constant-"na" on every row of this release (SE_ANNO_CAD_DATA, FEATUREDESCRIPTION, MEDIAID) are dropped, as are MIRTALOCATIONSIDPK (blank on every row despite its "Primary Key Identifier" alias) and SDSID (NULL on all but a handful of rows) -- see AGENTS.md for why neither can serve as the join key to `defense/mirta_ranges`. Columns marked *Derived.* are computed by this catalog; every other value is as published.
 The producer does not endorse this mirror.

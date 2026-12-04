@@ -36,12 +36,13 @@ release:
   Reserve centers and similar sites MIRTA maps as a boundary with no
   matching point.
 - **Spatial join**: a point-in-polygon join independently matches
-  752 of 737 point rows to at
-  least one boundary (752 exceeds
-  737 because some points sit inside more than one
-  overlapping boundary); 725 of those spatial
-  matches share the point's own `site_name`, consistent with the
-  name-based join above.
+  724 of 737 distinct point rows
+  to at least one boundary, as 752
+  point-boundary pairs (752 exceeds
+  724 because some points sit inside more than
+  one overlapping boundary); 725 of those
+  point-boundary pairs share the point's own `site_name`, consistent with
+  the name-based join above.
 
 A query joining the two collections should use `site_name` (exact,
 case-insensitive match) or a point-in-polygon spatial join -- never
@@ -81,9 +82,11 @@ locally, with a spatial overlay against
   polygon's exact vertices at the self-intersection; it does not change
   which site a polygon represents.
 - **4 row(s)** carry `operational_status_code = 'excs'`,
-  absent from the layer's own published domain; `operational_status` is
-  NULL for these rows (see the installations collection's AGENTS.md for
-  the same quirk on the point layer).
+  absent from the point layer's published domain, which this builder
+  also uses to decode the boundary layer (the boundary layer's own
+  FeatureServer field publishes no coded-value domain at all);
+  `operational_status` is NULL for these rows (see the installations
+  collection's AGENTS.md for the same quirk on the point layer).
 - **4 site name(s)** have more than one boundary row in this
   release. Some are legitimate multi-part sites (Joint Base
   McGuire-Dix-Lakehurst's two rows have different measured areas, one

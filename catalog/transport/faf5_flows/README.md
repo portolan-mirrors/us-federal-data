@@ -94,7 +94,8 @@ cross-catalog join is published).
 economic models; it is not a census of actual shipments. The data gives
 start and end zones, not routes -- `faf5_network`'s truck assignment is
 the one FAF5 product in this catalog that does carry a route. `tons` is
-thousand short tons and `value`/`current_value` are million dollars, as
+thousand tons (ORNL's own label; not stated as short tons) and
+`value`/`current_value` are million dollars, as
 published; `current_value` (nominal dollars) does not exist for
 2017 or any forecast year in this release, which is a gap in
 what FAF5 itself publishes, not a withheld value.
@@ -107,6 +108,7 @@ what FAF5 itself publishes, not a withheld value.
 | PMTiles | [`faf5_top_flows.pmtiles`](https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/faf5_top_flows.pmtiles) | 0.1 MB |
 | GeoParquet | [`faf5_top_flows.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/faf5_top_flows.parquet) | 25.3 KB |
 | GeoParquet | [`faf5_pipeline_crude.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/faf5_pipeline_crude.parquet) | 32.1 KB |
+| PMTiles | [`faf5_pipeline_crude.pmtiles`](https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/faf5_pipeline_crude.pmtiles) | 0.3 MB |
 
 Row count: 34,728,018 (`table:row_count` in
 [collection.json](collection.json)).
@@ -132,7 +134,7 @@ Row count: 34,728,018 (`table:row_count` in
 | `dist_band` | int32 | Distance band of the domestic portion of the shipment (1-8; see dist_band_description for the mile ranges). |
 | `dist_band_description` | string | Derived. dist_band decoded. |
 | `year` | int32 | The Hive partition key: 2017-2024 (annual estimates) or 2030/2035/2040/2045/2050 (decadal forecasts). |
-| `tons` | double | Total weight shipped, thousand short tons, ORNL's own unit. |
+| `tons` | double | Total weight shipped, thousand tons, ORNL's own unit and label (its FAF5_metadata.xlsx data dictionary says "Thousand Tons", not "short tons"; this builder does not assume the US short ton ORNL never states). |
 | `value` | double | Total value, million 2017-constant dollars. |
 | `current_value` | double | Total value, million nominal (current-year) dollars. NULL for 2017 and every forecast year: FAF5 does not publish a nominal-dollar figure for the base year or any forecast year -- not a withheld value. |
 | `tmiles` | double | Total ton-miles, million ton-miles. US domestic portion only; for a foreign trade the distance is measured to/from the border, coastal zone, or (for air) the last/first US airport. |

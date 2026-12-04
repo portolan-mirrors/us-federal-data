@@ -88,11 +88,11 @@ source_assets:
     roles: [metadata]
 links:
   - rel: related
-    href: https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/catalog.json
+    href: https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/collection.json
     type: application/json
     title: transport/faf5_flows (the zone-to-zone flow table these zones key)
   - rel: related
-    href: https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/catalog.json
+    href: https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/collection.json
     type: application/json
     title: transport/faf5_network (FAF5 highway network with assigned truck flows)
   - rel: related

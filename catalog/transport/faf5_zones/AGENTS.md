@@ -13,19 +13,35 @@ Foreign zones (no geometry): `https://data.source.coop/portolan-mirrors/us-feder
 
 | Column | Use |
 |---|---|
-| `faf_zone` | 3-digit FAF5 domestic zone code. Primary key here; the join target for `faf5_flows.dms_orig`/`dms_dest` and `faf5_network.FAFZONE`. |
-| `county_geoid` (crosswalk asset) | 5-digit TIGER/Line county GEOID; joins many-to-one to `faf_zone` via this builder's own spatial derivation, not an official FHWA/BTS table. |
+| `faf_zone` | 3-digit FAF5 domestic zone code. Primary key here; the join target for `faf5_flows.dms_orig`/`dms_dest` and `faf5_network.faf_zone`. |
+| `county_geoid` (crosswalk asset) | 5-digit TIGER/Line county GEOID; joins many-to-one to `faf_zone`, from publisher-authored tables for 3135 counties and a spatial fallback for Connecticut's 9 planning regions (see Quirks). |
+
+## Official sources for the crosswalk
+
+- ORNL's own CFS-area-code-to-FAF5-zone-id key, linked from the live
+  FAF5 page: https://faf.ornl.gov/faf5/data/CFS%20area%20code%20-%20FAF5%20zone%20id.xlsx
+- The Census Bureau's own county-to-CFS-metro-area list (sheet
+  `CFSAreas`, columns `CFS17_AREA` composed with the key above):
+  https://www2.census.gov/programs-surveys/cfs/technical-documentation/geographies/list2022.xlsx
+
+BTS's "FAF5 Experimental County-Level Estimates" product
+(https://www.bts.gov/faf/county) is a different product (county-level
+flow *estimates*) and its download page 403s every automated client --
+a site-wide bot block, not evidence no official crosswalk exists.
 
 ## Quirks a query will hit
 
-- The crosswalk is **derived, not official**. BTS's own county-level
-  product (https://www.bts.gov/faf/county) is cited in this collection's
-  metadata but could not be fetched (HTTP 403 to every attempt made
-  while building this collection); do not assume this builder's
-  largest-overlap rule matches whatever allocation method that product
-  uses.
+- **Connecticut is the one genuinely shaky spot.** The official tables
+  above enumerate the legacy 8 Connecticut counties (2017-CFS vintage);
+  the TIGER vintage this catalog pins ships Connecticut's 9 planning
+  regions instead (effective 2022 -- the same quirk documented
+  catalog-wide, e.g. `economy/qcew_county`'s AGENTS.md). Those 9 rows
+  have no official-table row and fall back to this builder's own
+  spatial largest-overlap derivation (`crosswalk_source =
+  'spatial-fallback'`).
 - **No territory coverage.** 91 TIGER
-  counties overlap zero FAF5 zone polygons:
+  counties overlap zero FAF5 zone polygons (20 shown of
+  91):
 - 60010 Eastern District
 - 60020 Manu'a District
 - 60030 Rose Island
@@ -46,11 +62,14 @@ Foreign zones (no geometry): `https://data.source.coop/portolan-mirrors/us-feder
 - 72015 Arroyo Municipio
 - 72017 Barceloneta Municipio
 - 72019 Barranquitas Municipio
-- A handful of counties split across a metro zone and "Remainder of
-  <state>" match their winning zone at well under 100% coverage
-  (measured: 18 counties under
-  90%); see README for the list. Use `coverage_pct` to filter out a
-  low-confidence match if your analysis needs certainty.
+- **18 counties'** zone has
+  under 90% *spatial* coverage (measured against `coverage_pct`), 17 of
+  them Florida coastal counties whose TIGER polygon includes water area
+  the FAF5 zone polygon excludes -- low coverage there does not mean a
+  wrong zone: every one of those 17 is an `official`-sourced row that
+  also agrees with the spatial method. The 18th is the one Connecticut
+  `spatial-fallback` row below 90%, which has no official source to
+  cross-check against.
 - `outbound_value_latest`/`outbound_tons_latest`/`growth_pct_2050`/
   `dominant_commodity_code` live only on the **flows-joined** asset, not
   the plain `faf5_zones.parquet`; they are this builder's own aggregate
@@ -124,6 +143,6 @@ polygon coverage, the same override economy/qcew_county uses).
 - `transport/faf5_flows` (built, same catalog): the zone-to-zone flow
   table this collection's `faf_zone` keys.
 - `transport/faf5_network` (built, same catalog): the highway network,
-  whose `FAFZONE` attribute also keys to this collection's `faf_zone`.
+  whose `faf_zone` column also keys to this collection's `faf_zone`.
 - [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json): the
   `county` geometry the crosswalk asset is derived against.

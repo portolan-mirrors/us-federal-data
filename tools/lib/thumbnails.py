@@ -99,6 +99,31 @@ def _color_rule(style_doc: dict):
     )
 
 
+def _circle_radius(style_doc: dict) -> float | None:
+    """The numeric ``circle-radius`` of the first circle layer in
+    `style_doc`, or ``None`` if it has none.
+
+    LIB BUG FIX (defense/mirta_ranges): most range/installation boundary
+    polygons are far smaller than one pixel at this module's CONUS thumbnail
+    scale -- the same reason ``tools/lib/tiles.py``'s tiled output collapses
+    them to points at coarse zooms (813 of 825 mirta_ranges features do, at
+    tile zoom 0). A polygon that small paints no visible pixels, so the
+    rendered thumbnail looked near-blank even though the data and style were
+    both correct. mirta_ranges' own styles already pair each fill layer with
+    a matching circle layer for exactly this collapse-to-a-point case;
+    `render_thumbnail` below reads that circle layer's radius so it can draw
+    the same sub-pixel polygons as a visible centroid marker instead of an
+    invisible fill.
+    """
+    for layer in style_doc.get("layers", []):
+        if layer.get("type") != "circle":
+            continue
+        radius = layer.get("paint", {}).get("circle-radius")
+        if isinstance(radius, (int, float)):
+            return float(radius)
+    return None
+
+
 def render_thumbnail(
     style_path: Path,
     data_path: Path,
@@ -129,12 +154,15 @@ def render_thumbnail(
 
     style_doc = json.loads(Path(style_path).read_text())
     field, color_for = _color_rule(style_doc)
+    circle_radius = _circle_radius(style_doc)
 
     gdf = gpd.read_parquet(data_path, columns=[field, "geometry"])
     gdf = gdf[gdf.geometry.notna()]
     if conus:
         minx, miny, maxx, maxy = CONUS_BBOX
         gdf = gdf.cx[minx:maxx, miny:maxy]
+    else:
+        minx, miny, maxx, maxy = gdf.total_bounds
 
     colors = gdf[field].map(color_for).fillna(missing_color)
 
@@ -150,8 +178,31 @@ def render_thumbnail(
     is_line = len(gdf) > 0 and gdf.geometry.iloc[0].geom_type in (
         "LineString", "MultiLineString",
     )
+    is_polygon = len(gdf) > 0 and gdf.geometry.iloc[0].geom_type in (
+        "Polygon", "MultiPolygon",
+    )
     if is_line:
         gdf.plot(ax=ax, color=colors, linewidth=0.6)
+    elif is_polygon and circle_radius:
+        # LIB BUG FIX (see _circle_radius above): draw polygons smaller
+        # than ~2px at this figure's scale as a centroid marker, sized
+        # like the style's own circle layer, instead of an invisible fill.
+        bounds = gdf.geometry.bounds
+        px_w = (maxx - minx) / (figsize[0] * dpi)
+        px_h = (maxy - miny) / (figsize[1] * dpi)
+        tiny = ((bounds["maxx"] - bounds["minx"]) < px_w * 2) & (
+            (bounds["maxy"] - bounds["miny"]) < px_h * 2
+        )
+        if (~tiny).any():
+            gdf[~tiny].plot(
+                ax=ax, color=colors[~tiny], linewidth=0.1, edgecolor=background,
+            )
+        if tiny.any():
+            centroids = gdf.loc[tiny].geometry.centroid
+            ax.scatter(
+                centroids.x, centroids.y, color=colors[tiny],
+                s=circle_radius ** 2, linewidths=0,
+            )
     else:
         gdf.plot(ax=ax, color=colors, linewidth=0.1, edgecolor=background)
     if conus:

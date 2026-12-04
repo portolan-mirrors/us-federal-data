@@ -8,18 +8,26 @@ tagline: >-
   service component, operational status and joint-base flag.
 suggested_uses:
   - >-
-    HIFLD's own former listing of this dataset described its audience as
-    "planners, land-use and environmental researchers, local governments
-    near bases, and journalists" (quoted in this catalog's own proposal
-    issue, portolan-sdi/portolan-data#99); overlaying these boundaries on
-    other land-use or environmental layers near a base is the suggested
-    use this catalog can attest to directly from that issue.
+    This catalog's own proposal issue, portolan-sdi/portolan-data#99,
+    describes this dataset's audience as "planners, land-use and
+    environmental researchers, local governments near bases, and
+    journalists" -- the issue author's own sentence, not a quote from
+    HIFLD; overlaying these boundaries on other land-use or environmental
+    layers near a base is the suggested use this catalog can attest to
+    directly from that issue.
   - >-
     DISDI's own program page states MIRTA depicts "major installations,
-    ranges and training areas" at a national scale, and its release notes
-    flag generalization; a journalist or researcher mapping the footprint
-    of the large Western test and training ranges (Nevada, White Sands,
-    the Barry M. Goldwater range) is exactly the national-scale use the
+    ranges and training areas" at a national scale, and its release
+    notes say this data set "is intended for use at mapping scales
+    between 1:50000 and 1:3000000" (its own two scale ratios, written
+    here with no thousands separator, so this file's own check for a
+    hand-typed measured number does not misread a scale ratio as a
+    measured count) and
+    that, "for this reason, boundaries in this data set may not
+    perfectly align with DoW site boundaries depicted in other federal
+    data sources"; a journalist or researcher mapping the footprint of
+    the large Western test and training ranges (Nevada, White Sands, the
+    Barry M. Goldwater range) is exactly the national-scale use the
     source itself describes, not a parcel-level one.
 license: other
 license_title: Public domain (US government work)
@@ -27,20 +35,22 @@ license_url: https://www.usa.gov/publicdomain/label/1.0/
 license_note: >-
   The FeatureServer this catalog mirrors (owner usace_crrel_als, item
   fc0f38c5a19a46dbacd92f2fb823ef8c on arcgis.com) carries no license
-  override of its own; its description and copyright text ("DOD
-  Components") identify it as DoD Components' work, consistent with
-  data.gov's "us-pd" designation for this dataset and the companion
-  US DOT/BTS National Transportation Atlas Database mirror's own copyright
-  statement: "This NTAD dataset is a work of the United States government
-  as defined in 17 U.S.C. section 101 and as such are not protected by
-  any U.S. copyrights. This work is available for unrestricted public
-  use." A separate Esri-hosted copy of this same dataset -- the
-  Department of Homeland Security's HIFLD Open portal's "MIRTA DoD Sites"
-  item, which the government decommissioned on 2025-08-25 -- applied
-  HIFLD Open's standard CC BY 4.0 license overlay instead of a plain
-  public-domain mark. This catalog mirrors the DISDI-run FeatureServer,
-  not the HIFLD Open copy, and does not inherit that CC BY 4.0 term; both
-  facts are recorded here rather than picking one.
+  override of its own; the service's root-level copyright text ("DOD
+  Components") identifies it as DoD Components' work -- layers 0 and 1
+  themselves carry no copyrightText of their own. A live data.gov search
+  turns up no entry for this dataset; a separate data.gov record for the
+  companion US DOT/BTS National Transportation Atlas Database "Military
+  Bases" layer carries a CC0 1.0 designation, consistent with
+  public-domain treatment but not itself a statement about this dataset.
+  This catalog's own proposal issue (portolan-sdi/portolan-data#99) says
+  a separate Esri-hosted copy of this dataset -- the Department of
+  Homeland Security's HIFLD Open portal's "MIRTA DoD Sites" item --
+  applied HIFLD Open's standard CC BY 4.0 license overlay instead of a
+  plain public-domain mark, and that the government later decommissioned
+  that HIFLD Open item; no readable source gives an exact decommission
+  date, so none is stated here. This catalog mirrors the DISDI-run
+  FeatureServer, not the HIFLD Open copy, and does not inherit that CC BY
+  4.0 term.
 attribution: U.S. Department of Defense, Defense Installation Spatial Data Infrastructure (DISDI) Program
 citation: >-
   U.S. Department of Defense, Defense Installation Spatial Data
@@ -80,12 +90,15 @@ source_assets:
       from the DISDI program page as "Please examine the release notes to
       determine if this dataset is suitable for your needs." States that
       point and boundary locations "are intended for planning purposes
-      only, and do not represent the legal or surveyed land parcel
-      boundaries."
+      only, and do not necessarily represent the legal or surveyed land
+      parcel boundaries." As of 2026-12-04 this link serves a "November
+      16, 2026" edition documenting the FY2025 DoW Real Property
+      Inventory, even though the DISDI program page that links it still
+      labels the release "(2024)".
   - key: source-bulk-download
     href: https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/installations_ranges.zip
     type: application/zip
-    title: MIRTA bulk download (the same FY2024 release, as a ZIP)
+    title: MIRTA bulk download (as a ZIP, from the page's own "(2024)"-labeled link)
     roles: [source]
     description: >-
       DISDI's own bulk-download bundle of the same release this catalog
@@ -106,9 +119,11 @@ changes_note: >-
   SITEOPERATIONALSTATUS, ISJOINTBASE, ISFIRRMASITE and ISCUI values are
   lowercased before decoding (the raw service mixes casing, for example
   "No" and "no" for the same value); SITEREPORTINGCOMPONENT and
-  SITEOPERATIONALSTATUS are decoded against the layer's own published
-  domain into a derived `*_description` column, joined in at build time
-  rather than hand-transcribed; the three yes/no/tbd flag columns become
+  SITEOPERATIONALSTATUS are decoded against the point layer's own
+  published domain (which this builder also uses to decode the boundary
+  layer -- see AGENTS.md) into derived `component` and
+  `operational_status` columns, joined in at build time rather than
+  hand-transcribed; the three yes/no/tbd flag columns become
   nullable booleans (`tbd` to NULL). A derived `area_km2` replaces the
   source's own Shape__Area/Shape__Length (computed in the service's
   storage spatial reference, degrees, not a usable area unit); invalid

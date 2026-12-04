@@ -35,12 +35,13 @@ release:
   Reserve centers and similar sites MIRTA maps as a boundary with no
   matching point.
 - **Spatial join**: a point-in-polygon join independently matches
-  752 of 737 point rows to at
-  least one boundary (752 exceeds
-  737 because some points sit inside more than one
-  overlapping boundary); 725 of those spatial
-  matches share the point's own `site_name`, consistent with the
-  name-based join above.
+  724 of 737 distinct point rows
+  to at least one boundary, as 752
+  point-boundary pairs (752 exceeds
+  724 because some points sit inside more than
+  one overlapping boundary); 725 of those
+  point-boundary pairs share the point's own `site_name`, consistent with
+  the name-based join above.
 
 A query joining the two collections should use `site_name` (exact,
 case-insensitive match) or a point-in-polygon spatial join -- never
@@ -92,14 +93,6 @@ single column.
   (Space Force) or `uscg` (Coast Guard), though both codes exist in the
   FeatureServer's own domain -- a measured absence in this release, not
   a limitation of this catalog's schema.
-- `county_geoid` is not yet a column here. A spatial join against
-  [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) counties is planned (the
-  `economy/qcew_county` and `economy/bea_regional_accounts` collections
-  in this same catalog already use `tools/lib/tiger_join.py` for a
-  GEOID-keyed join; MIRTA's points need a point-in-polygon spatial join
-  instead, which a sibling collection in this catalog's `energy/`
-  sub-catalog is adding to that library -- wire it in once it lands
-  rather than hand-rolling a second spatial-join implementation).
 
 ## Recipes (all run against this release's output)
 

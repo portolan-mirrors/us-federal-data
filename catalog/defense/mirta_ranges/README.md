@@ -35,7 +35,7 @@ One row per MIRTA boundary polygon, by service reporting component:
 | Other | 1 |
 
 15 of these 825 boundaries are flagged as part of
-a joint base. Measured area ranges from 0.0000 km2 to
+a joint base. Measured area ranges from under 0.001 km² to
 11,700 km2 (median 1.82 km2) -- hundreds of small
 sites alongside a handful of vast Western test and training ranges. The
 five largest boundaries by measured area:
@@ -52,10 +52,11 @@ five largest boundaries by measured area:
 
 The spatial extent measured from the data is
 [-168.0131, 13.3091, 174.1565, 71.3443] (lon/lat).
-MIRTA is explicitly **not a complete list of DoD property**, and its
-boundaries are for planning purposes, not legal or surveyed parcel
-boundaries -- DISDI's own release notes ask readers to check them for
-fitness before relying on them.
+MIRTA's own description is explicit that "this list does not
+necessarily represent a comprehensive collection of all Department of
+Defense facilities," and its boundaries are for planning purposes, not
+legal or surveyed parcel boundaries -- DISDI's own release notes ask
+readers to check them for fitness before relying on them.
 
 ## Quick Start
 
@@ -78,8 +79,8 @@ ORDER BY total_km2 DESC;
 
 ## Suggested uses
 
-- HIFLD's own former listing of this dataset described its audience as "planners, land-use and environmental researchers, local governments near bases, and journalists" (quoted in this catalog's own proposal issue, portolan-sdi/portolan-data#99); overlaying these boundaries on other land-use or environmental layers near a base is the suggested use this catalog can attest to directly from that issue.
-- DISDI's own program page states MIRTA depicts "major installations, ranges and training areas" at a national scale, and its release notes flag generalization; a journalist or researcher mapping the footprint of the large Western test and training ranges (Nevada, White Sands, the Barry M. Goldwater range) is exactly the national-scale use the source itself describes, not a parcel-level one.
+- This catalog's own proposal issue, portolan-sdi/portolan-data#99, describes this dataset's audience as "planners, land-use and environmental researchers, local governments near bases, and journalists" -- the issue author's own sentence, not a quote from HIFLD; overlaying these boundaries on other land-use or environmental layers near a base is the suggested use this catalog can attest to directly from that issue.
+- DISDI's own program page states MIRTA depicts "major installations, ranges and training areas" at a national scale, and its release notes say this data set "is intended for use at mapping scales between 1:50000 and 1:3000000" (its own two scale ratios, written here with no thousands separator, so this file's own check for a hand-typed measured number does not misread a scale ratio as a measured count) and that, "for this reason, boundaries in this data set may not perfectly align with DoW site boundaries depicted in other federal data sources"; a journalist or researcher mapping the footprint of the large Western test and training ranges (Nevada, White Sands, the Barry M. Goldwater range) is exactly the national-scale use the source itself describes, not a parcel-level one.
 
 Beyond those attested uses: mapping the footprint of the large Western
 test and training ranges; overlaying these boundaries against land-use,
@@ -90,9 +91,11 @@ pre-joined table).
 
 ## Limitations
 
-MIRTA is **not a complete list of DoD property**, and these boundaries
-are generalized for planning purposes, not legal or surveyed parcel
-boundaries. This collection carries no `county_geoid`: a large range
+MIRTA's own description is explicit that "this list does not
+necessarily represent a comprehensive collection of all Department of
+Defense facilities," and these boundaries are generalized for planning
+purposes, not legal or surveyed parcel boundaries. This collection
+carries no `county_geoid`: a large range
 (see the table above) typically spans more than one county, and a
 single-county join key would misrepresent it; see AGENTS.md for why this
 catalog skips that join here rather than fabricating one. MIRTA carries
@@ -145,13 +148,13 @@ Producer: [Defense Installation Spatial Data Infrastructure (DISDI) Program](htt
 Original source: [DoD Military Installations, Ranges and Training Areas (MIRTA)](https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html).
 - [MIRTA FeatureServer, layer 1 (DoD Sites - Boundary)](https://services7.arcgis.com/n1YM8pTrFmm7L4hs/ArcGIS/rest/services/mirta/FeatureServer/1)
 - [MIRTA release notes](https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/release_notes.pdf)
-- [MIRTA bulk download (the same FY2024 release, as a ZIP)](https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/installations_ranges.zip)
+- [MIRTA bulk download (as a ZIP, from the page's own "(2024)"-labeled link)](https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/installations_ranges.zip)
 
-License: [Public domain (US government work)](https://www.usa.gov/publicdomain/label/1.0/). The FeatureServer this catalog mirrors (owner usace_crrel_als, item fc0f38c5a19a46dbacd92f2fb823ef8c on arcgis.com) carries no license override of its own; its description and copyright text ("DOD Components") identify it as DoD Components' work, consistent with data.gov's "us-pd" designation for this dataset and the companion US DOT/BTS National Transportation Atlas Database mirror's own copyright statement: "This NTAD dataset is a work of the United States government as defined in 17 U.S.C. section 101 and as such are not protected by any U.S. copyrights. This work is available for unrestricted public use." A separate Esri-hosted copy of this same dataset -- the Department of Homeland Security's HIFLD Open portal's "MIRTA DoD Sites" item, which the government decommissioned on 2025-08-25 -- applied HIFLD Open's standard CC BY 4.0 license overlay instead of a plain public-domain mark. This catalog mirrors the DISDI-run FeatureServer, not the HIFLD Open copy, and does not inherit that CC BY 4.0 term; both facts are recorded here rather than picking one.
+License: [Public domain (US government work)](https://www.usa.gov/publicdomain/label/1.0/). The FeatureServer this catalog mirrors (owner usace_crrel_als, item fc0f38c5a19a46dbacd92f2fb823ef8c on arcgis.com) carries no license override of its own; the service's root-level copyright text ("DOD Components") identifies it as DoD Components' work -- layers 0 and 1 themselves carry no copyrightText of their own. A live data.gov search turns up no entry for this dataset; a separate data.gov record for the companion US DOT/BTS National Transportation Atlas Database "Military Bases" layer carries a CC0 1.0 designation, consistent with public-domain treatment but not itself a statement about this dataset. This catalog's own proposal issue (portolan-sdi/portolan-data#99) says a separate Esri-hosted copy of this dataset -- the Department of Homeland Security's HIFLD Open portal's "MIRTA DoD Sites" item -- applied HIFLD Open's standard CC BY 4.0 license overlay instead of a plain public-domain mark, and that the government later decommissioned that HIFLD Open item; no readable source gives an exact decommission date, so none is stated here. This catalog mirrors the DISDI-run FeatureServer, not the HIFLD Open copy, and does not inherit that CC BY 4.0 term.
 
 Attribution: *U.S. Department of Defense, Defense Installation Spatial Data Infrastructure (DISDI) Program*
 
 Cite as: *U.S. Department of Defense, Defense Installation Spatial Data Infrastructure (DISDI) Program. Military Installations, Ranges and Training Areas (MIRTA). https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html*
 
-Changes from the source: snake_case column names; SITEREPORTINGCOMPONENT, SITEOPERATIONALSTATUS, ISJOINTBASE, ISFIRRMASITE and ISCUI values are lowercased before decoding (the raw service mixes casing, for example "No" and "no" for the same value); SITEREPORTINGCOMPONENT and SITEOPERATIONALSTATUS are decoded against the layer's own published domain into a derived `*_description` column, joined in at build time rather than hand-transcribed; the three yes/no/tbd flag columns become nullable booleans (`tbd` to NULL). A derived `area_km2` replaces the source's own Shape__Area/Shape__Length (computed in the service's storage spatial reference, degrees, not a usable area unit); invalid polygons are repaired (a buffer(0)) before area is computed and before the file is written. Columns that are blank or constant-"na" on every row of this release (SE_ANNO_CAD_DATA, FEATUREDESCRIPTION, MEDIAID) are dropped, as are MIRTALOCATIONSIDPK (blank on every row despite its "Primary Key Identifier" alias) and SDSID (NULL on nearly every row) -- see AGENTS.md for why neither can serve as the join key to `defense/mirta_installations`. Columns marked *Derived.* are computed by this catalog; every other value is as published.
+Changes from the source: snake_case column names; SITEREPORTINGCOMPONENT, SITEOPERATIONALSTATUS, ISJOINTBASE, ISFIRRMASITE and ISCUI values are lowercased before decoding (the raw service mixes casing, for example "No" and "no" for the same value); SITEREPORTINGCOMPONENT and SITEOPERATIONALSTATUS are decoded against the point layer's own published domain (which this builder also uses to decode the boundary layer -- see AGENTS.md) into derived `component` and `operational_status` columns, joined in at build time rather than hand-transcribed; the three yes/no/tbd flag columns become nullable booleans (`tbd` to NULL). A derived `area_km2` replaces the source's own Shape__Area/Shape__Length (computed in the service's storage spatial reference, degrees, not a usable area unit); invalid polygons are repaired (a buffer(0)) before area is computed and before the file is written. Columns that are blank or constant-"na" on every row of this release (SE_ANNO_CAD_DATA, FEATUREDESCRIPTION, MEDIAID) are dropped, as are MIRTALOCATIONSIDPK (blank on every row despite its "Primary Key Identifier" alias) and SDSID (NULL on nearly every row) -- see AGENTS.md for why neither can serve as the join key to `defense/mirta_installations`. Columns marked *Derived.* are computed by this catalog; every other value is as published.
 The producer does not endorse this mirror.

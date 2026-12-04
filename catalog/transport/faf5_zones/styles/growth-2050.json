@@ -1,6 +1,6 @@
 {
   "version": 8,
-  "name": "2050 growth vs latest",
+  "name": "Growth to 2050",
   "metadata": {
     "portolan:collection": "transport/faf5_zones"
   },
@@ -25,12 +25,14 @@
             "growth_pct_2050"
           ],
           "#4a0a3d",
-          0,
+          72,
           "#8c3b78",
-          78.0,
+          82,
           "#c98fc2",
-          99.0,
-          "#c7f0e8"
+          92,
+          "#5fc9b8",
+          107,
+          "#0b6e5f"
         ],
         "fill-opacity": 0.75,
         "fill-outline-color": "rgba(20,20,20,0.4)"

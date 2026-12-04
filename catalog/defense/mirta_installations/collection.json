@@ -63,7 +63,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T18:04:40Z",
+  "updated": "2026-12-04T19:14:18Z",
   "table:row_count": 737,
   "table:columns": [
     {
@@ -179,7 +179,7 @@
       "href": "./styles/component.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Component",
-      "description": "Categorical circles by DoD service reporting component (Army, Navy, Air Force, Marine Corps, Army/Air National Guard, the Reserve components, and Washington Headquarters Services).",
+      "description": "Categorical circles by DoD service reporting component (Army, Navy, Air Force, Marine Corps, Army/Air National Guard, the Reserve components, and Washington Headquarters Service).",
       "roles": [
         "style",
         "default"
@@ -247,12 +247,12 @@
       "roles": [
         "metadata"
       ],
-      "description": "DISDI's own release notes for the current MIRTA release, linked from the DISDI program page as \"Please examine the release notes to determine if this dataset is suitable for your needs.\""
+      "description": "DISDI's own release notes for the current MIRTA release, linked from the DISDI program page as \"Please examine the release notes to determine if this dataset is suitable for your needs.\" As of 2026-12-04 this link serves a \"November 16, 2026\" edition documenting the FY2025 DoW Real Property Inventory, even though the DISDI program page that links it still labels the release \"(2024)\"."
     },
     "source-bulk-download": {
       "href": "https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/installations_ranges.zip",
       "type": "application/zip",
-      "title": "MIRTA bulk download (the same FY2024 release, as a ZIP)",
+      "title": "MIRTA bulk download (as a ZIP, from the page's own \"(2024)\"-labeled link)",
       "roles": [
         "source"
       ],
@@ -341,6 +341,6 @@
   ],
   "table:primary_geometry": "geometry",
   "mirta:fy_vintage": "2024",
-  "mirta:source_modified": 1756907087566,
-  "mirta:extracted": "2026-12-04T18:04:40Z"
+  "mirta:source_modified": "2025-09-03T13:44:47Z",
+  "mirta:extracted": "2026-12-04T19:14:18Z"
 }

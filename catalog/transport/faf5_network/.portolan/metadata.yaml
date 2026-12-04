@@ -5,8 +5,9 @@ source_name: FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Network Links
 source_page: https://faf.ornl.gov/faf5/
 tagline: >-
   The FAF5 highway network, with FHWA's own truck-tonnage assignment for
-  2017, 2022 and 2050 joined on; I-80, I-40 and I-35 should read as the
-  heaviest corridors.
+  2017, 2022 and 2050 joined on. Measured on this release's 2022 tonnage,
+  summed by signed route and excluding centroid connectors: I-80, I-10
+  and I-40 are the heaviest corridors.
 suggested_uses:
   - >-
     Minnesota's statewide freight plan states "the freight forecast for
@@ -91,11 +92,11 @@ source_assets:
       keeps.
 links:
   - rel: related
-    href: https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/catalog.json
+    href: https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/collection.json
     type: application/json
     title: transport/faf5_zones (the FAF5 zone geometry the network's FAFZONE attribute references)
   - rel: related
-    href: https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/catalog.json
+    href: https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/collection.json
     type: application/json
     title: transport/faf5_flows (the zone-to-zone commodity/mode flow table the network assignment is derived from)
 changes_note: >-

@@ -161,7 +161,7 @@
     {
       "name": "tons",
       "type": "double",
-      "description": "Total weight shipped, thousand short tons, ORNL's own unit."
+      "description": "Total weight shipped, thousand tons, ORNL's own unit and label (its FAF5_metadata.xlsx data dictionary says \"Thousand Tons\", not \"short tons\"; this builder does not assume the US short ton ORNL never states)."
     },
     {
       "name": "value",
@@ -443,6 +443,21 @@
       "description": "Every domestic crude-petroleum pipeline flow as a zone-centroid line, the same year.",
       "table:primary_geometry": "geometry",
       "table:row_count": 1030
+    },
+    "pmtiles-pipeline-crude": {
+      "href": "./faf5_pipeline_crude.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "FAF5 crude petroleum by pipeline, PMTiles (layer: pipeline_crude)",
+      "description": "The pipeline-crude style's own tiles. See the pmtiles asset for the default style's tiles.",
+      "roles": [
+        "visual",
+        "data"
+      ],
+      "file:size": 259161,
+      "file:checksum": "1220c4487740356cf2eb92e98fdf863fcef62e967ffa0d4a7f90dca23bd771010bd8",
+      "pmtiles:layers": [
+        "pipeline_crude"
+      ]
     }
   },
   "links": [
