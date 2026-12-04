@@ -55,6 +55,8 @@ discipline (attested/cited/derived):
   airport in the cargo table may not be a primary airport, so its
   enplanements are NULL" (issue #97), confirmed by a direct lookup
   against both downloaded workbooks before this docstring was written.
+  `TCC` is not the only airport with a measured-zero landed weight this
+  release; see AGENTS.md for the full, measured list.
 - **Derived**: a workbook's two year-comparison columns are detected by
   header text, not position -- `cy21-cargo-airports_0.xlsx`'s own header
   swaps `City`/`Airport Name` relative to every other year's cargo
@@ -78,10 +80,14 @@ discipline (attested/cited/derived):
   structured source for that year that FAA publishes. The by-year table
   asset therefore covers CY2020-CY2025 (6 years), not just the 5 years
   with their own xlsx.
-- **Cited** (https://www.eia.gov/about/copyrights_reuse.php-equivalent for
-  FAA: https://www.faa.gov/about/foia -- FAA, like every other agency in
-  this catalog, publishes public-domain US-government-work data; see
-  `.portolan/metadata.yaml`'s `license_note` for the exact citation used).
+- **Cited**: FAA carries no page equivalent to
+  https://www.eia.gov/about/copyrights_reuse.php. Its own
+  `/about/foia` page (this collection's prior license link) returns
+  HTTP 404; `/foia`, the live FOIA page, states nothing about
+  copyright either. This collection anchors to 17 U.S.C. 105 instead,
+  the same US-government-work basis every other source in this
+  catalog uses; see `.portolan/metadata.yaml`'s `license_note` for the
+  exact citation used.
 
 Locations: this builder joins to the BTS National Transportation Atlas
 Database (NTAD) "Aviation Facilities" ArcGIS feature service
@@ -651,6 +657,11 @@ def build() -> None:
     row_count = con.execute("SELECT count(*) FROM t").fetchone()[0]
     n_no_enplan = con.execute("SELECT count(*) FROM t WHERE enplanements IS NULL").fetchone()[0]
     n_cargo = con.execute("SELECT count(*) FROM t WHERE is_cargo_airport").fetchone()[0]
+    cargo_zero_locids = [
+        r[0] for r in con.execute(
+            "SELECT locid FROM t WHERE cargo_landed_weight_lbs = 0 ORDER BY locid"
+        ).fetchall()
+    ]
     hub_counts = con.execute(
         "SELECT hub_class, count(*) FROM t GROUP BY hub_class ORDER BY hub_class"
     ).fetchall()
@@ -800,8 +811,8 @@ def build() -> None:
              "description": (
                  "Only airports with all-cargo statistics, circles sized "
                  "by landed weight in pounds. The largest circles are "
-                 "Memphis, Louisville/Muhammad Ali International and "
-                 "Anchorage, measured in this release's own top 3."
+                 "Anchorage, Louisville/Muhammad Ali International and "
+                 "Memphis, measured in this release's own top 3."
              )},
             {"file": "growth.json", "title": "Growth vs prior year", "default": False,
              "description": (
@@ -827,6 +838,7 @@ def build() -> None:
         extra_fields={
             "faa_airports:stats_year": current_year,
             "faa_airports:nasr_cycle": nasr_cycle,
+            "faa_airports:county_spatial_join": county_report,
             "faa_airports:extracted": now_iso(),
         },
     )
@@ -835,7 +847,8 @@ def build() -> None:
     readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
     _write_agents_md(
         row_count, current_year, n_no_coords, n_no_enplan, stats_without_location,
-        locations_without_stats, hub_mismatch, con, by_year,
+        locations_without_stats, hub_mismatch, con, by_year, cargo_zero_locids,
+        county_report,
     )
 
     touched = stac_lib.regenerate_links()
@@ -1013,7 +1026,11 @@ def _table_columns(n_no_coords: int, n_no_enplan: int) -> list:
             "enplanements_prior_year, computed by this catalog rather "
             "than trusted from the source's own `% Change` column, which "
             "mixes numeric values with the literal string 'N/A'. NULL "
-            "when either year's value is NULL or the prior year is 0.",
+            "when either year's value is NULL or the prior year is 0. "
+            "This is a fraction (0.05 for 5% growth), not a multiplied-"
+            "by-100 percent value, despite the `_pct_change` name -- "
+            "unlike education/ipeds_institutions's similarly named "
+            "`enrollment_12mo_change_5yr_pct`, which is x100.",
         "cargo_landed_weight_lbs": "All-cargo aircraft landed weight in "
             "pounds for the stats year. NULL for an airport with no "
             "all-cargo statistics row at all (most airports); a real "
@@ -1021,7 +1038,8 @@ def _table_columns(n_no_coords: int, n_no_enplan: int) -> list:
             "a prior year but none this year) is kept as 0, not NULL.",
         "cargo_landed_weight_prior_lbs": "Landed weight for the prior year.",
         "cargo_pct_change": "Derived, same method as "
-            "enplanements_pct_change, for landed weight.",
+            "enplanements_pct_change, for landed weight. Also a "
+            "fraction, not a multiplied-by-100 percent value.",
         "is_cargo_airport": "Derived: true when this airport has a "
             "current-year row in the all-cargo table.",
         "site_type_code": "NTAD facility type (A=Airport, H=Heliport, "
@@ -1115,6 +1133,16 @@ def _by_year_columns() -> list:
     ]
 
 
+def _by_year_schema_rows() -> str:
+    """Markdown table rows for faa_airports_by_year.parquet's own 10
+    columns, the same descriptions carried in the data asset's own
+    table:columns in collection.json -- not duplicated by hand here."""
+    return "\n".join(
+        f"| `{c['name']}` | {c['type']} | {c['description']} |"
+        for c in _by_year_columns()
+    )
+
+
 def _description(row_count: int, year: int, n_no_enplan: int, n_cargo: int, hub_counts: list) -> str:
     hub_text = ", ".join(f"{c:,} {h or 'non-primary'}" for h, c in hub_counts)
     body = (
@@ -1199,6 +1227,12 @@ GROUP BY year
 ORDER BY year;
 ```
 
+`faa_airports_by_year.parquet` schema:
+
+| Column | Type | Description |
+|---|---|---|
+{_by_year_schema_rows()}
+
 ## Suggested uses
 
 {meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID))}
@@ -1227,7 +1261,8 @@ collection's own TIGER spatial join instead. See
 def _write_agents_md(
     row_count: int, year: int, n_no_coords: int, n_no_enplan: int,
     stats_without_location: list, locations_without_stats: int,
-    hub_mismatch: int, con, by_year: pd.DataFrame,
+    hub_mismatch: int, con, by_year: pd.DataFrame, cargo_zero_locids: list,
+    county_report: dict,
 ) -> None:
     data_url = f"{stac_lib.coll_url(SUB_CATALOG, COLLECTION_ID)}/{COLLECTION_ID}.parquet"
     by_year_url = f"{stac_lib.coll_url(SUB_CATALOG, COLLECTION_ID)}/faa_airports_by_year.parquet"
@@ -1263,7 +1298,11 @@ Public domain.
 Data: `{data_url}`
 
 A second, non-spatial data asset carries the same statistics by year,
-`{by_year_url}`.
+`{by_year_url}`:
+
+| Column | Type | Description |
+|---|---|---|
+{_by_year_schema_rows()}
 
 ## Keys
 
@@ -1271,6 +1310,16 @@ A second, non-spatial data asset carries the same statistics by year,
 |---|---|
 | `locid` | FAA Location Identifier. Stable; the only join key both source workbooks and the BTS NTAD location service share. Joins the point asset to the by-year asset. |
 | `icao_id` | ICAO code, from NTAD, where present. Not every FAA-id'd airport has one recorded in NTAD. |
+
+## Entitlement-funding lag is two fiscal years, not one
+
+FAA's own program page states: "Passenger boarding and all-cargo data
+is collected for a full calendar year and is used in calculating
+airport categories and entitlements for the next full fiscal year
+(i.e., Calendar Year 2025 data determines Fiscal Year 2027 category
+and funds)." Read `faa_airports:stats_year` as CY{year} data informing
+category and AIP entitlement funding two fiscal years out, not the
+fiscal year that follows CY{year} by one year.
 
 ## Hub classification (statutory, 49 U.S.C. §47102)
 
@@ -1304,11 +1353,13 @@ General Aviation all carry NULL, not a fifth code.
   table. Measured in this release: **{n_no_enplan}** such airport(s).
   Concrete example confirmed by direct lookup against both CY{year}
   workbooks: Tucumcari Municipal (`TCC`) has no row at all in the
-  CY{year} all-enplanements table (`enplanements` is NULL), but does have
-  a CY{year} all-cargo row, with landed weight that fell to a real,
-  measured **0** lbs this year (down from a nonzero prior year) -- the
-  catalog's "NULL never 0" rule and a genuine zero, on the same airport,
-  in the same release.
+  CY{year} all-enplanements table (`enplanements` is NULL), but does
+  have a CY{year} all-cargo row, with landed weight that fell to a
+  real, measured **0** lbs this year (down from a nonzero prior year)
+  -- the catalog's "NULL never 0" rule and a genuine zero, on the same
+  airport, in the same release. `TCC` is not the only airport with a
+  measured zero this release: {len(cargo_zero_locids)} airport(s)
+  carry `cargo_landed_weight_lbs = 0` ({", ".join(f"`{l}`" for l in cargo_zero_locids)}).
 - The two source workbooks mark "not a Primary airport" differently in
   their own Hub column: the enplanements table uses the literal string
   `None`; the all-cargo table uses `-`. Both are normalized to a real
@@ -1323,7 +1374,11 @@ General Aviation all carry NULL, not a fifth code.
 - `county_name` is NTAD's own name, never a FIPS code. Use `county_geoid`
   (from this collection's own point-in-polygon spatial join to
   [us-census-tiger]({tiger_url}) counties, `tools/lib/tiger_join.spatial_join`)
-  for any Census join instead.
+  for any Census join instead. Measured county spatial join: of the
+  {county_report['points']:,} airports with a geometry, `county_geoid`
+  is NULL for {county_report['unmatched']['count']} that fell outside
+  every county polygon ({", ".join(county_report['unmatched']['examples'])}),
+  same as every other GEOID-keyed collection in this catalog.
 - {n_no_coords} airport(s) in this release have no NTAD location match
   (unmatched locid(s): {unmatched_text}).
   Separately, {locations_without_stats:,} NTAD facilities have no FAA

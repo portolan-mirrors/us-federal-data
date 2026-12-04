@@ -13,8 +13,11 @@ suggested_uses:
     the [Airport Improvement Program (AIP)](https://www.faa.gov/airports/aip)
     and Infrastructure Investment and Jobs Act programs" -- the same hub
     classification and enplanement figures mirrored here determine each
-    airport's federal entitlement funding the following fiscal year, published
-    annually as the [AIP Primary Entitlements apportionment tables](https://www.faa.gov/airports/aip/grantapportion_data/).
+    airport's federal entitlement funding, published annually as the
+    [AIP Primary Entitlements apportionment tables](https://www.faa.gov/airports/aip/grantapportion_data/).
+    FAA's own page states the lag as two fiscal years, not one (CY2025
+    data -> FY2027 category and funds, per its own words quoted in
+    AGENTS.md).
   - >-
     "Busiest airports" rankings in aviation trade and general press
     (for example industry coverage of Hartsfield-Jackson Atlanta's long run
@@ -22,13 +25,17 @@ suggested_uses:
     series, not a private survey.
 license: other
 license_title: Public domain (US government work)
-license_url: https://www.faa.gov/about/foia
+license_url: https://www.law.cornell.edu/uscode/text/17/105
 license_note: >-
-  FAA data, like every other source in this catalog, is a work of the US
-  federal government. STAC has no SPDX identifier for a US-government-work
+  17 U.S.C. 105 states "Copyright protection under this title is not
+  available for any work of the United States Government." FAA's own
+  site carries no separate reuse statement for this data beyond this
+  general rule (its `/about/foia` page, this field's prior link, returns
+  HTTP 404; `/foia` is the live FOIA page and states nothing about
+  copyright either). STAC has no SPDX identifier for a US-government-work
   dedication, so `license` is `other` with this link, the same choice this
   catalog's other public-domain federal sources make (for example
-  energy/eia860m_generators).
+  energy/eia860m_generators, education/ipeds_institutions).
 attribution: Federal Aviation Administration, Passenger Boarding and All-Cargo Data; BTS National Transportation Atlas Database, Aviation Facilities
 citation: >-
   Federal Aviation Administration, Passenger Boarding (Enplanement) and

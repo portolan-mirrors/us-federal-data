@@ -8,7 +8,20 @@ Public domain.
 Data: `https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports.parquet`
 
 A second, non-spatial data asset carries the same statistics by year,
-`https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports_by_year.parquet`.
+`https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports_by_year.parquet`:
+
+| Column | Type | Description |
+|---|---|---|
+| `locid` | string | FAA Location Identifier; join key back to the point data asset. |
+| `year` | int32 | Calendar year. |
+| `region_code` | string | FAA Regional Office code for that year's row. |
+| `state` | string | Two-letter state or territory postal code for that year's row. |
+| `city` | string | City for that year's row. |
+| `airport_name` | string | Airport name for that year's row. |
+| `service_level` | string | FAA airport category for that year (P/CS/R/GA). |
+| `hub_class` | string | Hub classification for that year (L/M/S/N), NULL for non-primary. |
+| `enplanements` | int64 | Revenue passenger boardings that year. NULL, never 0, when the airport has no row in that year's all-enplanements table. |
+| `cargo_landed_weight_lbs` | int64 | All-cargo landed weight in pounds that year. NULL, never 0, when the airport has no row in that year's all-cargo table; a real measured zero is kept as 0. |
 
 ## Keys
 
@@ -16,6 +29,16 @@ A second, non-spatial data asset carries the same statistics by year,
 |---|---|
 | `locid` | FAA Location Identifier. Stable; the only join key both source workbooks and the BTS NTAD location service share. Joins the point asset to the by-year asset. |
 | `icao_id` | ICAO code, from NTAD, where present. Not every FAA-id'd airport has one recorded in NTAD. |
+
+## Entitlement-funding lag is two fiscal years, not one
+
+FAA's own program page states: "Passenger boarding and all-cargo data
+is collected for a full calendar year and is used in calculating
+airport categories and entitlements for the next full fiscal year
+(i.e., Calendar Year 2025 data determines Fiscal Year 2027 category
+and funds)." Read `faa_airports:stats_year` as CY2025 data informing
+category and AIP entitlement funding two fiscal years out, not the
+fiscal year that follows CY2025 by one year.
 
 ## Hub classification (statutory, 49 U.S.C. §47102)
 
@@ -49,11 +72,13 @@ General Aviation all carry NULL, not a fifth code.
   table. Measured in this release: **1** such airport(s).
   Concrete example confirmed by direct lookup against both CY2025
   workbooks: Tucumcari Municipal (`TCC`) has no row at all in the
-  CY2025 all-enplanements table (`enplanements` is NULL), but does have
-  a CY2025 all-cargo row, with landed weight that fell to a real,
-  measured **0** lbs this year (down from a nonzero prior year) -- the
-  catalog's "NULL never 0" rule and a genuine zero, on the same airport,
-  in the same release.
+  CY2025 all-enplanements table (`enplanements` is NULL), but does
+  have a CY2025 all-cargo row, with landed weight that fell to a
+  real, measured **0** lbs this year (down from a nonzero prior year)
+  -- the catalog's "NULL never 0" rule and a genuine zero, on the same
+  airport, in the same release. `TCC` is not the only airport with a
+  measured zero this release: 2 airport(s)
+  carry `cargo_landed_weight_lbs = 0` (`BRO`, `TCC`).
 - The two source workbooks mark "not a Primary airport" differently in
   their own Hub column: the enplanements table uses the literal string
   `None`; the all-cargo table uses `-`. Both are normalized to a real
@@ -68,7 +93,11 @@ General Aviation all carry NULL, not a fifth code.
 - `county_name` is NTAD's own name, never a FIPS code. Use `county_geoid`
   (from this collection's own point-in-polygon spatial join to
   [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) counties, `tools/lib/tiger_join.spatial_join`)
-  for any Census join instead.
+  for any Census join instead. Measured county spatial join: of the
+  1,677 airports with a geometry, `county_geoid`
+  is NULL for 2 that fell outside
+  every county polygon (4Z7, AWK),
+  same as every other GEOID-keyed collection in this catalog.
 - 0 airport(s) in this release have no NTAD location match
   (unmatched locid(s): none).
   Separately, 17,774 NTAD facilities have no FAA

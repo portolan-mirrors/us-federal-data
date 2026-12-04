@@ -62,9 +62,24 @@ GROUP BY year
 ORDER BY year;
 ```
 
+`faa_airports_by_year.parquet` schema:
+
+| Column | Type | Description |
+|---|---|---|
+| `locid` | string | FAA Location Identifier; join key back to the point data asset. |
+| `year` | int32 | Calendar year. |
+| `region_code` | string | FAA Regional Office code for that year's row. |
+| `state` | string | Two-letter state or territory postal code for that year's row. |
+| `city` | string | City for that year's row. |
+| `airport_name` | string | Airport name for that year's row. |
+| `service_level` | string | FAA airport category for that year (P/CS/R/GA). |
+| `hub_class` | string | Hub classification for that year (L/M/S/N), NULL for non-primary. |
+| `enplanements` | int64 | Revenue passenger boardings that year. NULL, never 0, when the airport has no row in that year's all-enplanements table. |
+| `cargo_landed_weight_lbs` | int64 | All-cargo landed weight in pounds that year. NULL, never 0, when the airport has no row in that year's all-cargo table; a real measured zero is kept as 0. |
+
 ## Suggested uses
 
-- FAA's own program page states this database "supports the FAA's airport categories for use in apportionment formula calculations under the [Airport Improvement Program (AIP)](https://www.faa.gov/airports/aip) and Infrastructure Investment and Jobs Act programs" -- the same hub classification and enplanement figures mirrored here determine each airport's federal entitlement funding the following fiscal year, published annually as the [AIP Primary Entitlements apportionment tables](https://www.faa.gov/airports/aip/grantapportion_data/).
+- FAA's own program page states this database "supports the FAA's airport categories for use in apportionment formula calculations under the [Airport Improvement Program (AIP)](https://www.faa.gov/airports/aip) and Infrastructure Investment and Jobs Act programs" -- the same hub classification and enplanement figures mirrored here determine each airport's federal entitlement funding, published annually as the [AIP Primary Entitlements apportionment tables](https://www.faa.gov/airports/aip/grantapportion_data/). FAA's own page states the lag as two fiscal years, not one (CY2025 data -> FY2027 category and funds, per its own words quoted in AGENTS.md).
 - "Busiest airports" rankings in aviation trade and general press (for example industry coverage of Hartsfield-Jackson Atlanta's long run as the US's top airport by enplanements) are built from this same FAA series, not a private survey.
 
 Beyond those attested uses: ranking airports by enplanements or cargo
@@ -112,10 +127,10 @@ Row count: 1,677 (`table:row_count` in
 | `hub_class` | string | Hub classification for Primary airports only: L (Large), M (Medium), S (Small), N (Nonhub). Derived: the source tables mark a non-primary airport's hub cell with two different sentinels (`None` or `-`); both become a real NULL here, never a fifth category. |
 | `enplanements` | int64 | Revenue passenger boardings for the stats year named in this collection's `faa_airports:stats_year` field. NULL for a cargo-only airport with no current-year enplanement row (1 in this release) -- never 0. |
 | `enplanements_prior_year` | int64 | Enplanements for the year before `faa_airports:stats_year`, from that year's own by-year row. |
-| `enplanements_pct_change` | float64 | Derived: (enplanements - enplanements_prior_year) / enplanements_prior_year, computed by this catalog rather than trusted from the source's own `% Change` column, which mixes numeric values with the literal string 'N/A'. NULL when either year's value is NULL or the prior year is 0. |
+| `enplanements_pct_change` | float64 | Derived: (enplanements - enplanements_prior_year) / enplanements_prior_year, computed by this catalog rather than trusted from the source's own `% Change` column, which mixes numeric values with the literal string 'N/A'. NULL when either year's value is NULL or the prior year is 0. This is a fraction (0.05 for 5% growth), not a multiplied-by-100 percent value, despite the `_pct_change` name -- unlike education/ipeds_institutions's similarly named `enrollment_12mo_change_5yr_pct`, which is x100. |
 | `cargo_landed_weight_lbs` | int64 | All-cargo aircraft landed weight in pounds for the stats year. NULL for an airport with no all-cargo statistics row at all (most airports); a real measured zero (an airport that reported cargo operations in a prior year but none this year) is kept as 0, not NULL. |
 | `cargo_landed_weight_prior_lbs` | int64 | Landed weight for the prior year. |
-| `cargo_pct_change` | float64 | Derived, same method as enplanements_pct_change, for landed weight. |
+| `cargo_pct_change` | float64 | Derived, same method as enplanements_pct_change, for landed weight. Also a fraction, not a multiplied-by-100 percent value. |
 | `is_cargo_airport` | bool | Derived: true when this airport has a current-year row in the all-cargo table. |
 | `site_type_code` | string | NTAD facility type (A=Airport, H=Heliport, S=Seaplane base, G=Gliderport). |
 | `ownership_type_code` | string | NTAD ownership code (for example PU=Public, PR=Private). |
@@ -139,7 +154,7 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 | Style | What it shows |
 |---|---|
 | Passengers (default) | Circles sized by CY enplanements, colored by hub class (large/medium/small/nonhub); non-primary airports in grey. |
-| Cargo | Only airports with all-cargo statistics, circles sized by landed weight in pounds. The largest circles are Memphis, Louisville/Muhammad Ali International and Anchorage, measured in this release's own top 3. |
+| Cargo | Only airports with all-cargo statistics, circles sized by landed weight in pounds. The largest circles are Anchorage, Louisville/Muhammad Ali International and Memphis, measured in this release's own top 3. |
 | Growth vs prior year | Zero-anchored diverging ramp of the enplanement percent change versus the prior calendar year; red for decline, blue for growth, break exactly at 0 percent change. |
 | Passenger vs cargo mix | Cargo airports only, colored by landed weight per enplanement -- a rough freight-intensity measure that separates passenger-dominant airports from freight-dominant ones. |
 | Small and nonhub airports | Highlights small-hub and nonhub primary airports plus non-primary commercial service airports; large and medium hubs fade to a muted grey. |
@@ -153,7 +168,7 @@ Original source: [FAA Passenger Boarding (Enplanement) and All-Cargo Data for U.
 - [FAA 28-Day NASR Subscription](https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/)
 - [BTS NTAD Aviation Facilities (location source)](https://geodata.bts.gov/datasets/usdot::aviation-facilities)
 
-License: [Public domain (US government work)](https://www.faa.gov/about/foia). FAA data, like every other source in this catalog, is a work of the US federal government. STAC has no SPDX identifier for a US-government-work dedication, so `license` is `other` with this link, the same choice this catalog's other public-domain federal sources make (for example energy/eia860m_generators).
+License: [Public domain (US government work)](https://www.law.cornell.edu/uscode/text/17/105). 17 U.S.C. 105 states "Copyright protection under this title is not available for any work of the United States Government." FAA's own site carries no separate reuse statement for this data beyond this general rule (its `/about/foia` page, this field's prior link, returns HTTP 404; `/foia` is the live FOIA page and states nothing about copyright either). STAC has no SPDX identifier for a US-government-work dedication, so `license` is `other` with this link, the same choice this catalog's other public-domain federal sources make (for example energy/eia860m_generators, education/ipeds_institutions).
 
 Attribution: *Federal Aviation Administration, Passenger Boarding and All-Cargo Data; BTS National Transportation Atlas Database, Aviation Facilities*
 

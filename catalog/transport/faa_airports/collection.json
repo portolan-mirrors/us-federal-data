@@ -72,7 +72,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T17:58:14Z",
+  "updated": "2026-12-04T19:50:48Z",
   "table:row_count": 1677,
   "table:columns": [
     {
@@ -133,7 +133,7 @@
     {
       "name": "enplanements_pct_change",
       "type": "float64",
-      "description": "Derived: (enplanements - enplanements_prior_year) / enplanements_prior_year, computed by this catalog rather than trusted from the source's own `% Change` column, which mixes numeric values with the literal string 'N/A'. NULL when either year's value is NULL or the prior year is 0."
+      "description": "Derived: (enplanements - enplanements_prior_year) / enplanements_prior_year, computed by this catalog rather than trusted from the source's own `% Change` column, which mixes numeric values with the literal string 'N/A'. NULL when either year's value is NULL or the prior year is 0. This is a fraction (0.05 for 5% growth), not a multiplied-by-100 percent value, despite the `_pct_change` name -- unlike education/ipeds_institutions's similarly named `enrollment_12mo_change_5yr_pct`, which is x100."
     },
     {
       "name": "cargo_landed_weight_lbs",
@@ -148,7 +148,7 @@
     {
       "name": "cargo_pct_change",
       "type": "float64",
-      "description": "Derived, same method as enplanements_pct_change, for landed weight."
+      "description": "Derived, same method as enplanements_pct_change, for landed weight. Also a fraction, not a multiplied-by-100 percent value."
     },
     {
       "name": "is_cargo_airport",
@@ -265,7 +265,7 @@
       "href": "./styles/cargo.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Cargo",
-      "description": "Only airports with all-cargo statistics, circles sized by landed weight in pounds. The largest circles are Memphis, Louisville/Muhammad Ali International and Anchorage, measured in this release's own top 3.",
+      "description": "Only airports with all-cargo statistics, circles sized by landed weight in pounds. The largest circles are Anchorage, Louisville/Muhammad Ali International and Memphis, measured in this release's own top 3.",
       "roles": [
         "style"
       ],
@@ -455,7 +455,7 @@
     },
     {
       "rel": "license",
-      "href": "https://www.faa.gov/about/foia",
+      "href": "https://www.law.cornell.edu/uscode/text/17/105",
       "type": "text/html",
       "title": "Public domain (US government work)"
     },
@@ -500,5 +500,20 @@
   "table:primary_geometry": "geometry",
   "faa_airports:stats_year": 2025,
   "faa_airports:nasr_cycle": "2026-11-26",
-  "faa_airports:extracted": "2026-12-04T17:58:14Z"
+  "faa_airports:county_spatial_join": {
+    "tiger_vintage": 2026,
+    "level": "county",
+    "points": 1677,
+    "no_geometry": 0,
+    "matched": 1675,
+    "unmatched": {
+      "count": 2,
+      "examples": [
+        "4Z7",
+        "AWK"
+      ]
+    },
+    "multi_match": 0
+  },
+  "faa_airports:extracted": "2026-12-04T19:50:48Z"
 }
