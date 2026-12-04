@@ -265,10 +265,17 @@ def write_collection(
     if extra_links:
         links.extend(extra_links)
 
+    stac_extensions = [PORTOLAN_SCHEMA, TABLE_EXT, FILE_EXT]
+    if pmtiles_path is not None:
+        # The web-map-links extension requires at least one link with a
+        # web-map rel (pmtiles, xyz, wms...); a collection with no PMTiles
+        # yet (geometry pending a TIGER join, say) must not declare it.
+        stac_extensions.append(WEB_MAP_LINKS_EXT)
+
     coll: dict[str, Any] = {
         "type": "Collection",
         "stac_version": "1.1.0",
-        "stac_extensions": [PORTOLAN_SCHEMA, TABLE_EXT, FILE_EXT, WEB_MAP_LINKS_EXT],
+        "stac_extensions": stac_extensions,
         "id": cpath,
         "title": title,
         "description": description,

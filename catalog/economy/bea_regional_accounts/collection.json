@@ -1,0 +1,317 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/table/v1.2.0/schema.json",
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json"
+  ],
+  "id": "economy/bea_regional_accounts",
+  "title": "BEA regional economic accounts",
+  "description": "County-, state- and region-level economic accounts from the [Bureau of Economic Analysis Regional Economic Accounts](https://apps.bea.gov/regional/downloadzip.htm), reshaped from five bulk tables (CAGDP2 GDP by county, CAGDP9 real GDP by county, CAINC1 personal income summary, CAINC4 personal income by component, CAINC30 economic profile) into one long table: 13,831,898 rows spanning 1969-2025, vintage 2026-12. Non-spatial, keyed on BEA's own GeoFIPS; read [AGENTS.md](AGENTS.md) for the join to TIGER county geometry, BEA's combined-geography GeoFIPS quirks (a Virginia independent-city crosswalk, Hawaii's Kalawao+Maui fold, Connecticut's county-to-planning-region switch) and the suppression columns. BEA revises prior years on every release and this collection replaces its whole time series each build; see versions.json for prior vintages. Source: BEA Regional Economic Accounts (CAGDP2, CAGDP9, CAINC1, CAINC4, CAINC30) (https://apps.bea.gov/regional/downloadzip.htm). License: Public domain (US government work).",
+  "license": "other",
+  "keywords": [
+    "GDP",
+    "personal income",
+    "county economics",
+    "BEA",
+    "regional accounts",
+    "economic output",
+    "per capita income",
+    "transfer receipts",
+    "gross domestic product"
+  ],
+  "providers": [
+    {
+      "name": "U.S. Bureau of Economic Analysis",
+      "description": "Federal statistical agency within the Department of Commerce. Produces the Regional Economic Accounts, including county- and state-level GDP by industry and personal income by component, and publishes them as keyless bulk CSV zips with no API key required.",
+      "roles": [
+        "producer",
+        "licensor"
+      ],
+      "url": "https://www.bea.gov/data/economic-accounts/regional"
+    },
+    {
+      "name": "Portolan Mirrors",
+      "description": "Republishes open federal statistical and geospatial data as cloud-native GeoParquet and PMTiles with documentation, map styles and GEOID joins to US Census TIGER/Line boundaries. Converts formats, builds geometry where a source ships coordinates or codes, and renames columns to snake_case; derived columns are marked 'Derived.' in their descriptions. Replaces a source's suppression codes with NULL plus a reason column; it never substitutes a zero for a withheld value.",
+      "roles": [
+        "processor",
+        "host"
+      ],
+      "url": "https://github.com/portolan-mirrors/us-federal-data"
+    }
+  ],
+  "attribution": "U.S. Bureau of Economic Analysis, Regional Economic Accounts",
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -179.148909,
+          17.831509,
+          -66.885444,
+          71.365162
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "1969-01-01T00:00:00Z",
+          "2025-12-31T23:59:59Z"
+        ]
+      ]
+    }
+  },
+  "updated": "2026-12-04T16:09:05Z",
+  "table:row_count": 13831898,
+  "table:columns": [
+    {
+      "name": "geoid",
+      "type": "string",
+      "description": "BEA's own area code (GeoFIPS), 5 characters, kept exactly as published, quotes and leading space stripped. Includes BEA-specific combined-geography codes (Virginia independent-city combinations, Hawaii's Kalawao+Maui, Connecticut planning regions, historical Alaska and Wisconsin codes); see AGENTS.md."
+    },
+    {
+      "name": "geo_name",
+      "type": "string",
+      "description": "BEA's own area name (GeoName), verbatim, including the trailing '*' BEA appends to a footnoted combination or historical-boundary area."
+    },
+    {
+      "name": "geo_level",
+      "type": "string",
+      "description": "Derived from geoid's own pattern: 'nation' (00000), 'region' (BEA's eight combined regions), 'state' (including DC), or 'county'. Only 'county' rows join to TIGER geometry."
+    },
+    {
+      "name": "table",
+      "type": "string",
+      "description": "Which BEA bulk table this row came from: CAGDP2, CAGDP9, CAINC1, CAINC4 or CAINC30 (see README for what each covers)."
+    },
+    {
+      "name": "line_code",
+      "type": "string",
+      "description": "BEA's own LineCode within `table`, decoded in `description`. Not unique across tables; always filter on `table` and `line_code` together."
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "description": "Derived. line_code decoded against this release's own <table>__definition.xml, shipped in BEA's bulk zip."
+    },
+    {
+      "name": "naics_code",
+      "type": "string",
+      "description": "2017 NAICS industry code(s) for a CAGDP2/CAGDP9 industry line (for example '52', '11,21', '48-49'). NULL for an aggregate line and for every CAINC1/CAINC4/CAINC30 row, which BEA reports with '...' in this field."
+    },
+    {
+      "name": "unit",
+      "type": "string",
+      "description": "BEA's own unit label for this line (for example 'Thousands of dollars', 'Number of persons', 'Dollars', or CAGDP9's 'Thousands of chained 2017 dollars')."
+    },
+    {
+      "name": "year",
+      "type": "int32",
+      "description": "Calendar year."
+    },
+    {
+      "name": "value",
+      "type": "float64",
+      "description": "The measured value in `unit`. NULL where BEA suppressed or did not report it; see value_suppressed_reason. A literal 0 is a real measured zero (BEA marks every withheld cell with a (D)/(NA)/(NM) code, never a 0 placeholder; measured against this release)."
+    },
+    {
+      "name": "value_suppressed_reason",
+      "type": "string",
+      "description": "Derived. Why value is NULL: BEA's own (D) or (NA) code (verbatim reason from this release's footnote file), via tools/lib/nulls.suppress_to_null. NULL when value is present."
+    }
+  ],
+  "assets": {
+    "data": {
+      "href": "./bea_regional_accounts.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "BEA regional accounts, long-format Parquet (no geometry)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 55003705,
+      "file:checksum": "1220f2d8cfbb8acce658936e8c018df0b8a3ea40408e5b221606539537c7f0663391",
+      "description": "One row per area, table, line and year, reshaped from BEA's wide bulk CSVs. Non-spatial: geoid joins to US Census TIGER county geometry (geo_level='county' only; state/region/nation rows do not join). See AGENTS.md for the join, the GeoFIPS crosswalk and tested queries.",
+      "table:row_count": 13831898
+    },
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "title": "Thumbnail rendered from the default style",
+      "description": "County choropleth of per-capita personal income (CAINC1), latest year in this release.",
+      "roles": [
+        "thumbnail"
+      ],
+      "file:size": 4209,
+      "file:checksum": "122057b2db9c78803d9dcef1affe380a8eb2b11d2ecca0055925c75bb4a5295199e9"
+    },
+    "source-cagdp2": {
+      "href": "https://apps.bea.gov/regional/zip/CAGDP2.zip",
+      "type": "application/zip",
+      "title": "CAGDP2 bulk zip (GDP by county, current dollars; original, mirrored vintage)",
+      "roles": [
+        "source"
+      ],
+      "description": "The exact bulk zip this collection was built from, including BEA's own definition.xml (line-code decode table) and Footnotes.html (suppression-code definitions and geography-change notes). BEA replaces this URL's content on every release; the content at this URL today may no longer match what this collection mirrors. See versions.json for the release history. Carries no file:checksum on purpose, the same reasoning energy/eia860m_generators documents for a URL whose content rotates on release."
+    },
+    "source-cagdp9": {
+      "href": "https://apps.bea.gov/regional/zip/CAGDP9.zip",
+      "type": "application/zip",
+      "title": "CAGDP9 bulk zip (real GDP by county, chained 2017 dollars)",
+      "roles": [
+        "source"
+      ]
+    },
+    "source-cainc1": {
+      "href": "https://apps.bea.gov/regional/zip/CAINC1.zip",
+      "type": "application/zip",
+      "title": "CAINC1 bulk zip (personal income summary)",
+      "roles": [
+        "source"
+      ]
+    },
+    "source-cainc4": {
+      "href": "https://apps.bea.gov/regional/zip/CAINC4.zip",
+      "type": "application/zip",
+      "title": "CAINC4 bulk zip (personal income by major component)",
+      "roles": [
+        "source"
+      ]
+    },
+    "source-cainc30": {
+      "href": "https://apps.bea.gov/regional/zip/CAINC30.zip",
+      "type": "application/zip",
+      "title": "CAINC30 bulk zip (economic profile, per-capita and transfer-receipts detail)",
+      "roles": [
+        "source"
+      ]
+    },
+    "crosswalk": {
+      "href": "./bea_tiger_crosswalk.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "BEA-to-TIGER GEOID crosswalk (Virginia and Hawaii combination areas)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 4345,
+      "file:checksum": "122077019d55c5714b0ef8d05c95ce54e979ae868cc57b75eee956893c8999e53544",
+      "description": "Every BEA combined-geography GeoFIPS code that never matches a single TIGER/Line 2026 GEOID (23 Virginia independent-city combinations plus Hawaii's Kalawao+Maui combination), mapped to the TIGER county/city GEOID(s) folded into it. See AGENTS.md for the full reconciliation, including codes with no TIGER match at all (historical Connecticut counties, Alaska census areas, and the pre-1989 Wisconsin combination).",
+      "table:row_count": 53,
+      "table:columns": [
+        {
+          "name": "bea_geoid",
+          "type": "string",
+          "description": "BEA's combined-geography GeoFIPS code (a Virginia 519xx code or Hawaii's 15901)."
+        },
+        {
+          "name": "bea_geo_name",
+          "type": "string",
+          "description": "BEA's own GeoName for that code, verbatim."
+        },
+        {
+          "name": "tiger_geoid",
+          "type": "string",
+          "description": "One TIGER/Line 2026 county or county-equivalent GEOID folded into bea_geoid. A bea_geoid with two or three components has two or three rows."
+        },
+        {
+          "name": "tiger_name",
+          "type": "string",
+          "description": "That TIGER unit's own NAMELSAD."
+        }
+      ]
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../catalog.json",
+      "type": "application/json",
+      "title": "US Federal Data"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "self",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/collection.json",
+      "type": "application/json",
+      "title": "BEA regional economic accounts"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Collection README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Collection agent guide"
+    },
+    {
+      "rel": "via",
+      "href": "https://apps.bea.gov/regional/downloadzip.htm",
+      "type": "text/html",
+      "title": "BEA Regional Economic Accounts (CAGDP2, CAGDP9, CAINC1, CAINC4, CAINC30) (original source)"
+    },
+    {
+      "rel": "license",
+      "href": "https://www.usa.gov/government-copyright",
+      "type": "text/html",
+      "title": "Public domain (US government work)"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "title": "Issue tracker"
+    },
+    {
+      "rel": "related",
+      "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
+      "type": "application/json",
+      "title": "US Census TIGER/Line boundaries (county join target)"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.bea.gov/data/economic-accounts/regional",
+      "type": "text/html",
+      "title": "BEA Regional Economic Accounts program page"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.bea.gov/resources/methodologies/personal-income-county-metro-other-local-areas",
+      "type": "text/html",
+      "title": "Personal income by county, metro and other areas, methodology"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.bea.gov/sites/default/files/methodologies/county_gdp_methodology.pdf",
+      "type": "application/pdf",
+      "title": "GDP by county methodology"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.bea.gov/news/schedule",
+      "type": "text/html",
+      "title": "BEA release schedule"
+    }
+  ],
+  "bea:vintage": "2026-12",
+  "bea:release_date": "2026-12-02",
+  "bea:extracted": "2026-12-04T16:09:05Z",
+  "bea:footer_notes": {
+    "CAGDP2": "Last updated: December 2, 2026-- new statistics for 2025; revised statistics for 2013-2024.",
+    "CAGDP9": "Last updated: December 2, 2026-- new statistics for 2025; revised statistics for 2013-2024.",
+    "CAINC1": "Last updated: December 2, 2026-- new statistics for 2025; revised statistics for 2009-2024.",
+    "CAINC4": "Last updated: December 2, 2026-- new statistics for 2025; revised statistics for 2009-2024.",
+    "CAINC30": "Last updated: December 2, 2026-- new statistics for 2025; revised statistics for 2009-2024."
+  }
+}

@@ -63,7 +63,12 @@ def write_readme(sub_catalog: str, collection_id: str, body_markdown: str) -> No
     files = []
     for key, asset in assets.items():
         if "data" in asset.get("roles", []) or key == "pmtiles":
-            kind = "GeoParquet" if asset["type"].endswith("parquet") else "PMTiles"
+            if not asset["type"].endswith("parquet"):
+                kind = "PMTiles"
+            elif "table:primary_geometry" in asset:
+                kind = "GeoParquet"
+            else:
+                kind = "Parquet"
             name = Path(asset["href"]).name
             files.append(
                 f"| {kind} | [`{name}`]({PUBLIC_BASE}/{cpath}/{name}) | "

@@ -29,6 +29,13 @@
       "href": "./AGENTS.md",
       "type": "text/markdown",
       "title": "Economy agent guide"
+    },
+    {
+      "rel": "child",
+      "href": "./bea_regional_accounts/collection.json",
+      "type": "application/json",
+      "title": "BEA regional economic accounts"
     }
-  ]
+  ],
+  "updated": "2026-12-04T16:03:20Z"
 }

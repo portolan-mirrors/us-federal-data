@@ -1,0 +1,123 @@
+# Authored facts for economy/bea_regional_accounts. Never hand-type a
+# measured number (row count, year range, suppression rate) here:
+# tools/build_bea.py injects those into collection.json, README.md and
+# AGENTS.md at build time.
+source_name: BEA Regional Economic Accounts (CAGDP2, CAGDP9, CAINC1, CAINC4, CAINC30)
+source_page: https://apps.bea.gov/regional/downloadzip.htm
+tagline: >-
+  County, state and region GDP and personal income from BEA's regional
+  accounts, reshaped from five wide bulk tables into one long table.
+suggested_uses:
+  - >-
+    BEA's own news release ["Gross Domestic Product by County and Personal
+    Income by County,
+    2024"](https://www.bea.gov/news/2026/gross-domestic-product-county-and-personal-income-county-2024)
+    (February 5, 2026) reports from this same county GDP series that real
+    GDP rose in most US counties and fell in most of the rest in 2024, and
+    that "the percent change in real GDP ranged from a 76.6 percent
+    increase in Carter County, MT, to a 46.3 percent decline in Baca
+    County, CO."
+  - >-
+    BEA's [Regional Economic
+    Accounts](https://www.bea.gov/data/economic-accounts/regional) program
+    page states the accounts "tell us about the geographic distribution of
+    U.S. economic activity and growth," the standard source regional
+    planners, researchers and journalists cite for a county or metro's GDP
+    or per-capita income.
+license: other
+license_title: Public domain (US government work)
+license_url: https://www.usa.gov/government-copyright
+license_note: >-
+  BEA's own [Guidelines for Citing
+  BEA](https://www.bea.gov/help/guidelines-for-citing-bea) page states
+  "Citations are appreciated and appropriate" and gives a citation
+  template naming the table and source URL; it carries no separate
+  copyright notice. As a work of the US federal government, BEA's
+  statistics are not subject to copyright in the United States (17 U.S.C.
+  105), the same public-domain basis energy/eia860m_generators uses for
+  EIA.
+attribution: U.S. Bureau of Economic Analysis, Regional Economic Accounts
+citation: >-
+  U.S. Bureau of Economic Analysis, Regional Economic Accounts (CAGDP2,
+  CAGDP9, CAINC1, CAINC4, CAINC30). https://apps.bea.gov/regional/downloadzip.htm
+providers:
+  - name: U.S. Bureau of Economic Analysis
+    description: >-
+      Federal statistical agency within the Department of Commerce.
+      Produces the Regional Economic Accounts, including county- and
+      state-level GDP by industry and personal income by component, and
+      publishes them as keyless bulk CSV zips with no API key required.
+    roles: [producer, licensor]
+    url: https://www.bea.gov/data/economic-accounts/regional
+source_assets:
+  - key: source-cagdp2
+    href: https://apps.bea.gov/regional/zip/CAGDP2.zip
+    type: application/zip
+    title: CAGDP2 bulk zip (GDP by county, current dollars; original, mirrored vintage)
+    roles: [source]
+    description: >-
+      The exact bulk zip this collection was built from, including BEA's
+      own definition.xml (line-code decode table) and Footnotes.html
+      (suppression-code definitions and geography-change notes). BEA
+      replaces this URL's content on every release; the content at this
+      URL today may no longer match what this collection mirrors. See
+      versions.json for the release history. Carries no file:checksum on
+      purpose, the same reasoning energy/eia860m_generators documents for
+      a URL whose content rotates on release.
+  - key: source-cagdp9
+    href: https://apps.bea.gov/regional/zip/CAGDP9.zip
+    type: application/zip
+    title: CAGDP9 bulk zip (real GDP by county, chained 2017 dollars)
+    roles: [source]
+  - key: source-cainc1
+    href: https://apps.bea.gov/regional/zip/CAINC1.zip
+    type: application/zip
+    title: CAINC1 bulk zip (personal income summary)
+    roles: [source]
+  - key: source-cainc4
+    href: https://apps.bea.gov/regional/zip/CAINC4.zip
+    type: application/zip
+    title: CAINC4 bulk zip (personal income by major component)
+    roles: [source]
+  - key: source-cainc30
+    href: https://apps.bea.gov/regional/zip/CAINC30.zip
+    type: application/zip
+    title: CAINC30 bulk zip (economic profile, per-capita and transfer-receipts detail)
+    roles: [source]
+links:
+  - rel: related
+    href: https://parquetry.geomermaids.com/census/catalog/catalog.json
+    type: application/json
+    title: US Census TIGER/Line boundaries (county join target)
+  - rel: related
+    href: https://www.bea.gov/data/economic-accounts/regional
+    type: text/html
+    title: BEA Regional Economic Accounts program page
+  - rel: related
+    href: https://www.bea.gov/resources/methodologies/personal-income-county-metro-other-local-areas
+    type: text/html
+    title: Personal income by county, metro and other areas, methodology
+  - rel: related
+    href: https://www.bea.gov/sites/default/files/methodologies/county_gdp_methodology.pdf
+    type: application/pdf
+    title: GDP by county methodology
+  - rel: related
+    href: https://www.bea.gov/news/schedule
+    type: text/html
+    title: BEA release schedule
+changes_note: >-
+  Changes from the source: BEA's five wide CSVs (one column per year) are
+  reshaped to one long table (geoid, geo_name, geo_level, table, line_code,
+  description, naics_code, unit, year, value, value_suppressed_reason);
+  snake_case column names; `description` is derived by decoding
+  `line_code` against that release's own `<table>__definition.xml`;
+  `geo_level` is derived from `geoid`'s own pattern (nation/region/
+  state/county); BEA's `(D)`/`(NA)`/`(NM)` suppression codes become NULL
+  plus a `value_suppressed_reason`, never a 0. `geoid` is kept exactly as
+  BEA publishes it, including its combined-geography quirks (Virginia
+  independent-city combinations, Hawaii's Kalawao+Maui, Connecticut's
+  planning regions, and historical Alaska/Wisconsin codes); see AGENTS.md
+  for the full crosswalk. The footer "Last updated" note and BEA's own
+  per-table definitions are preserved verbatim in collection.json's
+  `bea:footer_notes` field. Columns marked *Derived.* are computed by this
+  catalog; every other value is as published.
