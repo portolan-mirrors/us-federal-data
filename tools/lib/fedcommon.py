@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -93,6 +94,21 @@ def checksum(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
             digest.update(chunk)
     return "1220" + digest.hexdigest()
+
+
+def snake(name: str) -> str:
+    """A source column header, lowercased to snake_case.
+
+    Ported from aircommon.py's helper of the same name: strips the unit in
+    parentheses rather than keeping it (EIA-860M headers carry units like
+    "Nameplate Capacity (MW)"), collapses runs of non-alphanumerics to one
+    underscore, and trims leading/trailing underscores.
+    """
+    s = name.strip().lower()
+    s = s.replace("%", "pct").replace("&", "and").replace("/", " ")
+    s = re.sub(r"\(([^)]*)\)", r" \1 ", s)
+    s = re.sub(r"[^a-z0-9]+", "_", s).strip("_")
+    return re.sub(r"_+", "_", s)
 
 
 def run(cmd: list, **kwargs) -> subprocess.CompletedProcess:

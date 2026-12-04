@@ -272,6 +272,15 @@ def regenerate_links(catalog_root: Path = CATALOG) -> list:
 
     This is the only place a child link is ever written. A hand-edited one
     is overwritten on the next run, the same as a generated collection.json.
+
+    Also adds a top-level ``updated`` timestamp the first time a catalog
+    gains its first child (rashid PTL-PRO-003: "mirror has no top-level
+    'updated' field recording the last sync"). It is added once and then
+    left alone — this function never bumps an existing ``updated`` value,
+    so re-running it against an unchanged tree (what
+    ``tests/test_catalog_links.py`` does on every CI run) produces
+    byte-identical output. A builder that wants the timestamp refreshed on
+    a real rebuild sets ``doc["updated"]`` itself before calling this.
     """
     touched = []
     for catalog_json in sorted(catalog_root.rglob("catalog.json")):
@@ -284,8 +293,13 @@ def regenerate_links(catalog_root: Path = CATALOG) -> list:
         ]
         kept = [link for link in doc.get("links", []) if link.get("rel") != "child"]
         new_links = kept + children
-        if new_links != doc.get("links", []):
+        changed = new_links != doc.get("links", [])
+        if changed:
             doc["links"] = new_links
+        if children and not doc.get("updated"):
+            doc["updated"] = now_iso()
+            changed = True
+        if changed:
             catalog_json.write_text(
                 json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
             )

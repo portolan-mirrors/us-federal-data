@@ -18,6 +18,7 @@ from __future__ import annotations
 import gzip
 import json
 import struct
+import subprocess
 from pathlib import Path
 
 from .fedcommon import BIN, STAGING, run
@@ -81,6 +82,31 @@ def pmtiles_layers(path: Path) -> dict[str, list[str]]:
         layer["id"]: sorted(layer.get("fields", {}).keys())
         for layer in meta.get("vector_layers", [])
     }
+
+
+def gpio_sort(
+    unsorted: Path, out: Path, row_group_size: int = 16384
+) -> str:
+    """Hilbert-sort `unsorted`, add the 1.1 bbox covering column, zstd.
+
+    Ported from aircommon.py. Row groups of about 16k rows let a reader
+    skip most of a file on a bbox filter. Returns the one-line ``gpio check
+    all`` summary, for a build log or a docstring in a collection's
+    AGENTS.md "how this file was built" section.
+    """
+    run([
+        BIN / "gpio", "sort", "hilbert", "--add-bbox",
+        "--geoparquet-version", "1.1", "--compression", "zstd",
+        "--row-group-size", str(row_group_size), "--overwrite",
+        unsorted, out,
+    ])
+    check = subprocess.run(
+        [str(BIN / "gpio"), "check", "all", str(out)],
+        capture_output=True, text=True,
+    )
+    return " | ".join(
+        line.strip() for line in check.stdout.splitlines() if line.strip()
+    )[:600]
 
 
 def tylertoo(
