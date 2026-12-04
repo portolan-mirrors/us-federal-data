@@ -1,0 +1,106 @@
+{
+  "version": 8,
+  "name": "Component",
+  "metadata": {
+    "portolan:collection": "defense/mirta_installations"
+  },
+  "sources": {
+    "mirta": {
+      "type": "vector",
+      "url": "pmtiles://../mirta_installations.pmtiles",
+      "attribution": "DoD DISDI MIRTA (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "installations",
+      "type": "circle",
+      "source": "mirta",
+      "source-layer": "installations",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "component_code"
+          ],
+          "usa",
+          "#6b6b2a",
+          "usn",
+          "#5f7a52",
+          "usaf",
+          "#8a8c3f",
+          "usmc",
+          "#4a5d3a",
+          "armyNationalGuard",
+          "#c3b091",
+          "airNationalGuard",
+          "#d8c28a",
+          "usar",
+          "#9c8f5e",
+          "afr",
+          "#b7a97a",
+          "usmcr",
+          "#7d8f6a",
+          "usnr",
+          "#8fae7f",
+          "whs",
+          "#777a6e",
+          "other",
+          "#a89f85",
+          "#a89f85"
+        ],
+        "circle-radius": 4,
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "component_code"
+          ],
+          "usa",
+          "rgba(255,255,255,0.85)",
+          "usn",
+          "rgba(255,255,255,0.85)",
+          "usaf",
+          "rgba(20,20,20,0.6)",
+          "usmc",
+          "rgba(255,255,255,0.85)",
+          "armyNationalGuard",
+          "rgba(20,20,20,0.6)",
+          "airNationalGuard",
+          "rgba(20,20,20,0.6)",
+          "usar",
+          "rgba(20,20,20,0.6)",
+          "afr",
+          "rgba(20,20,20,0.6)",
+          "usmcr",
+          "rgba(20,20,20,0.6)",
+          "usnr",
+          "rgba(20,20,20,0.6)",
+          "whs",
+          "rgba(20,20,20,0.6)",
+          "other",
+          "rgba(20,20,20,0.6)",
+          "rgba(20,20,20,0.6)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}

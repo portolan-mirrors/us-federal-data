@@ -1,0 +1,325 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/table/v1.2.0/schema.json",
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json"
+  ],
+  "id": "defense/mirta_ranges",
+  "title": "MIRTA ranges",
+  "description": "DoD installation, range and training-area boundaries from the FY2024 Military Installations, Ranges and Training Areas (MIRTA) release, compiled by the [DISDI Program](https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html) from the four Military Service Component headquarters: 825 boundary rows (199 US Navy, 192 Army National Guard, 137 US Air Force, 130 US Army, 70 Air National Guard, 43 US Army Reserve and others), with a derived area_km2 and the same component, status and joint-base attributes as the point collection. The largest boundaries by measured area are Nevada Test and Training Range (11,700 km2), White Sands Missile Range (9,191 km2), Fort Wainwright (6,439 km2) -- the vast Western test and training ranges this dataset is best known for. 73 polygon(s) in this release arrived topologically invalid and were repaired before this file was written. MIRTA documents itself as not a complete list of DoD property, and its boundaries are for planning purposes, not legal or surveyed parcel boundaries. See [`defense/mirta_installations`](../mirta_installations/README.md) for the matching points, and the [AGENTS.md](AGENTS.md) guide for how the two collections join (there is no shared ID). Source: DoD Military Installations, Ranges and Training Areas (MIRTA) (https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html). License: Public domain (US government work).",
+  "license": "other",
+  "keywords": [
+    "defense",
+    "military",
+    "DoD",
+    "MIRTA",
+    "ranges",
+    "training areas",
+    "boundaries",
+    "DISDI",
+    "service component"
+  ],
+  "providers": [
+    {
+      "name": "Defense Installation Spatial Data Infrastructure (DISDI) Program",
+      "description": "A program within the Office of the Assistant Secretary of Defense for Energy, Installations, and Environment. Compiles MIRTA from source data the four Military Service Component headquarters provide, and publishes it as the authoritative public point and boundary layer for DoD installations, ranges and training areas.",
+      "roles": [
+        "producer",
+        "licensor"
+      ],
+      "url": "https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html"
+    },
+    {
+      "name": "Portolan Mirrors",
+      "description": "Republishes open federal statistical and geospatial data as cloud-native GeoParquet and PMTiles with documentation, map styles and GEOID joins to US Census TIGER/Line boundaries. Converts formats, builds geometry where a source ships coordinates or codes, and renames columns to snake_case; derived columns are marked 'Derived.' in their descriptions. Replaces a source's suppression codes with NULL plus a reason column; it never substitutes a zero for a withheld value.",
+      "roles": [
+        "processor",
+        "host"
+      ],
+      "url": "https://github.com/portolan-mirrors/us-federal-data"
+    }
+  ],
+  "attribution": "U.S. Department of Defense, Defense Installation Spatial Data Infrastructure (DISDI) Program",
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -168.013054,
+          13.309109,
+          174.156519,
+          71.344323
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2024-10-01T00:00:00Z",
+          null
+        ]
+      ]
+    }
+  },
+  "updated": "2026-12-04T18:04:43Z",
+  "table:row_count": 825,
+  "table:columns": [
+    {
+      "name": "source_object_id",
+      "type": "int64",
+      "description": "The FeatureServer's own OBJECTID for this row. Not a stable cross-release identifier -- it is an Esri service-internal row id -- and not usable to join this collection to `defense/mirta_ranges`/`mirta_installations`; see AGENTS.md for the measured join this catalog uses instead."
+    },
+    {
+      "name": "site_name",
+      "type": "string",
+      "description": "The MIRTA site name (SITENAME in the source)."
+    },
+    {
+      "name": "feature_name",
+      "type": "string",
+      "description": "The MIRTA feature name (FEATURENAME in the source). Measured: identical to site_name for the large majority of rows in this release; kept as its own column because the source ships both."
+    },
+    {
+      "name": "component_code",
+      "type": "string",
+      "description": "DoD service reporting-component code (SITEREPORTINGCOMPONENT in the source), exactly as the FeatureServer's own coded-value domain spells it (case-significant, for example 'armyNationalGuard')."
+    },
+    {
+      "name": "component",
+      "type": "string",
+      "description": "Derived. component_code decoded against the FeatureServer layer's own published domain, joined in at build time."
+    },
+    {
+      "name": "operational_status_code",
+      "type": "string",
+      "description": "MIRTA's own operational-status code (SITEOPERATIONALSTATUS in the source), lowercased. This release carries one code, 'excs', that is absent from the layer's own published domain; kept as the raw code regardless."
+    },
+    {
+      "name": "operational_status",
+      "type": "string",
+      "description": "Derived. operational_status_code decoded against the FeatureServer layer's own published domain. NULL for a code the domain does not define (see operational_status_code)."
+    },
+    {
+      "name": "is_joint_base",
+      "type": "boolean",
+      "description": "Derived. Whether MIRTA flags this site as part of a joint base (ISJOINTBASE in the source, a yes/no/tbd code converted to a nullable boolean; 'tbd' becomes NULL, not false)."
+    },
+    {
+      "name": "is_firrma_site",
+      "type": "boolean",
+      "description": "Derived. Whether this site was released in a map supplementing a Foreign Investment Risk Review Modernization Act (FIRRMA) Real Estate Regulation (31 CFR Part 802) review (ISFIRRMASITE in the source, converted to a nullable boolean)."
+    },
+    {
+      "name": "is_cui",
+      "type": "boolean",
+      "description": "Derived. Whether this row's own detail is marked Controlled Unclassified Information (ISCUI in the source, converted to a nullable boolean). Measured: false for every row in this public release -- a true value would not be publicly releasable in the first place."
+    },
+    {
+      "name": "area_km2",
+      "type": "float64",
+      "description": "Derived. Polygon area in square kilometers, computed in EPSG:6933 (WGS 84 / NSIDC EASE-Grid 2.0 Global, a global equal-area projection) after repairing any invalid geometry. Not in the source, which ships only Shape__Area/Shape__Length in its own storage spatial reference (degrees); those two raw columns are dropped."
+    },
+    {
+      "name": "state",
+      "type": "string",
+      "description": "Two-letter state/territory postal code (STATENAMECODE in the source, uppercased)."
+    },
+    {
+      "name": "country",
+      "type": "string",
+      "description": "Country code (COUNTRYNAME in the source). 'usa' for every row in this release."
+    },
+    {
+      "name": "geometry",
+      "type": "geometry",
+      "description": "Polygon or MultiPolygon (WKB, OGC:CRS84). 73 of this release's rows arrived topologically invalid and were repaired with a zero-width buffer before this file was written; see AGENTS.md."
+    },
+    {
+      "name": "bbox",
+      "type": "struct",
+      "description": "Derived. GeoParquet 1.1 bounding-box covering column (xmin, ymin, xmax, ymax)."
+    }
+  ],
+  "assets": {
+    "data": {
+      "href": "./mirta_ranges.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "MIRTA ranges, GeoParquet (polygons)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 9637808,
+      "file:checksum": "1220aa6716955902b78f1a726d0b2d5042412f14db58fa69b28ffad091ed01f5b595",
+      "description": "One row per DoD installation, range or training-area boundary MIRTA carries, with service component, operational status, joint-base flag and a derived area_km2. Query it in place over HTTP range requests with DuckDB; see AGENTS.md for tested recipes.",
+      "table:primary_geometry": "geometry",
+      "table:row_count": 825
+    },
+    "pmtiles": {
+      "href": "./mirta_ranges.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "MIRTA ranges, PMTiles (layer: ranges)",
+      "description": "Vector tiles of the same boundaries for web maps, carrying the eight attributes the styles use. Collapses to a point at coarse zooms (tools/lib/tiles.py's polygon default), so every style here pairs its fill layer with a matching circle layer.",
+      "roles": [
+        "visual"
+      ],
+      "file:size": 497761,
+      "file:checksum": "1220b26b45a2f1fc5cc0726b85c22df9ad6d4126bdd8be7576a97599d94c6c5096fd",
+      "pmtiles:layers": [
+        "ranges"
+      ]
+    },
+    "style-component": {
+      "href": "./styles/component.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Component",
+      "description": "Categorical fill by DoD service reporting component, with a matching circle layer for sites that collapse to a point at coarse zooms.",
+      "roles": [
+        "style",
+        "default"
+      ],
+      "file:size": 3064,
+      "file:checksum": "1220d4769f9b83cd187e758fe5cfce7a78be887b0d82e66a0295d9437a7a3a602f07"
+    },
+    "style-large-ranges": {
+      "href": "./styles/large-ranges.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Large ranges",
+      "description": "Area-classed fill from pale khaki (small sites) to dark olive, breaks measured from this release's own area_km2 quantiles -- the choropleth that shows the vast Western test and training ranges against hundreds of small sites.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 1921,
+      "file:checksum": "122021665c21c16c0ddeed4726f034e146fff4989544cdb2bda04b8beeb1cfc5c231"
+    },
+    "style-status": {
+      "href": "./styles/status.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Status",
+      "description": "Categorical fill by MIRTA's own operational-status code, with a matching circle layer for collapsed sites.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 2491,
+      "file:checksum": "12209fc40b0d2407caf6e1b1a8f910e6a1e3be27aa5dae923bc249ce2033db25d22a"
+    },
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "title": "Thumbnail rendered from the default style",
+      "description": "Continental US preview rendered from the default Component style, polygons filled by service component.",
+      "roles": [
+        "thumbnail"
+      ],
+      "file:size": 21187,
+      "file:checksum": "12203fec11ee66bf33bde000727ef9b908ebbdae33fb9c75176db54c2832d979c91c"
+    },
+    "source-feature-service": {
+      "href": "https://services7.arcgis.com/n1YM8pTrFmm7L4hs/ArcGIS/rest/services/mirta/FeatureServer/1",
+      "type": "application/json",
+      "title": "MIRTA FeatureServer, layer 1 (DoD Sites - Boundary)",
+      "roles": [
+        "source"
+      ],
+      "description": "The live ArcGIS FeatureServer layer this catalog queries at build time. Esri's own REST directory names it \"DoD Sites - Boundary\"; this collection is built from every row this layer returns, with no filtering. This asset carries no file:checksum on purpose: a checksum of a live query endpoint would fail the moment DISDI updates the service, and this catalog does not mirror the service itself, only its data."
+    },
+    "source-release-notes": {
+      "href": "https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/release_notes.pdf",
+      "type": "application/pdf",
+      "title": "MIRTA release notes",
+      "roles": [
+        "metadata"
+      ],
+      "description": "DISDI's own release notes for the current MIRTA release, linked from the DISDI program page as \"Please examine the release notes to determine if this dataset is suitable for your needs.\" States that point and boundary locations \"are intended for planning purposes only, and do not represent the legal or surveyed land parcel boundaries.\""
+    },
+    "source-bulk-download": {
+      "href": "https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/installations_ranges.zip",
+      "type": "application/zip",
+      "title": "MIRTA bulk download (the same FY2024 release, as a ZIP)",
+      "roles": [
+        "source"
+      ],
+      "description": "DISDI's own bulk-download bundle of the same release this catalog queries through the FeatureServer, linked from the DISDI program page under \"Geospatial Information for U.S. Military Installations, Ranges, and Training Areas (2024)\"."
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../catalog.json",
+      "type": "application/json",
+      "title": "US Federal Data"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "self",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_ranges/collection.json",
+      "type": "application/json",
+      "title": "MIRTA ranges"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Collection README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Collection agent guide"
+    },
+    {
+      "rel": "via",
+      "href": "https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html",
+      "type": "text/html",
+      "title": "DoD Military Installations, Ranges and Training Areas (MIRTA) (original source)"
+    },
+    {
+      "rel": "license",
+      "href": "https://www.usa.gov/publicdomain/label/1.0/",
+      "type": "text/html",
+      "title": "Public domain (US government work)"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "title": "Issue tracker"
+    },
+    {
+      "rel": "related",
+      "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
+      "type": "application/json",
+      "title": "US Census TIGER/Line boundaries (county/state overlay target; no per-row county_geoid on this collection -- see AGENTS.md)"
+    },
+    {
+      "rel": "related",
+      "href": "https://github.com/portolan-mirrors/us-federal-data/blob/main/catalog/defense/mirta_installations/README.md",
+      "type": "text/markdown",
+      "title": "defense/mirta_installations (the point half of MIRTA)"
+    },
+    {
+      "rel": "pmtiles",
+      "href": "./mirta_ranges.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "MIRTA ranges, PMTiles (layer: ranges)",
+      "pmtiles:layers": [
+        "ranges"
+      ]
+    }
+  ],
+  "table:primary_geometry": "geometry",
+  "mirta:fy_vintage": "2024",
+  "mirta:source_modified": 1756907087566,
+  "mirta:extracted": "2026-12-04T18:04:43Z",
+  "mirta:repaired_geometries": 73
+}

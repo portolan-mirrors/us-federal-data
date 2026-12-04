@@ -29,6 +29,19 @@
       "href": "./AGENTS.md",
       "type": "text/markdown",
       "title": "Defense agent guide"
+    },
+    {
+      "rel": "child",
+      "href": "./mirta_installations/collection.json",
+      "type": "application/json",
+      "title": "MIRTA installations"
+    },
+    {
+      "rel": "child",
+      "href": "./mirta_ranges/collection.json",
+      "type": "application/json",
+      "title": "MIRTA ranges"
     }
-  ]
+  ],
+  "updated": "2026-12-04T18:07:08Z"
 }

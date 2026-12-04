@@ -1,0 +1,52 @@
+{
+  "version": 8,
+  "name": "Joint bases",
+  "metadata": {
+    "portolan:collection": "defense/mirta_installations"
+  },
+  "sources": {
+    "mirta": {
+      "type": "vector",
+      "url": "pmtiles://../mirta_installations.pmtiles",
+      "attribution": "DoD DISDI MIRTA (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "other-sites",
+      "type": "circle",
+      "source": "mirta",
+      "source-layer": "installations",
+      "paint": {
+        "circle-color": "#c3b091",
+        "circle-radius": 2.5
+      },
+      "filter": [
+        "!=",
+        [
+          "get",
+          "is_joint_base"
+        ],
+        true
+      ]
+    },
+    {
+      "id": "joint-bases",
+      "type": "circle",
+      "source": "mirta",
+      "source-layer": "installations",
+      "paint": {
+        "circle-color": "#6b6b2a",
+        "circle-radius": 7
+      },
+      "filter": [
+        "==",
+        [
+          "get",
+          "is_joint_base"
+        ],
+        true
+      ]
+    }
+  ]
+}

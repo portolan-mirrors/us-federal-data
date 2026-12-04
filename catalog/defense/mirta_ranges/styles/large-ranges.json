@@ -1,0 +1,100 @@
+{
+  "version": 8,
+  "name": "Large ranges",
+  "metadata": {
+    "portolan:collection": "defense/mirta_ranges"
+  },
+  "sources": {
+    "mirta": {
+      "type": "vector",
+      "url": "pmtiles://../mirta_ranges.pmtiles",
+      "attribution": "DoD DISDI MIRTA (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "ranges-area",
+      "type": "fill",
+      "source": "mirta",
+      "source-layer": "ranges",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "area_km2"
+          ],
+          "#ded6b8",
+          1.8,
+          "#c3b091",
+          24.9,
+          "#9c8f5e",
+          222.8,
+          "#6b6b2a",
+          1059.6,
+          "#3f3f14"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      }
+    },
+    {
+      "id": "ranges-area-pt",
+      "type": "circle",
+      "source": "mirta",
+      "source-layer": "ranges",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "area_km2"
+          ],
+          "#ded6b8",
+          1.8,
+          "#c3b091",
+          24.9,
+          "#9c8f5e",
+          222.8,
+          "#6b6b2a",
+          1059.6,
+          "#3f3f14"
+        ],
+        "circle-radius": 4,
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "area_km2"
+          ],
+          "rgba(20,20,20,0.6)",
+          1.8,
+          "rgba(20,20,20,0.6)",
+          24.9,
+          "rgba(20,20,20,0.6)",
+          222.8,
+          "rgba(255,255,255,0.85)",
+          1059.6,
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}
