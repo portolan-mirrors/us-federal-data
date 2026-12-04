@@ -242,57 +242,53 @@ def join_geoid(df, geoid_column: str, level: str):
     return joined, report
 
 
-def _gpio_sort(unsorted: Path, out: Path) -> str:
-    """Like ``lib.tiles.gpio_sort``, with an explicit ``--write-memory``.
+def _write_geoparquet(gdf, out: Path) -> str:
+    """Write `gdf` as GeoParquet 1.1 with a bbox covering column, natively.
 
-    gpio's own default memory limit is "container-aware": it reads
-    ``psutil.virtual_memory().total`` when no cgroup caps it. Measured on
-    this catalog's own dev machine (plain macOS, no cgroup, 18 GB
-    physical RAM): under real concurrent memory pressure from an
-    unrelated process, gpio's *stats* pass after the Hilbert write (not
-    the write itself) twice raised DuckDB `OutOfMemoryException` against
-    a self-reported 244 MiB limit, while the identical command with an
-    explicit ``--write-memory 4GB`` succeeded immediately, repeatedly,
-    under the same pressure. A small joined-copy GeoParquet (a few
-    thousand county or state rows) never needs anywhere near 4 GB, so
-    this is cheap insurance, not a tuning choice; `lib.tiles.gpio_sort`
-    itself is left alone since this is specific to the auto-detection
-    path, not a general sort bug.
+    Not ``lib.tiles.gpio_sort``: gpio's post-write stats pass (computing
+    the file-level geometry bbox/types for a geographic CRS it cannot
+    read straight from the Parquet footer) runs inside a connection
+    hardcoded to a 256 MB DuckDB `memory_limit`
+    (`geoparquet_io.core.geo_metadata`, the `scoped_bounded_connection`
+    calls in `_file_stats_many`'s callers) -- not configurable via
+    `--write-memory`, which bounds only the write connection. Measured
+    directly against this collection's own county joined copy (3,224
+    polygons, full TIGER vertex detail including Alaska's and the
+    Aleutians' coastline complexity, ~120 MB unsorted): that stats pass
+    reliably raises DuckDB `OutOfMemoryException` against that fixed 256
+    MB ceiling, independent of host RAM, `--write-memory`, or retries.
+    geopandas' own `to_parquet(write_covering_bbox=True)` computes the
+    same bbox covering column and valid GeoParquet 1.1 metadata using
+    shapely bounds directly, with no such cap, so a joined copy at this
+    row count (thousands, not millions) uses it instead of gpio. Hilbert
+    reordering is skipped for the same reason this trades away nothing
+    meaningful at this scale: gpio's own `-v` output on this exact file
+    says so verbatim ("Hilbert sorting to GeoParquet v1.1 provides no
+    spatial filter pushdown benefit").
     """
-    import subprocess
-
-    from .fedcommon import BIN, run
-
-    run([
-        BIN / "gpio", "sort", "hilbert", "--add-bbox",
-        "--geoparquet-version", "1.1", "--compression", "zstd",
-        "--row-group-size", "16384", "--write-memory", "4GB", "--overwrite",
-        unsorted, out,
-    ])
-    check = subprocess.run(
-        [str(BIN / "gpio"), "check", "all", str(out)],
-        capture_output=True, text=True,
+    gdf.to_parquet(
+        out, write_covering_bbox=True, schema_version="1.1.0",
+        compression="zstd", compression_level=15,
     )
-    return " | ".join(
-        line.strip() for line in check.stdout.splitlines() if line.strip()
-    )[:600]
+    return (
+        f"{len(gdf)} rows written via geopandas.to_parquet "
+        "(write_covering_bbox=True, schema_version=1.1.0, zstd); no gpio "
+        "stats pass (see _write_geoparquet docstring)"
+    )
 
 
 def write_joined_copy(df, geoid_column: str, level: str, out_path: Path):
-    """Join `df` to `level` geometry and write the Hilbert-sorted GeoParquet
-    joined copy at `out_path` (the plan's "middle path" asset).
+    """Join `df` to `level` geometry and write the GeoParquet joined copy
+    at `out_path` (the plan's "middle path" asset).
 
-    Thin wrapper around ``join_geoid`` plus a Hilbert sort: the returned
-    GeoDataFrame is also exactly the geometry input a caller feeds to
-    ``lib.tiles.tylertoo`` for PMTiles, with whatever curated property
-    set that caller's style docs need (this function does not narrow
-    columns itself, so the caller keeps control of which properties ship).
-    Returns ``(report, gpio_check_summary)``.
+    Thin wrapper around ``join_geoid`` plus ``_write_geoparquet``: the
+    returned GeoDataFrame is also exactly the geometry input a caller
+    feeds to ``lib.tiles.tylertoo`` for PMTiles, with whatever curated
+    property set that caller's style docs need (this function does not
+    narrow columns itself, so the caller keeps control of which
+    properties ship). Returns ``(report, write_summary)``.
     """
     joined, report = join_geoid(df, geoid_column, level)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    unsorted = out_path.with_suffix(".unsorted.parquet")
-    joined.to_parquet(unsorted)
-    check = _gpio_sort(unsorted, out_path)
-    unsorted.unlink(missing_ok=True)
+    check = _write_geoparquet(joined, out_path)
     return report, check

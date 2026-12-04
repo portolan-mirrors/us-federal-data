@@ -35,6 +35,12 @@
       "href": "./bea_regional_accounts/collection.json",
       "type": "application/json",
       "title": "BEA regional economic accounts"
+    },
+    {
+      "rel": "child",
+      "href": "./qcew_county/collection.json",
+      "type": "application/json",
+      "title": "QCEW county"
     }
   ],
   "updated": "2026-12-04T16:03:20Z"

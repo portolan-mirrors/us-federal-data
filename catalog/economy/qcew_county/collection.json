@@ -1,0 +1,576 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/table/v1.2.0/schema.json",
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json"
+  ],
+  "id": "economy/qcew_county",
+  "title": "QCEW county",
+  "description": "BLS's [Quarterly Census of Employment and Wages](https://www.bls.gov/cew/) (QCEW), annual averages, county level: 1,281,324 rows of establishments, employment, wages and location quotients across 2015-2025, by county (or Connecticut Planning Region), NAICS Sector (2-digit) and ownership (federal/state/local government or private). QCEW \"publishes a quarterly count of employment and wages reported by employers covering more than 95 percent of U.S. jobs\" (BLS's own [overview](https://www.bls.gov/cew/overview.htm)). Measured 29.6% of value cells are withheld under BLS disclosure rules and carried as NULL plus a reason column, never a zero. Partitioned by year as Hive `year=YYYY` directories; a county-level and a state-level GeoParquet joined to [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) geometry ship as additional latest-year assets. Read the [AGENTS.md](AGENTS.md) guide for the partition glob, the suppression columns and the Connecticut county/Planning Region quirk. Source: BLS Quarterly Census of Employment and Wages (QCEW) (https://www.bls.gov/cew/). License: Public domain (US government work).",
+  "license": "other",
+  "keywords": [
+    "employment",
+    "wages",
+    "jobs",
+    "BLS",
+    "QCEW",
+    "NAICS",
+    "establishments",
+    "location quotient",
+    "county economy"
+  ],
+  "providers": [
+    {
+      "name": "U.S. Bureau of Labor Statistics",
+      "description": "Federal statistical agency within the Department of Labor. QCEW is built from administrative unemployment-insurance tax records that state workforce agencies file with BLS every quarter, covering \"more than 95 percent of U.S. jobs\" (BLS's own description of the program) by county, metropolitan area, state and nation, by industry and ownership sector.",
+      "roles": [
+        "producer",
+        "licensor"
+      ],
+      "url": "https://www.bls.gov/cew/"
+    },
+    {
+      "name": "Portolan Mirrors",
+      "description": "Republishes open federal statistical and geospatial data as cloud-native GeoParquet and PMTiles with documentation, map styles and GEOID joins to US Census TIGER/Line boundaries. Converts formats, builds geometry where a source ships coordinates or codes, and renames columns to snake_case; derived columns are marked 'Derived.' in their descriptions. Replaces a source's suppression codes with NULL plus a reason column; it never substitutes a zero for a withheld value.",
+      "roles": [
+        "processor",
+        "host"
+      ],
+      "url": "https://github.com/portolan-mirrors/us-federal-data"
+    }
+  ],
+  "attribution": "U.S. Bureau of Labor Statistics, Quarterly Census of Employment and Wages (QCEW)",
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -179.231086,
+          17.623468,
+          179.859681,
+          71.439786
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2015-01-01T00:00:00Z",
+          "2025-12-31T00:00:00Z"
+        ]
+      ]
+    }
+  },
+  "updated": "2026-12-04T16:37:54Z",
+  "table:row_count": 1281324,
+  "table:columns": [
+    {
+      "name": "geoid",
+      "type": "string",
+      "description": "5-digit county (or Connecticut Planning Region) FIPS code. Joins to US Census TIGER/Line `county` GEOID. BLS calls this column `area_fips`."
+    },
+    {
+      "name": "area_title",
+      "type": "string",
+      "description": "BLS's own area name (for example 'Autauga County, Alabama'), decoded from BLS's area_titles.csv. Informational; `geoid` is the join key."
+    },
+    {
+      "name": "year",
+      "type": "int32",
+      "description": "Calendar year of this annual-average row."
+    },
+    {
+      "name": "agglvl_code",
+      "type": "string",
+      "description": "QCEW aggregation-level code. '70' = county total, all industries, all ownership; '71' = county total by ownership sector; '74' = county by NAICS Sector (2-digit) by ownership sector. Decoded from BLS's agglevel_titles.csv."
+    },
+    {
+      "name": "agglvl_title",
+      "type": "string",
+      "description": "Derived. agglvl_code decoded."
+    },
+    {
+      "name": "own_code",
+      "type": "string",
+      "description": "QCEW ownership code: '0' total covered, '1' federal government, '2' state government, '3' local government, '5' private. Only present (not '0') on agglvl_code 71 and 74 rows."
+    },
+    {
+      "name": "own_title",
+      "type": "string",
+      "description": "Derived. own_code decoded."
+    },
+    {
+      "name": "industry_code",
+      "type": "string",
+      "description": "NAICS Sector code ('10' = total, all industries; otherwise a 2-digit NAICS sector, for example '31-33' Manufacturing). 6-digit NAICS detail is not carried by this collection's scope decision."
+    },
+    {
+      "name": "industry_title",
+      "type": "string",
+      "description": "Derived. industry_code decoded."
+    },
+    {
+      "name": "establishments",
+      "type": "int64",
+      "description": "Annual average of quarterly establishment counts. Not withheld by BLS disclosure rules even when the other value columns in the same row are (measured: this column holds a real value on every disclosure_code='N' row in the source)."
+    },
+    {
+      "name": "employment",
+      "type": "int64",
+      "description": "Annual average of monthly employment levels. NULL where BLS withheld it (see value_suppressed); never a zero standing in for a withheld value. A real zero can still occur here when BLS itself reports zero (not withheld)."
+    },
+    {
+      "name": "total_wages",
+      "type": "int64",
+      "description": "Sum of the four quarterly total wage levels, dollars. Same NULL/zero rule as employment."
+    },
+    {
+      "name": "avg_weekly_wage",
+      "type": "int64",
+      "description": "Average weekly wage, dollars. Same NULL/zero rule as employment."
+    },
+    {
+      "name": "avg_annual_pay",
+      "type": "int64",
+      "description": "Average annual pay per worker, dollars (BLS's own derived figure from employment and wage levels). Same NULL/zero rule as employment."
+    },
+    {
+      "name": "value_suppressed",
+      "type": "string",
+      "description": "Derived. Reason employment/total_wages/avg_weekly_wage/avg_annual_pay are NULL on this row, or NULL if they are not withheld. One shared reason column rather than four identical siblings, because BLS drives all four from the single disclosure_code flag together."
+    },
+    {
+      "name": "lq_establishments",
+      "type": "double",
+      "description": "Location quotient of establishments versus the US as a whole, as BLS computes and publishes it for this exact own_code x industry_code row (not recomputed by this catalog). 1.00 = same share as the nation."
+    },
+    {
+      "name": "lq_employment",
+      "type": "double",
+      "description": "Location quotient of employment, BLS's own figure for this row."
+    },
+    {
+      "name": "lq_total_wages",
+      "type": "double",
+      "description": "Location quotient of total wages, BLS's own figure for this row."
+    },
+    {
+      "name": "lq_avg_annual_pay",
+      "type": "double",
+      "description": "Location quotient of average annual pay, BLS's own figure for this row."
+    },
+    {
+      "name": "lq_suppressed",
+      "type": "string",
+      "description": "Derived. Reason the four lq_* columns are NULL on this row, or NULL if not withheld."
+    },
+    {
+      "name": "emp_change",
+      "type": "int64",
+      "description": "Over-the-year change in employment versus the same row one year earlier, BLS's own figure."
+    },
+    {
+      "name": "emp_pct_change",
+      "type": "double",
+      "description": "Over-the-year percent change in employment, BLS's own figure."
+    },
+    {
+      "name": "avg_annual_pay_change",
+      "type": "int64",
+      "description": "Over-the-year change in average annual pay, dollars, BLS's own figure."
+    },
+    {
+      "name": "avg_annual_pay_pct_change",
+      "type": "double",
+      "description": "Over-the-year percent change in average annual pay, BLS's own figure."
+    },
+    {
+      "name": "oty_suppressed",
+      "type": "string",
+      "description": "Derived. Reason the four oty_* (over-the-year) columns are NULL on this row, or NULL if not withheld."
+    }
+  ],
+  "assets": {
+    "data": {
+      "href": "./year=2025/qcew_county.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "QCEW county, year=2025 partition, Parquet (no geometry)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 2681657,
+      "file:checksum": "1220c798a227b44e700377e67b10535865f475f552f74597fb7bb1ee508b507236b7",
+      "table:row_count": 116917
+    },
+    "pmtiles": {
+      "href": "./qcew_county.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "QCEW county joined copy, PMTiles (layer: counties)",
+      "description": "Vector tiles of the 2025 county totals joined to TIGER geometry, carrying the properties the five named styles use.",
+      "roles": [
+        "visual"
+      ],
+      "file:size": 1686109,
+      "file:checksum": "12204fda7c367cc057f8d8d1b8cdfbba361987782a30706e1d431d57da0554dd071c",
+      "pmtiles:layers": [
+        "counties"
+      ]
+    },
+    "style-average-annual-pay": {
+      "href": "./styles/average-annual-pay.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Average annual pay",
+      "description": "Sequential pink-to-purple fill by average annual pay per worker, latest year, all industries, all ownership.",
+      "roles": [
+        "style",
+        "default"
+      ],
+      "file:size": 1064,
+      "file:checksum": "12201bd83ceeab69ac87423be1292ac5c6888d2b67942ff182ebf54b6ceff6cd228c"
+    },
+    "style-employment-change": {
+      "href": "./styles/employment-change.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "5-year employment change",
+      "description": "Diverging red-to-blue fill by the percent change in total covered employment over the trailing 5 years.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 1069,
+      "file:checksum": "1220c6a510d32639b002caad43dc178fd19aa12e2282b5b2363d6feae62cd45d7b33"
+    },
+    "style-dominant-industry": {
+      "href": "./styles/dominant-industry.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Dominant industry",
+      "description": "Categorical fill by each county's highest-location-quotient NAICS sector (employment at least 50 jobs), giving an 'economic character' map of the country.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 4104,
+      "file:checksum": "12200e1dd63f36270f26e5f36f8b3e7d7013d639b96f2e3ff6a5620a6bfb47105ddf"
+    },
+    "style-public-share": {
+      "href": "./styles/public-share.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Public-sector employment share",
+      "description": "Sequential purple fill by federal+state+local government employment as a share of total covered employment.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 1074,
+      "file:checksum": "12206aab13121a230c9f7499ab5ec9dba9f09af1fc52f7f911958674caf400bab247"
+    },
+    "style-suppression-coverage": {
+      "href": "./styles/suppression-coverage.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Suppressed cell coverage",
+      "description": "Sequential red fill by the share of this county's county-by-sector-by-ownership cells BLS withheld, so a reader does not mistake a data gap for a real zero.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 1073,
+      "file:checksum": "12206e86477cd89401e02d15daac40b90affb7a95cacaa841951875b3ce6fde39ab9"
+    },
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "title": "Thumbnail rendered from the default style",
+      "description": "County choropleth of average annual pay, latest year.",
+      "roles": [
+        "thumbnail"
+      ],
+      "file:size": 246102,
+      "file:checksum": "12209cf321ddef17f2d2738ce6e9b569f5e3da3e047e9e84444fe5a6abe08f176865"
+    },
+    "source-layout": {
+      "href": "https://www.bls.gov/cew/about-data/downloadable-file-layouts/annual/naics-based-annual-layout.htm",
+      "type": "text/html",
+      "title": "NAICS-based annual file layout (BLS's own column definitions)",
+      "roles": [
+        "metadata"
+      ],
+      "description": "BLS's own column-by-column definition of the annual single-file layout this collection is built from, including the disclosure, location-quotient and over-the-year-change fields."
+    },
+    "source-overview": {
+      "href": "https://www.bls.gov/cew/overview.htm",
+      "type": "text/html",
+      "title": "QCEW program overview (coverage, exclusions, disclosure policy)",
+      "roles": [
+        "metadata"
+      ]
+    },
+    "source-handbook": {
+      "href": "https://www.bls.gov/opub/hom/cew/home.htm",
+      "type": "text/html",
+      "title": "BLS Handbook of Methods, QCEW chapter",
+      "roles": [
+        "metadata"
+      ]
+    },
+    "source-industry-titles": {
+      "href": "https://data.bls.gov/cew/doc/titles/industry/industry_titles.csv",
+      "type": "text/csv",
+      "title": "QCEW industry code titles (used to decode industry_code)",
+      "roles": [
+        "metadata"
+      ]
+    },
+    "source-ownership-titles": {
+      "href": "https://data.bls.gov/cew/doc/titles/ownership/ownership_titles.csv",
+      "type": "text/csv",
+      "title": "QCEW ownership code titles (used to decode own_code)",
+      "roles": [
+        "metadata"
+      ]
+    },
+    "source-agglevel-titles": {
+      "href": "https://data.bls.gov/cew/doc/titles/agglevel/agglevel_titles.csv",
+      "type": "text/csv",
+      "title": "QCEW aggregation-level code titles (used to decode agglvl_code)",
+      "roles": [
+        "metadata"
+      ]
+    },
+    "source-area-titles": {
+      "href": "https://data.bls.gov/cew/doc/titles/area/area_titles.csv",
+      "type": "text/csv",
+      "title": "QCEW area code titles (used to decode area_fips into area_title)",
+      "roles": [
+        "metadata"
+      ]
+    },
+    "data-2015": {
+      "href": "./year=2015/qcew_county.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "QCEW county, year=2015 partition",
+      "roles": [
+        "year-partition"
+      ],
+      "file:size": 2467186,
+      "file:checksum": "1220df549a510e460d85118b72e4a06e72aaffe1797ee2ddecbf369d327bb2e8ba09",
+      "table:row_count": 116450
+    },
+    "data-2016": {
+      "href": "./year=2016/qcew_county.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "QCEW county, year=2016 partition",
+      "roles": [
+        "year-partition"
+      ],
+      "file:size": 2462473,
+      "file:checksum": "1220a068fed822c1a50fec80a65bd6a2e4e73083e9c33a771ba56c1bf303b9dd2b7c",
+      "table:row_count": 116263
+    },
+    "data-2017": {
+      "href": "./year=2017/qcew_county.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "QCEW county, year=2017 partition",
+      "roles": [
+        "year-partition"
+      ],
+      "file:size": 2459737,
+      "file:checksum": "1220510e1ef06f84c4e605dae90f1c871967f81f8a4ae3556167c82d974109af13c9",
+      "table:row_count": 116111
+    },
+    "data-2018": {
+      "href": "./year=2018/qcew_county.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "QCEW county, year=2018 partition",
+      "roles": [
+        "year-partition"
+      ],
+      "file:size": 2466728,
+      "file:checksum": "1220d82cdb6dd50ef61f5c742392499a2774c1b757b4a81ccf87c88eabc193aa41dc",
+      "table:row_count": 116049
+    },
+    "data-2019": {
+      "href": "./year=2019/qcew_county.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "QCEW county, year=2019 partition",
+      "roles": [
+        "year-partition"
+      ],
+      "file:size": 2467682,
+      "file:checksum": "12209b8b2e38a1955ab49ee3855ff6e517cc9d828d2eee60fb78c061fc12f3e914d6",
+      "table:row_count": 116163
+    },
+    "data-2020": {
+      "href": "./year=2020/qcew_county.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "QCEW county, year=2020 partition",
+      "roles": [
+        "year-partition"
+      ],
+      "file:size": 2507334,
+      "file:checksum": "1220e83ad6465b154c9cd59b7a7b739b9f2bab3bcb0db5417cf923c95ca4b4e65e15",
+      "table:row_count": 116298
+    },
+    "data-2021": {
+      "href": "./year=2021/qcew_county.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "QCEW county, year=2021 partition",
+      "roles": [
+        "year-partition"
+      ],
+      "file:size": 2512483,
+      "file:checksum": "12206992de2dfbb806b80a6458456063510597df0946fc37757dcae798582a46e36c",
+      "table:row_count": 116490
+    },
+    "data-2022": {
+      "href": "./year=2022/qcew_county.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "QCEW county, year=2022 partition",
+      "roles": [
+        "year-partition"
+      ],
+      "file:size": 2756927,
+      "file:checksum": "122004503cb4a36a2a10901a7bf13e3857f35f23eae6427e3ae4d8950d8caba50ef5",
+      "table:row_count": 116816
+    },
+    "data-2023": {
+      "href": "./year=2023/qcew_county.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "QCEW county, year=2023 partition",
+      "roles": [
+        "year-partition"
+      ],
+      "file:size": 2850622,
+      "file:checksum": "12200f25b31585e6b96a776624f60ecd6a99ea5aaa9aa811a0a27dd58779876099f6",
+      "table:row_count": 116864
+    },
+    "data-2024": {
+      "href": "./year=2024/qcew_county.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "QCEW county, year=2024 partition",
+      "roles": [
+        "year-partition"
+      ],
+      "file:size": 2780293,
+      "file:checksum": "1220c4f2e212fc6e19d57e1b2a23eea2eafbafde654cb9348a1b4b23f80cd4baf3a8",
+      "table:row_count": 116903
+    },
+    "data-2025": {
+      "href": "./year=2025/qcew_county.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "QCEW county, year=2025 partition",
+      "roles": [
+        "year-partition"
+      ],
+      "file:size": 2681657,
+      "file:checksum": "1220c798a227b44e700377e67b10535865f475f552f74597fb7bb1ee508b507236b7",
+      "table:row_count": 116917
+    },
+    "data-county-joined": {
+      "href": "./qcew_county_county_joined.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "QCEW county, latest year, joined to TIGER county geometry (GeoParquet)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 46064382,
+      "file:checksum": "12204629a0b60338f30189f3dacdfa93013a249f197c5b7e094f9b6d5704fb82bd5c",
+      "description": "County totals for the latest year, pre-joined to TIGER county/Planning Region geometry, plus the derived columns the map styles use (public_share_pct, dominant_sector_code, emp_5yr_pct_change, sector_suppressed_pct).",
+      "table:primary_geometry": "geometry",
+      "table:row_count": 3224
+    },
+    "data-state-joined": {
+      "href": "./qcew_county_state_joined.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "QCEW state rollup, latest year, joined to TIGER state geometry (GeoParquet)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 6555351,
+      "file:checksum": "12206e9bb0faa186d1d0cfe60f4087e43cb3e0cad70ffe5645a42e4a66df698d6bc7",
+      "table:primary_geometry": "geometry",
+      "table:row_count": 53
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../catalog.json",
+      "type": "application/json",
+      "title": "US Federal Data"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "self",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/collection.json",
+      "type": "application/json",
+      "title": "QCEW county"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Collection README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Collection agent guide"
+    },
+    {
+      "rel": "via",
+      "href": "https://www.bls.gov/cew/",
+      "type": "text/html",
+      "title": "BLS Quarterly Census of Employment and Wages (QCEW) (original source)"
+    },
+    {
+      "rel": "license",
+      "href": "https://www.bls.gov/bls/linksite.htm",
+      "type": "text/html",
+      "title": "Public domain (US government work)"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "title": "Issue tracker"
+    },
+    {
+      "rel": "related",
+      "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
+      "type": "application/json",
+      "title": "US Census TIGER/Line boundaries (geoid join target; counties and states)"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.bls.gov/cew/additional-resources/open-data/csv-data-slices.htm",
+      "type": "text/html",
+      "title": "QCEW Open Data CSV slices (per-area, per-industry; an alternative access path this catalog does not use)"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.bls.gov/cew/about-data/downloadable-file-layouts/quarterly/naics-based-quarterly-layout.htm",
+      "type": "text/html",
+      "title": "QCEW quarterly (not annual-average) file layout, for a future quarterly refresh"
+    },
+    {
+      "rel": "pmtiles",
+      "href": "./qcew_county.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "QCEW county joined copy, PMTiles (layer: counties)",
+      "pmtiles:layers": [
+        "counties"
+      ]
+    }
+  ],
+  "qcew:latest_year": 2025,
+  "qcew:first_year": 2015,
+  "qcew:extracted": "2026-12-04T16:37:54Z",
+  "qcew:suppression_rate_pct": 29.6
+}
