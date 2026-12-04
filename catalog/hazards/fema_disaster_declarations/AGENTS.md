@@ -21,10 +21,16 @@ Crosswalk: `https://data.source.coop/portolan-mirrors/us-federal-data/hazards/fe
 
 ## The county-000 overload: statewide vs. tribal
 
-OpenFEMA's own field description for `fipsCountyCode` says "000 if entire
-state designated; Indian Reservations lack FIPS county codes" -- but
-measured against this release, `000` covers two structurally different
-things:
+OpenFEMA's own field description for `fipsCountyCode` reads, in full:
+"FIPS three-digit numeric code used to identify counties and county
+equivalents in the United States, the District of Columbia, US
+territories, outlying areas of the US and freely associated states.
+Please note that Indian Reservations are not counties and thus will
+not have a FIPS county code, please utilize the placeCode field
+instead. If the designation is made for the entire state, this value
+will be 000 as multiple (all) counties cannot be entered." But that
+undersells the overload: measured against this release, `000` covers
+two structurally different things:
 
 - **Statewide** (464 rows,
   464 distinct disasters): `designated_area`
@@ -79,9 +85,10 @@ here are not time-boundaried:
   this release's own latest Connecticut row) are not superseded by
   planning-region codes in this data at any point -- FEMA keeps using
   `09001`-`09015` indefinitely. There is no resolution: the US Bureau of
-  Labor Statistics' own technical note on the same 2022 Connecticut
-  switch, [New 2024 Connecticut
-  counties](https://www.bls.gov/cew/classifications/areas/new-2024-connecticut-counties.htm),
+  Labor Statistics' own technical note on the same Connecticut switch
+  (OMB approved moving from 8 legacy counties to 9 planning regions in
+  2022; it took effect in published data starting with 2024), [New 2024
+  Connecticut counties](https://www.bls.gov/cew/classifications/areas/new-2024-connecticut-counties.htm),
   states plainly "there is no direct mapping between the old and new
   counties." These 8 codes ship in the crosswalk asset with a
   NULL target, kept and counted, never forced onto an invented mapping.
@@ -92,7 +99,7 @@ here are not time-boundaried:
   boundary, as late as this release's own most recent Alaska row.
   7 of 12 combinations resolve to a single current
   TIGER county-equivalent with confidence (named in the crosswalk asset);
-  13 do not (an REAA whose service area spans more than one
+  5 do not (an REAA whose service area spans more than one
   current county-equivalent) and are left unmatched. See this module's
   own docstring in `tools/build_fema.py` for the citation behind each
   resolved row.
@@ -105,10 +112,14 @@ county GEOID; 42 unmatched (examples:
 TIGER county feature(s) this rollup never references. `WHERE geometry IS
 NOT NULL` before mapping the county-rollup asset, or the unmatched rows
 render as a gap. The freely-associated Pacific nations (FM, MH, PW:
-85 raw rows measured) are not US states or
-territories and have no TIGER geometry at all; they are excluded from
-the rollup's TIGER join by construction (no state-level TIGER match to
-fan out against), not an oversight.
+85 raw rows measured) are not US states
+or territories and have no TIGER geometry at all. A county-scope row
+for one of them is still built into the rollup like any other county
+row -- it is one of the unmatched geoids counted above (see the
+examples), not dropped. Only a *statewide* declaration for one of them
+would be excluded from the fan-out step specifically (there is no TIGER
+county list for that state to fan out against); the two are different
+places in the pipeline, and neither is an oversight.
 
 ## Recipes (all run against this release's output)
 

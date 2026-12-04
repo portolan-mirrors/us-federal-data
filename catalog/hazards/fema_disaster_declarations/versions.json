@@ -1,7 +1,7 @@
 [
   {
     "label": "current",
-    "recorded": "2026-12-04T18:00:46Z",
+    "recorded": "2026-12-04T19:17:14Z",
     "note": "70,699 rows, 5,298 distinct disasters, current-only (no snapshot history).",
     "files": [
       {
@@ -16,13 +16,13 @@
       },
       {
         "name": "fema_disaster_declarations_county_rollup.parquet",
-        "size": 60969428,
-        "checksum": "122023950f809aaf8587003864b7b02ac7bbc29dba524dccdcb09f86db3a77f990ef"
+        "size": 60975778,
+        "checksum": "12203c9228806bbecdcd23c6ac33b02955c071e181eb78e2fbf3c7acc3b5ece60f18"
       },
       {
         "name": "fema_disaster_declarations.pmtiles",
-        "size": 1076478,
-        "checksum": "1220d7313a68e657263313af34ff2ba5923b7bfc839161589779c913e9c837999956"
+        "size": 1076980,
+        "checksum": "1220de37ffa516ce82cec8219a0af7857a6a15237c779d144077865016ccff98cd6a"
       }
     ]
   }

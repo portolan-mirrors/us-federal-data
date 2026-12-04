@@ -64,7 +64,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T18:00:46Z",
+  "updated": "2026-12-04T19:17:14Z",
   "table:row_count": 70699,
   "table:columns": [
     {
@@ -105,7 +105,7 @@
     {
       "name": "place_code",
       "type": "string",
-      "description": "FEMA's internal location code ('99' + the 3-digit county FIPS, or '0' for a true statewide declaration)."
+      "description": "FEMA's internal location code: '0' for a true statewide declaration, '99' + the 3-digit county FIPS for most county rows, but a real, distinct place code (not a formula) for every area_scope='tribal' row and for 2,786 rows measured in this release overall -- FEMA's own field guidance says to identify a reservation by placeCode, not fipsCountyCode (see AGENTS.md)."
     },
     {
       "name": "designated_area",
@@ -244,8 +244,8 @@
       "roles": [
         "visual"
       ],
-      "file:size": 1076478,
-      "file:checksum": "1220d7313a68e657263313af34ff2ba5923b7bfc839161589779c913e9c837999956",
+      "file:size": 1076980,
+      "file:checksum": "1220de37ffa516ce82cec8219a0af7857a6a15237c779d144077865016ccff98cd6a",
       "pmtiles:layers": [
         "counties"
       ]
@@ -266,7 +266,7 @@
       "href": "./styles/declarations-since-2000-incl-biological.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Declarations since 2000 (including COVID-19)",
-      "description": "The same count, including COVID-19. Compare against the excl-COVID-19 default style: nearly every county jumps by exactly one declaration, which is the distortion this pair is built to make visible, not an interesting hazard pattern.",
+      "description": "The same count, including COVID-19. Compare against the excl-COVID-19 default style: 3,231 of 3,277 counties (98.6%) jump by exactly 2 declarations (mean +1.97), because the 2020 biological declaration landed as both a DR and an EM number almost everywhere -- the distortion this pair is built to make visible, not an interesting hazard pattern.",
       "roles": [
         "style"
       ],
@@ -277,18 +277,18 @@
       "href": "./styles/most-frequent-hazard.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Most frequent hazard (excluding COVID-19)",
-      "description": "Categorical: the incident type with the most distinct declarations per county, excluding biological declarations. One color per hazard type, measured from this release's own distribution.",
+      "description": "Categorical: the incident type with the most distinct declarations per county, excluding biological declarations. One color per hazard type that actually occurs: 12 of 15 defined hazard colors are measured as some county's top type in this release (biological can never appear here by construction); unused colors are left out of the style rather than shipped as dead legend entries.",
       "roles": [
         "style"
       ],
-      "file:size": 3819,
-      "file:checksum": "1220912dd91006fadcbfafab93a0e863822f4955f21db4b5aa4b851de9f81047644c"
+      "file:size": 3357,
+      "file:checksum": "1220fe21fee503854c901a051b98922ba31caf4cde413750267838232244bc2e4ffe"
     },
     "style-years-since-last-declaration": {
       "href": "./styles/years-since-last-declaration.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Years since last declaration (excluding COVID-19)",
-      "description": "Years since each county's most recent non-biological declaration, sequential orange-red reversed: counties hit most recently are the hottest color.",
+      "description": "Years since each county's most recent non-biological declaration, sequential orange-red reversed: counties hit most recently are the hottest color. 6 buckets at measured quantile breaks.",
       "roles": [
         "style"
       ],
@@ -299,23 +299,23 @@
       "href": "./styles/recent-declarations-12mo.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Declared in the last 12 months (excluding COVID-19)",
-      "description": "Count of distinct non-biological declarations in the 12 months before this release's own latest record, sequential orange-red.",
+      "description": "Count of distinct non-biological declarations in the 12 months before this release's own latest record, sequential orange-red, 4 buckets (most counties have 0-2 recent declarations, so several quantiles collapse to the same break and are dropped rather than shipped as duplicate, MapLibre-invalid stops).",
       "roles": [
         "style"
       ],
-      "file:size": 2206,
-      "file:checksum": "1220a5e4e3b4e30479d0163ad0942507b259531804a7d5c9285ade668f24cb03e0cf"
+      "file:size": 1968,
+      "file:checksum": "1220e7829deb1bff5e5ddbfad7fee430fbd05d896ffd8391f50f45aae1e8bc1794e8"
     },
     "style-hurricanes-only": {
       "href": "./styles/hurricanes-only.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Hurricane declarations",
-      "description": "Count of distinct Hurricane-type declarations per county, sequential orange-red. Picked over a floods-only style for its sharper coastal-band spatial story; see AGENTS.md for the measured comparison.",
+      "description": "Count of distinct Hurricane-type declarations per county, sequential orange-red, 5 buckets at measured quantile breaks (a collapsed quantile is dropped, not shipped as a duplicate stop). Picked over a floods-only style for its sharper coastal-band spatial story; see AGENTS.md for the measured comparison.",
       "roles": [
         "style"
       ],
-      "file:size": 2114,
-      "file:checksum": "122093b22e89bc457993834474bec17b055439ae14ab44254c72ef83a04dc3cc8795"
+      "file:size": 1995,
+      "file:checksum": "1220e7d8bdc00cd5783ac59dfa2c477cbc162d205117c1916504bdc04b0f01ff13d8"
     },
     "thumbnail": {
       "href": "./thumbnail.png",
@@ -325,8 +325,8 @@
       "roles": [
         "thumbnail"
       ],
-      "file:size": 265201,
-      "file:checksum": "1220b175541e91d16b99e81bfc0629ab85b9516d410f80266856a5286733ec42146d"
+      "file:size": 265165,
+      "file:checksum": "12205e752a3d3d72720c84eb74ddab2c269b6cfbefa39b423b5167a603561a2ebb58"
     },
     "source-parquet": {
       "href": "https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries.parquet",
@@ -389,12 +389,12 @@
     "county-rollup": {
       "href": "./fema_disaster_declarations_county_rollup.parquet",
       "type": "application/vnd.apache.parquet",
-      "title": "County rollup, TIGER geometry joined",
+      "title": "County rollup, joined to TIGER county geometry (GeoParquet)",
       "roles": [
         "data"
       ],
-      "file:size": 60969428,
-      "file:checksum": "122023950f809aaf8587003864b7b02ac7bbc29dba524dccdcb09f86db3a77f990ef",
+      "file:size": 60975778,
+      "file:checksum": "12203c9228806bbecdcd23c6ac33b02955c071e181eb78e2fbf3c7acc3b5ece60f18",
       "description": "The derived county rollup (the plan's 'middle path' joined copy): declarations since 2000, last-12-months count, years since last declaration and most frequent hazard, each measured with and without the 2020 biological (COVID-19) declarations, one row per TIGER/Line county, geometry included. Statewide declarations are fanned out to every county in that state; tribal-area declarations are excluded (counted in fema:tribal_excluded_rows); deduplicated by disaster number and resolved county geoid. This is the source for this collection's PMTiles and map styles.",
       "table:primary_geometry": "geometry",
       "table:row_count": 3277,
@@ -588,7 +588,7 @@
   "fema:n_disasters": 5298,
   "fema:vintage": "2026-12-01",
   "fema:as_of": "2026-12-03",
-  "fema:extracted": "2026-12-04T18:00:46Z",
+  "fema:extracted": "2026-12-04T19:17:14Z",
   "fema:by_area_scope": {
     "county": 69076,
     "tribal": 1159,
@@ -629,6 +629,36 @@
     "Explosion": 6,
     "Terrorist": 5
   },
+  "fema:by_incident_type_disasters": {
+    "Biological": 167,
+    "Chemical": 2,
+    "Coastal Storm": 31,
+    "Dam/Levee Break": 6,
+    "Drought": 46,
+    "Earthquake": 37,
+    "Explosion": 1,
+    "Fire": 1790,
+    "Fishing Losses": 6,
+    "Flood": 934,
+    "Freezing": 18,
+    "Human Cause": 4,
+    "Hurricane": 459,
+    "Mud/Landslide": 13,
+    "Other": 36,
+    "Severe Ice Storm": 75,
+    "Severe Storm": 1150,
+    "Snowstorm": 171,
+    "Straight-Line Winds": 6,
+    "Terrorist": 2,
+    "Tornado": 183,
+    "Toxic Substances": 8,
+    "Tropical Depression": 1,
+    "Tropical Storm": 45,
+    "Tsunami": 3,
+    "Typhoon": 62,
+    "Volcanic Eruption": 6,
+    "Winter Storm": 36
+  },
   "fema:ne_dedup": {
     "group_count": 113,
     "extra_rows": 823
@@ -641,6 +671,8 @@
   "fema:ct_legacy_disasters": 41,
   "fema:compact_nation_rows": 85,
   "fema:ak_resolved_rows": 20,
+  "fema:ak_combinations_resolved": 7,
+  "fema:ak_combinations_unresolved": 5,
   "fema:statewide_fanout_rows": 45837,
   "fema:rollup_dedup_removed": 1886,
   "fema:tiger_join": {

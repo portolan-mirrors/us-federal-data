@@ -29,11 +29,18 @@ Two assets ship, per portolan-sdi/portolan-data#94:
 Research facts recorded here, each with its source (attested/cited/derived
 per the bootstrap discipline):
 
-- **Attested** (OpenFEMA's own "Fields" table on the dataset page, and the
-  live API's own metadata call, both read at build time): ``fipsCountyCode``
-  is "FIPS three-digit code for counties; 000 if entire state designated;
-  Indian Reservations lack FIPS county codes." Measured in this release:
-  the published description undersells the overload. ``fipsCountyCode='000'``
+- **Attested** (OpenFEMA's own "Fields" table on the dataset page
+  https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2,
+  read at build time): ``fipsCountyCode``'s own description reads, in
+  full, "FIPS three-digit numeric code used to identify counties and
+  county equivalents in the United States, the District of Columbia, US
+  territories, outlying areas of the US and freely associated states.
+  Please note that Indian Reservations are not counties and thus will
+  not have a FIPS county code, please utilize the placeCode field
+  instead. If the designation is made for the entire state, this value
+  will be 000 as multiple (all) counties cannot be entered." Measured in
+  this release: the published description undersells the overload.
+  ``fipsCountyCode='000'``
   covers *two* structurally different things -- a true statewide
   declaration (``designatedArea='Statewide'``, ``placeCode='0'``) and a
   specific tribal/village designated area that simply has no standard
@@ -61,8 +68,10 @@ per the bootstrap discipline):
   counted, and documented where it does not (an REAA whose service area
   spans more than one current county-equivalent).
 - **Cited** (https://www.bls.gov/cew/classifications/areas/new-2024-connecticut-counties.htm,
-  the Bureau of Labor Statistics' own technical note on the same 2022
-  Connecticut switch BEA's AGENTS.md documents): "There is no direct
+  the Bureau of Labor Statistics' own technical note on the same
+  Connecticut switch BEA's AGENTS.md documents -- OMB approved the move
+  from 8 legacy counties to 9 planning regions in 2022, effective in
+  published data starting with 2024): "There is no direct
   mapping between the old and new counties." Unlike BEA (whose own
   Connecticut codes are complementary in time -- legacy counties stop,
   planning regions start), FEMA keeps using the 8 legacy county codes
@@ -327,6 +336,9 @@ def _measure(df: pd.DataFrame) -> dict:
     by_scope = df["area_scope"].value_counts().to_dict()
     by_decl_type = df["declaration_type"].value_counts().sort_index().to_dict()
     by_incident = df["incident_type"].value_counts().to_dict()
+    by_incident_disasters = (
+        df.groupby("incident_type")["disaster_number"].nunique().to_dict()
+    )
 
     non000 = df[df["fips_county_code"] != "000"]
     dup_groups = non000.groupby(
@@ -345,6 +357,14 @@ def _measure(df: pd.DataFrame) -> dict:
     ]
     compact_nations = df[df["state"].isin(["FM", "MH", "PW"])]
 
+    expected_place_code = "99" + df["fips_county_code"]
+    place_code_matches_formula = (
+        (df["place_code"] == expected_place_code) | (df["place_code"] == "0")
+    )
+    place_code_exceptions = df[~place_code_matches_formula]
+    n_place_code_exceptions = int(len(place_code_exceptions))
+    n_tribal_distinct_place_codes = int(tribal["place_code"].nunique())
+
     return {
         "row_count": len(df),
         "n_disasters": n_disasters,
@@ -353,6 +373,7 @@ def _measure(df: pd.DataFrame) -> dict:
         "by_scope": by_scope,
         "by_declaration_type": by_decl_type,
         "by_incident_type": by_incident,
+        "by_incident_type_disasters": by_incident_disasters,
         "ne_group_count": ne_group_count,
         "ne_extra_rows": ne_extra_rows,
         "n_tribal_rows": len(tribal),
@@ -364,6 +385,8 @@ def _measure(df: pd.DataFrame) -> dict:
         "n_ct_legacy_rows": len(ct_legacy),
         "n_ct_legacy_disasters": ct_legacy["disaster_number"].nunique(),
         "n_compact_nation_rows": len(compact_nations),
+        "n_place_code_exceptions": n_place_code_exceptions,
+        "n_tribal_distinct_place_codes": n_tribal_distinct_place_codes,
         "last_refresh_max": df["last_refresh"].max(),
     }
 
@@ -528,9 +551,22 @@ def _measured_breaks(rollup: pd.DataFrame) -> dict:
     qs = [0.10, 0.30, 0.50, 0.70, 0.90]
 
     def seq_edges(col: str, colors: list) -> tuple[list, list]:
+        """Measured quantile breaks for a MapLibre ``step`` expression.
+        Quantiles can collapse to the same value when a column is mostly
+        zeros (e.g. a 12-month count); MapLibre's ``step`` requires
+        strictly ascending stops, so a collapsed quantile is dropped here
+        along with the color bucket it would have introduced, rather than
+        shipped as a duplicate (invalid) stop."""
         vals = rollup[col].dropna()
-        breaks = [round(float(vals.quantile(q)), 2) for q in qs]
-        edges = [(None, colors[0])] + list(zip(breaks, colors[1:]))
+        raw_breaks = [round(float(vals.quantile(q)), 2) for q in qs]
+        breaks: list = []
+        kept_colors = [colors[0]]
+        for i, b in enumerate(raw_breaks):
+            if breaks and b <= breaks[-1]:
+                continue
+            breaks.append(b)
+            kept_colors.append(colors[i + 1])
+        edges = [(None, kept_colors[0])] + list(zip(breaks, kept_colors[1:]))
         return edges, breaks
 
     since2000_nb_edges, since2000_nb_breaks = seq_edges(
@@ -552,11 +588,27 @@ def _measured_breaks(rollup: pd.DataFrame) -> dict:
         "years_since_last_declaration_excl_biological", years_colors_recent_first
     )
 
+    occurring_incident_types = sorted(
+        rollup["most_frequent_incident_type_excl_biological"].dropna().unique().tolist()
+    )
+
+    delta = rollup["declarations_since_2000"] - rollup["declarations_since_2000_excl_biological"]
+    delta_counts = delta.value_counts()
+    covid_delta_mode = int(delta_counts.idxmax())
+    covid_delta_mode_count = int(delta_counts.max())
+    covid_delta_total = int(len(delta))
+    covid_delta_mean = round(float(delta.mean()), 2)
+
     log(COLLECTION_ID,
         f"measured breaks: since2000_excl_bio={since2000_nb_breaks} "
         f"since2000_incl_bio={since2000_all_breaks} "
         f"last12mo_excl_bio={last12mo_breaks} hurricanes={hurricanes_breaks} "
         f"years_since_excl_bio={years_breaks}")
+    log(COLLECTION_ID,
+        f"measured COVID-19 delta: mode={covid_delta_mode} "
+        f"({covid_delta_mode_count}/{covid_delta_total} counties), "
+        f"mean={covid_delta_mean}; occurring incident types "
+        f"(excl-biological) = {occurring_incident_types}")
 
     return {
         "since2000_nb_edges": since2000_nb_edges,
@@ -564,6 +616,11 @@ def _measured_breaks(rollup: pd.DataFrame) -> dict:
         "last12mo_edges": last12mo_edges,
         "hurricanes_edges": hurricanes_edges,
         "years_edges": years_edges,
+        "occurring_incident_types": occurring_incident_types,
+        "covid_delta_mode": covid_delta_mode,
+        "covid_delta_mode_count": covid_delta_mode_count,
+        "covid_delta_total": covid_delta_total,
+        "covid_delta_mean": covid_delta_mean,
     }
 
 
@@ -608,7 +665,10 @@ def _style_docs(pmtiles_name: str, breaks: dict) -> dict:
         "years_since_last_declaration_excl_biological", breaks["years_edges"],
     )
 
-    incident_pairs = [(k, v) for k, v in INCIDENT_COLORS.items()]
+    occurring = set(breaks["occurring_incident_types"])
+    incident_pairs = [
+        (k, v) for k, v in INCIDENT_COLORS.items() if k in occurring
+    ]
     incident_color = styles_lib.match(
         "most_frequent_incident_type_excl_biological", incident_pairs,
         fallback=INCIDENT_FALLBACK,
@@ -631,7 +691,44 @@ def _style_docs(pmtiles_name: str, breaks: dict) -> dict:
     }
 
 
-def _style_asset_docs() -> list:
+def _style_asset_docs(breaks: dict | None = None) -> list:
+    """Style asset docs. ``breaks`` (from ``_measured_breaks``) is optional
+    only so a caller that just needs the file list (e.g. to find the
+    default style's filename) can omit it; every description below is
+    rendered from the measured values in ``breaks``, never hand-typed,
+    because a quantile can collapse (see ``_measured_breaks``'s
+    ``seq_edges``) and change the real bucket count from build to build."""
+    if breaks is None:
+        breaks = {}
+
+    def n_buckets(key: str) -> int:
+        edges = breaks.get(key)
+        return len(edges) if edges else 6
+
+    n_incident_occurring = len(breaks.get("occurring_incident_types", []))
+    n_incident_total = len(INCIDENT_COLORS)
+    covid_mode = breaks.get("covid_delta_mode")
+    covid_mode_count = breaks.get("covid_delta_mode_count")
+    covid_total = breaks.get("covid_delta_total")
+    covid_mean = breaks.get("covid_delta_mean")
+    if covid_mode is not None and covid_total:
+        covid_pct = round(100 * covid_mode_count / covid_total, 1)
+        covid_sentence = (
+            f"Compare against the excl-COVID-19 default style: "
+            f"{covid_mode_count:,} of {covid_total:,} counties "
+            f"({covid_pct}%) jump by exactly {covid_mode} declarations "
+            f"(mean +{covid_mean}), because the 2020 biological "
+            "declaration landed as both a DR and an EM number almost "
+            "everywhere -- the distortion this pair is built to make "
+            "visible, not an interesting hazard pattern."
+        )
+    else:
+        covid_sentence = (
+            "Compare against the excl-COVID-19 default style: most "
+            "counties jump by a measured, not assumed, number of "
+            "declarations when COVID-19 is included."
+        )
+
     return [
         {"file": "declarations-since-2000-excl-biological.json",
          "title": "Declarations since 2000 (excluding COVID-19)",
@@ -639,44 +736,53 @@ def _style_asset_docs() -> list:
              "Count of distinct disaster declarations per county since "
              "2000, excluding the 2020 biological (COVID-19) declarations "
              "that hit nearly every county at once. Sequential orange-red, "
-             "6 buckets at measured quantile breaks."
+             f"{n_buckets('since2000_nb_edges')} buckets at measured "
+             "quantile breaks."
          )},
         {"file": "declarations-since-2000-incl-biological.json",
          "title": "Declarations since 2000 (including COVID-19)",
          "default": False, "description": (
-             "The same count, including COVID-19. Compare against the "
-             "excl-COVID-19 default style: nearly every county jumps by "
-             "exactly one declaration, which is the distortion this pair "
-             "is built to make visible, not an interesting hazard pattern."
+             f"The same count, including COVID-19. {covid_sentence}"
          )},
         {"file": "most-frequent-hazard.json",
          "title": "Most frequent hazard (excluding COVID-19)",
          "default": False, "description": (
              "Categorical: the incident type with the most distinct "
              "declarations per county, excluding biological declarations. "
-             "One color per hazard type, measured from this release's own "
-             "distribution."
+             f"One color per hazard type that actually occurs: "
+             f"{n_incident_occurring} of {n_incident_total} defined hazard "
+             "colors are measured as some county's top type in this "
+             "release (biological can never appear here by construction); "
+             "unused colors are left out of the style rather than shipped "
+             "as dead legend entries."
          )},
         {"file": "years-since-last-declaration.json",
          "title": "Years since last declaration (excluding COVID-19)",
          "default": False, "description": (
              "Years since each county's most recent non-biological "
              "declaration, sequential orange-red reversed: counties hit "
-             "most recently are the hottest color."
+             "most recently are the hottest color. "
+             f"{n_buckets('years_edges')} buckets at measured quantile "
+             "breaks."
          )},
         {"file": "recent-declarations-12mo.json",
          "title": "Declared in the last 12 months (excluding COVID-19)",
          "default": False, "description": (
              "Count of distinct non-biological declarations in the 12 "
              "months before this release's own latest record, sequential "
-             "orange-red."
+             f"orange-red, {n_buckets('last12mo_edges')} buckets (most "
+             "counties have 0-2 recent declarations, so several quantiles "
+             "collapse to the same break and are dropped rather than "
+             "shipped as duplicate, MapLibre-invalid stops)."
          )},
         {"file": "hurricanes-only.json", "title": "Hurricane declarations",
          "default": False, "description": (
              "Count of distinct Hurricane-type declarations per county, "
-             "sequential orange-red. Picked over a floods-only style for "
-             "its sharper coastal-band spatial story; see AGENTS.md for "
-             "the measured comparison."
+             f"sequential orange-red, {n_buckets('hurricanes_edges')} "
+             "buckets at measured quantile breaks (a collapsed quantile "
+             "is dropped, not shipped as a duplicate stop). Picked over a "
+             "floods-only style for its sharper coastal-band spatial "
+             "story; see AGENTS.md for the measured comparison."
          )},
     ]
 
@@ -751,6 +857,10 @@ def build() -> None:
     crosswalk_df.to_parquet(crosswalk_path, index=False, compression="zstd")
     log(COLLECTION_ID, f"wrote {crosswalk_path} ({len(crosswalk_df)} rows)")
 
+    ak_combos = crosswalk_df[crosswalk_df["quirk"] == "ak_retired_code"]
+    n_ak_combinations_resolved = int((ak_combos["tiger_geoid"].notna()).sum())
+    n_ak_combinations_unresolved = int(len(ak_combos) - n_ak_combinations_resolved)
+
     rollup_path = COLL_DIR / f"{COLLECTION_ID}_county_rollup.parquet"
     report, write_summary = tiger_lib.write_joined_copy(
         rollup, "county_geoid", "county", rollup_path,
@@ -789,14 +899,14 @@ def build() -> None:
     breaks = _measured_breaks(rollup)
     styles_lib.write_style_files(COLL_DIR, _style_docs(pmtiles_path.name, breaks))
 
-    default_spec = next(s for s in _style_asset_docs() if s["default"])
+    default_spec = next(s for s in _style_asset_docs(breaks) if s["default"])
     thumb_lib.render_thumbnail(
         COLL_DIR / "styles" / default_spec["file"], rollup_path,
         COLL_DIR / "thumbnail.png",
     )
     log(COLLECTION_ID, f"thumbnail rendered from {default_spec['file']}")
 
-    columns = _raw_table_columns()
+    columns = _raw_table_columns(stats)
     rollup_columns = _rollup_table_columns()
     crosswalk_columns = [
         {"name": "fips_state_code", "type": "string",
@@ -842,7 +952,7 @@ def build() -> None:
         )[1],
         "county-rollup": stac_lib.data_asset(
             rollup_path,
-            "County rollup, TIGER geometry joined",
+            "County rollup, joined to TIGER county geometry (GeoParquet)",
             row_count=rollup_stats["n_rollup_counties"],
             description=(
                 "The derived county rollup (the plan's 'middle path' "
@@ -899,7 +1009,7 @@ def build() -> None:
             "rollup, carrying the properties this collection's six map "
             "styles use."
         ),
-        styles=_style_asset_docs(),
+        styles=_style_asset_docs(breaks),
         thumbnail_description=(
             "County choropleth of declarations since 2000 (excluding "
             "COVID-19), rendered from the TIGER-joined county rollup."
@@ -919,6 +1029,9 @@ def build() -> None:
             "fema:by_incident_type": {
                 k: int(v) for k, v in stats["by_incident_type"].items()
             },
+            "fema:by_incident_type_disasters": {
+                k: int(v) for k, v in stats["by_incident_type_disasters"].items()
+            },
             "fema:ne_dedup": {
                 "group_count": stats["ne_group_count"],
                 "extra_rows": stats["ne_extra_rows"],
@@ -931,6 +1044,8 @@ def build() -> None:
             "fema:ct_legacy_disasters": stats["n_ct_legacy_disasters"],
             "fema:compact_nation_rows": stats["n_compact_nation_rows"],
             "fema:ak_resolved_rows": rollup_stats["n_ak_resolved_rows"],
+            "fema:ak_combinations_resolved": n_ak_combinations_resolved,
+            "fema:ak_combinations_unresolved": n_ak_combinations_unresolved,
             "fema:statewide_fanout_rows": rollup_stats["n_statewide_fanout_rows"],
             "fema:rollup_dedup_removed": rollup_stats["n_dedup_removed"],
             "fema:tiger_join": {"county_rollup": report},
@@ -984,7 +1099,56 @@ def docs() -> None:
     log(COLLECTION_ID, "README.md/AGENTS.md regenerated (docs-only; no network, no rebuild)")
 
 
-def _raw_table_columns() -> list:
+# --- styles-only -------------------------------------------------------------
+def styles_only() -> None:
+    """Rebuild the 6 map styles, the thumbnail, and their collection.json
+    asset entries from the already-written county rollup GeoParquet. No
+    network call, no re-download, no PMTiles rebuild: the styled columns
+    are already in the tiles, only the style JSON (break values, colors),
+    the thumbnail.png rendered from the default style, and the matching
+    collection.json asset descriptions/checksums change.
+
+    Run: python3 tools/build_fema.py --styles-only
+    """
+    coll_path = COLL_DIR / "collection.json"
+    coll = json.loads(coll_path.read_text())
+    pmtiles_name = Path(coll["assets"]["pmtiles"]["href"]).name
+    rollup_path = COLL_DIR / f"{COLLECTION_ID}_county_rollup.parquet"
+    rollup = pd.read_parquet(rollup_path, columns=[
+        "county_geoid", "declarations_since_2000",
+        "declarations_since_2000_excl_biological",
+        "declarations_last_12mo_excl_biological",
+        "years_since_last_declaration_excl_biological",
+        "hurricanes_count", "most_frequent_incident_type_excl_biological",
+    ])
+
+    breaks = _measured_breaks(rollup)
+    styles_lib.write_style_files(COLL_DIR, _style_docs(pmtiles_name, breaks))
+
+    for spec in _style_asset_docs(breaks):
+        key = "style-" + Path(spec["file"]).stem
+        coll["assets"][key] = styles_lib.style_asset(
+            COLL_DIR, spec["file"], spec["title"], spec["default"],
+            spec["description"],
+        )
+
+    default_spec = next(s for s in _style_asset_docs(breaks) if s["default"])
+    thumb_path = COLL_DIR / "thumbnail.png"
+    thumb_lib.render_thumbnail(
+        COLL_DIR / "styles" / default_spec["file"], rollup_path, thumb_path,
+    )
+    coll["assets"]["thumbnail"]["file:size"] = thumb_path.stat().st_size
+    coll["assets"]["thumbnail"]["file:checksum"] = stac_lib.checksum(thumb_path)
+
+    coll["updated"] = now_iso()
+    coll_path.write_text(json.dumps(coll, indent=2, ensure_ascii=False) + "\n")
+    log(COLLECTION_ID,
+        "styles + thumbnail regenerated from the local county rollup "
+        "(styles-only; no network, no PMTiles rebuild); collection.json "
+        "asset entries refreshed")
+
+
+def _raw_table_columns(stats: dict) -> list:
     descriptions = {
         "id": "FEMA's own UUID for this record.",
         "disaster_number": "Sequentially assigned number for the declared "
@@ -1000,8 +1164,14 @@ def _raw_table_columns() -> list:
         "fips_state_code": "FEMA's 2-digit FIPS state code, as published.",
         "fips_county_code": "FEMA's 3-digit FIPS county code, as "
             "published. '000' is overloaded: see area_scope and AGENTS.md.",
-        "place_code": "FEMA's internal location code ('99' + the 3-digit "
-            "county FIPS, or '0' for a true statewide declaration).",
+        "place_code": "FEMA's internal location code: '0' for a true "
+            "statewide declaration, '99' + the 3-digit county FIPS for "
+            "most county rows, but a real, distinct place code (not a "
+            f"formula) for every area_scope='tribal' row and for "
+            f"{stats['n_place_code_exceptions']:,} rows measured in this "
+            "release overall -- FEMA's own field guidance says to "
+            "identify a reservation by placeCode, not fipsCountyCode "
+            "(see AGENTS.md).",
         "designated_area": "FEMA's own name for the designated area: a "
             "county, a tribal/village area, or the literal text "
             "'Statewide'.",
@@ -1193,7 +1363,8 @@ def _readme_body(stats: dict, rollup_stats: dict, report: dict, as_of: dt.date) 
         f"| `{t}` | {c:,} |" for t, c in stats["by_declaration_type"].items()
     )
     incident_rows = "\n".join(
-        f"| {t} | {c:,} |" for t, c in sorted(
+        f"| {t} | {c:,} | {stats['by_incident_type_disasters'][t]:,} |"
+        for t, c in sorted(
             stats["by_incident_type"].items(), key=lambda kv: -kv[1]
         )[:10]
     )
@@ -1207,8 +1378,7 @@ def _readme_body(stats: dict, rollup_stats: dict, report: dict, as_of: dt.date) 
     )
     return f"""
 Every federal disaster, emergency and fire-management declaration since
-1953, from FEMA's [OpenFEMA Disaster Declarations Summaries v2]
-(https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2):
+1953, from FEMA's [OpenFEMA Disaster Declarations Summaries v2](https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2):
 **{stats['row_count']:,} rows**, **{stats['n_disasters']:,} distinct
 disasters**, **{stats['date_min'].isoformat()}** through
 **{stats['date_max'].isoformat()}**. FEMA's [OpenFEMA API
@@ -1230,8 +1400,15 @@ that area took; see Limitations below.
 
 ## Top 10 incident types (measured)
 
-| Incident type | Declarations |
-|---|---:|
+Ranked by area-rows (one row per disaster/designated-area, FEMA's own
+granularity); the distinct-disaster count differs because one disaster
+can name many areas. Fire leads by distinct disasters
+({stats['by_incident_type_disasters'].get('Fire', 0):,}) despite ranking
+lower here, because a fire declaration typically names few areas per
+disaster while a storm or hurricane names many.
+
+| Incident type | Area-rows | Distinct disasters |
+|---|---:|---:|
 {incident_rows}
 
 Full distribution in `fema:by_incident_type` in
@@ -1239,8 +1416,11 @@ Full distribution in `fema:by_incident_type` in
 
 ## The county-000 overload
 
-FEMA's own field description says `fipsCountyCode` is "000 if entire
-state designated," but that undersells it: {stats['by_scope'].get('statewide', 0):,}
+FEMA's own field description for `fipsCountyCode` says it will be "000"
+for a statewide designation and separately warns that "Indian
+Reservations are not counties and thus will not have a FIPS county
+code" (use `placeCode` instead) -- but that undersells the overload:
+{stats['by_scope'].get('statewide', 0):,}
 rows are a true statewide declaration (`designated_area = 'Statewide'`),
 and {stats['by_scope'].get('tribal', 0):,} more share the same `000` code for a
 tribal or village area that simply has no standard county FIPS. This
@@ -1292,7 +1472,7 @@ LIMIT 10;
 Beyond those attested uses: mapping which counties are declared most
 often and by what hazard; tracking years since a county's last
 declaration as a crude recency signal; or joining the county rollup to
-economy/bea_regional_accounts or health/places_county (once built) for a
+economy/bea_regional_accounts or health/places_county for a
 hazard-frequency-against-income or hazard-frequency-against-health
 comparison, as the next section shows.
 
@@ -1335,6 +1515,17 @@ unmatched rather than guessed at. The freely-associated Pacific nations
 (FM, MH, PW) receive declarations too but have no TIGER county geometry
 at all, so they never appear on the map, only in the raw declarations
 table.
+
+**Connecticut is a hole in the default map.** {report['unmatched_df']['count']:,}
+county_geoid(s) measured this build never match a TIGER county and so
+never render on the county rollup map, only in the raw declarations
+table: all 8 Connecticut legacy counties (`09001`-`09015`, no
+resolution exists -- see AGENTS.md), the unresolved Alaska retired-area
+combinations, the old Shannon County, SD code (now Oglala Lakota
+County) and the old Bedford City, VA code (now part of Bedford County),
+and the Pacific compact-nation codes (FM, MH, PW). If your map looks
+empty over Connecticut, this is why; join on `county_geoid` against the
+raw declarations table, not the map, for a complete Connecticut count.
 """.strip()
 
 
@@ -1355,10 +1546,10 @@ def _write_agents_md(
         f"{SUB_CATALOG}/{COLLECTION_ID}/fema_tiger_crosswalk.parquet"
     )
 
-    n_resolved = int((crosswalk_df["tiger_geoid"].notna()).sum())
-    n_unresolved = int(len(crosswalk_df) - n_resolved)
     ak_rows = crosswalk_df[crosswalk_df["quirk"] == "ak_retired_code"]
     ct_rows = crosswalk_df[crosswalk_df["quirk"] == "ct_legacy_county"]
+    n_resolved = int((ak_rows["tiger_geoid"].notna()).sum())
+    n_unresolved = int(len(ak_rows) - n_resolved)
 
     text = f"""# Agent guide: FEMA disaster declarations
 
@@ -1383,10 +1574,16 @@ Crosswalk: `{crosswalk_url}`
 
 ## The county-000 overload: statewide vs. tribal
 
-OpenFEMA's own field description for `fipsCountyCode` says "000 if entire
-state designated; Indian Reservations lack FIPS county codes" -- but
-measured against this release, `000` covers two structurally different
-things:
+OpenFEMA's own field description for `fipsCountyCode` reads, in full:
+"FIPS three-digit numeric code used to identify counties and county
+equivalents in the United States, the District of Columbia, US
+territories, outlying areas of the US and freely associated states.
+Please note that Indian Reservations are not counties and thus will
+not have a FIPS county code, please utilize the placeCode field
+instead. If the designation is made for the entire state, this value
+will be 000 as multiple (all) counties cannot be entered." But that
+undersells the overload: measured against this release, `000` covers
+two structurally different things:
 
 - **Statewide** ({stats['by_scope'].get('statewide', 0):,} rows,
   {stats['n_statewide_disasters']:,} distinct disasters): `designated_area`
@@ -1441,9 +1638,10 @@ here are not time-boundaried:
   this release's own latest Connecticut row) are not superseded by
   planning-region codes in this data at any point -- FEMA keeps using
   `09001`-`09015` indefinitely. There is no resolution: the US Bureau of
-  Labor Statistics' own technical note on the same 2022 Connecticut
-  switch, [New 2024 Connecticut
-  counties](https://www.bls.gov/cew/classifications/areas/new-2024-connecticut-counties.htm),
+  Labor Statistics' own technical note on the same Connecticut switch
+  (OMB approved moving from 8 legacy counties to 9 planning regions in
+  2022; it took effect in published data starting with 2024), [New 2024
+  Connecticut counties](https://www.bls.gov/cew/classifications/areas/new-2024-connecticut-counties.htm),
   states plainly "there is no direct mapping between the old and new
   counties." These {len(ct_rows)} codes ship in the crosswalk asset with a
   NULL target, kept and counted, never forced onto an invented mapping.
@@ -1467,10 +1665,14 @@ county GEOID; {report['unmatched_df']['count']} unmatched (examples:
 TIGER county feature(s) this rollup never references. `WHERE geometry IS
 NOT NULL` before mapping the county-rollup asset, or the unmatched rows
 render as a gap. The freely-associated Pacific nations (FM, MH, PW:
-{stats['n_compact_nation_rows']:,} raw rows measured) are not US states or
-territories and have no TIGER geometry at all; they are excluded from
-the rollup's TIGER join by construction (no state-level TIGER match to
-fan out against), not an oversight.
+{stats['n_compact_nation_rows']:,} raw rows measured) are not US states
+or territories and have no TIGER geometry at all. A county-scope row
+for one of them is still built into the rollup like any other county
+row -- it is one of the unmatched geoids counted above (see the
+examples), not dropped. Only a *statewide* declaration for one of them
+would be excluded from the fan-out step specifically (there is no TIGER
+county list for that state to fan out against); the two are different
+places in the pipeline, and neither is an oversight.
 
 ## Recipes (all run against this release's output)
 
@@ -1569,5 +1771,7 @@ if __name__ == "__main__":
 
     if "--docs-only" in sys.argv:
         docs()
+    elif "--styles-only" in sys.argv:
+        styles_only()
     else:
         build()

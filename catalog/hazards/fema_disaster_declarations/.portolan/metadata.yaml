@@ -10,12 +10,12 @@ tagline: >-
   declarations that hit every county at once.
 suggested_uses:
   - >-
-    OpenFEMA's own [disaster declarations
-    page](https://www.fema.gov/disaster/how-declared) states this is "the
-    official record" FEMA uses to track "major disaster, emergency and
-    fire management declarations" and their designated areas, the same
-    record emergency managers, insurers, researchers and journalists
-    query to answer "how often is this county hit, and by what."
+    OpenFEMA's own [Disaster Declarations Summaries v2 dataset
+    page](https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2)
+    states "This dataset lists all official FEMA Disaster Declarations,"
+    the same record emergency managers, insurers, researchers and
+    journalists query to see how often a given county has been hit, and
+    by what kind of hazard.
   - >-
     The dataset's own issue proposal (portolan-sdi/portolan-data#94) singles
     out comparing counties "with and without biological incidents," because
@@ -104,8 +104,10 @@ changes_note: >-
   carries where resolvable, fans a statewide declaration out to every
   county in that state, and excludes tribal-area rows (counted, not
   guessed at). Connecticut's 8 legacy county codes carry no resolution at
-  all: the US Bureau of Labor Statistics' own technical note on the 2024
-  Connecticut switch states "there is no direct mapping between the old
+  all: the US Bureau of Labor Statistics' own technical note on the
+  Connecticut switch (OMB approved moving from counties to planning
+  regions in 2022, effective in published data starting with 2024)
+  states "there is no direct mapping between the old
   and new counties," so those rows are kept, counted and left unmatched
   rather than forced onto a planning region crosswalk that does not
   exist. Columns marked *Derived.* are computed by this catalog; every
