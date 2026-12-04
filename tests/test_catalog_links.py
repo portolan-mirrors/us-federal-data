@@ -12,7 +12,9 @@ committed. A mismatch here means someone hand-edited a link, or added a
 sub-catalog/collection directory without running the regenerator.
 
 It also checks the four-link contract explicitly (not only via the diff) so
-a future object kind this test has not seen yet still gets caught.
+a future object kind this test has not seen yet still gets caught, and that
+no parent's ``updated`` is older than a child's (``rollup_updated``'s
+invariant — see ``tools/lib/stac.max_updated``).
 
 No network, no data bytes: this reads only the catalog.json/collection.json
 files.
@@ -77,8 +79,21 @@ for json_path in sorted([*committed.rglob("catalog.json"), *committed.rglob("col
         if by_rel[rel].get("type") != "text/html":
             errors.append(f"{rel_path}: rel:{rel} link's type is not text/html")
 
+# updated roll-up: no catalog.json may be older than any of its descendants.
+for catalog_json in sorted(committed.rglob("catalog.json")):
+    doc = json.loads(catalog_json.read_text())
+    if doc.get("type") != "Catalog":
+        continue
+    newest = stac.max_updated(catalog_json, committed)
+    rel_path = catalog_json.relative_to(committed)
+    if newest and doc.get("updated", "") < newest:
+        errors.append(
+            f"{rel_path}: updated ({doc.get('updated')!r}) is older than a "
+            f"descendant's ({newest!r}); run lib.stac.rollup_updated()"
+        )
+
 if errors:
     print("\n".join(f"error  {e}" for e in errors))
     raise SystemExit(1)
 print(f"OK: {len(touched)} catalog.json/collection.json file(s) match their "
-      "regenerated links and carry the navigation contract")
+      "regenerated links, carry the navigation contract, and roll up updated")

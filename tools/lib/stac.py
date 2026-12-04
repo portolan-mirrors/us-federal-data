@@ -608,6 +608,52 @@ def regenerate_links(catalog_root: Path = CATALOG) -> list:
     return touched
 
 
+def max_updated(json_path: Path, catalog_root: Path = CATALOG) -> str | None:
+    """The newest ``updated`` value `json_path` or any object beneath it
+    carries, read straight from the committed tree (never hand-typed).
+
+    A collection's own ``updated`` is authoritative for itself (leaves
+    carry no children). A catalog's is the max of its own ``updated``, if
+    it has one, and every child's own ``max_updated`` -- recursive, so a
+    root sees every collection in the whole tree. ISO 8601 timestamps in
+    this catalog's fixed ``...T...Z`` shape sort correctly as plain
+    strings, so this needs no date parsing.
+    """
+    doc = json.loads(json_path.read_text())
+    if doc.get("type") == "Collection":
+        return doc.get("updated")
+    values = [doc["updated"]] if doc.get("updated") else []
+    for child in _child_docs(json_path.parent):
+        child_newest = max_updated(child, catalog_root)
+        if child_newest:
+            values.append(child_newest)
+    return max(values) if values else None
+
+
+def rollup_updated(catalog_root: Path = CATALOG) -> list:
+    """Set every catalog.json's ``updated`` to the max of its own
+    descendants' (``max_updated``), root included, so a parent's
+    ``updated`` can never be older than a child's.
+
+    Collections are leaves and keep whatever ``updated`` their own
+    builder stamped; this only ever rewrites a catalog.json (``type:
+    Catalog``). Returns the catalog.json paths it changed.
+    """
+    touched = []
+    for catalog_json in sorted(catalog_root.rglob("catalog.json")):
+        doc = json.loads(catalog_json.read_text())
+        if doc.get("type") != "Catalog":
+            continue
+        newest = max_updated(catalog_json, catalog_root)
+        if newest and doc.get("updated") != newest:
+            doc["updated"] = newest
+            catalog_json.write_text(
+                json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+            )
+            touched.append(catalog_json)
+    return touched
+
+
 # --- Generated Built-collections tables --------------------------------
 GENERATED_TABLE_START = "<!-- generated:collections-table:start -->"
 GENERATED_TABLE_END = "<!-- generated:collections-table:end -->"
