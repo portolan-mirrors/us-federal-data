@@ -1,0 +1,138 @@
+# Authored facts for energy/msha_mines. Never hand-type a measured number
+# (row count, extent, vintage count) here: tools/build_msha.py injects those
+# into collection.json and README.md at build time.
+source_name: MSHA Mine Data Retrieval System (Open Government Data)
+source_page: https://arlweb.msha.gov/OpenGovernmentData/OGIMSHA.asp
+tagline: >-
+  Every mine the Mine Safety and Health Administration regulates, active
+  and historical, with employment, production, accident and violation
+  counts rolled up per mine.
+suggested_uses:
+  - >-
+    The CDC/NIOSH Mining Program's own [Mining Data and
+    Statistics](https://www.cdc.gov/niosh/mining/data-stats/index.html)
+    page states: "The information presented here is generated using
+    employment, accident, and injury data collected by the Mine Safety
+    and Health Administration (MSHA) under CFR 30 Part 50, among other
+    sources, and prepared by the NIOSH Mining Program following a
+    standard statistical methodology" — the same accident and employment
+    files this collection's related tables roll up per mine.
+license: other
+license_title: Public domain (US government work)
+license_url: https://www.msha.gov/data-reports/reports
+license_note: >-
+  MSHA states no specific copyright or terms of use on the OGIMSHA.asp
+  open-data page itself; its data is produced by a US federal agency in
+  the course of its regulatory duties. STAC has no SPDX identifier for a
+  US-government-work dedication, so `license` is `other` with this link,
+  the same choice `energy/eia860m_generators` makes for EIA.
+attribution: US Mine Safety and Health Administration, Mine Data Retrieval System
+citation: >-
+  US Mine Safety and Health Administration, Mine Data Retrieval System.
+  https://arlweb.msha.gov/OpenGovernmentData/OGIMSHA.asp
+providers:
+  - name: US Mine Safety and Health Administration
+    description: >-
+      Agency within the Department of Labor responsible for enforcing
+      compliance with mine safety and health standards. Collects and
+      publishes mine identity, employment/production, accident and
+      violation data from every coal, metal, nonmetal and stone/sand/
+      gravel mine it regulates.
+    roles: [producer, licensor]
+    url: https://www.msha.gov/
+source_assets:
+  - key: source-mines
+    href: https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip
+    type: application/zip
+    title: Mines data set (pipe-delimited text, zipped)
+    roles: [source]
+    description: >-
+      The mine identity/location file this collection's points are built
+      from. MSHA states these files "are updated every Friday afternoon
+      unless otherwise noted"; this asset's content changes under this
+      URL between releases, so it carries no file:checksum here (a
+      checksum of a URL whose content rotates would fail for every reader
+      after the next release). See versions tracked via this collection's
+      own ETag field in collection.json instead.
+  - key: source-mines-definition
+    href: https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines_Definition_File.txt
+    type: text/plain
+    title: Mines data set column definitions
+    roles: [metadata]
+    description: >-
+      MSHA's own column-by-column layout and description for Mines.txt;
+      this collection's table:columns descriptions are taken verbatim
+      from this file for every non-derived column.
+  - key: source-prodq
+    href: https://arlweb.msha.gov/OpenGovernmentData/DataSets/MinesProdQuarterly.zip
+    type: application/zip
+    title: Employment/production data set, quarterly
+    roles: [source]
+    description: >-
+      Quarterly employee count, hours worked and coal production by mine
+      and subunit, rolled up into this collection's employment_production
+      related table.
+  - key: source-prody
+    href: https://arlweb.msha.gov/OpenGovernmentData/DataSets/MinesProdYearly.zip
+    type: application/zip
+    title: Employment/production data set, yearly
+    roles: [source]
+    description: >-
+      Annual coal production by mine and subunit, rolled up into this
+      collection's employment_production related table. This file's own
+      live column header does not match its definition file (see
+      AGENTS.md); this builder reads the live header.
+  - key: source-accidents
+    href: https://arlweb.msha.gov/OpenGovernmentData/DataSets/Accidents.zip
+    type: application/zip
+    title: Accident Injuries data set
+    roles: [source]
+    description: >-
+      One row per reported accident/injury/illness since 2000, rolled up
+      into this collection's safety related table (accident, fatality and
+      injury counts per mine).
+  - key: source-violations
+    href: https://arlweb.msha.gov/OpenGovernmentData/DataSets/Violations.zip
+    type: application/zip
+    title: Violations data set
+    roles: [source]
+    description: >-
+      One row per citation/order since 1994, rolled up into this
+      collection's safety related table (violation counts and the
+      violation-rate style's numerator per mine).
+links:
+  - rel: related
+    href: https://parquetry.geomermaids.com/census/catalog/catalog.json
+    type: application/json
+    title: US Census TIGER/Line boundaries (source of county_geoid/state_geoid)
+  - rel: related
+    href: https://www.eia.gov/coal/data.php
+    type: text/html
+    title: >-
+      EIA coal production by mine ("Detailed data from the EIA-7A and the
+      U.S. Mine Safety and Health Administration"), joins on mine_id
+  - rel: related
+    href: https://github.com/portolan-sdi/portolan-data/issues/47
+    type: text/html
+    title: >-
+      Global-scale mining polygons (Maus v2) — proposed Portolan registry
+      entry for worldwide mine-area polygons
+  - rel: related
+    href: https://arlweb.msha.gov/opengovernmentdata/ogimsha-instructions.asp
+    type: text/html
+    title: MSHA's own instructions for working with these files
+changes_note: >-
+  Changes from the source: Mines.txt, MinesProdQuarterly.txt,
+  MinesProdYearly.txt, Accidents.txt and Violations.txt are decoded from
+  Windows-1252 and re-parsed (MSHA's own quote-only-if-non-empty,
+  no-escaping pipe format is not valid CSV); snake_case column names;
+  point geometry built from the source's own latitude/longitude, which
+  are checked for an impossible value, a missing sign, and a mismatch
+  against MSHA's own reported state (see AGENTS.md for the measured
+  counts), with a bad coordinate's geometry set NULL rather than mapped;
+  `county_geoid`/`state_geoid` are derived via a spatial join to US Census
+  TIGER counties, never MSHA's own `fips_cnty_cd`/`fips_cnty_nm` text;
+  `commodity_group` is derived from `primary_canvass`; employment,
+  production, accident and violation figures are rolled up per mine into
+  two related tables. Columns marked *Derived.* are computed by this
+  catalog; every other value is as MSHA published it.

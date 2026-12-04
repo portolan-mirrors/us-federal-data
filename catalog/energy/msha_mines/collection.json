@@ -1,0 +1,687 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/table/v1.2.0/schema.json",
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json"
+  ],
+  "id": "energy/msha_mines",
+  "title": "MSHA mines",
+  "description": "Every mine the US Mine Safety and Health Administration (MSHA) regulates, active and historical: 92,144 mines (69,684 Abandoned, 8,833 Abandoned and Sealed, 6,681 Active, 5,387 Intermittent, 978 Temporarily Idled, 363 NonProducing, 218 New Mine), as points with status, commodity, operator and type (surface, underground or facility). Active mines break down by commodity group as 5,288 stone_sand_gravel, 634 nonmetal, 579 coal, 171 metal. Two related tables, joined on mine_id, carry employment/production by quarter and year and rolled-up accident/violation counts. Read the [AGENTS.md](AGENTS.md) guide for join keys and coordinate quirks. Source: MSHA Mine Data Retrieval System (Open Government Data) (https://arlweb.msha.gov/OpenGovernmentData/OGIMSHA.asp). License: Public domain (US government work).",
+  "license": "other",
+  "keywords": [
+    "mining",
+    "coal",
+    "metal",
+    "stone",
+    "sand and gravel",
+    "MSHA",
+    "mine safety",
+    "mine health",
+    "mineral extraction",
+    "quarries"
+  ],
+  "providers": [
+    {
+      "name": "US Mine Safety and Health Administration",
+      "description": "Agency within the Department of Labor responsible for enforcing compliance with mine safety and health standards. Collects and publishes mine identity, employment/production, accident and violation data from every coal, metal, nonmetal and stone/sand/ gravel mine it regulates.",
+      "roles": [
+        "producer",
+        "licensor"
+      ],
+      "url": "https://www.msha.gov/"
+    },
+    {
+      "name": "Portolan Mirrors",
+      "description": "Republishes open federal statistical and geospatial data as cloud-native GeoParquet and PMTiles with documentation, map styles and GEOID joins to US Census TIGER/Line boundaries. Converts formats, builds geometry where a source ships coordinates or codes, and renames columns to snake_case; derived columns are marked 'Derived.' in their descriptions. Replaces a source's suppression codes with NULL plus a reason column; it never substitutes a zero for a withheld value.",
+      "roles": [
+        "processor",
+        "host"
+      ],
+      "url": "https://github.com/portolan-mirrors/us-federal-data"
+    }
+  ],
+  "attribution": "US Mine Safety and Health Administration, Mine Data Retrieval System",
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -166.561389,
+          17.714686,
+          -64.783627,
+          71.290556
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "1925-01-01T00:00:00Z",
+          null
+        ]
+      ]
+    }
+  },
+  "updated": "2026-12-04T18:09:57Z",
+  "table:row_count": 92144,
+  "table:columns": [
+    {
+      "name": "mine_id",
+      "type": "string",
+      "description": "Identification number assigned to the mine by MSHA. It is a unique primary key to join to the Inspections, Mine Address, Accidents, Annual Employ/Prod and Qrtly Employ/Prod tables. Zero-padded to 7 characters (measured 0 row(s) needed it this release)."
+    },
+    {
+      "name": "current_mine_name",
+      "type": "string",
+      "description": "Name of the mine as designated on the Legal ID Form (LID) or Mine Information Form (MIF)."
+    },
+    {
+      "name": "coal_metal_ind",
+      "type": "string",
+      "description": "Identifies if the mine is a Coal or Metal/Non-Metal mine."
+    },
+    {
+      "name": "current_mine_type",
+      "type": "string",
+      "description": "From the Legal ID (LID) form. The types are Facility, Surface or Underground."
+    },
+    {
+      "name": "current_mine_status",
+      "type": "string",
+      "description": "Current status of the mine. Values are Abandoned, Abandoned and Sealed, Active, Intermittent, New Mine, NonProducing and Temporarily Idled."
+    },
+    {
+      "name": "current_status_dt",
+      "type": "date",
+      "description": "Date the mine obtained the current status from the Mine Information Form (MIF)."
+    },
+    {
+      "name": "current_controller_id",
+      "type": "string",
+      "description": "Identification number assigned by MSHA Assessments Center for a Legal Entity acting as a controller of an operator. May contain null values if this record has a mine status of New Mine. If it is a New Mine, this information will be entered into the system at a future date."
+    },
+    {
+      "name": "current_controller_name",
+      "type": "string",
+      "description": "Either the business name or a person's name for the Legal Entity. May contain null values if this record has a mine status of New Mine. If it is a New Mine, this information will be entered into the system at a future date."
+    },
+    {
+      "name": "current_operator_id",
+      "type": "string",
+      "description": "Identification number assigned by MSHA Assessments Center for a Legal Entity acting as an operator at a mine. May contain null values if this record has a status of New Mine. If it is a New Mine, this information will be entered into the system at a future date."
+    },
+    {
+      "name": "current_operator_name",
+      "type": "string",
+      "description": "The latest operator name as updated by a LID (legal entity id form) or MIF (mine information form). If the last action is a LID, it will be updated if Assessments updates the name when it is approved. A new MIF will subsequently overwrite the mines operator name. May contain null values if this record has a status of New Mine. If it is a New Mine, this information will be entered into the system at a future date."
+    },
+    {
+      "name": "state",
+      "type": "string",
+      "description": "State in which the mine is located. Standard state abbreviation code."
+    },
+    {
+      "name": "bom_state_cd",
+      "type": "string",
+      "description": "Bureau of Mines (BOM) assigned state codes."
+    },
+    {
+      "name": "fips_cnty_cd",
+      "type": "string",
+      "description": "Federal Information Processing Standard county code. This is MSHA's own county code, not a Census FIPS code string match target; use county_geoid instead (a measured spatial join, not this publisher field)."
+    },
+    {
+      "name": "fips_cnty_nm",
+      "type": "string",
+      "description": "Federal Information Processing Standards (FIPS) county code name. This is MSHA's own county name text, inconsistent across rows; use county_geoid instead (a measured spatial join, not this publisher field)."
+    },
+    {
+      "name": "cong_dist_cd",
+      "type": "int64",
+      "description": "The Congressional District of the state in which the mine is located. Congressional District numbers are only unique within states, so State Code and Congressional District Code should be reported together. May contain null values."
+    },
+    {
+      "name": "company_type",
+      "type": "string",
+      "description": "Unique description for each legal entity type. Values are Corporation, Limited Liability Corporation, Other, Partnership and Sole Proprietor. May contain null values."
+    },
+    {
+      "name": "current_controller_begin_dt",
+      "type": "date",
+      "description": "Start date of the operating period at the mine. May contain null values until the controller if a controller id has not yet been submitted."
+    },
+    {
+      "name": "district",
+      "type": "string",
+      "description": "The first three characters of the Coal districts and the first two characters of the Metal districts."
+    },
+    {
+      "name": "office_cd",
+      "type": "string",
+      "description": "MSHA code that identifies the office to which the mine is assigned. This is entered on the Mine Information Form (MIF)."
+    },
+    {
+      "name": "office_name",
+      "type": "string",
+      "description": "The name of the office to which the mine is assigned."
+    },
+    {
+      "name": "primary_sic_cd",
+      "type": "string",
+      "description": "This is a code derived from the SIC codes to use as a primary key for the primary commodity extracted at a mine. If it is blank, a Mine Information Form (MIF) is required from the inspector to know the true SIC code. May contain null values."
+    },
+    {
+      "name": "primary_sic",
+      "type": "string",
+      "description": "Description of the Standard Industrial Classification Code (SIC) code for the primary commodity at a mine. May contain null values."
+    },
+    {
+      "name": "primary_sic_cd_1",
+      "type": "string",
+      "description": "Standard Industrial Classification Code that identifies the primary product of the mill or mine. May contain null values."
+    },
+    {
+      "name": "primary_sic_cd_sfx",
+      "type": "string",
+      "description": "Suffix to the Standard Industrial Classification Code (SIC) that defines the primary commodity of the mill or mine. May contain null values."
+    },
+    {
+      "name": "secondary_sic_cd",
+      "type": "string",
+      "description": "This is a code derived from the Standard Industrial Classification Code (SIC) codes to use as a primary key for the secondary commodity extracted at a mine. May contain null values."
+    },
+    {
+      "name": "secondary_sic",
+      "type": "string",
+      "description": "Description of the Standard Industrial Classification Code (SIC) code for the secondary commodity at a mine. May contain null values."
+    },
+    {
+      "name": "secondary_sic_cd_1",
+      "type": "string",
+      "description": "Standard Industrial Classification Code (SIC) that identifies the secondary product of the mill or mine. May contain null values."
+    },
+    {
+      "name": "secondary_sic_cd_sfx",
+      "type": "string",
+      "description": "Suffix to the Standard Industrial Classification Code (SIC) that defines the secondary commodity of the mill or mine. May contain null values."
+    },
+    {
+      "name": "primary_canvass_cd",
+      "type": "string",
+      "description": "Canvass code associated with the primary commodity code. This code is also known as an industry group code. Values are 1, 2, 5, 6, 7, 8."
+    },
+    {
+      "name": "primary_canvass",
+      "type": "string",
+      "description": "Unique code abbreviation for the primary industry group code for a mine. (1) Coal(Anthracite) SIC 123100; (2) Coal(Bituminous); (5) M/NM (Sand and Gravel); (6) M/NM (Stone); (7) NonMetal; (8) Metal. May contain null values."
+    },
+    {
+      "name": "secondary_canvass_cd",
+      "type": "string",
+      "description": "Canvass code associated with the secondary commodity code. This code is also known as an industry group code. Values are 1, 2, 5, 6, 7, 8."
+    },
+    {
+      "name": "secondary_canvass",
+      "type": "string",
+      "description": "Unique code abbreviation for the secondary industry group code for a mine. (1) Coal(Anthracite) SIC 123100; (2) Coal(Bituminous); (5) M/NM (Sand and Gravel); (6) M/NM (Stone); (7) NonMetal; (8) Metal. May contain null values. May contain null values."
+    },
+    {
+      "name": "current_103i",
+      "type": "string",
+      "description": "This is the description of the Mine 103I Classification Code: Hazard, Ignition or Explosion, Inspection Once Every 10-days, Inspect Once Every 15-days, Inspect Once Every 5-days, Never Had 103I Status, Removed From 103I Status. May contain null values."
+    },
+    {
+      "name": "current_103i_dt",
+      "type": "date",
+      "description": "The date the mine entered the current 103I status. May contain null values."
+    },
+    {
+      "name": "portable_operation",
+      "type": "string",
+      "description": "Indicates whether this is a portable mine or not ('Y' or 'N')."
+    },
+    {
+      "name": "portable_fips_st_cd",
+      "type": "string",
+      "description": "The Federal Information Processing Standards (FIPS) state code if it is a portable mine. May contain null values."
+    },
+    {
+      "name": "days_per_week",
+      "type": "int64",
+      "description": "Number of days per week that the mine is operational. Entered on the Mine Information Form (MIF)."
+    },
+    {
+      "name": "hours_per_shift",
+      "type": "int64",
+      "description": "Number of hours per shift at the mine. Entered on the Mine Information Form (MIF). May contain null values."
+    },
+    {
+      "name": "prod_shifts_per_day",
+      "type": "int64",
+      "description": "Number of production shifts per 24-hour day. Entered on the Mine Information Form (MIF). May contain null values."
+    },
+    {
+      "name": "maint_shifts_per_day",
+      "type": "int64",
+      "description": "Number of maintenance-only shifts per 24-hour day. Entered on the Mine Information Form (MIF). May contain null values."
+    },
+    {
+      "name": "no_employees",
+      "type": "int64",
+      "description": "Number of workers employed at the mine. Entered on the Mine Information Form (MIF). May contain null values."
+    },
+    {
+      "name": "part48_training",
+      "type": "string",
+      "description": "Indicates whether MSHA is restricted from enforcing Part 48 training requirements ('Y' or 'N')."
+    },
+    {
+      "name": "avg_mine_height",
+      "type": "int64",
+      "description": "Average mining height in inches. Coal mines only. May contain null values for Coal and Metal/Non-Metal mines."
+    },
+    {
+      "name": "mine_gas_category_cd",
+      "type": "string",
+      "description": "This categorization is used by underground Metal/Non-Metal mines and the surface mills of Subcategory I-C mines (gilsonite) mines. The purpose is to protect persons against the hazards of methane and dusts containing volatile matter. May contain null values if this does not apply."
+    },
+    {
+      "name": "methane_liberation",
+      "type": "int64",
+      "description": "Methane Liberation on Section (cubic feet each 24 hrs). May contain null values if this does not apply at the mine."
+    },
+    {
+      "name": "no_producing_pits",
+      "type": "int64",
+      "description": "Number of pits that are actively producing materials at the mine location (Coal only). May contain null values for both Coal and Metal/Non-Metal mines."
+    },
+    {
+      "name": "no_nonproducing_pits",
+      "type": "int64",
+      "description": "Number of pits that are not producing materials at the mine location (Coal only). May contain null values if this does not apply at the mine."
+    },
+    {
+      "name": "no_tailing_ponds",
+      "type": "int64",
+      "description": "Number of tailing ponds (Metal/Non-Metal mines only). May contain null values if this does not apply at the mine."
+    },
+    {
+      "name": "pillar_recovery_used",
+      "type": "string",
+      "description": "Indicator denoting whether or not a mine uses pillar recovery mining techniques (MNM only) - ('Y' or 'N')."
+    },
+    {
+      "name": "highwall_miner_used",
+      "type": "string",
+      "description": "Indicator denoting whether or not a mine uses a highwall miner (surface coal only) ('Y' or 'N')."
+    },
+    {
+      "name": "multiple_pits",
+      "type": "string",
+      "description": "Indicates whether there are multiple pits at the mine location ('Y' or 'N)'."
+    },
+    {
+      "name": "miners_rep_ind",
+      "type": "string",
+      "description": "Indicates where there is a miners' representative at the location ('Y' or 'N')."
+    },
+    {
+      "name": "safety_committee_ind",
+      "type": "string",
+      "description": "Values are 'Y' or 'N'."
+    },
+    {
+      "name": "miles_from_office",
+      "type": "int64",
+      "description": "Driving distance to the mine/mill from the office responsible for conducting inspection. Can contain zeroes."
+    },
+    {
+      "name": "directions_to_mine",
+      "type": "string",
+      "description": "Free-form description of directions on how to get to the mine. It is input on the Legal Id Form (LID) and Mine Information Form (MIF). May contain null values."
+    },
+    {
+      "name": "nearest_town",
+      "type": "string",
+      "description": "Nearest town or city. Entered on Mine Information Form (MIF). May contain null values."
+    },
+    {
+      "name": "commodity_group",
+      "type": "string",
+      "description": "Derived. coal / metal / nonmetal / stone_sand_gravel, from MSHA's own primary_canvass industry-group text."
+    },
+    {
+      "name": "latest_quarter_avg_employees",
+      "type": "float64",
+      "description": "Derived. Average employee count summed across subunits for this mine's most recently reported quarter in MinesProdQuarterly.txt. Duplicated from the employment_production related table so the default point styles can size by it directly. NULL where no quarter has been reported for this mine."
+    },
+    {
+      "name": "latest_year_coal_tons",
+      "type": "float64",
+      "description": "Derived. Total coal tons from MinesProdYearly.txt for this mine's latest full calendar year. Duplicated from the employment_production related table for the Coal production point style. NULL for a non-coal mine or one with no coal production reported that year."
+    },
+    {
+      "name": "violation_rate_per_200k_hours",
+      "type": "float64",
+      "description": "Derived. Violations per 200,000 hours worked (OSHA's incidence-rate convention) over the trailing 3 calendar years, from the safety related table. Duplicated here for the Safety point style. NULL where trailing hours worked are 0 or unreported, never a divide-by-zero 0."
+    },
+    {
+      "name": "county_geoid",
+      "type": "string",
+      "description": "Derived. US Census county GEOID from a point-in-polygon spatial join against TIGER/Line county polygons (tools/lib/tiger_join.spatial_join; vintage 2026; 47109/92144 point(s) matched). NULL where `geometry` is NULL."
+    },
+    {
+      "name": "state_geoid",
+      "type": "string",
+      "description": "Derived. US Census state GEOID, the first two characters of county_geoid. NULL where `geometry` is NULL."
+    },
+    {
+      "name": "geometry",
+      "type": "geometry",
+      "description": "Derived. Point (WKB, OGC:CRS84) built from the source's own latitude/longitude. NULL for a mine with no coordinate on file (44,255 this release), an impossible coordinate (63), or a coordinate this catalog's state cross-check found implausible (1,791 land in a different state than MSHA reports or outside every US state polygon). Excluded from the PMTiles in every case."
+    },
+    {
+      "name": "bbox",
+      "type": "struct",
+      "description": "Derived. GeoParquet 1.1 bounding-box covering column (xmin, ymin, xmax, ymax); for a point it repeats the coordinates."
+    }
+  ],
+  "assets": {
+    "data": {
+      "href": "./msha_mines.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "MSHA mines, GeoParquet (points)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 7365499,
+      "file:checksum": "1220f0ff1a7e025be6d665a673c2426bc68162a4ebf737038ceed28a751d9363f14d",
+      "description": "One row per mine MSHA regulates, every status, with point geometry in OGC:CRS84 where a usable coordinate exists. Query it in place over HTTP range requests with DuckDB; see AGENTS.md for tested recipes.",
+      "table:primary_geometry": "geometry",
+      "table:row_count": 92144
+    },
+    "pmtiles": {
+      "href": "./msha_mines.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "MSHA mines, PMTiles (layer: mines)",
+      "description": "Vector tiles of the mines that carry usable point geometry, with the attributes the styles use.",
+      "roles": [
+        "visual"
+      ],
+      "file:size": 16587478,
+      "file:checksum": "1220818cc0502aefca9b747215fb1a50dd43fe775473249e4973d0dd7745eb9bc23d",
+      "pmtiles:layers": [
+        "mines"
+      ]
+    },
+    "style-status": {
+      "href": "./styles/status.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Status",
+      "description": "Every mine, categorical by current status (active, intermittent, abandoned, abandoned and sealed, temporarily idled, nonproducing, new mine). Abandoned mines show the full extent of historic US mining regions, not just today's active footprint.",
+      "roles": [
+        "style",
+        "default"
+      ],
+      "file:size": 1820,
+      "file:checksum": "12208690f8dba867b34ae3ce3aa21aa85e7e1d7e6bc99fe96d080d9772df9fcaa246"
+    },
+    "style-commodity": {
+      "href": "./styles/commodity.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Commodity (active)",
+      "description": "Active mines only, categorical by commodity group (coal, metal, nonmetal, stone/sand/gravel), derived from MSHA's own PRIMARY_CANVASS industry-group text.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 1614,
+      "file:checksum": "1220b8b3025ff49a1858cfbae16fdc36fd7367ea8b821fab169c24e3ce71788d9e80"
+    },
+    "style-employment": {
+      "href": "./styles/employment.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Employment",
+      "description": "Mines with a reported 2026 Q3 employee count, circle radius scaled to that count.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 908,
+      "file:checksum": "12204c0a5bc7249404e655e0580cbcc36c1fd5c2e858e6071fd000d148bccf0c0c83"
+    },
+    "style-coal-production": {
+      "href": "./styles/coal-production.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Coal production",
+      "description": "Coal mines with reported 2025 production, circle radius scaled to tons produced that year — the Powder River Basin's giant surface mines dominate the scale.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 919,
+      "file:checksum": "12205541a1df34f49495e448748619b84d8b1c306c306d32d58d7d0f00d373538643"
+    },
+    "style-safety-rate": {
+      "href": "./styles/safety-rate.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Safety (violation rate)",
+      "description": "Mines with a computable rate: violations per 200,000 hours worked (OSHA's incidence-rate convention) over the trailing 3 calendar years (2024-2026), sequential ramp from measured quantile breaks.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 1652,
+      "file:checksum": "12208f703824a720750e32365c998ae3cbe051a091f17bbe995d3c85440ea165ce9c"
+    },
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "title": "Thumbnail rendered from the default style",
+      "description": "Continental US preview rendered from the default Status style, one dot per mine colored by current mine status.",
+      "roles": [
+        "thumbnail"
+      ],
+      "file:size": 464366,
+      "file:checksum": "122021161af888d109e6217f0589fb9832dbd7e982961b51f09f1e00d56b810c3f8b"
+    },
+    "source-mines": {
+      "href": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
+      "type": "application/zip",
+      "title": "Mines data set (pipe-delimited text, zipped)",
+      "roles": [
+        "source"
+      ],
+      "description": "The mine identity/location file this collection's points are built from. MSHA states these files \"are updated every Friday afternoon unless otherwise noted\"; this asset's content changes under this URL between releases, so it carries no file:checksum here (a checksum of a URL whose content rotates would fail for every reader after the next release). See versions tracked via this collection's own ETag field in collection.json instead."
+    },
+    "source-mines-definition": {
+      "href": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines_Definition_File.txt",
+      "type": "text/plain",
+      "title": "Mines data set column definitions",
+      "roles": [
+        "metadata"
+      ],
+      "description": "MSHA's own column-by-column layout and description for Mines.txt; this collection's table:columns descriptions are taken verbatim from this file for every non-derived column."
+    },
+    "source-prodq": {
+      "href": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/MinesProdQuarterly.zip",
+      "type": "application/zip",
+      "title": "Employment/production data set, quarterly",
+      "roles": [
+        "source"
+      ],
+      "description": "Quarterly employee count, hours worked and coal production by mine and subunit, rolled up into this collection's employment_production related table."
+    },
+    "source-prody": {
+      "href": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/MinesProdYearly.zip",
+      "type": "application/zip",
+      "title": "Employment/production data set, yearly",
+      "roles": [
+        "source"
+      ],
+      "description": "Annual coal production by mine and subunit, rolled up into this collection's employment_production related table. This file's own live column header does not match its definition file (see AGENTS.md); this builder reads the live header."
+    },
+    "source-accidents": {
+      "href": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Accidents.zip",
+      "type": "application/zip",
+      "title": "Accident Injuries data set",
+      "roles": [
+        "source"
+      ],
+      "description": "One row per reported accident/injury/illness since 2000, rolled up into this collection's safety related table (accident, fatality and injury counts per mine)."
+    },
+    "source-violations": {
+      "href": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Violations.zip",
+      "type": "application/zip",
+      "title": "Violations data set",
+      "roles": [
+        "source"
+      ],
+      "description": "One row per citation/order since 1994, rolled up into this collection's safety related table (violation counts and the violation-rate style's numerator per mine)."
+    },
+    "employment_production": {
+      "href": "./msha_mines_employment_production.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "Employment and production, latest quarter (2026 Q3) and latest full year (2025)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 312023,
+      "file:checksum": "12202c5b4f171b767473702f3e2e052c0482c439c97c0a0f872b6b63b7b37a75d516",
+      "description": "One row per mine with employment/production data on file: latest reported quarter (2026 Q3) employee count, hours worked and coal production, plus the latest full calendar year's (2025) total coal production. Joins to the mine points on mine_id.",
+      "table:row_count": 36165
+    },
+    "safety": {
+      "href": "./msha_mines_safety.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "Accident and violation counts, rolled up per mine",
+      "roles": [
+        "data"
+      ],
+      "file:size": 694020,
+      "file:checksum": "12202ac84c20187fcfc106f4f4b8fadcb8cdb8103200f040af6c966bb37f79d59e40",
+      "description": "One row per mine with an accident or violation on file: all-time accident/fatality/injury and violation counts, plus trailing-3-calendar-year counts and a violations- and injuries-per-200,000-hours rate (OSHA's incidence-rate convention; NULL where trailing hours are 0 or unreported, never a divide-by-zero 0). Joins to the mine points on mine_id.",
+      "table:row_count": 36770
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../catalog.json",
+      "type": "application/json",
+      "title": "US Federal Data"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "self",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/energy/msha_mines/collection.json",
+      "type": "application/json",
+      "title": "MSHA mines"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Collection README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Collection agent guide"
+    },
+    {
+      "rel": "via",
+      "href": "https://arlweb.msha.gov/OpenGovernmentData/OGIMSHA.asp",
+      "type": "text/html",
+      "title": "MSHA Mine Data Retrieval System (Open Government Data) (original source)"
+    },
+    {
+      "rel": "license",
+      "href": "https://www.msha.gov/data-reports/reports",
+      "type": "text/html",
+      "title": "Public domain (US government work)"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "title": "Issue tracker"
+    },
+    {
+      "rel": "related",
+      "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
+      "type": "application/json",
+      "title": "US Census TIGER/Line boundaries (source of county_geoid/state_geoid)"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.eia.gov/coal/data.php",
+      "type": "text/html",
+      "title": "EIA coal production by mine (\"Detailed data from the EIA-7A and the U.S. Mine Safety and Health Administration\"), joins on mine_id"
+    },
+    {
+      "rel": "related",
+      "href": "https://github.com/portolan-sdi/portolan-data/issues/47",
+      "type": "text/html",
+      "title": "Global-scale mining polygons (Maus v2) — proposed Portolan registry entry for worldwide mine-area polygons"
+    },
+    {
+      "rel": "related",
+      "href": "https://arlweb.msha.gov/opengovernmentdata/ogimsha-instructions.asp",
+      "type": "text/html",
+      "title": "MSHA's own instructions for working with these files"
+    },
+    {
+      "rel": "pmtiles",
+      "href": "./msha_mines.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "MSHA mines, PMTiles (layer: mines)",
+      "pmtiles:layers": [
+        "mines"
+      ]
+    }
+  ],
+  "table:primary_geometry": "geometry",
+  "msha:mines_etag": "\"e9c2895acf83dd1:0\"",
+  "msha:extracted": "2026-12-04T18:09:57Z",
+  "msha:tiger_join": {
+    "tiger_vintage": 2026,
+    "level": "county",
+    "points": 92144,
+    "no_geometry": 44318,
+    "matched": 47109,
+    "unmatched": {
+      "count": 717,
+      "examples": [
+        "67",
+        "111",
+        "821",
+        "978",
+        "1174",
+        "1368",
+        "1394",
+        "1627",
+        "1647",
+        "1669",
+        "1675",
+        "1828",
+        "1835",
+        "1945",
+        "1960",
+        "1988",
+        "2027",
+        "4635",
+        "4636",
+        "4653"
+      ]
+    },
+    "multi_match": 0
+  }
+}

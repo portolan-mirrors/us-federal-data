@@ -1,0 +1,49 @@
+{
+  "version": 8,
+  "name": "Employment",
+  "metadata": {
+    "portolan:collection": "energy/msha_mines"
+  },
+  "sources": {
+    "mines": {
+      "type": "vector",
+      "url": "pmtiles://../msha_mines.pmtiles",
+      "attribution": "MSHA Mine Data Retrieval System (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "employment",
+      "type": "circle",
+      "source": "mines",
+      "source-layer": "mines",
+      "paint": {
+        "circle-color": "#9c6b30",
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "latest_quarter_avg_employees"
+          ],
+          0,
+          1.5,
+          10,
+          3,
+          50,
+          6,
+          200,
+          11,
+          1000,
+          20
+        ]
+      },
+      "filter": [
+        "has",
+        "latest_quarter_avg_employees"
+      ]
+    }
+  ]
+}

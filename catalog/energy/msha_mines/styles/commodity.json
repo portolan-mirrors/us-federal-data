@@ -1,0 +1,82 @@
+{
+  "version": 8,
+  "name": "Commodity (active)",
+  "metadata": {
+    "portolan:collection": "energy/msha_mines"
+  },
+  "sources": {
+    "mines": {
+      "type": "vector",
+      "url": "pmtiles://../msha_mines.pmtiles",
+      "attribution": "MSHA Mine Data Retrieval System (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "active-mines",
+      "type": "circle",
+      "source": "mines",
+      "source-layer": "mines",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "commodity_group"
+          ],
+          "coal",
+          "#2b1d0e",
+          "metal",
+          "#a65e2e",
+          "nonmetal",
+          "#c2a15e",
+          "stone_sand_gravel",
+          "#8c7853",
+          "#b0a28f"
+        ],
+        "circle-radius": 3.5,
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "commodity_group"
+          ],
+          "coal",
+          "rgba(255,255,255,0.85)",
+          "metal",
+          "rgba(255,255,255,0.85)",
+          "nonmetal",
+          "rgba(20,20,20,0.6)",
+          "stone_sand_gravel",
+          "rgba(20,20,20,0.6)",
+          "rgba(20,20,20,0.6)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "==",
+        [
+          "get",
+          "current_mine_status"
+        ],
+        "Active"
+      ]
+    }
+  ]
+}

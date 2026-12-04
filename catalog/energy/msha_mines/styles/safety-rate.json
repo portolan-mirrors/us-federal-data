@@ -1,0 +1,78 @@
+{
+  "version": 8,
+  "name": "Safety (violation rate)",
+  "metadata": {
+    "portolan:collection": "energy/msha_mines"
+  },
+  "sources": {
+    "mines": {
+      "type": "vector",
+      "url": "pmtiles://../msha_mines.pmtiles",
+      "attribution": "MSHA Mine Data Retrieval System (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "safety-rate",
+      "type": "circle",
+      "source": "mines",
+      "source-layer": "mines",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "violation_rate_per_200k_hours"
+          ],
+          "#fff3cf",
+          6.007960375071299,
+          "#f0c75e",
+          27.354691929147762,
+          "#d98e2b",
+          66.22842758158264,
+          "#a85c20",
+          181.54544138699416,
+          "#6e3a17"
+        ],
+        "circle-radius": 4,
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "violation_rate_per_200k_hours"
+          ],
+          "rgba(20,20,20,0.6)",
+          6.007960375071299,
+          "rgba(20,20,20,0.6)",
+          27.354691929147762,
+          "rgba(20,20,20,0.6)",
+          66.22842758158264,
+          "rgba(255,255,255,0.85)",
+          181.54544138699416,
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "has",
+        "violation_rate_per_200k_hours"
+      ]
+    }
+  ]
+}

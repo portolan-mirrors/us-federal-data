@@ -1,0 +1,86 @@
+{
+  "version": 8,
+  "name": "Status",
+  "metadata": {
+    "portolan:collection": "energy/msha_mines"
+  },
+  "sources": {
+    "mines": {
+      "type": "vector",
+      "url": "pmtiles://../msha_mines.pmtiles",
+      "attribution": "MSHA Mine Data Retrieval System (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "mines",
+      "type": "circle",
+      "source": "mines",
+      "source-layer": "mines",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "current_mine_status"
+          ],
+          "Active",
+          "#b5651d",
+          "Intermittent",
+          "#d4a017",
+          "Temporarily Idled",
+          "#c9a66b",
+          "New Mine",
+          "#e3b23c",
+          "NonProducing",
+          "#8a6d3b",
+          "Abandoned",
+          "#6b4f2a",
+          "Abandoned and Sealed",
+          "#4a3728",
+          "#9c8c7a"
+        ],
+        "circle-radius": 3,
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "current_mine_status"
+          ],
+          "Active",
+          "rgba(20,20,20,0.6)",
+          "Intermittent",
+          "rgba(20,20,20,0.6)",
+          "Temporarily Idled",
+          "rgba(20,20,20,0.6)",
+          "New Mine",
+          "rgba(20,20,20,0.6)",
+          "NonProducing",
+          "rgba(255,255,255,0.85)",
+          "Abandoned",
+          "rgba(255,255,255,0.85)",
+          "Abandoned and Sealed",
+          "rgba(255,255,255,0.85)",
+          "rgba(20,20,20,0.6)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}

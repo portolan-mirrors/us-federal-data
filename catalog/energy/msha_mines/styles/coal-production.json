@@ -1,0 +1,49 @@
+{
+  "version": 8,
+  "name": "Coal production",
+  "metadata": {
+    "portolan:collection": "energy/msha_mines"
+  },
+  "sources": {
+    "mines": {
+      "type": "vector",
+      "url": "pmtiles://../msha_mines.pmtiles",
+      "attribution": "MSHA Mine Data Retrieval System (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "coal-production",
+      "type": "circle",
+      "source": "mines",
+      "source-layer": "mines",
+      "paint": {
+        "circle-color": "#3d2b1f",
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "latest_year_coal_tons"
+          ],
+          0,
+          1.5,
+          10000,
+          4,
+          100000,
+          8,
+          1000000,
+          14,
+          10000000,
+          26
+        ]
+      },
+      "filter": [
+        "has",
+        "latest_year_coal_tons"
+      ]
+    }
+  ]
+}
