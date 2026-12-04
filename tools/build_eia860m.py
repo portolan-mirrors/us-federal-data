@@ -1032,6 +1032,12 @@ Data: `{data_url}`
 - {n_no_coords} row(s) in this release have no coordinates. They stay in
   the GeoParquet with NULL geometry and are absent from the PMTiles,
   which can only render points that have one.
+- Geometry is OGC:CRS84, so coordinates are degrees, not metres.
+  `ST_Area` and `ST_Distance` return degrees, which no analysis wants.
+  Use `ST_Distance_Sphere` for metres, and note that it reads a point as
+  (latitude, longitude): wrap the column in `ST_FlipCoordinates` and
+  write the literal as `ST_Point(lat, lon)`, the way the recipe below
+  does.
 - Puerto Rico rows live in the same `status` as their mainland
   counterpart (folded in from the workbook's `_PR` sheets at build time);
   filter on `plant_state = 'PR'` to isolate them, not a separate `status`
