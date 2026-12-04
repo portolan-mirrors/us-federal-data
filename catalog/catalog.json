@@ -31,6 +31,12 @@
       "title": "Catalog agent guide"
     },
     {
+      "rel": "icon",
+      "href": "./_assets/logo.svg",
+      "type": "image/svg+xml",
+      "title": "US Federal Data logo"
+    },
+    {
       "rel": "alternate",
       "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/catalog.json",
       "type": "text/html",
