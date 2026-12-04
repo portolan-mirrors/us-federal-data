@@ -36,12 +36,31 @@ discipline (attested/cited/derived):
   lists exactly one layer, id 0, named "principal_ports", geometryType
   "esriGeometryPolygon" (port-limit areas, not point centroids). Every
   query against that layer -- including its own `?f=json` schema request,
-  with no filter at all -- returned HTTP 500 `{"error":{"code":500,
+  with no filter at all -- was returning HTTP 500 `{"error":{"code":500,
   "message":"The connection attempt failed."}}`, a backend database error
-  distinct from an auth or not-found response. This builder therefore
-  downloads from the ROSA P archive instead (same USACE/BTS series, a
-  working distribution channel, point geometry); see
-  `source-live-service` in metadata.yaml for the exact attempt.
+  distinct from an auth or not-found response, on 2026-12-04. A later
+  re-probe the same day returned HTTP 200 with a normal schema response
+  (geometryType still "esriGeometryPolygon"); see `source-live-service` in
+  metadata.yaml for both results. This builder still downloads from the
+  ROSA P archive (same USACE/BTS series, point geometry), the channel
+  that was working when this collection was first built.
+- **Derived** (measured, this vintage's own `Principal_Ports.xml`): the
+  ISO 19139 metadata record contradicts itself on tonnage currency. The
+  main abstract -- one sentence after the "principal ports can vary from
+  year to year" definition quoted above -- states "Data as of CY 2022.".
+  The same file's Entity and Attribute Overview citation states "Data as
+  of CY 2021." instead, and the temporal extent element
+  (`EX_TemporalExtent/.../timePosition`) is `2022-12-31`, agreeing with
+  the abstract, not the Entity and Attribute Overview. This builder
+  extracts the abstract's "Data as of CY ####" claim at build time
+  (`_data_year_facts`, never hand-typed) as `usace:data_year` and this
+  collection's temporal extent, since it is the record's primary summary
+  and agrees with the temporal element; the Entity and Attribute
+  Overview's conflicting claim is recorded as a quirk in AGENTS.md, not
+  used. `usace:data_year` (tonnage currency, 2022) is kept separate from
+  `usace:ntad_edition` (the archive/publication vintage this builder
+  downloads, 2024): the two numbers answer different questions and this
+  source conflates them under one "vintage" label.
 - **Derived** (measured): the ROSA P archive bundles nine annual vintages
   (2013, 2014, 2015, 2016, 2018, 2019, 2022, 2023, 2024 -- 2017, 2020 and
   2021 are absent from the archive itself, not dropped by this builder),
@@ -137,6 +156,11 @@ STATE_PATTERN = re.compile(r",\s*([A-Z]{2})\b")
 STATE_SPECIAL_CASE = {"Coos Bay OR, Port of": "OR"}
 
 VINTAGE_DIR_PATTERN = re.compile(r"^NTAD(\d{4})_")
+# "Data as of CY ####." appears twice in this vintage's ISO 19139 XML: once
+# in the main abstract, once (with a different year) in the Entity and
+# Attribute Overview citation -- see the module docstring's "source
+# self-contradiction" note.
+DATA_YEAR_PATTERN = re.compile(r"Data as of CY\s*(\d{4})\.")
 
 COLUMN_ORDER = [
     "port_code", "port_name", "port_type", "state", "rank",
@@ -239,6 +263,35 @@ def find_vector_source(root: Path) -> Path:
     raise SystemExit(f"no .gdb (with .gdbtable files) or .shp found under {root}")
 
 
+def _xml_metadata_path(extract_root: Path) -> Path:
+    found = sorted(extract_root.rglob("Principal_Ports.xml"))
+    if not found:
+        raise SystemExit(f"no Principal_Ports.xml found under {extract_root}")
+    return found[0]
+
+
+def _data_year_facts(xml_path: Path) -> dict:
+    """The (contradictory) "Data as of CY ####." tonnage-currency claims
+    measured straight out of this vintage's own ISO 19139 metadata XML, in
+    document order: the main abstract's claim first (authoritative here --
+    feeds `usace:data_year` and this collection's temporal extent, and
+    agrees with the file's own `EX_TemporalExtent`), the Entity and
+    Attribute Overview's second (measured to differ; see the module
+    docstring -- recorded as a quirk, never used for a stamp)."""
+    text = xml_path.read_text(encoding="utf-8", errors="replace")
+    matches = DATA_YEAR_PATTERN.findall(text)
+    if not matches:
+        raise SystemExit(f"no 'Data as of CY ####.' claim found in {xml_path}")
+    abstract_year = int(matches[0])
+    eao_year = int(matches[1]) if len(matches) > 1 else None
+    return {
+        "data_year": abstract_year,
+        "abstract_quote": f"Data as of CY {abstract_year}.",
+        "eao_year": eao_year,
+        "eao_quote": f"Data as of CY {eao_year}." if eao_year is not None else None,
+    }
+
+
 def derive_state(port_name: str) -> str | None:
     if port_name in STATE_SPECIAL_CASE:
         return STATE_SPECIAL_CASE[port_name]
@@ -254,7 +307,7 @@ def probe() -> bool:
     if not coll_path.is_file():
         log(COLLECTION_ID, "no collection.json yet; due=True")
         return True
-    recorded_vintage = json.loads(coll_path.read_text()).get("usace:vintage")
+    recorded_vintage = json.loads(coll_path.read_text()).get("usace:ntad_edition")
     last_modified = _head_last_modified(ARCHIVE_URL)
     log(
         COLLECTION_ID,
@@ -273,7 +326,9 @@ def docs() -> None:
     Run: python3 tools/build_usace.py --docs-only
     """
     coll = json.loads((COLL_DIR / "collection.json").read_text())
-    vintage = coll["usace:vintage"]
+    vintage = coll["usace:ntad_edition"]
+    data_year = coll["usace:data_year"]
+    eao_year = coll.get("usace:data_year_entity_attribute")
     data_path = COLL_DIR / f"{COLLECTION_ID}.parquet"
 
     import duckdb
@@ -281,9 +336,9 @@ def docs() -> None:
     con.execute("INSTALL spatial; LOAD spatial;")
     con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{data_path}')")
     stats = _measure(con)
-    body = _readme_body(vintage, stats)
+    body = _readme_body(vintage, data_year, stats)
     readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    _write_agents_md(vintage, stats, con)
+    _write_agents_md(vintage, data_year, eao_year, stats, con)
     con.close()
     log(COLLECTION_ID, "README.md/AGENTS.md regenerated (docs-only)")
 
@@ -294,7 +349,7 @@ def styles_only() -> None:
     Run: python3 tools/build_usace.py --styles-only
     """
     coll = json.loads((COLL_DIR / "collection.json").read_text())
-    vintage = coll["usace:vintage"]
+    vintage = coll["usace:ntad_edition"]
     data_path = COLL_DIR / f"{COLLECTION_ID}.parquet"
     pmtiles_path = COLL_DIR / f"{COLLECTION_ID}.pmtiles"
 
@@ -385,6 +440,16 @@ def build() -> None:
     _extract_nested_zips(extract_root)
     vector_path = find_vector_source(extract_root)
     log(COLLECTION_ID, f"reading {vector_path}")
+
+    xml_path = _xml_metadata_path(extract_root)
+    data_year_facts = _data_year_facts(xml_path)
+    data_year = data_year_facts["data_year"]
+    log(
+        COLLECTION_ID,
+        f"data year (from the abstract's own '{data_year_facts['abstract_quote']}'): "
+        f"{data_year}; Entity and Attribute Overview claims "
+        f"'{data_year_facts['eao_quote']}' instead (see AGENTS.md quirk)",
+    )
 
     import geopandas as gpd
 
@@ -485,14 +550,17 @@ def build() -> None:
         sub_catalog=SUB_CATALOG,
         collection_id=COLLECTION_ID,
         title="USACE Principal Ports",
-        description=_description(vintage_year, stats),
+        description=_description(vintage_year, data_year, stats),
         keywords=[
             "ports", "maritime", "shipping", "tonnage", "waterborne commerce",
             "USACE", "NTAD", "harbors", "coastal", "inland waterways",
             "Great Lakes",
         ],
         bbox=list(stats["bbox"]),
-        temporal=(f"{vintage_year}-01-01T00:00:00Z", f"{vintage_year}-12-31T23:59:59Z"),
+        # The tonnage data's own currency (CY{data_year}), not the NTAD
+        # archive/publication vintage (usace:ntad_edition) -- see the
+        # module docstring's "source self-contradiction" note.
+        temporal=(f"{data_year}-01-01T00:00:00Z", f"{data_year}-12-31T23:59:59Z"),
         row_count=stats["row_count"],
         columns=columns,
         data_path=data_path,
@@ -544,14 +612,21 @@ def build() -> None:
              )},
         ],
         extra_fields={
-            "usace:vintage": str(vintage_year),
+            "usace:ntad_edition": str(vintage_year),
+            "usace:data_year": str(data_year),
+            "usace:data_year_entity_attribute": (
+                str(data_year_facts["eao_year"])
+                if data_year_facts["eao_year"] is not None else None
+            ),
             "usace:extracted": now_iso(),
         },
     )
 
-    body = _readme_body(str(vintage_year), stats)
+    body = _readme_body(str(vintage_year), data_year, stats)
     readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    _write_agents_md(str(vintage_year), stats, con)
+    _write_agents_md(
+        str(vintage_year), data_year, data_year_facts["eao_year"], stats, con,
+    )
 
     touched = stac_lib.regenerate_links()
     log(COLLECTION_ID, f"regenerated child links in {len(touched)} catalog.json file(s)")
@@ -748,28 +823,46 @@ def _table_columns() -> list:
     return cols
 
 
-def _description(vintage_year: int, stats: dict) -> str:
+def _description(vintage_year: int, data_year: int, stats: dict) -> str:
     top = ", ".join(f"{name} ({state})" for name, state, _ in stats["top_tonnage"][:3])
     body = (
         f"The {stats['row_count']} largest US ports by total tonnage "
-        f"({vintage_year} vintage), as USACE's Waterborne Commerce "
-        f"Statistics Center ranks them: 'the determination for the "
-        f"published Principal Ports is based upon the total tonnage for "
-        f"the port for the particular year' (USACE's own definition). "
-        f"Each port carries total, domestic, foreign, import and export "
-        f"tonnage in short tons, a port_type (coastal/inland/great_lakes) "
-        f"and a derived state. The three largest by total tonnage this "
-        f"vintage: {top}. Points are port-area centroids, not building "
-        f"footprints; read the [AGENTS.md](AGENTS.md) guide for that "
-        f"quirk, the short-tons unit, and why this collection ships only "
-        f"the latest vintage rather than a by-port-by-year table."
+        f"(NTAD {vintage_year} edition, tonnage as of CY {data_year}), as "
+        f"USACE's Waterborne Commerce Statistics Center ranks them: 'the "
+        f"determination for the published Principal Ports is based upon "
+        f"the total tonnage for the port for the particular year' "
+        f"(USACE's own definition). Each port carries total, domestic, "
+        f"foreign, import and export tonnage in short tons, a port_type "
+        f"(coastal/inland/great_lakes) and a derived state. The three "
+        f"largest by total tonnage this vintage: {top}. Points are "
+        f"port-area centroids, not building footprints; read the "
+        f"[AGENTS.md](AGENTS.md) guide for that quirk, the short-tons "
+        f"unit, and why this collection ships only the latest vintage "
+        f"rather than a by-port-by-year table."
     )
     return meta_lib.render_description(
         meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID), body,
     )
 
 
-def _readme_body(vintage: str, stats: dict) -> str:
+def _county_miss_sentence_readme(stats: dict) -> str:
+    n, total = stats["no_county"], stats["row_count"]
+    if n == 0:
+        return (
+            f"0 of {total} port(s) miss a `county_geoid` this vintage; a "
+            "miss would mean the port's point fell outside every county "
+            "polygon (see AGENTS.md for why that does not always happen "
+            "even for a point over open water)."
+        )
+    return (
+        f"{n} of {total} port(s) get no `county_geoid` this vintage, "
+        "because their point falls outside every county polygon (see "
+        "AGENTS.md for why a port point over open water does not always "
+        "miss)."
+    )
+
+
+def _readme_body(vintage: str, data_year: int, stats: dict) -> str:
     type_rows = "\n".join(
         f"| {t} | {c:,} |" for t, c in stats["type_counts"]
     )
@@ -778,9 +871,11 @@ def _readme_body(vintage: str, stats: dict) -> str:
         for i, (name, state, tons) in enumerate(stats["top_tonnage"])
     )
     bbox = stats["bbox"]
+    county_sentence = _county_miss_sentence_readme(stats)
     return f"""
-The {stats['row_count']} largest US ports by total tonnage (**{vintage}**
-vintage), ranked by USACE's [Waterborne Commerce Statistics
+The {stats['row_count']} largest US ports by total tonnage (**NTAD
+{vintage} edition**, tonnage as of **CY {data_year}**), ranked by USACE's
+[Waterborne Commerce Statistics
 Center](https://www.iwr.usace.army.mil/Missions/Navigation/Navigation-Data-Center/)
 and distributed through BTS's [National Transportation Atlas Database
 (NTAD)](https://www.bts.gov/geospatial). USACE's own definition of
@@ -850,24 +945,49 @@ net exporters versus net importers by commodity-flow balance.
 
 ## Limitations
 
-This is the **{vintage} vintage only**: USACE's own top-150 list changes
-composition and even port identity (renamed or restructured port
-districts) from year to year, and this build measured that no single
-source join key (`PORT` code or `port_name`) tracks a given port
-consistently across the nine vintages BTS has archived since 2013 — see
-AGENTS.md for the measured overlap rates. `county_geoid` comes from a
-point-in-polygon spatial join to [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json)
-counties (`tools/lib/tiger_join.spatial_join`); {stats['no_county']} of
-{stats['row_count']} port(s) get no `county_geoid` this vintage, because
-their point falls outside every county polygon (see AGENTS.md for why a
-port point over open water does not always miss). Points are port-area
-centroids, not dock or building footprints; several river and harbor
-ports' points plot over open water, which this catalog neither corrects
-nor flags per-row.
+This is the **NTAD {vintage} edition only** (tonnage as of **CY
+{data_year}**): USACE's own top-150 list changes composition and even
+port identity (renamed or restructured port districts) from year to
+year, and this build measured that no single source join key (`PORT`
+code or `port_name`) tracks a given port consistently across the nine
+vintages BTS has archived since 2013 — see AGENTS.md for the measured
+overlap rates. `county_geoid` comes from a point-in-polygon spatial join
+to [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json)
+counties (`tools/lib/tiger_join.spatial_join`); {county_sentence} Points
+are port-area centroids, not dock or building footprints; several river
+and harbor ports' points plot over open water, which this catalog
+neither corrects nor flags per-row.
 """.strip()
 
 
-def _write_agents_md(vintage: str, stats: dict, con) -> None:
+def _county_miss_quirk_agents(stats: dict) -> str:
+    n, total = stats["no_county"], stats["row_count"]
+    if n == 0:
+        return (
+            f"Measured this vintage: 0 of {total} port(s) miss a "
+            "`county_geoid`; a miss would mean the port's point fell "
+            "outside every county polygon. A port point that plots over "
+            "open water (see the centroid quirk above) would be the "
+            "expected cause, but many TIGER county polygons extend out "
+            "into the bay or harbor they border, so a port point over "
+            "open water does not always miss. Treat 0 as this vintage's "
+            "measured count, not a promise about the next one."
+        )
+    return (
+        f"Measured this vintage: {n} of {total} port(s) get no "
+        "`county_geoid`, because their point falls outside every county "
+        "polygon. A port point that plots over open water (see the "
+        "centroid quirk above) is the expected cause of any miss, but "
+        "many TIGER county polygons extend out into the bay or harbor "
+        "they border, so a port point over open water does not always "
+        f"miss. Treat {n} as this vintage's measured count, not a "
+        "promise about the next one."
+    )
+
+
+def _write_agents_md(
+    vintage: str, data_year: int, eao_year: int | None, stats: dict, con,
+) -> None:
     data_url = (
         "https://data.source.coop/portolan-mirrors/us-federal-data/"
         "transport/usace_ports/usace_ports.parquet"
@@ -883,12 +1003,34 @@ def _write_agents_md(vintage: str, stats: dict, con) -> None:
     )
     inland_count = next((c for t, c in stats["type_counts"] if t == "inland"), 0)
     coastal_count = next((c for t, c in stats["type_counts"] if t == "coastal"), 0)
+    county_quirk = _county_miss_quirk_agents(stats)
+    if eao_year is not None and eao_year != data_year:
+        contradiction_quirk = (
+            f"The source metadata contradicts itself on that currency: "
+            f"`Principal_Ports.xml`'s main abstract states \"Data as of "
+            f"CY {data_year}.\", one sentence after the \"principal ports "
+            f"can vary from year to year\" definition quoted above, while "
+            f"the same file's Entity and Attribute Overview citation "
+            f"states \"Data as of CY {eao_year}.\" instead. The file's "
+            f"own `EX_TemporalExtent` element (`{data_year}-12-31`) "
+            f"agrees with the abstract, not the Entity and Attribute "
+            f"Overview, which is why this builder uses the abstract's "
+            f"claim and records the Entity and Attribute Overview's "
+            f"conflicting one here rather than using it for a stamp."
+        )
+    else:
+        contradiction_quirk = (
+            f"No contradiction was measured this vintage between the "
+            f"abstract's \"Data as of CY {data_year}.\" claim and the "
+            f"Entity and Attribute Overview's own claim."
+        )
     text = f"""# Agent guide: USACE Principal Ports
 
 Points, one row per port, the top 150 US ports by total tonnage
-({stats['row_count']} rows, {vintage} vintage). GeoParquet 1.1, WKB point
-geometry in OGC:CRS84 (longitude, latitude), a `bbox` covering column,
-Hilbert-sorted, zstd. Public domain. Tonnage in **short tons**.
+({stats['row_count']} rows, NTAD {vintage} edition, tonnage as of CY
+{data_year}). GeoParquet 1.1, WKB point geometry in OGC:CRS84 (longitude,
+latitude), a `bbox` covering column, Hilbert-sorted, zstd. Public domain.
+Tonnage in **short tons**.
 
 Data: `{data_url}`
 
@@ -958,20 +1100,21 @@ Data: `{data_url}`
 - **`county_geoid` comes from a point-in-polygon spatial join**
   (`tools/lib/tiger_join.spatial_join`, the shared helper, not a second
   implementation of its own) against US Census TIGER counties at this
-  catalog's pinned vintage. Measured this vintage: {stats['no_county']}
-  of {stats['row_count']} port(s) get no `county_geoid`, because their
-  point falls outside every county polygon. A port point that plots over
-  open water (see the centroid quirk above) is the expected cause of any
-  miss, but many TIGER county polygons extend out into the bay or harbor
-  they border, so a port point over open water does not always miss.
-  Treat {stats['no_county']} as this vintage's measured count, not a
-  promise about the next one. `state_geoid` is the first two characters
-  of `county_geoid` and is NULL under the same condition.
-- **The live NTAD feature service was unreachable at build time**: see
-  `source-live-service` in `.portolan/metadata.yaml` for the exact HTTP
-  500 responses measured on 2026-12-04, and note that its own definition
-  reports polygon geometry (port limits), not the point centroids this
-  collection and the ROSA P archive both carry.
+  catalog's pinned vintage. {county_quirk} `state_geoid` is the first two
+  characters of `county_geoid` and is NULL under the same condition.
+- **The NTAD edition (archive/publication vintage) and the tonnage data
+  year are not the same number, and this source conflates them under one
+  "vintage" label**: this collection downloads the NTAD {vintage} edition
+  (published 2024-10-29), but that edition's own metadata states the
+  tonnage is "as of CY {data_year}" -- this catalog's `usace:data_year`
+  and temporal extent (`usace:ntad_edition` carries the {vintage} archive
+  number separately). {contradiction_quirk}
+- **The live NTAD feature service was unreachable, then reachable again,
+  at build time**: see `source-live-service` in `.portolan/metadata.yaml`
+  for the exact HTTP 500 responses measured earlier on 2026-12-04 and the
+  HTTP 200 a later re-probe the same day returned, and note that its own
+  definition reports polygon geometry (port limits), not the point
+  centroids this collection and the ROSA P archive both carry.
 
 ## Recipes (all run against this vintage's output)
 

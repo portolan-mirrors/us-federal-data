@@ -1,9 +1,10 @@
 # Agent guide: USACE Principal Ports
 
 Points, one row per port, the top 150 US ports by total tonnage
-(150 rows, 2024 vintage). GeoParquet 1.1, WKB point
-geometry in OGC:CRS84 (longitude, latitude), a `bbox` covering column,
-Hilbert-sorted, zstd. Public domain. Tonnage in **short tons**.
+(150 rows, NTAD 2024 edition, tonnage as of CY
+2022). GeoParquet 1.1, WKB point geometry in OGC:CRS84 (longitude,
+latitude), a `bbox` covering column, Hilbert-sorted, zstd. Public domain.
+Tonnage in **short tons**.
 
 Data: `https://data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/usace_ports.parquet`
 
@@ -73,20 +74,21 @@ Data: `https://data.source.coop/portolan-mirrors/us-federal-data/transport/usace
 - **`county_geoid` comes from a point-in-polygon spatial join**
   (`tools/lib/tiger_join.spatial_join`, the shared helper, not a second
   implementation of its own) against US Census TIGER counties at this
-  catalog's pinned vintage. Measured this vintage: 0
-  of 150 port(s) get no `county_geoid`, because their
-  point falls outside every county polygon. A port point that plots over
-  open water (see the centroid quirk above) is the expected cause of any
-  miss, but many TIGER county polygons extend out into the bay or harbor
-  they border, so a port point over open water does not always miss.
-  Treat 0 as this vintage's measured count, not a
-  promise about the next one. `state_geoid` is the first two characters
-  of `county_geoid` and is NULL under the same condition.
-- **The live NTAD feature service was unreachable at build time**: see
-  `source-live-service` in `.portolan/metadata.yaml` for the exact HTTP
-  500 responses measured on 2026-12-04, and note that its own definition
-  reports polygon geometry (port limits), not the point centroids this
-  collection and the ROSA P archive both carry.
+  catalog's pinned vintage. Measured this vintage: 0 of 150 port(s) miss a `county_geoid`; a miss would mean the port's point fell outside every county polygon. A port point that plots over open water (see the centroid quirk above) would be the expected cause, but many TIGER county polygons extend out into the bay or harbor they border, so a port point over open water does not always miss. Treat 0 as this vintage's measured count, not a promise about the next one. `state_geoid` is the first two
+  characters of `county_geoid` and is NULL under the same condition.
+- **The NTAD edition (archive/publication vintage) and the tonnage data
+  year are not the same number, and this source conflates them under one
+  "vintage" label**: this collection downloads the NTAD 2024 edition
+  (published 2024-10-29), but that edition's own metadata states the
+  tonnage is "as of CY 2022" -- this catalog's `usace:data_year`
+  and temporal extent (`usace:ntad_edition` carries the 2024 archive
+  number separately). The source metadata contradicts itself on that currency: `Principal_Ports.xml`'s main abstract states "Data as of CY 2022.", one sentence after the "principal ports can vary from year to year" definition quoted above, while the same file's Entity and Attribute Overview citation states "Data as of CY 2021." instead. The file's own `EX_TemporalExtent` element (`2022-12-31`) agrees with the abstract, not the Entity and Attribute Overview, which is why this builder uses the abstract's claim and records the Entity and Attribute Overview's conflicting one here rather than using it for a stamp.
+- **The live NTAD feature service was unreachable, then reachable again,
+  at build time**: see `source-live-service` in `.portolan/metadata.yaml`
+  for the exact HTTP 500 responses measured earlier on 2026-12-04 and the
+  HTTP 200 a later re-probe the same day returned, and note that its own
+  definition reports polygon geometry (port limits), not the point
+  centroids this collection and the ROSA P archive both carry.
 
 ## Recipes (all run against this vintage's output)
 

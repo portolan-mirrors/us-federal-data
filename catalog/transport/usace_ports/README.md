@@ -2,8 +2,9 @@
 
 [Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/collection.json) · [View on Source Cooperative](https://source.coop/portolan-mirrors/us-federal-data) · [Source repository](https://github.com/portolan-mirrors/us-federal-data) · [Report a problem](https://github.com/portolan-mirrors/us-federal-data/issues)
 
-The 150 largest US ports by total tonnage (**2024**
-vintage), ranked by USACE's [Waterborne Commerce Statistics
+The 150 largest US ports by total tonnage (**NTAD
+2024 edition**, tonnage as of **CY 2022**), ranked by USACE's
+[Waterborne Commerce Statistics
 Center](https://www.iwr.usace.army.mil/Missions/Navigation/Navigation-Data-Center/)
 and distributed through BTS's [National Transportation Atlas Database
 (NTAD)](https://www.bts.gov/geospatial). USACE's own definition of
@@ -80,20 +81,18 @@ net exporters versus net importers by commodity-flow balance.
 
 ## Limitations
 
-This is the **2024 vintage only**: USACE's own top-150 list changes
-composition and even port identity (renamed or restructured port
-districts) from year to year, and this build measured that no single
-source join key (`PORT` code or `port_name`) tracks a given port
-consistently across the nine vintages BTS has archived since 2013 — see
-AGENTS.md for the measured overlap rates. `county_geoid` comes from a
-point-in-polygon spatial join to [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json)
-counties (`tools/lib/tiger_join.spatial_join`); 0 of
-150 port(s) get no `county_geoid` this vintage, because
-their point falls outside every county polygon (see AGENTS.md for why a
-port point over open water does not always miss). Points are port-area
-centroids, not dock or building footprints; several river and harbor
-ports' points plot over open water, which this catalog neither corrects
-nor flags per-row.
+This is the **NTAD 2024 edition only** (tonnage as of **CY
+2022**): USACE's own top-150 list changes composition and even
+port identity (renamed or restructured port districts) from year to
+year, and this build measured that no single source join key (`PORT`
+code or `port_name`) tracks a given port consistently across the nine
+vintages BTS has archived since 2013 — see AGENTS.md for the measured
+overlap rates. `county_geoid` comes from a point-in-polygon spatial join
+to [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json)
+counties (`tools/lib/tiger_join.spatial_join`); 0 of 150 port(s) miss a `county_geoid` this vintage; a miss would mean the port's point fell outside every county polygon (see AGENTS.md for why that does not always happen even for a point over open water). Points
+are port-area centroids, not dock or building footprints; several river
+and harbor ports' points plot over open water, which this catalog
+neither corrects nor flags per-row.
 
 ## Files
 
@@ -142,9 +141,8 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 
 Producer: [United States Army Corps of Engineers (USACE)](https://www.iwr.usace.army.mil/Missions/Navigation/Navigation-Data-Center/).
 Original source: [BTS National Transportation Atlas Database (NTAD): Principal Ports (USACE Waterborne Commerce Statistics Center)](https://doi.org/10.21949/1522248).
-- [Principal Ports 2013-Present (ROSA P archive, every annual vintage 2013-2024)](https://doi.org/10.21949/1520847)
+- [Principal Ports 2013-Present (ROSA P archive, nine annual vintages: 2013-2016, 2018, 2019, 2022-2024)](https://doi.org/10.21949/1520847)
 - [NTAD Principal Ports live feature service (geo.dot.gov, layer 0, "principal_ports")](https://geo.dot.gov/server/rest/services/hosted/principal_ports_view/FeatureServer/0)
-- [Principal_Ports.xlsx data dictionary (bundled in the ROSA P archive's 2024 vintage)](https://doi.org/10.21949/1520847)
 
 License: [Public domain (US government work)](https://doi.org/10.21949/1520847). The National Transportation Library's own README for this dataset states "These data are in the Public Domain." STAC has no SPDX identifier for a US-government-work dedication, so `license` is `other` with this link, the same choice `energy/eia860m_generators` makes for a different public-domain federal source.
 

@@ -9,7 +9,7 @@
   ],
   "id": "transport/usace_ports",
   "title": "USACE Principal Ports",
-  "description": "The 150 largest US ports by total tonnage (2024 vintage), as USACE's Waterborne Commerce Statistics Center ranks them: 'the determination for the published Principal Ports is based upon the total tonnage for the port for the particular year' (USACE's own definition). Each port carries total, domestic, foreign, import and export tonnage in short tons, a port_type (coastal/inland/great_lakes) and a derived state. The three largest by total tonnage this vintage: Houston Port Authority, TX (TX), South Louisiana, LA, Port of (LA), Corpus Christi, TX (TX). Points are port-area centroids, not building footprints; read the [AGENTS.md](AGENTS.md) guide for that quirk, the short-tons unit, and why this collection ships only the latest vintage rather than a by-port-by-year table. Source: BTS National Transportation Atlas Database (NTAD): Principal Ports (USACE Waterborne Commerce Statistics Center) (https://doi.org/10.21949/1522248). License: Public domain (US government work).",
+  "description": "The 150 largest US ports by total tonnage (NTAD 2024 edition, tonnage as of CY 2022), as USACE's Waterborne Commerce Statistics Center ranks them: 'the determination for the published Principal Ports is based upon the total tonnage for the port for the particular year' (USACE's own definition). Each port carries total, domestic, foreign, import and export tonnage in short tons, a port_type (coastal/inland/great_lakes) and a derived state. The three largest by total tonnage this vintage: Houston Port Authority, TX (TX), South Louisiana, LA, Port of (LA), Corpus Christi, TX (TX). Points are port-area centroids, not building footprints; read the [AGENTS.md](AGENTS.md) guide for that quirk, the short-tons unit, and why this collection ships only the latest vintage rather than a by-port-by-year table. Source: BTS National Transportation Atlas Database (NTAD): Principal Ports (USACE Waterborne Commerce Statistics Center) (https://doi.org/10.21949/1522248). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "ports",
@@ -36,7 +36,7 @@
     },
     {
       "name": "Bureau of Transportation Statistics (BTS), National Transportation Atlas Database (NTAD)",
-      "description": "Distributes USACE's Principal Ports series as a hosted feature service and archives every annual vintage since 2013 through the National Transportation Library's ROSA P repository.",
+      "description": "Distributes USACE's Principal Ports series as a hosted feature service and archives nine annual vintages since 2013 (2013-2016, 2018, 2019, 2022-2024; 2017, 2020 and 2021 are absent from the archive itself) through the National Transportation Library's ROSA P repository.",
       "roles": [
         "licensor"
       ],
@@ -67,13 +67,13 @@
     "temporal": {
       "interval": [
         [
-          "2024-01-01T00:00:00Z",
-          "2024-12-31T23:59:59Z"
+          "2022-01-01T00:00:00Z",
+          "2022-12-31T23:59:59Z"
         ]
       ]
     }
   },
-  "updated": "2026-12-04T18:09:41Z",
+  "updated": "2026-12-04T19:12:31Z",
   "table:row_count": 150,
   "table:columns": [
     {
@@ -250,11 +250,12 @@
     "source-rosap-archive": {
       "href": "https://doi.org/10.21949/1520847",
       "type": "text/html",
-      "title": "Principal Ports 2013-Present (ROSA P archive, every annual vintage 2013-2024)",
+      "title": "Principal Ports 2013-Present (ROSA P archive, nine annual vintages: 2013-2016, 2018, 2019, 2022-2024)",
       "roles": [
-        "source"
+        "source",
+        "metadata"
       ],
-      "description": "The National Transportation Library's own archive of every Principal Ports vintage BTS has published since 2013 (direct download: https://ntlrepository.blob.core.windows.net/lib/81000/81000/81040/Principal_Ports_NTAD2013_Present.zip). This collection mirrors only the most recent vintage in that archive; see AGENTS.md for why a combined by-port-by-year table was not built from the other eight."
+      "description": "The National Transportation Library's own archive of every Principal Ports vintage BTS has published (nine annual vintages: 2013, 2014, 2015, 2016, 2018, 2019, 2022, 2023, 2024 -- 2017, 2020 and 2021 are absent from the archive itself, not dropped by this catalog; direct download: https://ntlrepository.blob.core.windows.net/lib/81000/81000/81040/Principal_Ports_NTAD2013_Present.zip). This collection mirrors only the most recent vintage in that archive; see AGENTS.md for why a combined by-port-by-year table was not built from the other eight. The archive also bundles USACE's own attribute dictionary (ATTRLABL/ATTRDEF/EDOMV table, `Principal_Ports.xlsx`) inside the 2024-vintage package, defining every tonnage column's unit (\"short tons\"), the TYPE code list (C=Coastal, I=Inland, L=Lake), and RANK (\"numerical rank denoting the top 150 ports in total tonnage\"); there is no standalone download for the dictionary, it ships only inside this zip."
     },
     "source-live-service": {
       "href": "https://geo.dot.gov/server/rest/services/hosted/principal_ports_view/FeatureServer/0",
@@ -263,16 +264,7 @@
       "roles": [
         "metadata"
       ],
-      "description": "The live ArcGIS feature service BTS hosts for the current-year Principal Ports view (service item 482f352bd7d74dbf83bab4925765f242). As of the 2026-12-04 build, the service's top-level definition resolves and lists this one layer, but every query against layer 0 (including its own `?f=json` schema request) returned HTTP 500 \"The connection attempt failed.\" This collection's data therefore comes from the ROSA P archive asset above instead, the same USACE/BTS series under a different, working, distribution channel. Note also that this live view's own geometryType is reported as polygon (port limits), not the point centroids this collection and the ROSA P archive both carry."
-    },
-    "source-data-dictionary": {
-      "href": "https://doi.org/10.21949/1520847",
-      "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "title": "Principal_Ports.xlsx data dictionary (bundled in the ROSA P archive's 2024 vintage)",
-      "roles": [
-        "metadata"
-      ],
-      "description": "USACE's own attribute dictionary (ATTRLABL/ATTRDEF/EDOMV table), bundled inside the 2024-vintage package of the ROSA P archive above. Defines every tonnage column's unit (\"short tons\"), the TYPE code list (C=Coastal, I=Inland, L=Lake), and RANK (\"numerical rank denoting the top 150 ports in total tonnage\")."
+      "description": "The live ArcGIS feature service BTS hosts for the current-year Principal Ports view (service item 482f352bd7d74dbf83bab4925765f242). The service's top-level definition (`FeatureServer?f=json`) resolves and lists this one layer. Layer 0's own schema request (`FeatureServer/0?f=json`, with no filter at all) was returning HTTP 500 \"The connection attempt failed\" on 2026-12-04 (six attempts, roughly 20 seconds apart); a later re-probe the same day returned HTTP 200 with a normal schema response. This collection's data still comes from the ROSA P archive asset above, the channel that was working when this collection was first built; a future rebuild could reconsider the live service now that it answers. Note also that this live view's own geometryType is reported as polygon (port limits), not the point centroids this collection and the ROSA P archive both carry."
     }
   },
   "links": [
@@ -356,6 +348,8 @@
     }
   ],
   "table:primary_geometry": "geometry",
-  "usace:vintage": "2024",
-  "usace:extracted": "2026-12-04T18:09:41Z"
+  "usace:ntad_edition": "2024",
+  "usace:data_year": "2022",
+  "usace:data_year_entity_attribute": "2021",
+  "usace:extracted": "2026-12-04T19:12:31Z"
 }
