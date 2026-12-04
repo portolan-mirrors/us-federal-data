@@ -19,6 +19,8 @@ TESTS = [
     "test_upload_data.py",
     "test_stac_valid.py",
     "test_conformance.py",
+    "test_docs_generated.py",
+    "test_no_data_numbers.py",
 ]
 
 failed = []
