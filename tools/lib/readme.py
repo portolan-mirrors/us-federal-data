@@ -69,9 +69,13 @@ def write_readme(sub_catalog: str, collection_id: str, body_markdown: str) -> No
                 kind = "GeoParquet"
             else:
                 kind = "Parquet"
-            name = Path(asset["href"]).name
+            # The href can hold a subdirectory, as a hive partition does.
+            # Keep the whole relative path in the URL, so the link resolves
+            # after publish, and show only the basename as the label.
+            rel = asset["href"].removeprefix("./")
+            name = Path(rel).name
             files.append(
-                f"| {kind} | [`{name}`]({PUBLIC_BASE}/{cpath}/{name}) | "
+                f"| {kind} | [`{name}`]({PUBLIC_BASE}/{cpath}/{rel}) | "
                 f"{_size(asset['file:size'])} |"
             )
 
