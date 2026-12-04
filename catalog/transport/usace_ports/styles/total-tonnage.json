@@ -1,0 +1,91 @@
+{
+  "version": 8,
+  "name": "Total tonnage",
+  "metadata": {
+    "portolan:collection": "transport/usace_ports"
+  },
+  "sources": {
+    "ports": {
+      "type": "vector",
+      "url": "pmtiles://../usace_ports.pmtiles",
+      "attribution": "USACE / BTS NTAD (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "ports",
+      "type": "circle",
+      "source": "ports",
+      "source-layer": "ports",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "total_tons"
+          ],
+          "#c9d6e3",
+          2245795,
+          "#8ca7bf",
+          4580920,
+          "#5c7f9e",
+          13442482,
+          "#2f5f7e",
+          41292668,
+          "#0b2e4a"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "total_tons"
+          ],
+          1000000,
+          4,
+          20000000,
+          9,
+          60000000,
+          15,
+          300000000,
+          26
+        ],
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "total_tons"
+          ],
+          "rgba(20,20,20,0.6)",
+          2245795,
+          "rgba(20,20,20,0.6)",
+          4580920,
+          "rgba(20,20,20,0.6)",
+          13442482,
+          "rgba(255,255,255,0.85)",
+          41292668,
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}

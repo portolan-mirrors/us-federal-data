@@ -1,0 +1,117 @@
+{
+  "version": 8,
+  "name": "Import vs export balance",
+  "metadata": {
+    "portolan:collection": "transport/usace_ports"
+  },
+  "sources": {
+    "ports": {
+      "type": "vector",
+      "url": "pmtiles://../usace_ports.pmtiles",
+      "attribution": "USACE / BTS NTAD (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "no-foreign",
+      "type": "circle",
+      "source": "ports",
+      "source-layer": "ports",
+      "paint": {
+        "circle-color": "#6b7280",
+        "circle-radius": 2.5
+      },
+      "filter": [
+        "==",
+        [
+          "get",
+          "foreign_tons"
+        ],
+        0
+      ]
+    },
+    {
+      "id": "balance",
+      "type": "circle",
+      "source": "ports",
+      "source-layer": "ports",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "net_export_share"
+          ],
+          "#7f2704",
+          -0.639,
+          "#d94801",
+          -0.349,
+          "#fd8d3c",
+          0,
+          "#9ecae1",
+          0.653,
+          "#4292c6",
+          0.952,
+          "#08519c"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "total_tons"
+          ],
+          1000000,
+          4,
+          300000000,
+          22
+        ],
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "net_export_share"
+          ],
+          "rgba(255,255,255,0.85)",
+          -0.639,
+          "rgba(20,20,20,0.6)",
+          -0.349,
+          "rgba(20,20,20,0.6)",
+          0,
+          "rgba(20,20,20,0.6)",
+          0.653,
+          "rgba(20,20,20,0.6)",
+          0.952,
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "!=",
+        [
+          "get",
+          "foreign_tons"
+        ],
+        0
+      ]
+    }
+  ]
+}

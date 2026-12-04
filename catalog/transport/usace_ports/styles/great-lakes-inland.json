@@ -1,0 +1,105 @@
+{
+  "version": 8,
+  "name": "Great Lakes & inland highlight",
+  "metadata": {
+    "portolan:collection": "transport/usace_ports"
+  },
+  "sources": {
+    "ports": {
+      "type": "vector",
+      "url": "pmtiles://../usace_ports.pmtiles",
+      "attribution": "USACE / BTS NTAD (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "coastal-dim",
+      "type": "circle",
+      "source": "ports",
+      "source-layer": "ports",
+      "paint": {
+        "circle-color": "#4b5563",
+        "circle-radius": 3
+      },
+      "filter": [
+        "==",
+        [
+          "get",
+          "port_type"
+        ],
+        "coastal"
+      ]
+    },
+    {
+      "id": "noncoastal",
+      "type": "circle",
+      "source": "ports",
+      "source-layer": "ports",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "port_type"
+          ],
+          "inland",
+          "#2a9d8f",
+          "great_lakes",
+          "#118ab2",
+          "#9aa0a6"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "total_tons"
+          ],
+          1000000,
+          5,
+          60000000,
+          16
+        ],
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "port_type"
+          ],
+          "inland",
+          "rgba(20,20,20,0.6)",
+          "great_lakes",
+          "rgba(20,20,20,0.6)",
+          "rgba(20,20,20,0.6)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "!=",
+        [
+          "get",
+          "port_type"
+        ],
+        "coastal"
+      ]
+    }
+  ]
+}

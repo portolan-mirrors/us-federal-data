@@ -1,0 +1,73 @@
+{
+  "version": 8,
+  "name": "Foreign vs domestic",
+  "metadata": {
+    "portolan:collection": "transport/usace_ports"
+  },
+  "sources": {
+    "ports": {
+      "type": "vector",
+      "url": "pmtiles://../usace_ports.pmtiles",
+      "attribution": "USACE / BTS NTAD (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "ports",
+      "type": "circle",
+      "source": "ports",
+      "source-layer": "ports",
+      "paint": {
+        "circle-color": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "/",
+            [
+              "*",
+              [
+                "get",
+                "foreign_tons"
+              ],
+              1.0
+            ],
+            [
+              "max",
+              [
+                "get",
+                "total_tons"
+              ],
+              1
+            ]
+          ],
+          0,
+          "#08306b",
+          0.25,
+          "#4292c6",
+          0.5,
+          "#9ecae1",
+          0.75,
+          "#fdae6b",
+          1,
+          "#a63603"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "total_tons"
+          ],
+          1000000,
+          4,
+          300000000,
+          22
+        ]
+      }
+    }
+  ]
+}

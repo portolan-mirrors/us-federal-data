@@ -1,0 +1,83 @@
+{
+  "version": 8,
+  "name": "Port type",
+  "metadata": {
+    "portolan:collection": "transport/usace_ports"
+  },
+  "sources": {
+    "ports": {
+      "type": "vector",
+      "url": "pmtiles://../usace_ports.pmtiles",
+      "attribution": "USACE / BTS NTAD (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "ports",
+      "type": "circle",
+      "source": "ports",
+      "source-layer": "ports",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "port_type"
+          ],
+          "coastal",
+          "#1b4965",
+          "inland",
+          "#62929e",
+          "great_lakes",
+          "#bee9e8",
+          "#9aa0a6"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "total_tons"
+          ],
+          1000000,
+          4,
+          300000000,
+          20
+        ],
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "port_type"
+          ],
+          "coastal",
+          "rgba(255,255,255,0.85)",
+          "inland",
+          "rgba(20,20,20,0.6)",
+          "great_lakes",
+          "rgba(20,20,20,0.6)",
+          "rgba(20,20,20,0.6)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}

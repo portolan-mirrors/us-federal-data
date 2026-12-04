@@ -1,0 +1,125 @@
+# Authored facts for transport/usace_ports. Never hand-type a measured
+# number (port count, extent, overlap rate) here: tools/build_usace.py
+# injects those into collection.json, README.md and AGENTS.md at build
+# time.
+source_name: >-
+  BTS National Transportation Atlas Database (NTAD): Principal Ports
+  (USACE Waterborne Commerce Statistics Center)
+source_page: https://doi.org/10.21949/1522248
+tagline: >-
+  The 150 largest US ports, ranked by total tonnage, with domestic,
+  foreign, import and export tons from USACE's Waterborne Commerce
+  Statistics Center.
+suggested_uses:
+  - >-
+    BTS's own [Tonnage of Top 50 U.S. Water Ports Ranked by Total
+    Tons](https://www.bts.gov/content/tonnage-top-50-us-water-ports-ranked-total-tons)
+    table is built from this same USACE Principal Ports series.
+  - >-
+    NOAA's Office for Coastal Management cross-references this series in its
+    ["BETA - Hazard Exposure: Principal
+    Ports"](https://catalog.data.gov/dataset/beta-hazard-exposure-principal-ports)
+    dataset, which reports each principal port's exposure to coastal
+    hazards.
+license: other
+license_title: Public domain (US government work)
+license_url: https://doi.org/10.21949/1520847
+license_note: >-
+  The National Transportation Library's own README for this dataset states
+  "These data are in the Public Domain." STAC has no SPDX identifier for a
+  US-government-work dedication, so `license` is `other` with this link, the
+  same choice `energy/eia860m_generators` makes for a different
+  public-domain federal source.
+attribution: >-
+  U.S. Department of Defense (DOD), United States Army Corps of Engineers
+  (USACE); U.S. Department of Transportation, Bureau of Transportation
+  Statistics (BTS) National Transportation Atlas Database (NTAD) [distributor]
+citation: >-
+  U.S. Department of Defense (DOD), United States Army Corps of Engineers
+  (USACE), U.S. Department of Transportation, Bureau of Transportation
+  Statistics (BTS) [distributor]. Principal Ports 2013-Present [datasets].
+  https://doi.org/10.21949/1520847
+providers:
+  - name: United States Army Corps of Engineers (USACE)
+    description: >-
+      Produces the Principal Ports series through its Navigation and Civil
+      Works Decision Support Center / Waterborne Commerce Statistics
+      Center (WCSC), ranking US ports by total tonnage and reporting
+      domestic, foreign, import and export tons for the top 150.
+    roles: [producer, licensor]
+    url: https://www.iwr.usace.army.mil/Missions/Navigation/Navigation-Data-Center/
+  - name: Bureau of Transportation Statistics (BTS), National Transportation Atlas Database (NTAD)
+    description: >-
+      Distributes USACE's Principal Ports series as a hosted feature
+      service and archives every annual vintage since 2013 through the
+      National Transportation Library's ROSA P repository.
+    roles: [licensor]
+    url: https://www.bts.gov/geospatial
+source_assets:
+  - key: source-rosap-archive
+    href: https://doi.org/10.21949/1520847
+    type: text/html
+    title: "Principal Ports 2013-Present (ROSA P archive, every annual vintage 2013-2024)"
+    roles: [source]
+    description: >-
+      The National Transportation Library's own archive of every Principal
+      Ports vintage BTS has published since 2013 (direct download:
+      https://ntlrepository.blob.core.windows.net/lib/81000/81000/81040/Principal_Ports_NTAD2013_Present.zip).
+      This collection mirrors only the most recent vintage in that archive;
+      see AGENTS.md for why a combined by-port-by-year table was not built
+      from the other eight.
+  - key: source-live-service
+    href: https://geo.dot.gov/server/rest/services/hosted/principal_ports_view/FeatureServer/0
+    type: application/json
+    title: "NTAD Principal Ports live feature service (geo.dot.gov, layer 0, \"principal_ports\")"
+    roles: [metadata]
+    description: >-
+      The live ArcGIS feature service BTS hosts for the current-year
+      Principal Ports view (service item 482f352bd7d74dbf83bab4925765f242).
+      As of the 2026-12-04 build, the service's top-level definition
+      resolves and lists this one layer, but every query against layer 0
+      (including its own `?f=json` schema request) returned HTTP 500 "The
+      connection attempt failed." This collection's data therefore comes
+      from the ROSA P archive asset above instead, the same USACE/BTS
+      series under a different, working, distribution channel. Note also
+      that this live view's own geometryType is reported as polygon (port
+      limits), not the point centroids this collection and the ROSA P
+      archive both carry.
+  - key: source-data-dictionary
+    href: https://doi.org/10.21949/1520847
+    type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+    title: "Principal_Ports.xlsx data dictionary (bundled in the ROSA P archive's 2024 vintage)"
+    roles: [metadata]
+    description: >-
+      USACE's own attribute dictionary (ATTRLABL/ATTRDEF/EDOMV table),
+      bundled inside the 2024-vintage package of the ROSA P archive above.
+      Defines every tonnage column's unit ("short tons"), the TYPE
+      code list (C=Coastal, I=Inland, L=Lake), and RANK ("numerical rank
+      denoting the top 150 ports in total tonnage").
+links:
+  - rel: related
+    href: https://github.com/portolan-sdi/portolan-data/issues/62
+    type: text/html
+    title: "World Port Index (NGA Pub. 150) — proposed Portolan dataset, not yet built (issue #62)"
+  - rel: related
+    href: https://msi.nga.mil/Publications/WPI
+    type: text/html
+    title: "World Port Index (NGA Pub. 150): thousands of ports worldwide with facility attributes, no US tonnage"
+  - rel: related
+    href: https://www.bts.gov/content/tonnage-top-50-us-water-ports-ranked-total-tons
+    type: text/html
+    title: "BTS: Tonnage of Top 50 U.S. Water Ports Ranked by Total Tons"
+changes_note: >-
+  Changes from the source: snake_case column names; `port_type` is derived
+  by decoding the source TYPE code (C/I/L) to coastal/inland/great_lakes per
+  USACE's own data dictionary (the dictionary's own label for `L` is
+  "Lake"; every L-coded port in this release is on a Great Lakes state and
+  the Great Lakes/St. Lawrence Seaway system, so this catalog uses the more
+  specific "great_lakes" label); `state` is derived by parsing the
+  two-letter postal code USACE embeds in `port_name` (see AGENTS.md for the
+  measured match rate and the three multi-state ports), since this release
+  carries no separate state column. Geometry is reprojected from the
+  source's own Web Mercator (EPSG:3857) to OGC:CRS84. Every other value is
+  as published, including ports whose point geometry falls over open water
+  rather than on a pier or building footprint (see AGENTS.md's centroid
+  quirk).
