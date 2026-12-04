@@ -1,0 +1,93 @@
+{
+  "version": 8,
+  "name": "Passengers",
+  "metadata": {
+    "portolan:collection": "transport/faa_airports"
+  },
+  "sources": {
+    "airports": {
+      "type": "vector",
+      "url": "pmtiles://../faa_airports.pmtiles",
+      "attribution": "FAA / BTS NTAD (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "airports",
+      "type": "circle",
+      "source": "airports",
+      "source-layer": "airports",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "hub_class"
+          ],
+          "L",
+          "#0c4a6e",
+          "M",
+          "#0284c7",
+          "S",
+          "#38bdf8",
+          "N",
+          "#bae6fd",
+          "#94a3b8"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "enplanements"
+          ],
+          0,
+          1.5,
+          1000,
+          2.5,
+          100000,
+          6,
+          1000000,
+          10,
+          51459786,
+          18
+        ],
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "hub_class"
+          ],
+          "L",
+          "rgba(255,255,255,0.85)",
+          "M",
+          "rgba(20,20,20,0.6)",
+          "S",
+          "rgba(20,20,20,0.6)",
+          "N",
+          "rgba(20,20,20,0.6)",
+          "rgba(20,20,20,0.6)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}

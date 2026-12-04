@@ -1,0 +1,129 @@
+{
+  "version": 8,
+  "name": "Small and nonhub airports",
+  "metadata": {
+    "portolan:collection": "transport/faa_airports"
+  },
+  "sources": {
+    "airports": {
+      "type": "vector",
+      "url": "pmtiles://../faa_airports.pmtiles",
+      "attribution": "FAA / BTS NTAD (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "large-medium",
+      "type": "circle",
+      "source": "airports",
+      "source-layer": "airports",
+      "paint": {
+        "circle-color": "#cbd5e1",
+        "circle-radius": 3
+      },
+      "filter": [
+        "in",
+        [
+          "get",
+          "hub_class"
+        ],
+        [
+          "literal",
+          [
+            "L",
+            "M"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "small-nonhub",
+      "type": "circle",
+      "source": "airports",
+      "source-layer": "airports",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "hub_class"
+          ],
+          "S",
+          "#0284c7",
+          "N",
+          "#7dd3fc",
+          "#0ea5e9"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "enplanements"
+          ],
+          0,
+          2,
+          10000,
+          5,
+          500000,
+          10
+        ],
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "hub_class"
+          ],
+          "S",
+          "rgba(20,20,20,0.6)",
+          "N",
+          "rgba(20,20,20,0.6)",
+          "rgba(20,20,20,0.6)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "any",
+        [
+          "in",
+          [
+            "get",
+            "hub_class"
+          ],
+          [
+            "literal",
+            [
+              "S",
+              "N"
+            ]
+          ]
+        ],
+        [
+          "!",
+          [
+            "has",
+            "hub_class"
+          ]
+        ]
+      ]
+    }
+  ]
+}

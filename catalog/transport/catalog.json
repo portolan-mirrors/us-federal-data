@@ -29,6 +29,19 @@
       "href": "./AGENTS.md",
       "type": "text/markdown",
       "title": "Transport agent guide"
+    },
+    {
+      "rel": "child",
+      "href": "./faa_airports/collection.json",
+      "type": "application/json",
+      "title": "FAA airports"
+    },
+    {
+      "rel": "child",
+      "href": "./usace_ports/collection.json",
+      "type": "application/json",
+      "title": "USACE Principal Ports"
     }
-  ]
+  ],
+  "updated": "2026-12-04T17:58:14Z"
 }

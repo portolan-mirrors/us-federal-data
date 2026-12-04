@@ -7,6 +7,8 @@ Gathers four federal transportation data programs under one theme. The [FAA's Na
 ## Collections
 
 <!-- generated:collections-table:start -->
+| [`faa_airports`](faa_airports/README.md) | point | 1,677 | US airports with FAA calendar-year enplanement and all-cargo landed-weight statistics, hub classification, joined to BTS NTAD locations. |
+| [`usace_ports`](usace_ports/README.md) | point | 150 | The 150 largest US ports, ranked by total tonnage, with domestic, foreign, import and export tons from USACE's Waterborne Commerce Statistics Center. |
 <!-- generated:collections-table:end -->
 
 ### Planned

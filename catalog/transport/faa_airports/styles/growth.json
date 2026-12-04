@@ -1,0 +1,112 @@
+{
+  "version": 8,
+  "name": "Growth vs prior year",
+  "metadata": {
+    "portolan:collection": "transport/faa_airports"
+  },
+  "sources": {
+    "airports": {
+      "type": "vector",
+      "url": "pmtiles://../faa_airports.pmtiles",
+      "attribution": "FAA / BTS NTAD (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "no-change-data",
+      "type": "circle",
+      "source": "airports",
+      "source-layer": "airports",
+      "paint": {
+        "circle-color": "#5b5f66",
+        "circle-radius": 1.5
+      },
+      "filter": [
+        "!",
+        [
+          "has",
+          "enplanements_pct_change"
+        ]
+      ]
+    },
+    {
+      "id": "growth",
+      "type": "circle",
+      "source": "airports",
+      "source-layer": "airports",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "enplanements_pct_change"
+          ],
+          "#7f1d1d",
+          -0.4,
+          "#b91c1c",
+          -0.1,
+          "#ef4444",
+          0,
+          "#93c5fd",
+          0.09,
+          "#3b82f6",
+          0.427,
+          "#1d4ed8"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "enplanements"
+          ],
+          0,
+          1.5,
+          1000000,
+          8
+        ],
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "enplanements_pct_change"
+          ],
+          "rgba(255,255,255,0.85)",
+          -0.4,
+          "rgba(255,255,255,0.85)",
+          -0.1,
+          "rgba(20,20,20,0.6)",
+          0,
+          "rgba(20,20,20,0.6)",
+          0.09,
+          "rgba(20,20,20,0.6)",
+          0.427,
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "has",
+        "enplanements_pct_change"
+      ]
+    }
+  ]
+}

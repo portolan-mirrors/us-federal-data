@@ -1,0 +1,504 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/table/v1.2.0/schema.json",
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json"
+  ],
+  "id": "transport/faa_airports",
+  "title": "FAA airports",
+  "description": "US airports with FAA Calendar Year 2025 passenger boarding (enplanement) and all-cargo landed-weight statistics ([Passenger Boarding and All-Cargo Data](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger)), joined to BTS [NTAD Aviation Facilities](https://geodata.bts.gov/datasets/usdot::aviation-facilities) locations on the FAA Location Identifier: 1,677 airports, 155 with all-cargo statistics, hub classification where applicable (30 L, 35 M, 258 N, 79 S, 1,275 non-primary). 1 airport(s) carry a NULL `enplanements` because they have all-cargo statistics but no current-year enplanement row -- never a 0. Read the [AGENTS.md](AGENTS.md) guide for the `locid` join key, the hub-class statutory definitions and tested queries. Source: FAA Passenger Boarding (Enplanement) and All-Cargo Data for U.S. Airports (https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger). License: Public domain (US government work).",
+  "license": "other",
+  "keywords": [
+    "airports",
+    "aviation",
+    "enplanements",
+    "passenger boardings",
+    "air cargo",
+    "hub classification",
+    "FAA",
+    "NTAD",
+    "airport categories",
+    "landed weight"
+  ],
+  "providers": [
+    {
+      "name": "Federal Aviation Administration",
+      "description": "Collects calendar-year passenger boarding (enplanement) and all-cargo landed-weight data from US airports via the Air Carrier Activity database, and publishes it as annual Excel workbooks used to set FAA airport categories and AIP/IIJA entitlement funding.",
+      "roles": [
+        "producer",
+        "licensor"
+      ],
+      "url": "https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger"
+    },
+    {
+      "name": "Bureau of Transportation Statistics",
+      "description": "Publishes the National Transportation Atlas Database (NTAD), whose Aviation Facilities feature service -- refreshed every 28 days from FAA's own National Airspace System Resources (NASR) subscription -- supplies this collection's airport locations.",
+      "roles": [
+        "producer"
+      ],
+      "url": "https://geodata.bts.gov/datasets/usdot::aviation-facilities"
+    },
+    {
+      "name": "Portolan Mirrors",
+      "description": "Republishes open federal statistical and geospatial data as cloud-native GeoParquet and PMTiles with documentation, map styles and GEOID joins to US Census TIGER/Line boundaries. Converts formats, builds geometry where a source ships coordinates or codes, and renames columns to snake_case; derived columns are marked 'Derived.' in their descriptions. Replaces a source's suppression codes with NULL plus a reason column; it never substitutes a zero for a withheld value.",
+      "roles": [
+        "processor",
+        "host"
+      ],
+      "url": "https://github.com/portolan-mirrors/us-federal-data"
+    }
+  ],
+  "attribution": "Federal Aviation Administration, Passenger Boarding and All-Cargo Data; BTS National Transportation Atlas Database, Aviation Facilities",
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -176.642482,
+          -14.331662,
+          166.63665,
+          71.284861
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2025-01-01T00:00:00Z",
+          "2025-12-31T23:59:59Z"
+        ]
+      ]
+    }
+  },
+  "updated": "2026-12-04T17:58:14Z",
+  "table:row_count": 1677,
+  "table:columns": [
+    {
+      "name": "locid",
+      "type": "string",
+      "description": "FAA Location Identifier. Stable key; the join column used by both source workbooks and by the BTS NTAD Aviation Facilities location service (`ARPT_ID` there)."
+    },
+    {
+      "name": "icao_id",
+      "type": "string",
+      "description": "ICAO airport code, from NTAD. NULL where NTAD carries none."
+    },
+    {
+      "name": "airport_name",
+      "type": "string",
+      "description": "Airport name, from the FAA statistics workbook (mixed case). NTAD's own ARPT_NAME is all-caps and is not kept separately."
+    },
+    {
+      "name": "city",
+      "type": "string",
+      "description": "City, from the FAA statistics workbook."
+    },
+    {
+      "name": "state",
+      "type": "string",
+      "description": "Two-letter state or territory postal code."
+    },
+    {
+      "name": "county_name",
+      "type": "string",
+      "description": "County name as NTAD reports it, not a FIPS code. Use `county_geoid` for a join to Census geography."
+    },
+    {
+      "name": "region_code",
+      "type": "string",
+      "description": "FAA Regional Office code (for example SO, WP, EA)."
+    },
+    {
+      "name": "service_level",
+      "type": "string",
+      "description": "FAA airport category: P (Primary), CS (Commercial Service, non-primary), R (Reliever) or GA (General Aviation). See AGENTS.md for the statutory definitions."
+    },
+    {
+      "name": "hub_class",
+      "type": "string",
+      "description": "Hub classification for Primary airports only: L (Large), M (Medium), S (Small), N (Nonhub). Derived: the source tables mark a non-primary airport's hub cell with two different sentinels (`None` or `-`); both become a real NULL here, never a fifth category."
+    },
+    {
+      "name": "enplanements",
+      "type": "int64",
+      "description": "Revenue passenger boardings for the stats year named in this collection's `faa_airports:stats_year` field. NULL for a cargo-only airport with no current-year enplanement row (1 in this release) -- never 0."
+    },
+    {
+      "name": "enplanements_prior_year",
+      "type": "int64",
+      "description": "Enplanements for the year before `faa_airports:stats_year`, from that year's own by-year row."
+    },
+    {
+      "name": "enplanements_pct_change",
+      "type": "float64",
+      "description": "Derived: (enplanements - enplanements_prior_year) / enplanements_prior_year, computed by this catalog rather than trusted from the source's own `% Change` column, which mixes numeric values with the literal string 'N/A'. NULL when either year's value is NULL or the prior year is 0."
+    },
+    {
+      "name": "cargo_landed_weight_lbs",
+      "type": "int64",
+      "description": "All-cargo aircraft landed weight in pounds for the stats year. NULL for an airport with no all-cargo statistics row at all (most airports); a real measured zero (an airport that reported cargo operations in a prior year but none this year) is kept as 0, not NULL."
+    },
+    {
+      "name": "cargo_landed_weight_prior_lbs",
+      "type": "int64",
+      "description": "Landed weight for the prior year."
+    },
+    {
+      "name": "cargo_pct_change",
+      "type": "float64",
+      "description": "Derived, same method as enplanements_pct_change, for landed weight."
+    },
+    {
+      "name": "is_cargo_airport",
+      "type": "bool",
+      "description": "Derived: true when this airport has a current-year row in the all-cargo table."
+    },
+    {
+      "name": "site_type_code",
+      "type": "string",
+      "description": "NTAD facility type (A=Airport, H=Heliport, S=Seaplane base, G=Gliderport)."
+    },
+    {
+      "name": "ownership_type_code",
+      "type": "string",
+      "description": "NTAD ownership code (for example PU=Public, PR=Private)."
+    },
+    {
+      "name": "facility_use_code",
+      "type": "string",
+      "description": "NTAD facility-use code (PU=Public use, PR=Private use)."
+    },
+    {
+      "name": "elevation_ft",
+      "type": "float64",
+      "description": "Field elevation in feet, from NTAD."
+    },
+    {
+      "name": "far_139_type_code",
+      "type": "string",
+      "description": "14 CFR Part 139 airport certification class, where applicable (commercial-service airports with scheduled or unscheduled large-aircraft service)."
+    },
+    {
+      "name": "far_139_carrier_ser_code",
+      "type": "string",
+      "description": "Part 139 certificate service code, from NTAD."
+    },
+    {
+      "name": "activation_date",
+      "type": "string",
+      "description": "Airport activation date (YYYY/MM), from NTAD."
+    },
+    {
+      "name": "arpt_status",
+      "type": "string",
+      "description": "NTAD operational status code (O=Open, etc.)."
+    },
+    {
+      "name": "nasr_eff_date",
+      "type": "string",
+      "description": "The NASR 28-day cycle date this airport's NTAD record was last effective as of, from NTAD's own EFF_DATE."
+    },
+    {
+      "name": "county_geoid",
+      "type": "string",
+      "description": "Derived. Census county GEOID from a point-in-polygon spatial join to US Census TIGER/Line counties (`tools/lib/tiger_join.spatial_join`), not from NTAD's own county name. NULL where the point has no NTAD location or falls outside every TIGER county (open water, a territory TIGER does not cover at the pinned vintage)."
+    },
+    {
+      "name": "state_geoid",
+      "type": "string",
+      "description": "Derived. The first two characters of county_geoid."
+    },
+    {
+      "name": "geometry",
+      "type": "geometry",
+      "description": "Derived. Point (WKB, OGC:CRS84) from NTAD's own LAT_DECIMAL/LONG_DECIMAL. NULL for an airport with no NTAD match (0 in this release), excluded from the PMTiles."
+    },
+    {
+      "name": "bbox",
+      "type": "struct",
+      "description": "Derived. GeoParquet 1.1 bounding-box covering column (xmin, ymin, xmax, ymax); for a point it repeats the coordinates."
+    }
+  ],
+  "assets": {
+    "data": {
+      "href": "./faa_airports.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "FAA airports, GeoParquet (points)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 151081,
+      "file:checksum": "1220612a3aef34e5100d3164eb529c9d9935107f47d3308033f4aa24764f39941350",
+      "description": "One row per airport with FAA statistics, CY2025 enplanements, all-cargo landed weight and hub class, joined to BTS NTAD Aviation Facilities locations on the FAA Location Identifier. Query it in place over HTTP range requests with DuckDB; see AGENTS.md for tested recipes.",
+      "table:primary_geometry": "geometry",
+      "table:row_count": 1677
+    },
+    "pmtiles": {
+      "href": "./faa_airports.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "FAA airports, PMTiles (layer: airports)",
+      "description": "Vector tiles of the same airports for web maps. Rows with no NTAD location cannot be tiled and are absent here.",
+      "roles": [
+        "visual"
+      ],
+      "file:size": 469169,
+      "file:checksum": "1220d9c7367b081e7901d2dd1b8bc18aadcb887dcb0646f5c75dbdc684622a2ca448",
+      "pmtiles:layers": [
+        "airports"
+      ]
+    },
+    "style-passengers": {
+      "href": "./styles/passengers.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Passengers",
+      "description": "Circles sized by CY enplanements, colored by hub class (large/medium/small/nonhub); non-primary airports in grey.",
+      "roles": [
+        "style",
+        "default"
+      ],
+      "file:size": 1703,
+      "file:checksum": "1220dbdacbe0cfaa293718058fcc4506c7b1f1a277caaa2881cc63354cf85117ccd6"
+    },
+    "style-cargo": {
+      "href": "./styles/cargo.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Cargo",
+      "description": "Only airports with all-cargo statistics, circles sized by landed weight in pounds. The largest circles are Memphis, Louisville/Muhammad Ali International and Anchorage, measured in this release's own top 3.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 922,
+      "file:checksum": "1220c63b1397776223175c2647c81f772442ad9ea1ba129035e37a2e98ed4ca343a2"
+    },
+    "style-growth": {
+      "href": "./styles/growth.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Growth vs prior year",
+      "description": "Zero-anchored diverging ramp of the enplanement percent change versus the prior calendar year; red for decline, blue for growth, break exactly at 0 percent change.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 2144,
+      "file:checksum": "122074e276510579143935cdd616fc3a2c90c49d2823b13897ef4711e987338450d5"
+    },
+    "style-passenger-vs-cargo": {
+      "href": "./styles/passenger-vs-cargo.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Passenger vs cargo mix",
+      "description": "Cargo airports only, colored by landed weight per enplanement -- a rough freight-intensity measure that separates passenger-dominant airports from freight-dominant ones.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 1330,
+      "file:checksum": "1220418fe9f9d7094ee5242961461e0b040d836f2a0bb0545b2bc82c76648b808cc8"
+    },
+    "style-small-nonhub": {
+      "href": "./styles/small-nonhub.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Small and nonhub airports",
+      "description": "Highlights small-hub and nonhub primary airports plus non-primary commercial service airports; large and medium hubs fade to a muted grey.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 2257,
+      "file:checksum": "1220eef94acb9d8cb1c579f9dd68d3613437938235111eb1a9cc66286b43ee8bd58d"
+    },
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "title": "Thumbnail rendered from the default style",
+      "description": "Continental US preview rendered from the default Passengers style, one dot per airport colored by hub class.",
+      "roles": [
+        "thumbnail"
+      ],
+      "file:size": 151095,
+      "file:checksum": "1220f130cb1950cb7e3e0b4779cc41ce35883265873520625818f38b307a7e85fff9"
+    },
+    "source-categories": {
+      "href": "https://www.faa.gov/airports/planning_capacity/categories",
+      "type": "text/html",
+      "title": "FAA Airport Categories (statutory hub classification definitions, 49 U.S.C. §47102)",
+      "roles": [
+        "metadata"
+      ],
+      "description": "The statutory definitions this collection's AGENTS.md quotes for Commercial Service, Primary, Large/Medium/Small/Nonhub, Reliever and General Aviation airport categories."
+    },
+    "source-collection-use": {
+      "href": "https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/collection",
+      "type": "text/html",
+      "title": "Collection and Use of Passenger and All-Cargo Data",
+      "roles": [
+        "metadata"
+      ],
+      "description": "FAA's own methodology page: how enplanement and all-cargo data is collected and used to set airport categories and entitlements."
+    },
+    "source-nasr": {
+      "href": "https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/",
+      "type": "text/html",
+      "title": "FAA 28-Day NASR Subscription",
+      "roles": [
+        "metadata"
+      ],
+      "description": "The 28-day AIRAC cycle this collection's probe() checks and that the BTS NTAD Aviation Facilities service tracks for its own refresh."
+    },
+    "source-ntad": {
+      "href": "https://geodata.bts.gov/datasets/usdot::aviation-facilities",
+      "type": "text/html",
+      "title": "BTS NTAD Aviation Facilities (location source)",
+      "roles": [
+        "source"
+      ],
+      "description": "The ArcGIS feature service this collection's airport point geometry, ICAO code, ownership and Part 139 certification fields are read from, matched to the FAA statistics on `ARPT_ID` = `locid`."
+    },
+    "by_year": {
+      "href": "./faa_airports_by_year.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "FAA airports by year, 2020-2025",
+      "roles": [
+        "data"
+      ],
+      "file:size": 112313,
+      "file:checksum": "1220302b65a2537eab7cd5171d7854ff328ae89b1480215520be101f69e20c2a7c50",
+      "description": "One row per airport per calendar year: enplanements, all-cargo landed weight, hub class and service level. Non-spatial; join to the point data asset on `locid`. CY2020 is recovered from the CY2021 workbook's own prior-year column (no CY2020-vintage workbook exists); every other year comes from that year's own workbook. See AGENTS.md for exactly which source cell backs each year.",
+      "table:row_count": 9205,
+      "table:columns": [
+        {
+          "name": "locid",
+          "type": "string",
+          "description": "FAA Location Identifier; join key back to the point data asset."
+        },
+        {
+          "name": "year",
+          "type": "int32",
+          "description": "Calendar year."
+        },
+        {
+          "name": "region_code",
+          "type": "string",
+          "description": "FAA Regional Office code for that year's row."
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "description": "Two-letter state or territory postal code for that year's row."
+        },
+        {
+          "name": "city",
+          "type": "string",
+          "description": "City for that year's row."
+        },
+        {
+          "name": "airport_name",
+          "type": "string",
+          "description": "Airport name for that year's row."
+        },
+        {
+          "name": "service_level",
+          "type": "string",
+          "description": "FAA airport category for that year (P/CS/R/GA)."
+        },
+        {
+          "name": "hub_class",
+          "type": "string",
+          "description": "Hub classification for that year (L/M/S/N), NULL for non-primary."
+        },
+        {
+          "name": "enplanements",
+          "type": "int64",
+          "description": "Revenue passenger boardings that year. NULL, never 0, when the airport has no row in that year's all-enplanements table."
+        },
+        {
+          "name": "cargo_landed_weight_lbs",
+          "type": "int64",
+          "description": "All-cargo landed weight in pounds that year. NULL, never 0, when the airport has no row in that year's all-cargo table; a real measured zero is kept as 0."
+        }
+      ]
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../catalog.json",
+      "type": "application/json",
+      "title": "US Federal Data"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "self",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/collection.json",
+      "type": "application/json",
+      "title": "FAA airports"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Collection README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Collection agent guide"
+    },
+    {
+      "rel": "via",
+      "href": "https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger",
+      "type": "text/html",
+      "title": "FAA Passenger Boarding (Enplanement) and All-Cargo Data for U.S. Airports (original source)"
+    },
+    {
+      "rel": "license",
+      "href": "https://www.faa.gov/about/foia",
+      "type": "text/html",
+      "title": "Public domain (US government work)"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "title": "Issue tracker"
+    },
+    {
+      "rel": "related",
+      "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
+      "type": "application/json",
+      "title": "US Census TIGER/Line boundaries (county/state spatial join target)"
+    },
+    {
+      "rel": "related",
+      "href": "https://data.source.coop/portolan-mirrors/global-airports-catalog/catalog.json",
+      "type": "application/json",
+      "title": "Global airports and airstrips (OurAirports/OpenStreetMap-based, global coverage, no US enplanement or cargo statistics -- see this collection's AGENTS.md for how the two differ)"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.faa.gov/airports/aip/grantapportion_data/",
+      "type": "text/html",
+      "title": "AIP grant apportionment data (the funding use of this same hub classification)"
+    },
+    {
+      "rel": "pmtiles",
+      "href": "./faa_airports.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "FAA airports, PMTiles (layer: airports)",
+      "pmtiles:layers": [
+        "airports"
+      ]
+    }
+  ],
+  "table:primary_geometry": "geometry",
+  "faa_airports:stats_year": 2025,
+  "faa_airports:nasr_cycle": "2026-11-26",
+  "faa_airports:extracted": "2026-12-04T17:58:14Z"
+}

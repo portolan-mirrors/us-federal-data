@@ -1,0 +1,51 @@
+{
+  "version": 8,
+  "name": "Cargo",
+  "metadata": {
+    "portolan:collection": "transport/faa_airports"
+  },
+  "sources": {
+    "airports": {
+      "type": "vector",
+      "url": "pmtiles://../faa_airports.pmtiles",
+      "attribution": "FAA / BTS NTAD (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "cargo",
+      "type": "circle",
+      "source": "airports",
+      "source-layer": "airports",
+      "paint": {
+        "circle-color": "#b45309",
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "cargo_landed_weight_lbs"
+          ],
+          0,
+          2,
+          1000000,
+          4,
+          1000000000,
+          10,
+          26279915354,
+          22
+        ]
+      },
+      "filter": [
+        "==",
+        [
+          "get",
+          "is_cargo_airport"
+        ],
+        true
+      ]
+    }
+  ]
+}
