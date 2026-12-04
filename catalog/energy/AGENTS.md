@@ -17,11 +17,15 @@ and the Mine Safety and Health Administration.
   postponed), as points. Read that collection's own
   `AGENTS.md` for its join keys (`plant_id`, future EIA-860/EIA-923
   joins), quirks and tested queries — this file does not repeat them.
-- `msha_mines`: planned, not built yet.
+- [`msha_mines`](msha_mines/AGENTS.md): built. US mines from MSHA's open
+  government data, all statuses, as points, with related employment,
+  production and safety tables keyed on `mine_id`. Read that collection's
+  own `AGENTS.md` for the coordinate plausibility screen, the
+  no-coordinate rows, and tested queries.
 
 ## Status
 
-One collection is published; one is planned. See the [root
+Both collections are built. See the [root
 AGENTS.md](../AGENTS.md) for the catalog's conventions: GEOID joins, the
 pinned TIGER vintage, the NULL suppression rule, and the phased order
 collections arrive in.

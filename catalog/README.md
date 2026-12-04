@@ -13,24 +13,22 @@ catalog, including the join keys and the suppression convention below.
 
 ## Sub-catalogs
 
-| Sub-catalog | Agencies | Planned collections | Status |
-|---|---|---|---|
-| [Economy](economy/README.md) | Bureau of Labor Statistics, Bureau of Economic Analysis | `qcew_county`, `bea_regional_accounts` | 2 of 2 built |
-| [Energy and minerals](energy/README.md) | Energy Information Administration, Mine Safety and Health Administration | `eia860m_generators` (built), `msha_mines` | 1 of 2 built |
-| [Health](health/README.md) | Centers for Disease Control and Prevention | `places_county`, `places_tract`, `places_place`, `places_zcta` | planned |
-| [Hazards](hazards/README.md) | Federal Emergency Management Agency | `fema_disaster_declarations` | planned |
-| [Education](education/README.md) | National Center for Education Statistics | `ipeds_institutions` | planned |
-| [Public lands](public-lands/README.md) | National Park Service | `nps_parks` | planned |
-| [Transport](transport/README.md) | FAA, US Army Corps of Engineers, Bureau of Transportation Statistics / ORNL | `faa_airports`, `usace_ports`, `faf5_zones`, `faf5_flows`, `faf5_network` | planned |
-| [Defense](defense/README.md) | Department of Defense (DISDI) | `mirta_installations`, `mirta_ranges` | planned |
+| Sub-catalog | Agencies | Collections |
+|---|---|---|
+| [Economy](economy/README.md) | Bureau of Labor Statistics, Bureau of Economic Analysis | `qcew_county`, `bea_regional_accounts` |
+| [Energy and minerals](energy/README.md) | Energy Information Administration, Mine Safety and Health Administration | `eia860m_generators`, `msha_mines` |
+| [Health](health/README.md) | Centers for Disease Control and Prevention | `places_county`, `places_tract`, `places_place`, `places_zcta` |
+| [Hazards](hazards/README.md) | Federal Emergency Management Agency | `fema_disaster_declarations` |
+| [Education](education/README.md) | National Center for Education Statistics | `ipeds_institutions` |
+| [Public lands](public-lands/README.md) | National Park Service | `nps_parks` |
+| [Transport](transport/README.md) | FAA, US Army Corps of Engineers, Bureau of Transportation Statistics / ORNL | `faa_airports`, `usace_ports`, `faf5_zones`, `faf5_flows`, `faf5_network` |
+| [Defense](defense/README.md) | Department of Defense (DISDI) | `mirta_installations`, `mirta_ranges` |
 
-Three collections have landed. `energy/eia860m_generators` came first
+All 19 collections are built. `energy/eia860m_generators` came first
 (Phase 1 of the build plan). `economy/qcew_county` and
 `economy/bea_regional_accounts` followed in Phase 2, which also added the
-shared TIGER GEOID join every later collection uses. Every other
-collection listed above is planned but not built yet. This README, the
-sub-catalog pages and the root [catalog.json](catalog.json) are live now,
-so the catalog's shape is reviewable as each one lands. The build plan
+shared TIGER GEOID join every later collection uses. Phase 3 added the
+remaining 16 collections across the other six themes. The build plan
 tracks status at [portolan-sdi/portolan-data#91](https://github.com/portolan-sdi/portolan-data/issues/91).
 
 ## Built collections

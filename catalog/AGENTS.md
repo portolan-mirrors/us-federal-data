@@ -17,13 +17,11 @@ PMTiles, organized into eight themed sub-catalogs: `economy/`, `energy/`
 `https://data.source.coop/portolan-mirrors/us-federal-data/catalog.json`
 (`catalog.publish.yaml`'s `public_base`).
 
-**Collections arrive in phases; most of this catalog is not built yet.**
-Three collections are published so far: `energy/eia860m_generators`
-(Phase 1 of the build plan), plus `economy/qcew_county` and
-`economy/bea_regional_accounts` (Phase 2). The other six sub-catalogs
-still carry only the `catalog.json`, `README.md` and `AGENTS.md` for
-their theme, with zero collections. Each sub-catalog's own README states which collections are
-planned for it and which, if any, are built. Check a sub-catalog's
+All 19 collections across the eight sub-catalogs are built. Three are
+published so far: `energy/eia860m_generators` (Phase 1 of the build
+plan), plus `economy/qcew_county` and `economy/bea_regional_accounts`
+(Phase 2). The 16 Phase 3 collections await publication. Each
+sub-catalog's own README lists its collections. Check a sub-catalog's
 `links` for `rel:child` entries before assuming a collection exists: a
 sub-catalog with none has an empty child list.
 
