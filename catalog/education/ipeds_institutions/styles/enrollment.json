@@ -1,0 +1,49 @@
+{
+  "version": 8,
+  "name": "12-month enrollment",
+  "metadata": {
+    "portolan:collection": "education/ipeds_institutions"
+  },
+  "sources": {
+    "institutions": {
+      "type": "vector",
+      "url": "pmtiles://../ipeds_institutions.pmtiles",
+      "attribution": "NCES IPEDS (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "institutions",
+      "type": "circle",
+      "source": "institutions",
+      "source-layer": "institutions",
+      "paint": {
+        "circle-color": "#4f46e5",
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "coalesce",
+            [
+              "get",
+              "enrollment_12mo_total"
+            ],
+            0
+          ],
+          0,
+          1.5,
+          500,
+          3,
+          5000,
+          7,
+          20000,
+          12,
+          60000,
+          18
+        ]
+      }
+    }
+  ]
+}

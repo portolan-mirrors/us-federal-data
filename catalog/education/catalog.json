@@ -6,7 +6,7 @@
   ],
   "id": "us-federal-education",
   "title": "Education",
-  "description": "Will mirror the National Center for Education Statistics' [Integrated Postsecondary Education Data System (IPEDS)](https://nces.ed.gov/ipeds/use-the-data), the federal government's core collection of data on colleges, universities, and technical and vocational institutions that participate in federal student aid programs. The planned collection, `ipeds_institutions`, carries each institution's location, sector and size, and the 12-month enrollment figures IPEDS reports on its own cycle, distinct from the fall-term headcount most people expect. Not built yet.",
+  "description": "Mirrors the National Center for Education Statistics' [Integrated Postsecondary Education Data System (IPEDS)](https://nces.ed.gov/ipeds/use-the-data), the federal government's core collection of data on colleges, universities, and technical and vocational institutions that participate in federal student aid programs. `ipeds_institutions` (point geometry, county/state GEOIDs from a spatial join) carries each institution's location, sector, Carnegie classification and size, joined from IPEDS's own directory, 12-month enrollment, completions and graduation-rate files, and is built.",
   "links": [
     {
       "rel": "root",
@@ -29,6 +29,13 @@
       "href": "./AGENTS.md",
       "type": "text/markdown",
       "title": "Education agent guide"
+    },
+    {
+      "rel": "child",
+      "href": "./ipeds_institutions/collection.json",
+      "type": "application/json",
+      "title": "IPEDS institutions"
     }
-  ]
+  ],
+  "updated": "2026-12-04T18:16:45Z"
 }

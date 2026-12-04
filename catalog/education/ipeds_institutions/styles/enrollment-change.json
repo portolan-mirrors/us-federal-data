@@ -1,0 +1,122 @@
+{
+  "version": 8,
+  "name": "5-year enrollment change",
+  "metadata": {
+    "portolan:collection": "education/ipeds_institutions"
+  },
+  "sources": {
+    "institutions": {
+      "type": "vector",
+      "url": "pmtiles://../ipeds_institutions.pmtiles",
+      "attribution": "NCES IPEDS (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "no-change-data",
+      "type": "circle",
+      "source": "institutions",
+      "source-layer": "institutions",
+      "paint": {
+        "circle-color": "#5b5f66",
+        "circle-radius": 2
+      },
+      "filter": [
+        "!",
+        [
+          "has",
+          "enrollment_12mo_change_5yr_pct"
+        ]
+      ]
+    },
+    {
+      "id": "change",
+      "type": "circle",
+      "source": "institutions",
+      "source-layer": "institutions",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "enrollment_12mo_change_5yr_pct"
+          ],
+          "#1e1b4b",
+          -25.4,
+          "#3730a3",
+          -12.2,
+          "#818cf8",
+          0,
+          "#ddd6fe",
+          12.3,
+          "#8b5cf6",
+          41.9,
+          "#4c1d95"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "coalesce",
+            [
+              "get",
+              "enrollment_12mo_total"
+            ],
+            0
+          ],
+          0,
+          1.5,
+          500,
+          3,
+          5000,
+          7,
+          20000,
+          12,
+          60000,
+          18
+        ],
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "enrollment_12mo_change_5yr_pct"
+          ],
+          "rgba(255,255,255,0.85)",
+          -25.4,
+          "rgba(255,255,255,0.85)",
+          -12.2,
+          "rgba(20,20,20,0.6)",
+          0,
+          "rgba(20,20,20,0.6)",
+          12.3,
+          "rgba(20,20,20,0.6)",
+          41.9,
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "has",
+        "enrollment_12mo_change_5yr_pct"
+      ]
+    }
+  ]
+}

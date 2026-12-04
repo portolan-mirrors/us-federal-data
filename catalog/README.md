@@ -41,9 +41,17 @@ published data and `collection.json`, never hand-typed:
 | Collection | Geometry | Rows | Description |
 |---|---|---:|---|
 <!-- generated:collections-table:start -->
+| [`defense/mirta_installations`](defense/mirta_installations/README.md) | point | 737 | Point locations of DoD installations, ranges and training areas, by service component, operational status and joint-base flag. |
+| [`defense/mirta_ranges`](defense/mirta_ranges/README.md) | multipolygon, polygon | 825 | Boundary polygons of DoD installations, ranges and training areas, by service component, operational status and joint-base flag. |
 | [`economy/bea_regional_accounts`](economy/bea_regional_accounts/README.md) | none (multipolygon in a joined copy) | 13,831,898 | County, state and region GDP and personal income from BEA's regional accounts, reshaped from five wide bulk tables into one long table. |
 | [`economy/qcew_county`](economy/qcew_county/README.md) | none (multipolygon in a joined copy) | 1,281,324 | County establishments, employment and wages by NAICS sector and ownership, from BLS's quarterly census covering more than 95 percent of US jobs. |
+| [`education/ipeds_institutions`](education/ipeds_institutions/README.md) | point | 6,072 | Every US college, university and trade school that takes federal student aid, located and sized from IPEDS's own directory, enrollment, completions and graduation-rate files. |
 | [`energy/eia860m_generators`](energy/eia860m_generators/README.md) | point | 40,194 | Every US electric generator at a plant of 1 MW or greater combined nameplate capacity, from EIA's monthly preliminary inventory. |
+| [`energy/msha_mines`](energy/msha_mines/README.md) | point | 92,144 | Every mine the Mine Safety and Health Administration regulates, active and historical, with employment, production, accident and violation counts rolled up per mine. |
+| [`hazards/fema_disaster_declarations`](hazards/fema_disaster_declarations/README.md) | none (multipolygon in a joined copy) | 70,699 | Every federally declared disaster since 1953, plus a derived county rollup keyed on GEOID, with and without the 2020 biological (COVID-19) declarations that hit every county at once. |
+| [`public-lands/nps_parks`](public-lands/nps_parks/README.md) | multipolygon, polygon | 437 | Every National Park Service unit's legislated boundary, paired with its monthly recreation-visit history back to 1979. |
+| [`transport/faa_airports`](transport/faa_airports/README.md) | point | 1,677 | US airports with FAA calendar-year enplanement and all-cargo landed-weight statistics, hub classification, joined to BTS NTAD locations. |
+| [`transport/usace_ports`](transport/usace_ports/README.md) | point | 150 | The 150 largest US ports, ranked by total tonnage, with domestic, foreign, import and export tons from USACE's Waterborne Commerce Statistics Center. |
 <!-- generated:collections-table:end -->
 
 ## Where the data comes from

@@ -1,0 +1,205 @@
+# Authored facts for education/ipeds_institutions. Never hand-type a
+# measured number (row count, extent, vintage count) here:
+# tools/build_ipeds.py injects those into collection.json and README.md at
+# build time.
+source_name: Integrated Postsecondary Education Data System (IPEDS)
+source_page: https://nces.ed.gov/ipeds/use-the-data
+tagline: >-
+  Every US college, university and trade school that takes federal student
+  aid, located and sized from IPEDS's own directory, enrollment,
+  completions and graduation-rate files.
+suggested_uses:
+  - >-
+    NCES's own [College
+    Navigator](https://nces.ed.gov/collegenavigator/) and [College
+    Scorecard](https://collegescorecard.ed.gov/) (US Department of
+    Education) both present IPEDS directory, enrollment and
+    completions figures institution-by-institution, the same source
+    files this collection mirrors at scale.
+  - >-
+    The [Carnegie Classification of Institutions of Higher
+    Education](https://carnegieclassifications.acenet.edu/), maintained
+    by the American Council on Education, is the authority behind the
+    `carnegie_basic_2021` column this collection carries verbatim from
+    IPEDS's own directory file.
+license: other
+license_title: Public domain (US government work)
+license_url: https://www.law.cornell.edu/uscode/text/17/105
+license_note: >-
+  17 U.S.C. 105 states "Copyright protection under this title is not
+  available for any work of the United States Government." NCES's IPEDS
+  data-file pages carry no separate reuse statement beyond this general
+  rule; STAC has no SPDX identifier for a US-government-work dedication,
+  so `license` is `other` with this link, the same choice this catalog
+  makes for every other federal statistical source (see
+  energy/eia860m_generators's metadata.yaml for the precedent).
+attribution: U.S. Department of Education, National Center for Education Statistics, Integrated Postsecondary Education Data System (IPEDS)
+citation: >-
+  U.S. Department of Education, National Center for Education Statistics,
+  Integrated Postsecondary Education Data System (IPEDS).
+  https://nces.ed.gov/ipeds/use-the-data
+providers:
+  - name: National Center for Education Statistics
+    description: >-
+      Statistical agency within the Institute of Education Sciences, US
+      Department of Education. Collects IPEDS from every institution that
+      participates in federal Title IV student aid programs, across
+      twelve survey components reported on a Fall/Winter/Spring cycle,
+      and publishes one zip of CSV per component per collection year at
+      https://nces.ed.gov/ipeds/datacenter/DataFiles.aspx.
+    roles: [producer, licensor]
+    url: https://nces.ed.gov/ipeds/use-the-data
+source_assets:
+  - key: source-hd
+    href: https://nces.ed.gov/ipeds/datacenter/data/HD2024.zip
+    type: application/zip
+    title: HD2024 Institutional Characteristics directory (original, mirrored vintage)
+    roles: [source]
+    description: >-
+      The exact Institutional Characteristics (HD) directory file this
+      collection's institution list, location and classification columns
+      were built from: 2024-25 collection year, "Release 1" per its own
+      dictionary (HD carries no provisional/final split; NCES revises it
+      in place as institutions correct their record through the
+      collection year). NCES's own file-naming convention means this URL
+      will be replaced by a later release year once one exists; see
+      versions.json's absence (this collection is current-only, not
+      versioned) and AGENTS.md for how a rebuild picks up the new file.
+  - key: source-hd-dict
+    href: https://nces.ed.gov/ipeds/datacenter/data/HD2024_Dict.zip
+    type: application/zip
+    title: HD2024 data dictionary (IPEDS's own; decodes sector, control, locale, Carnegie and other coded columns)
+    roles: [metadata]
+    description: >-
+      NCES's own data dictionary for the HD file: variable list,
+      long descriptions, and a Frequencies sheet mapping every coded
+      column's integer codes to text labels. This collection decodes
+      `sector`, `control`, `locale`, `hbcu`, `tribal`, `inst_size` and
+      `carnegie_basic_2021` from this file at build time; no code list is
+      hand-transcribed.
+  - key: source-effy
+    href: https://nces.ed.gov/ipeds/datacenter/data/EFFY2023.zip
+    type: application/zip
+    title: EFFY2023 12-month enrollment, final/revised release (2022-23)
+    roles: [source]
+    description: >-
+      The 12-month unduplicated headcount enrollment file this
+      collection's `enrollment_12mo_*` columns were built from. NCES's own
+      dictionary marks this file "Final/revised release"; the newer
+      EFFY2024 (2023-24) is still "Provisional release" at the time this
+      collection was built, so this collection deliberately uses the
+      older, final file over the newer, provisional one (see the
+      provisional-vs-final policy in README.md and AGENTS.md). The zip
+      ships two CSVs, `EFFY2023.csv` and `EFFY2023_RV.csv`; this builder
+      reads the `_RV` (revised) one, which is the version NCES's own
+      dictionary describes as reflecting "revisions... made by
+      institutions during the subsequent data collection year."
+  - key: source-effy-dict
+    href: https://nces.ed.gov/ipeds/datacenter/data/EFFY2023_Dict.zip
+    type: application/zip
+    title: EFFY2023 data dictionary (decodes EFFYALEV/EFFYLEV student-level categories)
+    roles: [metadata]
+    description: >-
+      NCES's own data dictionary for the 12-month enrollment file,
+      decoding the `EFFYALEV`/`EFFYLEV` level-of-student codes this
+      collection pivots on.
+  - key: source-effy-5yr
+    href: https://nces.ed.gov/ipeds/datacenter/data/EFFY2018.zip
+    type: application/zip
+    title: EFFY2018 12-month enrollment, final/revised release (2017-18; five-year comparison)
+    roles: [source]
+    description: >-
+      The earlier 12-month enrollment file this collection's
+      `enrollment_12mo_change_5yr_pct` style column was derived from:
+      2017-18 total 12-month enrollment versus the 2022-23 figure above,
+      five collection years apart. This file predates the EFFYALEV
+      breakdown (added in a later collection year); this builder reads
+      its `EFFYLEV`/`LSTUDY` "all students total" row instead, the one
+      total every vintage of this survey component carries.
+  - key: source-gr
+    href: https://nces.ed.gov/ipeds/datacenter/data/GR2022.zip
+    type: application/zip
+    title: GR2022 graduation rates, final/revised release (2016/2019 entering cohorts)
+    roles: [source]
+    description: >-
+      The Graduation Rates file this collection's `grad_rate_150pct_*`
+      columns were built from. NCES's own dictionary marks this file
+      "Final/revised release"; the newer GR2023 (2017/2020 cohorts) is
+      still "Provisional release" at the time this collection was built,
+      so this collection uses the older, final file (see the
+      provisional-vs-final policy in README.md and AGENTS.md). As with
+      EFFY2023, the zip ships a `_rv` revised CSV that this builder reads
+      in preference to the plain one.
+  - key: source-gr-dict
+    href: https://nces.ed.gov/ipeds/datacenter/data/GR2022_Dict.zip
+    type: application/zip
+    title: GR2022 data dictionary (decodes GRTYPE cohort/completion codes)
+    roles: [metadata]
+    description: >-
+      NCES's own data dictionary for the Graduation Rates file, decoding
+      the `GRTYPE` codes this collection pivots on to compute the
+      150-percent-of-normal-time graduation rate (IPEDS's own named
+      metric, not a measured figure).
+  - key: source-c
+    href: https://nces.ed.gov/ipeds/datacenter/data/C2023_A.zip
+    type: application/zip
+    title: C2023_A completions by award level, final/revised release (2022-23)
+    roles: [source]
+    description: >-
+      The Completions file (award-level file "A") this collection's
+      `completions_*` columns were built from. NCES's own dictionary
+      marks this file "Final/revised release"; the newer C2024_A
+      (2023-24) is still "Provisional release" at the time this
+      collection was built, so this collection uses the older, final file
+      (see the provisional-vs-final policy in README.md and AGENTS.md).
+      As with EFFY2023 and GR2022, this builder reads the `_RV` revised
+      CSV in preference to the plain one.
+  - key: source-c-dict
+    href: https://nces.ed.gov/ipeds/datacenter/data/C2023_A_Dict.zip
+    type: application/zip
+    title: C2023_A data dictionary (decodes AWLEVEL award-level codes)
+    roles: [metadata]
+    description: >-
+      NCES's own data dictionary for the Completions file, decoding the
+      `AWLEVEL` codes this collection pivots on, and documenting that
+      `CIPCODE = 99` is NCES's own all-fields-of-study total row at a
+      given award level (measured: summing every other CIPCODE at the
+      same AWLEVEL and MAJORNUM equals the CIPCODE=99 row, for every
+      institution checked while building this collection).
+links:
+  - rel: related
+    href: https://parquetry.geomermaids.com/census/catalog/catalog.json
+    type: application/json
+    title: US Census TIGER/Line boundaries (county spatial join target; see AGENTS.md for status)
+  - rel: related
+    href: https://nces.ed.gov/collegenavigator/
+    type: text/html
+    title: College Navigator (NCES's own per-institution lookup tool over this same data)
+  - rel: related
+    href: https://collegescorecard.ed.gov/
+    type: text/html
+    title: College Scorecard (US Department of Education; adds earnings and debt outcomes, joins on UNITID)
+  - rel: related
+    href: https://ncses.nsf.gov/surveys/higher-education-research-development
+    type: text/html
+    title: NSF Higher Education Research and Development (HERD) Survey (university R&D spending, joins on institution)
+  - rel: related
+    href: https://carnegieclassifications.acenet.edu/
+    type: text/html
+    title: Carnegie Classification of Institutions of Higher Education (methodology behind the carnegie_basic_2021 column)
+changes_note: >-
+  Changes from the source: the HD2024 directory, EFFY2023 12-month
+  enrollment, EFFY2018 12-month enrollment (five-year comparison), GR2022
+  graduation rates and C2023_A completions files are joined on `UNITID`
+  into one wide table, one row per institution; coded columns
+  (`SECTOR`, `CONTROL`, `LOCALE`, `HBCU`, `TRIBAL`, `INSTSIZE`,
+  `CYACTIVE`, `C21BASIC`) are decoded from IPEDS's own dictionary
+  Frequencies sheets into sibling `*_label`-style text columns, the
+  original numeric code kept alongside; EFFY's and GR's long
+  (many-rows-per-institution) layout is pivoted to one row per
+  institution; point geometry is built from the source's own
+  `LATITUDE`/`LONGITUD` columns, which are dropped; snake_case column
+  names throughout. Columns marked *Derived.* in the schema are computed
+  by this catalog; every other value is as published by NCES, including
+  its own imputation flags, which this builder reads but does not ship as
+  separate columns (see AGENTS.md).

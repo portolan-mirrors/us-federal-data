@@ -2,20 +2,19 @@
 
 Part of the [US Federal Data catalog](../README.md).
 
-Will mirror the National Center for Education Statistics' [Integrated Postsecondary Education Data System (IPEDS)](https://nces.ed.gov/ipeds/use-the-data), the federal government's core collection of data on colleges, universities, and technical and vocational institutions that participate in federal student aid programs. The planned collection, `ipeds_institutions`, carries each institution's location, sector and size, and the 12-month enrollment figures IPEDS reports on its own cycle, distinct from the fall-term headcount most people expect. Not built yet.
+Mirrors the National Center for Education Statistics' [Integrated Postsecondary Education Data System (IPEDS)](https://nces.ed.gov/ipeds/use-the-data), the federal government's core collection of data on colleges, universities, and technical and vocational institutions that participate in federal student aid programs. The one collection here, `ipeds_institutions`, carries each institution's location, sector, Carnegie classification and size, joined from IPEDS's own directory, 12-month enrollment, completions and graduation-rate files.
 
 ## Collections
 
+Geometry and row count are measured from each built collection's own
+published data and `collection.json`, never hand-typed, via
+`lib.stac.catalog_table_row`:
+
+| Collection | Geometry | Rows | Description |
+|---|---|---:|---|
 <!-- generated:collections-table:start -->
+| [`ipeds_institutions`](ipeds_institutions/README.md) | point | 6,072 | Every US college, university and trade school that takes federal student aid, located and sized from IPEDS's own directory, enrollment, completions and graduation-rate files. |
 <!-- generated:collections-table:end -->
 
-### Planned
-
-| Collection | Source | Geometry | Status |
-|---|---|---|---|
-| `ipeds_institutions` | NCES IPEDS | point | planned |
-
-No collection in this sub-catalog is published yet. See the [catalog
-AGENTS.md](../AGENTS.md) for the conventions collections here will follow,
-and the [repository](https://github.com/portolan-mirrors/us-federal-data)
-for build status.
+See [`ipeds_institutions`](ipeds_institutions/README.md) for this
+collection's full schema, map styles and related tables.

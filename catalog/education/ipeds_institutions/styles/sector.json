@@ -1,0 +1,93 @@
+{
+  "version": 8,
+  "name": "Sector",
+  "metadata": {
+    "portolan:collection": "education/ipeds_institutions"
+  },
+  "sources": {
+    "institutions": {
+      "type": "vector",
+      "url": "pmtiles://../ipeds_institutions.pmtiles",
+      "attribution": "NCES IPEDS (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "institutions",
+      "type": "circle",
+      "source": "institutions",
+      "source-layer": "institutions",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "control"
+          ],
+          "Public",
+          "#312e81",
+          "Private not-for-profit",
+          "#7c3aed",
+          "Private for-profit",
+          "#c4b5fd",
+          "#9aa0a6"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "coalesce",
+            [
+              "get",
+              "enrollment_12mo_total"
+            ],
+            0
+          ],
+          0,
+          1.5,
+          500,
+          3,
+          5000,
+          7,
+          20000,
+          12,
+          60000,
+          18
+        ],
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "control"
+          ],
+          "Public",
+          "rgba(255,255,255,0.85)",
+          "Private not-for-profit",
+          "rgba(255,255,255,0.85)",
+          "Private for-profit",
+          "rgba(20,20,20,0.6)",
+          "rgba(20,20,20,0.6)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}

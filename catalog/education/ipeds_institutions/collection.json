@@ -1,0 +1,619 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/table/v1.2.0/schema.json",
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json"
+  ],
+  "id": "education/ipeds_institutions",
+  "title": "IPEDS institutions",
+  "description": "Every US postsecondary institution in the 2024-25 IPEDS directory (6,072 institutions) that takes federal student aid, as points with location, sector, Carnegie classification, 12-month enrollment, completions and the 150%-of-normal-time graduation rate. 5,915 institutions carry a 12-month enrollment figure, 3,654 a graduation-rate cohort and 5,916 a completions total. The directory itself is HD2024's latest release; the survey-component figures joined onto it use NCES's final/revised release rather than a newer still-provisional one, so they lag the directory by one to two collection years. Read the [AGENTS.md](AGENTS.md) guide for the UNITID join key and the provisional-vs-final and schema-change quirks. Source: Integrated Postsecondary Education Data System (IPEDS) (https://nces.ed.gov/ipeds/use-the-data). License: Public domain (US government work).",
+  "license": "other",
+  "keywords": [
+    "education",
+    "colleges",
+    "universities",
+    "higher education",
+    "IPEDS",
+    "enrollment",
+    "graduation rate",
+    "completions",
+    "Carnegie classification",
+    "student aid"
+  ],
+  "providers": [
+    {
+      "name": "National Center for Education Statistics",
+      "description": "Statistical agency within the Institute of Education Sciences, US Department of Education. Collects IPEDS from every institution that participates in federal Title IV student aid programs, across twelve survey components reported on a Fall/Winter/Spring cycle, and publishes one zip of CSV per component per collection year at https://nces.ed.gov/ipeds/datacenter/DataFiles.aspx.",
+      "roles": [
+        "producer",
+        "licensor"
+      ],
+      "url": "https://nces.ed.gov/ipeds/use-the-data"
+    },
+    {
+      "name": "Portolan Mirrors",
+      "description": "Republishes open federal statistical and geospatial data as cloud-native GeoParquet and PMTiles with documentation, map styles and GEOID joins to US Census TIGER/Line boundaries. Converts formats, builds geometry where a source ships coordinates or codes, and renames columns to snake_case; derived columns are marked 'Derived.' in their descriptions. Replaces a source's suppression codes with NULL plus a reason column; it never substitutes a zero for a withheld value.",
+      "roles": [
+        "processor",
+        "host"
+      ],
+      "url": "https://github.com/portolan-mirrors/us-federal-data"
+    }
+  ],
+  "attribution": "U.S. Department of Education, National Center for Education Statistics, Integrated Postsecondary Education Data System (IPEDS)",
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -170.742774,
+          -14.322636,
+          171.378129,
+          71.324702
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2022-07-01T00:00:00Z",
+          "2023-06-30T00:00:00Z"
+        ]
+      ]
+    }
+  },
+  "updated": "2026-12-04T18:12:02Z",
+  "table:row_count": 6072,
+  "table:columns": [
+    {
+      "name": "unitid",
+      "type": "int64",
+      "description": "IPEDS unique institution identifier. Stable key; joins to every other IPEDS survey component and to the College Scorecard."
+    },
+    {
+      "name": "institution_name",
+      "type": "string",
+      "description": "Institution's legal name."
+    },
+    {
+      "name": "alias",
+      "type": "string",
+      "description": "Alternate name(s), as reported. NULL where none."
+    },
+    {
+      "name": "address",
+      "type": "string",
+      "description": "Street address."
+    },
+    {
+      "name": "city",
+      "type": "string",
+      "description": "City."
+    },
+    {
+      "name": "state",
+      "type": "string",
+      "description": "Two-letter state or territory postal code."
+    },
+    {
+      "name": "zip",
+      "type": "string",
+      "description": "ZIP code."
+    },
+    {
+      "name": "website",
+      "type": "string",
+      "description": "Institution's home page, as reported. NULL where none."
+    },
+    {
+      "name": "opeid",
+      "type": "string",
+      "description": "US Department of Education Title IV OPE ID. Joins to Federal Student Aid data; distinct from unitid."
+    },
+    {
+      "name": "sector_code",
+      "type": "int32",
+      "description": "SECTOR numeric code, kept alongside the decoded sector for readers who want the source value."
+    },
+    {
+      "name": "sector",
+      "type": "string",
+      "description": "Derived. SECTOR decoded from HD2024's own data dictionary: control crossed with level (e.g. 'Public, 4-year or above')."
+    },
+    {
+      "name": "control_code",
+      "type": "int32",
+      "description": "CONTROL numeric code."
+    },
+    {
+      "name": "control",
+      "type": "string",
+      "description": "Derived. CONTROL decoded: Public, Private not-for-profit or Private for-profit."
+    },
+    {
+      "name": "iclevel_code",
+      "type": "int32",
+      "description": "ICLEVEL numeric code."
+    },
+    {
+      "name": "iclevel",
+      "type": "string",
+      "description": "Derived. ICLEVEL decoded: institution's own level (four-or-more years / at least 2 but less than 4 / less than 2 years)."
+    },
+    {
+      "name": "locale_code",
+      "type": "int32",
+      "description": "LOCALE numeric code (NCES urban-centric locale)."
+    },
+    {
+      "name": "locale",
+      "type": "string",
+      "description": "Derived. LOCALE decoded (e.g. 'City: Large', 'Rural: Remote')."
+    },
+    {
+      "name": "inst_size_code",
+      "type": "int32",
+      "description": "INSTSIZE numeric code."
+    },
+    {
+      "name": "inst_size",
+      "type": "string",
+      "description": "Derived. INSTSIZE decoded, a banded total-enrollment category HD reports independently of the EFFY enrollment columns in this table."
+    },
+    {
+      "name": "carnegie_basic_2021_code",
+      "type": "int32",
+      "description": "C21BASIC numeric code (2021 edition of the Carnegie Basic Classification)."
+    },
+    {
+      "name": "carnegie_basic_2021",
+      "type": "string",
+      "description": "Derived. C21BASIC decoded, verbatim from HD's own dictionary. See https://carnegieclassifications.acenet.edu/ for the classification's full methodology."
+    },
+    {
+      "name": "carnegie_research_tier",
+      "type": "string",
+      "description": "Derived. 'R1' where carnegie_basic_2021_code = 15 ('Doctoral Universities: Highest Research Activity'), 'R2' where it is 16 ('...Higher Research Activity') — the common shorthand for those two codes, not an NCES column. NULL for every other institution."
+    },
+    {
+      "name": "hbcu",
+      "type": "bool",
+      "description": "Historically Black College or University, as HD reports it."
+    },
+    {
+      "name": "tribal_college",
+      "type": "bool",
+      "description": "Tribal college or university, as HD reports it."
+    },
+    {
+      "name": "is_active_cycle",
+      "type": "bool",
+      "description": "Derived from CYACTIVE. False for an institution HD2024 itself marks closed, combined or out-of-scope mid-cycle (78 institutions in this release). A closed institution is dropped entirely from a later HD release, not kept with this flag set — see AGENTS.md."
+    },
+    {
+      "name": "cbsa_geoid",
+      "type": "string",
+      "description": "Core-Based Statistical Area code (5-digit), as HD reports it. NULL where the institution is outside any CBSA."
+    },
+    {
+      "name": "cbsa_type_code",
+      "type": "int32",
+      "description": "CBSATYPE numeric code."
+    },
+    {
+      "name": "cbsa_type",
+      "type": "string",
+      "description": "Derived. CBSATYPE decoded: Metropolitan or Micropolitan."
+    },
+    {
+      "name": "county_fips_ipeds",
+      "type": "string",
+      "description": "Derived. HD's own COUNTYCD, zero-padded to a 5-digit county FIPS, as the institution itself reported it. Compare to county_geoid, which this catalog measures independently via a spatial join; see that column's own description and AGENTS.md for what a disagreement usually means."
+    },
+    {
+      "name": "county_name_ipeds",
+      "type": "string",
+      "description": "County name, as HD reports it (text, not a code). Do not string-match it to a Census county table; use county_geoid instead."
+    },
+    {
+      "name": "county_geoid",
+      "type": "string",
+      "description": "Derived. 5-digit county GEOID from a point-in-polygon spatial join against US Census TIGER/Line county polygons (tools/lib/tiger_join.py's spatial_join), not from IPEDS's own COUNTYCD. The join key this catalog's other collections use for a county rollup. Measured against county_fips_ipeds: 6,069 agree, 0 disagree, 0 have only the IPEDS code, 0 have only the spatial-join code. See AGENTS.md for what a disagreement usually means."
+    },
+    {
+      "name": "state_geoid",
+      "type": "string",
+      "description": "Derived. 2-digit state FIPS, the first two characters of county_geoid."
+    },
+    {
+      "name": "enrollment_12mo_total",
+      "type": "int32",
+      "description": "12-month unduplicated headcount, all students, 2023 final/revised release (EFFYALEV = 1). Counts a student once per institution across the full year regardless of term, which counts online-only students the same as on-campus ones — see AGENTS.md's quirk note."
+    },
+    {
+      "name": "enrollment_12mo_undergrad",
+      "type": "int32",
+      "description": "12-month unduplicated undergraduate headcount (EFFYALEV = 2), same release."
+    },
+    {
+      "name": "enrollment_12mo_grad",
+      "type": "int32",
+      "description": "12-month unduplicated graduate headcount (EFFYALEV = 12), same release."
+    },
+    {
+      "name": "enrollment_12mo_total_5yr_prior",
+      "type": "int32",
+      "description": "12-month unduplicated headcount, all students, 2018 final/revised release, for the 5-year comparison below. That release predates EFFYALEV; see AGENTS.md."
+    },
+    {
+      "name": "enrollment_12mo_change_5yr_pct",
+      "type": "float64",
+      "description": "Derived. 100 * (enrollment_12mo_total - enrollment_12mo_total_5yr_prior) / enrollment_12mo_total_5yr_prior, rounded to 1 decimal. NULL where either side is NULL or the prior total is 0."
+    },
+    {
+      "name": "grad_cohort_level",
+      "type": "string",
+      "description": "Derived. Which GRTYPE branch this institution's cohort was computed from: '4-year' or '2-year-or-less'. NULL where the institution reported neither (no first-time, full-time degree/certificate-seeking cohort that year)."
+    },
+    {
+      "name": "grad_cohort_entry_year",
+      "type": "int32",
+      "description": "Derived. The cohort's entering year: 2016 for a 4-year institution, 2019 for a 2-year-or-less one, per GR2022's own dictionary Introduction sheet."
+    },
+    {
+      "name": "grad_cohort_adjusted",
+      "type": "int32",
+      "description": "Adjusted cohort size (revised cohort minus allowed exclusions): GRTYPE 2 for a 4-year institution, GRTYPE 29 for a 2-year-or-less one."
+    },
+    {
+      "name": "grad_cohort_completers_150pct",
+      "type": "int32",
+      "description": "Number of the adjusted cohort who completed any degree or certificate within 150% of normal time: GRTYPE 3 or GRTYPE 30."
+    },
+    {
+      "name": "grad_rate_150pct",
+      "type": "float64",
+      "description": "Derived. 100 * grad_cohort_completers_150pct / grad_cohort_adjusted, rounded to 1 decimal. This is the commonly cited '150% of normal time' graduation rate (6-year rate for a bachelor's cohort, 3-year rate for an associate's/certificate cohort). NULL where the adjusted cohort is 0 or missing, never a computed 0%."
+    },
+    {
+      "name": "completions_associate",
+      "type": "int32",
+      "description": "Associate's degrees conferred 2022-23 (AWLEVEL 3), all fields of study (CIPCODE = 99), first major only (MAJORNUM = 1)."
+    },
+    {
+      "name": "completions_bachelor",
+      "type": "int32",
+      "description": "Bachelor's degrees conferred, same scope (AWLEVEL 5)."
+    },
+    {
+      "name": "completions_master",
+      "type": "int32",
+      "description": "Master's degrees conferred, same scope (AWLEVEL 7)."
+    },
+    {
+      "name": "completions_doctor",
+      "type": "int32",
+      "description": "Derived. Sum of AWLEVEL 17 (research/scholarship), 18 (professional practice) and 19 (other) doctor's degrees conferred, same scope."
+    },
+    {
+      "name": "completions_certificate",
+      "type": "int32",
+      "description": "Derived. Sum of every certificate AWLEVEL (below and above the baccalaureate: 1, 2, 4, 6, 8, 20, 21), same scope."
+    },
+    {
+      "name": "completions_total",
+      "type": "int32",
+      "description": "Derived. Sum of every award level above (associate's, bachelor's, master's, doctor's, certificate). Not NCES's own AWLEVEL 15 total row, which does not appear at CIPCODE = 99 for every institution in this release; summed by this builder instead so every institution gets a total."
+    },
+    {
+      "name": "geometry",
+      "type": "geometry",
+      "description": "Derived. Point (WKB, OGC:CRS84) built from HD's own LONGITUD/LATITUDE columns, which are dropped. Every institution in HD2024 carries coordinates (0 without, measured) so this column is essentially never NULL in this release."
+    },
+    {
+      "name": "bbox",
+      "type": "struct",
+      "description": "Derived. GeoParquet 1.1 bounding-box covering column (xmin, ymin, xmax, ymax); for a point it repeats the coordinates."
+    }
+  ],
+  "assets": {
+    "data": {
+      "href": "./ipeds_institutions.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "IPEDS institutions, GeoParquet (points)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 665263,
+      "file:checksum": "1220062500aaae52f92d7919765a9d506f64fa46ef5973cc5091d3f9f58301e44d2c",
+      "description": "One row per institution in the IPEDS directory, joined to 12-month enrollment, completions and graduation-rate columns, with point geometry in OGC:CRS84. Query it in place over HTTP range requests with DuckDB; see AGENTS.md for tested recipes.",
+      "table:primary_geometry": "geometry",
+      "table:row_count": 6072
+    },
+    "pmtiles": {
+      "href": "./ipeds_institutions.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "IPEDS institutions, PMTiles (layer: institutions)",
+      "description": "Vector tiles of the same institutions for web maps, carrying the attributes the styles use.",
+      "roles": [
+        "visual"
+      ],
+      "file:size": 3598182,
+      "file:checksum": "1220ac2bb10676269571fbbf58699aabdf62b33182b3ee11bfda6398a1f734841d55",
+      "pmtiles:layers": [
+        "institutions"
+      ]
+    },
+    "style-sector": {
+      "href": "./styles/sector.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Sector",
+      "description": "Categorical circles by control (public, private not-for-profit, private for-profit), sized by 12-month enrollment.",
+      "roles": [
+        "style",
+        "default"
+      ],
+      "file:size": 1796,
+      "file:checksum": "12208ea3cf4af684624d733597dc187f07ef4ad8f2651d3b107f062af2045594d382"
+    },
+    "style-research-universities": {
+      "href": "./styles/research-universities.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Research universities (R1/R2)",
+      "description": "Only institutions Carnegie classifies as R1 or R2 ('Doctoral Universities: Highest/Higher Research Activity'), sized by 12-month enrollment.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 1993,
+      "file:checksum": "12202d135f002ca4ff74ce6d1e658006cc1d571776396089ba6f3753353a2ef89f1b"
+    },
+    "style-enrollment": {
+      "href": "./styles/enrollment.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "12-month enrollment",
+      "description": "Every institution, uniform color, sized by 12-month unduplicated enrollment.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 927,
+      "file:checksum": "1220961b0f5ef87e2a547d03fdbfee0da68145ba1b2130e7c5aaf9a6a0fcdc5a4a66"
+    },
+    "style-graduation-rate": {
+      "href": "./styles/graduation-rate.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Graduation rate (150% of normal time)",
+      "description": "Sequential ramp over the 150%-of-normal-time graduation rate (6-year rate for bachelor's cohorts, 3-year rate for associate's/certificate cohorts); a grey layer underneath catches an institution with no cohort reported.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 2242,
+      "file:checksum": "1220365d73070baa3681fbe52ca554e2ff6556ef15d512aa3d04c55001e6a924aa00"
+    },
+    "style-enrollment-change": {
+      "href": "./styles/enrollment-change.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "5-year enrollment change",
+      "description": "Zero-anchored diverging ramp of the percent change in 12-month enrollment from 2018 to 2023; a grey layer underneath catches an institution missing either year's figure.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 2371,
+      "file:checksum": "1220d529adf6571e8d74884aecca5acbef010a92f0406cd5f1bc69276e0bfd0fc313"
+    },
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "title": "Thumbnail rendered from the default style",
+      "description": "Continental US preview rendered from the default Sector style, one dot per institution colored by control (public, private nonprofit, private for-profit).",
+      "roles": [
+        "thumbnail"
+      ],
+      "file:size": 221311,
+      "file:checksum": "1220fbc327cfb71f1deb0d9f3880d10dbc53aa933f3b52f4421a17955e5835705413"
+    },
+    "source-hd": {
+      "href": "https://nces.ed.gov/ipeds/datacenter/data/HD2024.zip",
+      "type": "application/zip",
+      "title": "HD2024 Institutional Characteristics directory (original, mirrored vintage)",
+      "roles": [
+        "source"
+      ],
+      "description": "The exact Institutional Characteristics (HD) directory file this collection's institution list, location and classification columns were built from: 2024-25 collection year, \"Release 1\" per its own dictionary (HD carries no provisional/final split; NCES revises it in place as institutions correct their record through the collection year). NCES's own file-naming convention means this URL will be replaced by a later release year once one exists; see versions.json's absence (this collection is current-only, not versioned) and AGENTS.md for how a rebuild picks up the new file."
+    },
+    "source-hd-dict": {
+      "href": "https://nces.ed.gov/ipeds/datacenter/data/HD2024_Dict.zip",
+      "type": "application/zip",
+      "title": "HD2024 data dictionary (IPEDS's own; decodes sector, control, locale, Carnegie and other coded columns)",
+      "roles": [
+        "metadata"
+      ],
+      "description": "NCES's own data dictionary for the HD file: variable list, long descriptions, and a Frequencies sheet mapping every coded column's integer codes to text labels. This collection decodes `sector`, `control`, `locale`, `hbcu`, `tribal`, `inst_size` and `carnegie_basic_2021` from this file at build time; no code list is hand-transcribed."
+    },
+    "source-effy": {
+      "href": "https://nces.ed.gov/ipeds/datacenter/data/EFFY2023.zip",
+      "type": "application/zip",
+      "title": "EFFY2023 12-month enrollment, final/revised release (2022-23)",
+      "roles": [
+        "source"
+      ],
+      "description": "The 12-month unduplicated headcount enrollment file this collection's `enrollment_12mo_*` columns were built from. NCES's own dictionary marks this file \"Final/revised release\"; the newer EFFY2024 (2023-24) is still \"Provisional release\" at the time this collection was built, so this collection deliberately uses the older, final file over the newer, provisional one (see the provisional-vs-final policy in README.md and AGENTS.md). The zip ships two CSVs, `EFFY2023.csv` and `EFFY2023_RV.csv`; this builder reads the `_RV` (revised) one, which is the version NCES's own dictionary describes as reflecting \"revisions... made by institutions during the subsequent data collection year.\""
+    },
+    "source-effy-dict": {
+      "href": "https://nces.ed.gov/ipeds/datacenter/data/EFFY2023_Dict.zip",
+      "type": "application/zip",
+      "title": "EFFY2023 data dictionary (decodes EFFYALEV/EFFYLEV student-level categories)",
+      "roles": [
+        "metadata"
+      ],
+      "description": "NCES's own data dictionary for the 12-month enrollment file, decoding the `EFFYALEV`/`EFFYLEV` level-of-student codes this collection pivots on."
+    },
+    "source-effy-5yr": {
+      "href": "https://nces.ed.gov/ipeds/datacenter/data/EFFY2018.zip",
+      "type": "application/zip",
+      "title": "EFFY2018 12-month enrollment, final/revised release (2017-18; five-year comparison)",
+      "roles": [
+        "source"
+      ],
+      "description": "The earlier 12-month enrollment file this collection's `enrollment_12mo_change_5yr_pct` style column was derived from: 2017-18 total 12-month enrollment versus the 2022-23 figure above, five collection years apart. This file predates the EFFYALEV breakdown (added in a later collection year); this builder reads its `EFFYLEV`/`LSTUDY` \"all students total\" row instead, the one total every vintage of this survey component carries."
+    },
+    "source-gr": {
+      "href": "https://nces.ed.gov/ipeds/datacenter/data/GR2022.zip",
+      "type": "application/zip",
+      "title": "GR2022 graduation rates, final/revised release (2016/2019 entering cohorts)",
+      "roles": [
+        "source"
+      ],
+      "description": "The Graduation Rates file this collection's `grad_rate_150pct_*` columns were built from. NCES's own dictionary marks this file \"Final/revised release\"; the newer GR2023 (2017/2020 cohorts) is still \"Provisional release\" at the time this collection was built, so this collection uses the older, final file (see the provisional-vs-final policy in README.md and AGENTS.md). As with EFFY2023, the zip ships a `_rv` revised CSV that this builder reads in preference to the plain one."
+    },
+    "source-gr-dict": {
+      "href": "https://nces.ed.gov/ipeds/datacenter/data/GR2022_Dict.zip",
+      "type": "application/zip",
+      "title": "GR2022 data dictionary (decodes GRTYPE cohort/completion codes)",
+      "roles": [
+        "metadata"
+      ],
+      "description": "NCES's own data dictionary for the Graduation Rates file, decoding the `GRTYPE` codes this collection pivots on to compute the 150%-of-normal-time graduation rate."
+    },
+    "source-c": {
+      "href": "https://nces.ed.gov/ipeds/datacenter/data/C2023_A.zip",
+      "type": "application/zip",
+      "title": "C2023_A completions by award level, final/revised release (2022-23)",
+      "roles": [
+        "source"
+      ],
+      "description": "The Completions file (award-level file \"A\") this collection's `completions_*` columns were built from. NCES's own dictionary marks this file \"Final/revised release\"; the newer C2024_A (2023-24) is still \"Provisional release\" at the time this collection was built, so this collection uses the older, final file (see the provisional-vs-final policy in README.md and AGENTS.md). As with EFFY2023 and GR2022, this builder reads the `_RV` revised CSV in preference to the plain one."
+    },
+    "source-c-dict": {
+      "href": "https://nces.ed.gov/ipeds/datacenter/data/C2023_A_Dict.zip",
+      "type": "application/zip",
+      "title": "C2023_A data dictionary (decodes AWLEVEL award-level codes)",
+      "roles": [
+        "metadata"
+      ],
+      "description": "NCES's own data dictionary for the Completions file, decoding the `AWLEVEL` codes this collection pivots on, and documenting that `CIPCODE = 99` is NCES's own all-fields-of-study total row at a given award level (measured: summing every other CIPCODE at the same AWLEVEL and MAJORNUM equals the CIPCODE=99 row, for every institution checked while building this collection)."
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../catalog.json",
+      "type": "application/json",
+      "title": "US Federal Data"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "self",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/education/ipeds_institutions/collection.json",
+      "type": "application/json",
+      "title": "IPEDS institutions"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Collection README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Collection agent guide"
+    },
+    {
+      "rel": "via",
+      "href": "https://nces.ed.gov/ipeds/use-the-data",
+      "type": "text/html",
+      "title": "Integrated Postsecondary Education Data System (IPEDS) (original source)"
+    },
+    {
+      "rel": "license",
+      "href": "https://www.law.cornell.edu/uscode/text/17/105",
+      "type": "text/html",
+      "title": "Public domain (US government work)"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "title": "Issue tracker"
+    },
+    {
+      "rel": "related",
+      "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
+      "type": "application/json",
+      "title": "US Census TIGER/Line boundaries (county spatial join target; see AGENTS.md for status)"
+    },
+    {
+      "rel": "related",
+      "href": "https://nces.ed.gov/collegenavigator/",
+      "type": "text/html",
+      "title": "College Navigator (NCES's own per-institution lookup tool over this same data)"
+    },
+    {
+      "rel": "related",
+      "href": "https://collegescorecard.ed.gov/",
+      "type": "text/html",
+      "title": "College Scorecard (US Department of Education; adds earnings and debt outcomes, joins on UNITID)"
+    },
+    {
+      "rel": "related",
+      "href": "https://ncses.nsf.gov/surveys/higher-education-research-development",
+      "type": "text/html",
+      "title": "NSF Higher Education Research and Development (HERD) Survey (university R&D spending, joins on institution)"
+    },
+    {
+      "rel": "related",
+      "href": "https://carnegieclassifications.acenet.edu/",
+      "type": "text/html",
+      "title": "Carnegie Classification of Institutions of Higher Education (methodology behind the carnegie_basic_2021 column)"
+    },
+    {
+      "rel": "pmtiles",
+      "href": "./ipeds_institutions.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "IPEDS institutions, PMTiles (layer: institutions)",
+      "pmtiles:layers": [
+        "institutions"
+      ]
+    }
+  ],
+  "table:primary_geometry": "geometry",
+  "ipeds:hd_vintage": 2024,
+  "ipeds:effy_vintage": 2023,
+  "ipeds:effy_prior_vintage": 2018,
+  "ipeds:gr_vintage": 2022,
+  "ipeds:completions_vintage": 2023,
+  "ipeds:county_spatial_join": {
+    "tiger_vintage": 2026,
+    "level": "county",
+    "points": 6072,
+    "no_geometry": 0,
+    "matched": 6069,
+    "unmatched": {
+      "count": 3,
+      "examples": [
+        "3630",
+        "3631",
+        "3848"
+      ]
+    },
+    "multi_match": 0
+  },
+  "ipeds:county_fips_vs_geoid": {
+    "agree": 6069,
+    "disagree": 0,
+    "ipeds_only": 0,
+    "spatial_only": 0
+  },
+  "ipeds:extracted": "2026-12-04T18:12:02Z"
+}
