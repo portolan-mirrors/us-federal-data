@@ -7,14 +7,21 @@ zstd. Public domain. A county-level and a state-level GeoParquet, joined
 to TIGER geometry for the latest year only, ship as extra assets (see
 below); the main table never carries geometry.
 
-Data (all years): `https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=*/qcew_county.parquet`
+One year is one file:
+`https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=2025/qcew_county.parquet`
+
+Every year in one query (HTTPS cannot glob, so build the list):
+
+```sql
+SELECT year, count(*) FROM read_parquet(list_transform(generate_series(2015, 2025), y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=' || y || '/qcew_county.parquet'), hive_partitioning = true) GROUP BY year ORDER BY year;
+```
 
 ## Keys
 
 | Column | Use |
 |---|---|
 | `geoid` | 5-digit county FIPS, or (from 2024 onward) a Connecticut Planning Region code. Joins to TIGER/Line `county` GEOID at the pinned vintage (2026). |
-| `year` | The Hive partition key. Glob `year=*` to read every year; filter `WHERE year = N` to read one partition only (DuckDB prunes to that directory). |
+| `year` | The Hive partition key, and one directory per year. Read one year by naming its file. Read every year with the `generate_series` list above. A `year=*` glob works on a local copy and on object storage, never over plain HTTPS. |
 | `agglvl_code` | '70' = one row per county (totals); '71' = one row per county x ownership; '74' = one row per county x ownership x NAICS Sector. A query that does not filter on this double-counts: summing employment across all three levels for one county massively overstates it. |
 | `own_code` + `industry_code` | Together identify the ownership/industry slice on a '71' or '74' row. '70' rows always have `own_code='0'`, `industry_code='10'`. |
 
@@ -22,10 +29,10 @@ Data (all years): `https://data.source.coop/portolan-mirrors/us-federal-data/eco
 
 - **Connecticut's county set changed mid-series.** BLS reported
   Connecticut by its eight legacy counties (`09001`-`09015`) through the
-  2015 annual file, and by its nine
+  2023 annual file, and by its nine
   Planning Regions (`09110`-`09190`) from the 2024 annual file onward
-  (measured directly against the live 2016, 2021, 2022, 2023 and 2024
-  files). The pinned TIGER 2026 vintage carries
+  (measured across all 11 partitions in this release: the two
+  code sets never overlap in one year). The pinned TIGER 2026 vintage carries
   only the Planning Regions. A `geoid` join to TIGER for Connecticut rows
   from 2015-2023 will not match; 2024-2025 match directly.
   Use a BLS/Census crosswalk for pre-2024 Connecticut county analysis if
@@ -66,28 +73,32 @@ Data (all years): `https://data.source.coop/portolan-mirrors/us-federal-data/eco
 
 ## Measured TIGER join (latest year, county joined copy)
 
-{'tiger_vintage': 2026, 'level': 'county', 'df_rows': 3224, 'tiger_rows': 3235, 'matched': 3224, 'unmatched_df': {'count': 0, 'examples': []}, 'unmatched_tiger': {'count': 11, 'examples': [('60050', 'Western District'), ('60010', 'Eastern District'), ('60030', 'Rose Island'), ('60020', "Manu'a District"), ('60040', 'Swains Island'), ('15005', 'Kalawao County'), ('69085', 'Northern Islands Municipality'), ('69120', 'Tinian Municipality'), ('69100', 'Rota Municipality'), ('66010', 'Guam'), ('69110', 'Saipan Municipality')]}}
+- 3,224/3,224 rows matched a TIGER/Line 2026 `county` GEOID.
+- 0 row(s) in this collection matched no TIGER feature.
+- 11 of the 3,235 TIGER features carry no row from this collection.
+- TIGER features with no row: 60050 Western District, 60010 Eastern District, 60030 Rose Island, 60020 Manu'a District, 60040 Swains Island, 15005 Kalawao County, 69085 Northern Islands Municipality, 69120 Tinian Municipality, 69100 Rota Municipality, 66010 Guam, 69110 Saipan Municipality.
 
 ## Measured TIGER join (latest year, state rollup)
 
-{'tiger_vintage': 2026, 'level': 'state', 'df_rows': 53, 'tiger_rows': 56, 'matched': 53, 'unmatched_df': {'count': 0, 'examples': []}, 'unmatched_tiger': {'count': 3, 'examples': [('60', 'American Samoa'), ('66', 'Guam'), ('69', 'Commonwealth of the Northern Mariana Islands')]}}
+- 53/53 rows matched a TIGER/Line 2026 `state` GEOID.
+- 0 row(s) in this collection matched no TIGER feature.
+- 3 of the 56 TIGER features carry no row from this collection.
+- TIGER features with no row: 60 American Samoa, 66 Guam, 69 Commonwealth of the Northern Mariana Islands.
 
 ## Recipes (all run against this release's output)
 
 Every partition, one query:
 
 ```sql
-SELECT year, count(*) FROM read_parquet(
-  'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=*/qcew_county.parquet', hive_partitioning = true
-) GROUP BY year ORDER BY year;
+SELECT year, count(*) FROM read_parquet(list_transform(generate_series(2015, 2025), y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=' || y || '/qcew_county.parquet'), hive_partitioning = true) GROUP BY year ORDER BY year;
 ```
 
 County totals for one year:
 
 ```sql
 SELECT geoid, area_title, employment, avg_annual_pay
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=*/qcew_county.parquet', hive_partitioning = true)
-WHERE year = 2025 AND agglvl_code = '70';
+FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=2025/qcew_county.parquet')
+WHERE agglvl_code = '70';
 ```
 
 Public-sector share of employment by county, from the '71' (by
@@ -97,20 +108,23 @@ ownership) rows:
 SELECT geoid,
        sum(employment) FILTER (own_code IN ('1','2','3')) AS public_emp,
        sum(employment) FILTER (own_code = '0') AS total_emp
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=*/qcew_county.parquet', hive_partitioning = true)
-WHERE year = 2025 AND agglvl_code IN ('70','71')
+FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=2025/qcew_county.parquet')
+WHERE agglvl_code IN ('70','71')
 GROUP BY geoid;
 ```
 
-Wait — `own_code='0'` never appears on a '71' row (only on '70'); join
-the two levels, or read `total_emp` from a separate '70' row per geoid.
+The `agglvl_code IN ('70','71')` filter is what makes this work.
+`own_code='0'` appears only on a '70' row, so the query must read both
+levels to get a total. Measured on this release: all
+3,224 county codes return a `total_emp` equal to
+their own '70' row.
 
 Manufacturing employment by county, latest year, NULL-safe:
 
 ```sql
 SELECT geoid, area_title, employment, value_suppressed
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=*/qcew_county.parquet', hive_partitioning = true)
-WHERE year = 2025 AND agglvl_code = '74'
+FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=2025/qcew_county.parquet')
+WHERE agglvl_code = '74'
   AND industry_code = '31-33' AND own_code = '5';
 ```
 
@@ -147,6 +161,11 @@ or airfield layer should.
 
 - [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json): the
   `county` and `state` geometry this collection's joined copies use.
-- `economy/bea_regional_accounts` (this catalog, built alongside this
-  collection): county/metro personal income and GDP, joining on the same
-  `geoid`.
+- `economy/bea_regional_accounts` (built, same catalog): county, state
+  and region personal income and GDP. It joins on `geoid` and `year`.
+  See the output-per-job recipe in this collection's README. BEA folds
+  Virginia independent cities and Hawaii's Kalawao into combination
+  codes, so resolve those through that collection's
+  `bea_tiger_crosswalk.parquet` before you join. BEA's county tables do
+  not cover Puerto Rico or the US Virgin Islands, which this collection
+  does.

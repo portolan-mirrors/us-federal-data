@@ -18,10 +18,11 @@ PMTiles, organized into eight themed sub-catalogs: `economy/`, `energy/`
 (`catalog.publish.yaml`'s `public_base`).
 
 **Collections arrive in phases; most of this catalog is not built yet.**
-One collection is published so far: `energy/eia860m_generators` (Phase 1
-of the build plan). Every other sub-catalog still carries only the
-`catalog.json`, `README.md` and `AGENTS.md` for its theme, with zero
-collections. Each sub-catalog's own README states which collections are
+Three collections are published so far: `energy/eia860m_generators`
+(Phase 1 of the build plan), plus `economy/qcew_county` and
+`economy/bea_regional_accounts` (Phase 2). The other six sub-catalogs
+still carry only the `catalog.json`, `README.md` and `AGENTS.md` for
+their theme, with zero collections. Each sub-catalog's own README states which collections are
 planned for it and which, if any, are built. Check a sub-catalog's
 `links` for `rel:child` entries before assuming a collection exists: a
 sub-catalog with none has an empty child list.
@@ -53,9 +54,9 @@ the plan's design and `tools/lib/tiger_join.py`:
 Every GEOID join in this catalog uses one pinned TIGER/Line vintage, read
 from `tiger_vintage` in `tools/sources.yaml` (this repository), not
 hand-typed per collection. `tools/lib/tiger_join.py` reads that value at
-build time; it currently raises `NotImplementedError` because the join
-itself lands in Phase 2 of the build plan
-(`economy/qcew_county`, `economy/bea_regional_accounts`). The same vintage
+build time. Phase 2 implemented the join, and
+`economy/qcew_county` and `economy/bea_regional_accounts` are the first
+two collections to use it. The same vintage
 is the one
 [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json)
 and
@@ -86,7 +87,10 @@ projection, a renamed column, inconsistent casing) once it is built; this
 file stays about conventions that hold across the whole catalog. See
 [`energy/eia860m_generators`'s AGENTS.md](energy/eia860m_generators/AGENTS.md)
 for the first example: preliminary-data revisions, a status column whose
-code set depends on another column, and rows with no coordinates.
+code set depends on another column, and rows with no coordinates. Both
+economy collections carry a Connecticut quirk: the state replaced its
+eight counties with nine planning regions, and each source switched on
+its own date.
 
 ## Structure
 

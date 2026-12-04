@@ -18,7 +18,10 @@ Statistics and the Bureau of Economic Analysis.
   county/state/region GDP and personal income, long-format, with
   TIGER-joined county and state copies, PMTiles and six map styles. See
   its own `AGENTS.md` for the GeoFIPS crosswalk and tested queries.
-- `qcew_county`: in progress. BLS QCEW county employment and wages.
+- [`qcew_county`](qcew_county/AGENTS.md): built. BLS QCEW annual
+  averages for 2015-2025, Hive-partitioned by year, with TIGER-joined
+  county and state copies, PMTiles and five map styles. See its own
+  `AGENTS.md` for the Connecticut boundary change and tested queries.
 
 See the [root AGENTS.md](../AGENTS.md) for the catalog's conventions:
 GEOID joins, the pinned TIGER vintage, the NULL suppression rule, and the

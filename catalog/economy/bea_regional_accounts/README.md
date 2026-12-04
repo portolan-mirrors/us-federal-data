@@ -11,9 +11,9 @@ long table (`geoid`, `table`, `line_code`, `year`, `value`). BEA's own
 program](https://www.bea.gov/data/economic-accounts/regional) measures
 local economic output and income by county, metropolitan area and state;
 the [GDP-by-county
-methodology](https://www.bea.gov/sites/default/files/methodologies/county_gdp_methodology.pdf)
+methodology](https://apps.bea.gov/scb/issues/2020/03-march/pdf/0320-county-level-gdp.pdf)
 and [personal-income
-methodology](https://www.bea.gov/resources/methodologies/personal-income-county-metro-other-local-areas)
+methodology](https://www.bea.gov/system/files/methodologies/BEA-County-Personal-Income-Concepts-and-Methods.pdf)
 pages describe how BEA estimates these figures. Read
 [AGENTS.md](AGENTS.md) for the TIGER join, the GeoFIPS crosswalk and
 tested queries.
@@ -110,25 +110,57 @@ top of this page) to switch between them.
 
 ## Suggested uses
 
-- BEA's own news release ["Gross Domestic Product by County and Personal Income by County, 2024"](https://www.bea.gov/news/2026/gross-domestic-product-county-and-personal-income-county-2024) (February 5, 2026) reports from this same county GDP series that real GDP rose in most US counties and fell in most of the rest in 2024, and that "the percent change in real GDP ranged from a 76.6 percent increase in Carter County, MT, to a 46.3 percent decline in Baca County, CO."
+- BEA's own news release ["Gross Domestic Product by County and Personal Income by County, 2024"](https://www.bea.gov/news/2026/gross-domestic-product-county-and-personal-income-county-2024) (February 5, 2026) reports from this same county GDP series that real GDP rose in most US counties in 2024 and fell in the rest, and that "the percent change in real GDP ranged from a 76.6 percent increase in Carter County, MT, to a 46.3 percent decline in Baca County, CO."
 - BEA's [Regional Economic Accounts](https://www.bea.gov/data/economic-accounts/regional) program page states the accounts "tell us about the geographic distribution of U.S. economic activity and growth," the standard source regional planners, researchers and journalists cite for a county or metro's GDP or per-capita income.
 
 Beyond those attested uses: mapping GDP per capita or real GDP growth by
 county (CAGDP2/CAGDP9, or the county-joined copy above); comparing a
 county's industry mix by GDP share; measuring reliance on federal
-transfer payments (CAINC30/CAINC4's transfer-receipts share); joining to
-BLS county employment and wages (`economy/qcew_county`, planned for this
-same catalog) on `geoid` and `year`, once published, for output-per-job
-measures — a cross-collection recipe, not run here since that collection
-is still in development.
+transfer payments (CAINC30/CAINC4's transfer-receipts share); or joining
+to BLS county employment and wages for output-per-job measures, as the
+next section shows.
+
+## Output per job: this collection joined to QCEW employment
+
+The pattern worth stealing reads both economy collections at once. This
+table measures the output. [`economy/qcew_county`](../qcew_county/README.md)
+counts the covered jobs. The two share `geoid` and `year`, so one join
+gives GDP per covered job for every county.
+
+```sql
+WITH gdp AS (
+  SELECT geoid, geo_name, value * 1000 AS gdp_dollars
+  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet')
+  WHERE "table" = 'CAGDP2' AND line_code = '1' AND geo_level = 'county'
+    AND year = 2025 AND value IS NOT NULL
+),
+jobs AS (
+  SELECT geoid, employment
+  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=2025/qcew_county.parquet')
+  WHERE agglvl_code = '70' AND employment > 0
+)
+SELECT geoid, geo_name, employment,
+       round(gdp_dollars / employment) AS gdp_per_job
+FROM gdp JOIN jobs USING (geoid)
+ORDER BY gdp_per_job DESC
+LIMIT 10;
+```
+
+West Texas oil counties lead the result. Check the join loss before you
+trust a national total. A direct `geoid` join drops every Virginia
+independent-city combination and Hawaii's Kalawao fold, because QCEW
+reports those as single TIGER counties. The `bea_tiger_crosswalk.parquet`
+asset resolves them. The Connecticut legacy county codes drop too, for
+the reason the crosswalk section above gives. QCEW also covers Puerto
+Rico and the US Virgin Islands, which this collection does not.
 
 ## Limitations
 
 County GDP and income are allocated from state totals using a mix of
 source data and statistical models (BEA's own [GDP-by-county
-methodology](https://www.bea.gov/sites/default/files/methodologies/county_gdp_methodology.pdf)
+methodology](https://apps.bea.gov/scb/issues/2020/03-march/pdf/0320-county-level-gdp.pdf)
 and [personal-income
-methodology](https://www.bea.gov/resources/methodologies/personal-income-county-metro-other-local-areas)
+methodology](https://www.bea.gov/system/files/methodologies/BEA-County-Personal-Income-Concepts-and-Methods.pdf)
 describe the allocation), not a direct county-level census; small-county
 industry detail is more heavily modeled and more often suppressed (see the
 suppression rate by table in AGENTS.md). BEA's own combined-geography

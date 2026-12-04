@@ -15,7 +15,7 @@ catalog, including the join keys and the suppression convention below.
 
 | Sub-catalog | Agencies | Planned collections | Status |
 |---|---|---|---|
-| [Economy](economy/README.md) | Bureau of Labor Statistics, Bureau of Economic Analysis | `qcew_county`, `bea_regional_accounts` | planned |
+| [Economy](economy/README.md) | Bureau of Labor Statistics, Bureau of Economic Analysis | `qcew_county`, `bea_regional_accounts` | 2 of 2 built |
 | [Energy and minerals](energy/README.md) | Energy Information Administration, Mine Safety and Health Administration | `eia860m_generators` (built), `msha_mines` | 1 of 2 built |
 | [Health](health/README.md) | Centers for Disease Control and Prevention | `places_county`, `places_tract`, `places_place`, `places_zcta` | planned |
 | [Hazards](hazards/README.md) | Federal Emergency Management Agency | `fema_disaster_declarations` | planned |
@@ -24,21 +24,24 @@ catalog, including the join keys and the suppression convention below.
 | [Transport](transport/README.md) | FAA, US Army Corps of Engineers, Bureau of Transportation Statistics / ORNL | `faa_airports`, `usace_ports`, `faf5_zones`, `faf5_flows`, `faf5_network` | planned |
 | [Defense](defense/README.md) | Department of Defense (DISDI) | `mirta_installations`, `mirta_ranges` | planned |
 
-[`energy/eia860m_generators`](energy/eia860m_generators/README.md) is the
-first collection to land (Phase 1 of the build plan). Every other
-collection listed above is planned but not built yet; this README, the
-sub-catalog pages and the root [catalog.json](catalog.json) are live now
+Three collections have landed. `energy/eia860m_generators` came first
+(Phase 1 of the build plan). `economy/qcew_county` and
+`economy/bea_regional_accounts` followed in Phase 2, which also added the
+shared TIGER GEOID join every later collection uses. Every other
+collection listed above is planned but not built yet. This README, the
+sub-catalog pages and the root [catalog.json](catalog.json) are live now,
 so the catalog's shape is reviewable as each one lands. The build plan
 tracks status at [portolan-sdi/portolan-data#91](https://github.com/portolan-sdi/portolan-data/issues/91).
 
 ## Built collections
 
-Geometry and feature count are measured from each collection's own
-published data, generated with `lib.stac.catalog_table_row`, never
-hand-typed. The only row today:
+Geometry and row count are measured from each collection's own
+published data and `collection.json`, never hand-typed:
 
-| Collection | Geometry | Features | Description |
+| Collection | Geometry | Rows | Description |
 |---|---|---:|---|
+| [`economy/bea_regional_accounts`](economy/bea_regional_accounts/README.md) | none (county/state joined copies carry polygons) | 13,831,898 | County, state and region GDP and personal income from BEA's regional accounts, reshaped from five wide bulk tables into one long table. |
+| [`economy/qcew_county`](economy/qcew_county/README.md) | none (county/state joined copies carry polygons) | 1,281,324 | BLS county employment, wages and establishment counts, annual averages 2015-2025, partitioned by year. |
 | [`energy/eia860m_generators`](energy/eia860m_generators/README.md) | point | 40,194 | Every US electric generator at a plant of 1 MW or greater combined nameplate capacity, from EIA's monthly preliminary inventory. |
 
 ## Where the data comes from

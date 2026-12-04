@@ -24,8 +24,11 @@ FIPS code in five situations, all kept verbatim in this table and
 resolved (where resolvable) in the crosswalk asset above:
 
 1. **Virginia independent-city combinations** (23 codes, `519xx`, every
-   year): BEA's own rule is "one or two independent cities with 1980
-   populations of less than 100,000 combined with an adjacent county."
+   year): BEA's [County Personal Income: Concepts and
+   Methods](https://www.bea.gov/system/files/methodologies/BEA-County-Personal-Income-Concepts-and-Methods.pdf),
+   paragraph 1.49(2), states "The independent cities of Virginia with
+   populations of less than 100,000 have been combined with an adjacent
+   county and given codes starting at 901."
    The crosswalk has one row per component; a `519xx` code never appears
    split in BEA's own data. 51 crosswalk rows total.
 2. **Hawaii: Kalawao folded into Maui** (`15901`, every year). TIGER
@@ -184,12 +187,14 @@ sectors), transfer-receipts share (sequential amber) and dividends/
 interest/rent share (sequential purple). Every sequential/diverging
 style's breaks are measured quantiles of the county-joined copy's own
 column (`_measured_breaks` in `tools/build_bea.py`), recomputed every
-build; none is hand-typed. The palette is a deliberately different hue
-family from `energy/eia860m_generators`' warm energy-technology colors,
-and was checked against `economy/qcew_county`'s own `styles/` directory
-before finalizing (empty as of this build; this catalog's own
-`economy/qcew_county` builder may still choose a palette, in which case
-re-check for a clash).
+build; none is hand-typed. The palette uses a different hue family from
+`energy/eia860m_generators`' warm energy-technology colors. The clash
+check against `economy/qcew_county` is now complete: that collection's
+default is a pink-to-purple pay ramp, this one's default is a blue GDP
+ramp, so the two read apart in a card grid. The one near-collision is
+this collection's purple dividends/interest/rent ramp against QCEW's
+purple public-share ramp. Neither is a default, so no catalog page shows
+them side by side.
 
 ## How this file was built
 
@@ -210,5 +215,10 @@ before writing) without needing to know a partition layout up front.
 
 - [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json): the TIGER county/state geometry
   this collection's `geoid` joins to.
-- `economy/qcew_county` (planned, same catalog): BLS county employment and
-  wages, joins on `geoid` and `year`.
+- `economy/qcew_county` (built, same catalog): BLS county employment and
+  wages. It joins on `geoid` and `year`. See the output-per-job recipe in
+  this collection's README. QCEW reports Virginia independent cities and
+  Hawaii's Kalawao as separate TIGER counties, so resolve this
+  collection's combination codes through `bea_tiger_crosswalk.parquet`
+  before you join. QCEW covers Puerto Rico and the US Virgin Islands.
+  This collection does not.

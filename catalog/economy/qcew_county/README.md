@@ -14,7 +14,7 @@ sample. This collection carries annual averages for
 Planning Region), by NAICS Sector (2-digit industry detail; see
 [AGENTS.md](AGENTS.md) for the exact scope) and by ownership
 (federal/state/local government or private): **1,281,324 rows**.
-Read the [AGENTS.md](AGENTS.md) guide for the year-partition glob, the
+Read the [AGENTS.md](AGENTS.md) guide for the partition access pattern, the
 suppression columns, and the Connecticut county/Planning-Region
 crosswalk quirk.
 
@@ -49,31 +49,75 @@ zero-filled placeholder.
 
 ## Quick Start
 
+One year is one file. Read the latest one directly.
+
 ```sql
--- After first publish, this URL is live. Until then it is the layout
--- this collection will publish to.
-INSTALL httpfs;
+INSTALL httpfs; LOAD httpfs;
 SELECT geoid, area_title, industry_title, own_title, employment, avg_annual_pay
 FROM read_parquet(
-  'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=*/qcew_county.parquet',
-  hive_partitioning = true
+  'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=2025/qcew_county.parquet'
 )
-WHERE year = 2025 AND agglvl_code = '70'
+WHERE agglvl_code = '70'
 LIMIT 10;
 ```
 
-## Highest average pay counties, latest year
+## Reading every year at once
+
+DuckDB cannot expand a `*` over plain HTTPS, because HTTPS offers no
+directory listing. A `year=*/` path returns 404. Build the list of
+partition URLs instead. `hive_partitioning` still reads `year` back out
+of each path.
 
 ```sql
-SELECT geoid, area_title, avg_annual_pay
+SELECT year, count(*) AS rows
 FROM read_parquet(
-  'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=*/qcew_county.parquet',
+  list_transform(
+    generate_series(2015, 2025),
+    y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=' || y || '/qcew_county.parquet'
+  ),
   hive_partitioning = true
 )
-WHERE year = 2025 AND agglvl_code = '70' AND avg_annual_pay IS NOT NULL
-ORDER BY avg_annual_pay DESC
+GROUP BY year ORDER BY year;
+```
+
+## Output per job: this collection joined to BEA county GDP
+
+Past the Quick Start, the pattern worth stealing reads both economy
+collections at once. QCEW counts the jobs. `economy/bea_regional_accounts`
+measures the output. The two tables share `geoid` and `year`, so one join
+gives GDP per covered job for every county, with no download and no
+geometry on either side.
+
+```sql
+WITH jobs AS (
+  SELECT geoid, area_title, employment
+  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=2025/qcew_county.parquet')
+  WHERE agglvl_code = '70' AND employment > 0
+),
+gdp AS (
+  SELECT geoid, value * 1000 AS gdp_dollars
+  FROM read_parquet(
+    'https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet'
+  )
+  WHERE "table" = 'CAGDP2' AND line_code = '1' AND geo_level = 'county'
+    AND year = 2025 AND value IS NOT NULL
+)
+SELECT geoid, area_title, employment,
+       round(gdp_dollars / employment) AS gdp_per_job
+FROM jobs JOIN gdp USING (geoid)
+ORDER BY gdp_per_job DESC
 LIMIT 10;
 ```
+
+West Texas oil counties lead the result. Read the join loss before you
+trust a national total. BEA keeps combined-geography codes where QCEW
+keeps single counties, so a direct `geoid` join drops every Virginia
+independent-city combination and Hawaii's Kalawao fold. BEA's own
+crosswalk asset resolves those and recovers most of them. QCEW also
+covers Puerto Rico and the US Virgin Islands, which BEA's county tables
+do not. See [AGENTS.md](AGENTS.md) and the
+[BEA agent guide](../bea_regional_accounts/AGENTS.md) for the measured
+counts on both sides.
 
 ## Suggested uses
 
@@ -90,13 +134,18 @@ GeoParquet asset below instead.
 
 ## Limitations
 
-QCEW covers "more than 95 percent of U.S. jobs" but explicitly excludes,
-in BLS's own words, "proprietors, the unincorporated self-employed...
-unpaid family members, certain farm and domestic workers... railroad
-workers covered by the railroad unemployment insurance system... members
-of the armed forces" and some elected officials
-([overview](https://www.bls.gov/cew/overview.htm)). It counts a job
-where the employer reports it, not where the worker lives. 6-digit NAICS
+QCEW covers "more than 95 percent of U.S. jobs", and the missing share
+matters. BLS's own [overview](https://www.bls.gov/cew/overview.htm) says
+QCEW "excludes proprietors, the unincorporated self-employed, unpaid
+family members, certain farm and domestic workers from having to report
+employment data, and railroad workers covered by the railroad
+unemployment insurance system". The same page excludes some elected
+officials, members of the judiciary, National Guard members and
+emergency temporary staff at the state and local level, and at the
+federal level "members of the armed forces or the Commissioned Corps of
+the National Oceanic and Atmospheric Administration". A self-employed
+contractor is therefore absent from every count here. QCEW also counts a
+job where the employer reports it, not where the worker lives. 6-digit NAICS
 detail is not carried by this collection (scope decision: NAICS Sector,
 2-digit, plus totals); the [CSV data
 slices](https://www.bls.gov/cew/additional-resources/open-data/csv-data-slices.htm)

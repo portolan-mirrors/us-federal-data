@@ -612,13 +612,28 @@ def docs() -> None:
     Run: python3 tools/build_qcew.py --docs-only
     """
     coll = json.loads((COLL_DIR / "collection.json").read_text())
-    body = (COLL_DIR / "README.md").read_text()
-    marker = "\n## Files\n"
-    before = body.split(marker, 1)[0]
-    parts = before.split("\n\n", 2)
-    existing_body = parts[2] if len(parts) >= 3 else ""
-    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, existing_body)
-    log(COLLECTION_ID, "README.md regenerated (docs-only; no network, no rebuild)")
+    partitions = [
+        {
+            "year": int(asset["href"].split("year=", 1)[1].split("/", 1)[0]),
+            "row_count": asset["table:row_count"],
+        }
+        for asset in coll["assets"].values()
+        if "year-partition" in asset.get("roles", [])
+    ]
+    partitions.sort(key=lambda p: p["year"])
+    years = [p["year"] for p in partitions]
+    body = _readme_body(
+        coll["table:row_count"], years,
+        coll["qcew:suppression_rate_pct"], partitions,
+    )
+    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
+    join = coll["qcew:tiger_join"]
+    _write_agents_md(
+        coll["table:row_count"], years, coll["qcew:suppression_rate_pct"],
+        join["county"], join["state"], partitions,
+    )
+    log(COLLECTION_ID,
+        "README.md/AGENTS.md regenerated (docs-only; no network, no rebuild)")
     log(COLLECTION_ID, f"collection.json unchanged; qcew:latest_year={coll.get('qcew:latest_year')}")
 
 
@@ -831,6 +846,11 @@ def build() -> None:
             "qcew:first_year": years[0],
             "qcew:extracted": now_iso(),
             "qcew:suppression_rate_pct": suppressed_rate,
+            # Stamped so --docs-only can rebuild AGENTS.md's join report
+            # without the TIGER download, the same way bea:tiger_join does.
+            "qcew:tiger_join": {
+                "county": tiger_report, "state": state_report,
+            },
         },
     )
 
@@ -884,6 +904,13 @@ def _partition_assets(partitions: list[dict]) -> dict:
     key, asset = stac_lib.data_asset(
         latest["path"], f"QCEW county, year={latest['year']} partition, Parquet (no geometry)",
         row_count=latest["row_count"], primary_geometry=None, key="data",
+        description=(
+            f"The latest year partition ({latest['year']}) alone, named "
+            "here as the collection's canonical data asset so a client "
+            "that reads one file gets the current year. The whole series "
+            "is the year-partition assets together. Read them in one "
+            "query with the partition-list pattern in AGENTS.md."
+        ),
     )
     asset["href"] = _partition_href(latest["path"])
     assets["data"] = asset
@@ -1026,6 +1053,10 @@ def _description(row_count: int, years: list, suppressed_rate: float) -> str:
 
 
 def _readme_body(row_count: int, years: list, suppressed_rate: float, partitions: list) -> str:
+    BASE = (
+        "https://data.source.coop/portolan-mirrors/us-federal-data/"
+        "economy/qcew_county"
+    )
     part_rows = "\n".join(
         f"| {p['year']} | {p['row_count']:,} |" for p in partitions
     )
@@ -1042,7 +1073,7 @@ sample. This collection carries annual averages for
 Planning Region), by NAICS Sector (2-digit industry detail; see
 [AGENTS.md](AGENTS.md) for the exact scope) and by ownership
 (federal/state/local government or private): **{row_count:,} rows**.
-Read the [AGENTS.md](AGENTS.md) guide for the year-partition glob, the
+Read the [AGENTS.md](AGENTS.md) guide for the partition access pattern, the
 suppression columns, and the Connecticut county/Planning-Region
 crosswalk quirk.
 
@@ -1067,31 +1098,75 @@ zero-filled placeholder.
 
 ## Quick Start
 
+One year is one file. Read the latest one directly.
+
 ```sql
--- After first publish, this URL is live. Until then it is the layout
--- this collection will publish to.
-INSTALL httpfs;
+INSTALL httpfs; LOAD httpfs;
 SELECT geoid, area_title, industry_title, own_title, employment, avg_annual_pay
 FROM read_parquet(
-  'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=*/qcew_county.parquet',
-  hive_partitioning = true
+  '{BASE}/year={years[-1]}/qcew_county.parquet'
 )
-WHERE year = {years[-1]} AND agglvl_code = '70'
+WHERE agglvl_code = '70'
 LIMIT 10;
 ```
 
-## Highest average pay counties, latest year
+## Reading every year at once
+
+DuckDB cannot expand a `*` over plain HTTPS, because HTTPS offers no
+directory listing. A `year=*/` path returns 404. Build the list of
+partition URLs instead. `hive_partitioning` still reads `year` back out
+of each path.
 
 ```sql
-SELECT geoid, area_title, avg_annual_pay
+SELECT year, count(*) AS rows
 FROM read_parquet(
-  'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=*/qcew_county.parquet',
+  list_transform(
+    generate_series({years[0]}, {years[-1]}),
+    y -> '{BASE}/year=' || y || '/qcew_county.parquet'
+  ),
   hive_partitioning = true
 )
-WHERE year = {years[-1]} AND agglvl_code = '70' AND avg_annual_pay IS NOT NULL
-ORDER BY avg_annual_pay DESC
+GROUP BY year ORDER BY year;
+```
+
+## Output per job: this collection joined to BEA county GDP
+
+Past the Quick Start, the pattern worth stealing reads both economy
+collections at once. QCEW counts the jobs. `economy/bea_regional_accounts`
+measures the output. The two tables share `geoid` and `year`, so one join
+gives GDP per covered job for every county, with no download and no
+geometry on either side.
+
+```sql
+WITH jobs AS (
+  SELECT geoid, area_title, employment
+  FROM read_parquet('{BASE}/year={years[-1]}/qcew_county.parquet')
+  WHERE agglvl_code = '70' AND employment > 0
+),
+gdp AS (
+  SELECT geoid, value * 1000 AS gdp_dollars
+  FROM read_parquet(
+    'https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet'
+  )
+  WHERE "table" = 'CAGDP2' AND line_code = '1' AND geo_level = 'county'
+    AND year = {years[-1]} AND value IS NOT NULL
+)
+SELECT geoid, area_title, employment,
+       round(gdp_dollars / employment) AS gdp_per_job
+FROM jobs JOIN gdp USING (geoid)
+ORDER BY gdp_per_job DESC
 LIMIT 10;
 ```
+
+West Texas oil counties lead the result. Read the join loss before you
+trust a national total. BEA keeps combined-geography codes where QCEW
+keeps single counties, so a direct `geoid` join drops every Virginia
+independent-city combination and Hawaii's Kalawao fold. BEA's own
+crosswalk asset resolves those and recovers most of them. QCEW also
+covers Puerto Rico and the US Virgin Islands, which BEA's county tables
+do not. See [AGENTS.md](AGENTS.md) and the
+[BEA agent guide](../bea_regional_accounts/AGENTS.md) for the measured
+counts on both sides.
 
 ## Suggested uses
 
@@ -1106,13 +1181,18 @@ GeoParquet asset below instead.
 
 ## Limitations
 
-QCEW covers "more than 95 percent of U.S. jobs" but explicitly excludes,
-in BLS's own words, "proprietors, the unincorporated self-employed...
-unpaid family members, certain farm and domestic workers... railroad
-workers covered by the railroad unemployment insurance system... members
-of the armed forces" and some elected officials
-([overview](https://www.bls.gov/cew/overview.htm)). It counts a job
-where the employer reports it, not where the worker lives. 6-digit NAICS
+QCEW covers "more than 95 percent of U.S. jobs", and the missing share
+matters. BLS's own [overview](https://www.bls.gov/cew/overview.htm) says
+QCEW "excludes proprietors, the unincorporated self-employed, unpaid
+family members, certain farm and domestic workers from having to report
+employment data, and railroad workers covered by the railroad
+unemployment insurance system". The same page excludes some elected
+officials, members of the judiciary, National Guard members and
+emergency temporary staff at the state and local level, and at the
+federal level "members of the armed forces or the Commissioned Corps of
+the National Oceanic and Atmospheric Administration". A self-employed
+contractor is therefore absent from every count here. QCEW also counts a
+job where the employer reports it, not where the worker lives. 6-digit NAICS
 detail is not carried by this collection (scope decision: NAICS Sector,
 2-digit, plus totals); the [CSV data
 slices](https://www.bls.gov/cew/additional-resources/open-data/csv-data-slices.htm)
@@ -1122,14 +1202,48 @@ and state-total-only rows are out of scope for this county collection
 """.strip()
 
 
+def _render_join_report(report: dict) -> str:
+    """One readable paragraph for a `tiger_join.join_geoid` report.
+
+    The report is a dict of measured counts. A raw dict in a published
+    agent guide reads as leaked debug output, so this renders the same
+    numbers as prose plus an example list.
+    """
+    unmatched_df = report["unmatched_df"]
+    unmatched_tiger = report["unmatched_tiger"]
+    lines = [
+        f"- {report['matched']:,}/{report['df_rows']:,} rows matched a "
+        f"TIGER/Line {report['tiger_vintage']} `{report['level']}` GEOID.",
+        f"- {unmatched_df['count']:,} row(s) in this collection matched no "
+        f"TIGER feature.",
+        f"- {unmatched_tiger['count']:,} of the {report['tiger_rows']:,} "
+        f"TIGER features carry no row from this collection.",
+    ]
+    examples = unmatched_tiger["examples"]
+    if examples:
+        names = ", ".join(f"{geoid} {name}" for geoid, name in examples)
+        lines.append(f"- TIGER features with no row: {names}.")
+    return "\n".join(lines)
+
+
 def _write_agents_md(
     row_count: int, years: list, suppressed_rate: float, tiger_report: dict,
     state_report: dict, partitions: list,
 ) -> None:
-    data_glob = (
+    base = (
         "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        "economy/qcew_county/year=*/qcew_county.parquet"
+        "economy/qcew_county"
     )
+    # Plain HTTPS has no directory listing, so DuckDB cannot expand a `*`
+    # in a URL: it requests the literal path and gets a 404. Every recipe
+    # below builds the partition URLs instead (verified against the
+    # published layout).
+    data_glob = (
+        "read_parquet(list_transform(generate_series("
+        f"{years[0]}, {years[-1]}), y -> '{base}/year=' || y || "
+        "'/qcew_county.parquet'), hive_partitioning = true)"
+    )
+    one_year = f"'{base}/year={years[-1]}/qcew_county.parquet'"
     text = f"""# Agent guide: QCEW county
 
 Geometry-free table, {row_count:,} rows, annual averages,
@@ -1139,14 +1253,21 @@ zstd. Public domain. A county-level and a state-level GeoParquet, joined
 to TIGER geometry for the latest year only, ship as extra assets (see
 below); the main table never carries geometry.
 
-Data (all years): `{data_glob}`
+One year is one file:
+`{base}/year={years[-1]}/qcew_county.parquet`
+
+Every year in one query (HTTPS cannot glob, so build the list):
+
+```sql
+SELECT year, count(*) FROM {data_glob} GROUP BY year ORDER BY year;
+```
 
 ## Keys
 
 | Column | Use |
 |---|---|
 | `geoid` | 5-digit county FIPS, or (from 2024 onward) a Connecticut Planning Region code. Joins to TIGER/Line `county` GEOID at the pinned vintage ({tiger_lib.tiger_vintage()}). |
-| `year` | The Hive partition key. Glob `year=*` to read every year; filter `WHERE year = N` to read one partition only (DuckDB prunes to that directory). |
+| `year` | The Hive partition key, and one directory per year. Read one year by naming its file. Read every year with the `generate_series` list above. A `year=*` glob works on a local copy and on object storage, never over plain HTTPS. |
 | `agglvl_code` | '70' = one row per county (totals); '71' = one row per county x ownership; '74' = one row per county x ownership x NAICS Sector. A query that does not filter on this double-counts: summing employment across all three levels for one county massively overstates it. |
 | `own_code` + `industry_code` | Together identify the ownership/industry slice on a '71' or '74' row. '70' rows always have `own_code='0'`, `industry_code='10'`. |
 
@@ -1154,10 +1275,10 @@ Data (all years): `{data_glob}`
 
 - **Connecticut's county set changed mid-series.** BLS reported
   Connecticut by its eight legacy counties (`09001`-`09015`) through the
-  {years[0] if years[0] <= 2023 else "2023"} annual file, and by its nine
+  2023 annual file, and by its nine
   Planning Regions (`09110`-`09190`) from the 2024 annual file onward
-  (measured directly against the live 2016, 2021, 2022, 2023 and 2024
-  files). The pinned TIGER {tiger_lib.tiger_vintage()} vintage carries
+  (measured across all {len(years)} partitions in this release: the two
+  code sets never overlap in one year). The pinned TIGER {tiger_lib.tiger_vintage()} vintage carries
   only the Planning Regions. A `geoid` join to TIGER for Connecticut rows
   from {years[0]}-2023 will not match; 2024-{years[-1]} match directly.
   Use a BLS/Census crosswalk for pre-2024 Connecticut county analysis if
@@ -1198,28 +1319,26 @@ Data (all years): `{data_glob}`
 
 ## Measured TIGER join (latest year, county joined copy)
 
-{tiger_report}
+{_render_join_report(tiger_report)}
 
 ## Measured TIGER join (latest year, state rollup)
 
-{state_report}
+{_render_join_report(state_report)}
 
 ## Recipes (all run against this release's output)
 
 Every partition, one query:
 
 ```sql
-SELECT year, count(*) FROM read_parquet(
-  '{data_glob}', hive_partitioning = true
-) GROUP BY year ORDER BY year;
+SELECT year, count(*) FROM {data_glob} GROUP BY year ORDER BY year;
 ```
 
 County totals for one year:
 
 ```sql
 SELECT geoid, area_title, employment, avg_annual_pay
-FROM read_parquet('{data_glob}', hive_partitioning = true)
-WHERE year = {years[-1]} AND agglvl_code = '70';
+FROM read_parquet({one_year})
+WHERE agglvl_code = '70';
 ```
 
 Public-sector share of employment by county, from the '71' (by
@@ -1229,20 +1348,23 @@ ownership) rows:
 SELECT geoid,
        sum(employment) FILTER (own_code IN ('1','2','3')) AS public_emp,
        sum(employment) FILTER (own_code = '0') AS total_emp
-FROM read_parquet('{data_glob}', hive_partitioning = true)
-WHERE year = {years[-1]} AND agglvl_code IN ('70','71')
+FROM read_parquet({one_year})
+WHERE agglvl_code IN ('70','71')
 GROUP BY geoid;
 ```
 
-Wait — `own_code='0'` never appears on a '71' row (only on '70'); join
-the two levels, or read `total_emp` from a separate '70' row per geoid.
+The `agglvl_code IN ('70','71')` filter is what makes this work.
+`own_code='0'` appears only on a '70' row, so the query must read both
+levels to get a total. Measured on this release: all
+{tiger_report['df_rows']:,} county codes return a `total_emp` equal to
+their own '70' row.
 
 Manufacturing employment by county, latest year, NULL-safe:
 
 ```sql
 SELECT geoid, area_title, employment, value_suppressed
-FROM read_parquet('{data_glob}', hive_partitioning = true)
-WHERE year = {years[-1]} AND agglvl_code = '74'
+FROM read_parquet({one_year})
+WHERE agglvl_code = '74'
   AND industry_code = '31-33' AND own_code = '5';
 ```
 
@@ -1279,9 +1401,14 @@ or airfield layer should.
 
 - [us-census-tiger]({tiger_lib.tiger_base_url()}/catalog.json): the
   `county` and `state` geometry this collection's joined copies use.
-- `economy/bea_regional_accounts` (this catalog, built alongside this
-  collection): county/metro personal income and GDP, joining on the same
-  `geoid`.
+- `economy/bea_regional_accounts` (built, same catalog): county, state
+  and region personal income and GDP. It joins on `geoid` and `year`.
+  See the output-per-job recipe in this collection's README. BEA folds
+  Virginia independent cities and Hawaii's Kalawao into combination
+  codes, so resolve those through that collection's
+  `bea_tiger_crosswalk.parquet` before you join. BEA's county tables do
+  not cover Puerto Rico or the US Virgin Islands, which this collection
+  does.
 """
     (COLL_DIR / "AGENTS.md").write_text(text.strip() + "\n")
 

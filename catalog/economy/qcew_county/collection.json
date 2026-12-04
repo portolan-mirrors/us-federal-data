@@ -197,6 +197,7 @@
       "href": "./year=2025/qcew_county.parquet",
       "type": "application/vnd.apache.parquet",
       "title": "QCEW county, year=2025 partition, Parquet (no geometry)",
+      "description": "The latest year partition (2025) alone, named here as the collection's canonical data asset so a client that reads one file gets the current year. The whole series is the year-partition assets together. Read them in one query with the partition-list pattern in AGENTS.md.",
       "roles": [
         "data"
       ],
@@ -572,5 +573,95 @@
   "qcew:latest_year": 2025,
   "qcew:first_year": 2015,
   "qcew:extracted": "2026-12-04T16:37:54Z",
-  "qcew:suppression_rate_pct": 29.6
+  "qcew:suppression_rate_pct": 29.6,
+  "qcew:tiger_join": {
+    "county": {
+      "tiger_vintage": 2026,
+      "level": "county",
+      "df_rows": 3224,
+      "tiger_rows": 3235,
+      "matched": 3224,
+      "unmatched_df": {
+        "count": 0,
+        "examples": []
+      },
+      "unmatched_tiger": {
+        "count": 11,
+        "examples": [
+          [
+            "60050",
+            "Western District"
+          ],
+          [
+            "60010",
+            "Eastern District"
+          ],
+          [
+            "60030",
+            "Rose Island"
+          ],
+          [
+            "60020",
+            "Manu'a District"
+          ],
+          [
+            "60040",
+            "Swains Island"
+          ],
+          [
+            "15005",
+            "Kalawao County"
+          ],
+          [
+            "69085",
+            "Northern Islands Municipality"
+          ],
+          [
+            "69120",
+            "Tinian Municipality"
+          ],
+          [
+            "69100",
+            "Rota Municipality"
+          ],
+          [
+            "66010",
+            "Guam"
+          ],
+          [
+            "69110",
+            "Saipan Municipality"
+          ]
+        ]
+      }
+    },
+    "state": {
+      "tiger_vintage": 2026,
+      "level": "state",
+      "df_rows": 53,
+      "tiger_rows": 56,
+      "matched": 53,
+      "unmatched_df": {
+        "count": 0,
+        "examples": []
+      },
+      "unmatched_tiger": {
+        "count": 3,
+        "examples": [
+          [
+            "60",
+            "American Samoa"
+          ],
+          [
+            "66",
+            "Guam"
+          ],
+          [
+            "69",
+            "Commonwealth of the Northern Mariana Islands"
+          ]
+        ]
+      }
+    }
+  }
 }

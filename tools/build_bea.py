@@ -42,10 +42,11 @@ per the bootstrap discipline):
   verbatim in `geoid` rather than normalized away, and documented in
   AGENTS.md's crosswalk:
   1. 23 Virginia "combination area" codes (519xx) each fold one or two
-     independent cities into an adjacent county (BEA's own footnote:
-     "Virginia combination areas consist of one or two independent
-     cities with 1980 populations of less than 100,000 combined with an
-     adjacent county"). Never split in this source, for any year.
+     independent cities into an adjacent county. BEA's County Personal
+     Income: Concepts and Methods, paragraph 1.49(2), states "The
+     independent cities of Virginia with populations of less than
+     100,000 have been combined with an adjacent county and given codes
+     starting at 901." Never split in this source, for any year.
   2. One Hawaii code (15901) folds Kalawao County into Maui, for every
      year in this release (measured: Kalawao's own code 15005 and Maui's
      own 15009 never separately appear).
@@ -1236,9 +1237,9 @@ long table (`geoid`, `table`, `line_code`, `year`, `value`). BEA's own
 program](https://www.bea.gov/data/economic-accounts/regional) measures
 local economic output and income by county, metropolitan area and state;
 the [GDP-by-county
-methodology](https://www.bea.gov/sites/default/files/methodologies/county_gdp_methodology.pdf)
+methodology](https://apps.bea.gov/scb/issues/2020/03-march/pdf/0320-county-level-gdp.pdf)
 and [personal-income
-methodology](https://www.bea.gov/resources/methodologies/personal-income-county-metro-other-local-areas)
+methodology](https://www.bea.gov/system/files/methodologies/BEA-County-Personal-Income-Concepts-and-Methods.pdf)
 pages describe how BEA estimates these figures. Read
 [AGENTS.md](AGENTS.md) for the TIGER join, the GeoFIPS crosswalk and
 tested queries.
@@ -1329,19 +1330,51 @@ top of this page) to switch between them.
 Beyond those attested uses: mapping GDP per capita or real GDP growth by
 county (CAGDP2/CAGDP9, or the county-joined copy above); comparing a
 county's industry mix by GDP share; measuring reliance on federal
-transfer payments (CAINC30/CAINC4's transfer-receipts share); joining to
-BLS county employment and wages (`economy/qcew_county`, planned for this
-same catalog) on `geoid` and `year`, once published, for output-per-job
-measures — a cross-collection recipe, not run here since that collection
-is still in development.
+transfer payments (CAINC30/CAINC4's transfer-receipts share); or joining
+to BLS county employment and wages for output-per-job measures, as the
+next section shows.
+
+## Output per job: this collection joined to QCEW employment
+
+The pattern worth stealing reads both economy collections at once. This
+table measures the output. [`economy/qcew_county`](../qcew_county/README.md)
+counts the covered jobs. The two share `geoid` and `year`, so one join
+gives GDP per covered job for every county.
+
+```sql
+WITH gdp AS (
+  SELECT geoid, geo_name, value * 1000 AS gdp_dollars
+  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet')
+  WHERE "table" = 'CAGDP2' AND line_code = '1' AND geo_level = 'county'
+    AND year = 2025 AND value IS NOT NULL
+),
+jobs AS (
+  SELECT geoid, employment
+  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=2025/qcew_county.parquet')
+  WHERE agglvl_code = '70' AND employment > 0
+)
+SELECT geoid, geo_name, employment,
+       round(gdp_dollars / employment) AS gdp_per_job
+FROM gdp JOIN jobs USING (geoid)
+ORDER BY gdp_per_job DESC
+LIMIT 10;
+```
+
+West Texas oil counties lead the result. Check the join loss before you
+trust a national total. A direct `geoid` join drops every Virginia
+independent-city combination and Hawaii's Kalawao fold, because QCEW
+reports those as single TIGER counties. The `bea_tiger_crosswalk.parquet`
+asset resolves them. The Connecticut legacy county codes drop too, for
+the reason the crosswalk section above gives. QCEW also covers Puerto
+Rico and the US Virgin Islands, which this collection does not.
 
 ## Limitations
 
 County GDP and income are allocated from state totals using a mix of
 source data and statistical models (BEA's own [GDP-by-county
-methodology](https://www.bea.gov/sites/default/files/methodologies/county_gdp_methodology.pdf)
+methodology](https://apps.bea.gov/scb/issues/2020/03-march/pdf/0320-county-level-gdp.pdf)
 and [personal-income
-methodology](https://www.bea.gov/resources/methodologies/personal-income-county-metro-other-local-areas)
+methodology](https://www.bea.gov/system/files/methodologies/BEA-County-Personal-Income-Concepts-and-Methods.pdf)
 describe the allocation), not a direct county-level census; small-county
 industry detail is more heavily modeled and more often suppressed (see the
 suppression rate by table in AGENTS.md). BEA's own combined-geography
@@ -1437,8 +1470,11 @@ FIPS code in five situations, all kept verbatim in this table and
 resolved (where resolvable) in the crosswalk asset above:
 
 1. **Virginia independent-city combinations** (23 codes, `519xx`, every
-   year): BEA's own rule is "one or two independent cities with 1980
-   populations of less than 100,000 combined with an adjacent county."
+   year): BEA's [County Personal Income: Concepts and
+   Methods](https://www.bea.gov/system/files/methodologies/BEA-County-Personal-Income-Concepts-and-Methods.pdf),
+   paragraph 1.49(2), states "The independent cities of Virginia with
+   populations of less than 100,000 have been combined with an adjacent
+   county and given codes starting at 901."
    The crosswalk has one row per component; a `519xx` code never appears
    split in BEA's own data. {n_va_tiger} crosswalk rows total.
 2. **Hawaii: Kalawao folded into Maui** (`15901`, every year). TIGER
@@ -1583,12 +1619,14 @@ sectors), transfer-receipts share (sequential amber) and dividends/
 interest/rent share (sequential purple). Every sequential/diverging
 style's breaks are measured quantiles of the county-joined copy's own
 column (`_measured_breaks` in `tools/build_bea.py`), recomputed every
-build; none is hand-typed. The palette is a deliberately different hue
-family from `energy/eia860m_generators`' warm energy-technology colors,
-and was checked against `economy/qcew_county`'s own `styles/` directory
-before finalizing (empty as of this build; this catalog's own
-`economy/qcew_county` builder may still choose a palette, in which case
-re-check for a clash).
+build; none is hand-typed. The palette uses a different hue family from
+`energy/eia860m_generators`' warm energy-technology colors. The clash
+check against `economy/qcew_county` is now complete: that collection's
+default is a pink-to-purple pay ramp, this one's default is a blue GDP
+ramp, so the two read apart in a card grid. The one near-collision is
+this collection's purple dividends/interest/rent ramp against QCEW's
+purple public-share ramp. Neither is a default, so no catalog page shows
+them side by side.
 
 ## How this file was built
 
@@ -1609,8 +1647,13 @@ before writing) without needing to know a partition layout up front.
 
 - [us-census-tiger]({tiger_catalog_url()}): the TIGER county/state geometry
   this collection's `geoid` joins to.
-- `economy/qcew_county` (planned, same catalog): BLS county employment and
-  wages, joins on `geoid` and `year`.
+- `economy/qcew_county` (built, same catalog): BLS county employment and
+  wages. It joins on `geoid` and `year`. See the output-per-job recipe in
+  this collection's README. QCEW reports Virginia independent cities and
+  Hawaii's Kalawao as separate TIGER counties, so resolve this
+  collection's combination codes through `bea_tiger_crosswalk.parquet`
+  before you join. QCEW covers Puerto Rico and the US Virgin Islands.
+  This collection does not.
 """
     (COLL_DIR / "AGENTS.md").write_text(text.strip() + "\n")
 

@@ -13,7 +13,7 @@ suggested_uses:
     Income by County,
     2024"](https://www.bea.gov/news/2026/gross-domestic-product-county-and-personal-income-county-2024)
     (February 5, 2026) reports from this same county GDP series that real
-    GDP rose in most US counties and fell in most of the rest in 2024, and
+    GDP rose in most US counties in 2024 and fell in the rest, and
     that "the percent change in real GDP ranged from a 76.6 percent
     increase in Carter County, MT, to a 46.3 percent decline in Baca
     County, CO."
@@ -94,13 +94,13 @@ links:
     type: text/html
     title: BEA Regional Economic Accounts program page
   - rel: related
-    href: https://www.bea.gov/resources/methodologies/personal-income-county-metro-other-local-areas
-    type: text/html
-    title: Personal income by county, metro and other areas, methodology
-  - rel: related
-    href: https://www.bea.gov/sites/default/files/methodologies/county_gdp_methodology.pdf
+    href: https://www.bea.gov/system/files/methodologies/BEA-County-Personal-Income-Concepts-and-Methods.pdf
     type: application/pdf
-    title: GDP by county methodology
+    title: County personal income, concepts and methods (BEA)
+  - rel: related
+    href: https://apps.bea.gov/scb/issues/2020/03-march/pdf/0320-county-level-gdp.pdf
+    type: application/pdf
+    title: GDP by county methodology (BEA, Survey of Current Business, March 2020)
   - rel: related
     href: https://www.bea.gov/news/schedule
     type: text/html

@@ -559,15 +559,15 @@
     },
     {
       "rel": "related",
-      "href": "https://www.bea.gov/resources/methodologies/personal-income-county-metro-other-local-areas",
-      "type": "text/html",
-      "title": "Personal income by county, metro and other areas, methodology"
+      "href": "https://www.bea.gov/system/files/methodologies/BEA-County-Personal-Income-Concepts-and-Methods.pdf",
+      "type": "application/pdf",
+      "title": "County personal income, concepts and methods (BEA)"
     },
     {
       "rel": "related",
-      "href": "https://www.bea.gov/sites/default/files/methodologies/county_gdp_methodology.pdf",
+      "href": "https://apps.bea.gov/scb/issues/2020/03-march/pdf/0320-county-level-gdp.pdf",
       "type": "application/pdf",
-      "title": "GDP by county methodology"
+      "title": "GDP by county methodology (BEA, Survey of Current Business, March 2020)"
     },
     {
       "rel": "related",
