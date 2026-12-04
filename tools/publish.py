@@ -220,12 +220,25 @@ def aws_session(config: dict[str, str]):
     )
 
 
+def s3_client(session, config: dict[str, str]):
+    """Build an S3 client, honoring ``endpoint_url`` in `config` when set.
+
+    Source Cooperative's gateway is not the default AWS endpoint, so a
+    config that names one has to reach every client this script builds.
+    The kwarg is omitted rather than passed as ``None`` so a caller testing
+    against a fake session with a narrower ``client(self, name)`` still
+    works when no endpoint is configured.
+    """
+    endpoint = config.get("endpoint_url") or None
+    return session.client("s3", endpoint_url=endpoint) if endpoint else session.client("s3")
+
+
 def remote_index(
     bucket: str, prefix: str, config: dict[str, str]
 ) -> dict[str, tuple[int, str]]:
     """Size and ETag for every object under the prefix, or {} when unreadable."""
     try:
-        client = aws_session(config).client("s3")
+        client = s3_client(aws_session(config), config)
         index = {}
         paginator = client.get_paginator("list_objects_v2")
         for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
@@ -241,7 +254,9 @@ def remote_index(
         return {}
 
 
-def upload_all(session, bucket: str, uploads: list[Upload]) -> list[str]:
+def upload_all(
+    session, bucket: str, uploads: list[Upload], endpoint_url: str | None = None
+) -> list[str]:
     """Upload every object on a bounded pool. Returns the keys that failed.
 
     Every upload is attempted. One failure does not cancel the rest, so the
@@ -250,6 +265,10 @@ def upload_all(session, bucket: str, uploads: list[Upload]) -> list[str]:
     A botocore client is safe to *call* from many threads, but the Session is
     not safe to create clients from concurrently. So each worker thread builds
     its own client once, and a lock covers only that creation.
+
+    `endpoint_url` reaches the real bucket through Source Cooperative's
+    gateway instead of the default AWS endpoint; omitted (the default) when
+    `catalog.publish.yaml` names none.
     """
     thread_state = threading.local()
     new_client = threading.Lock()
@@ -259,7 +278,10 @@ def upload_all(session, bucket: str, uploads: list[Upload]) -> list[str]:
         if existing is not None:
             return existing
         with new_client:
-            thread_state.client = session.client("s3")
+            thread_state.client = (
+                session.client("s3", endpoint_url=endpoint_url)
+                if endpoint_url else session.client("s3")
+            )
         return thread_state.client
 
     def put(upload: Upload) -> None:
@@ -351,7 +373,7 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001 - stop before any upload
         sys.exit(f"cannot build an AWS session: {exc}")
 
-    failed = upload_all(session, bucket, changed)
+    failed = upload_all(session, bucket, changed, config.get("endpoint_url"))
     if failed:
         print(f"\n{len(failed)} of {len(changed)} file(s) failed:",
               file=sys.stderr)
