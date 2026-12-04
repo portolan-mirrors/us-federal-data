@@ -31,6 +31,12 @@
       "title": "Hazards agent guide"
     },
     {
+      "rel": "preview",
+      "href": "./icon.svg",
+      "type": "image/svg+xml",
+      "title": "Hazards icon"
+    },
+    {
       "rel": "child",
       "href": "./fema_disaster_declarations/collection.json",
       "type": "application/json",

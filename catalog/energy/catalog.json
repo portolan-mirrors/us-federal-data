@@ -31,6 +31,12 @@
       "title": "Energy and minerals agent guide"
     },
     {
+      "rel": "preview",
+      "href": "./icon.svg",
+      "type": "image/svg+xml",
+      "title": "Energy and minerals icon"
+    },
+    {
       "rel": "child",
       "href": "./eia860m_generators/collection.json",
       "type": "application/json",
