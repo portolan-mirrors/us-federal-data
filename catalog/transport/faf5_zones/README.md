@@ -155,8 +155,8 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 
 Producer: [Bureau of Transportation Statistics](https://www.bts.gov/), [Oak Ridge National Laboratory](https://faf.ornl.gov/faf5/).
 Original source: [FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Regions](https://faf.ornl.gov/faf5/).
-- [NTAD Freight Analysis Framework (FAF5) Regions (ArcGIS Feature Service item page)](https://www.arcgis.com/home/item.html?id=539fdab88ee74e38b28959494965ace2)
 - [FAF5_metadata.xlsx (official domestic/foreign zone code lists)](https://faf.ornl.gov/faf5/data/FAF5_metadata.xlsx)
+- [NTAD Freight Analysis Framework (FAF5) Regions (ArcGIS Feature Service item page)](https://www.arcgis.com/home/item.html?id=539fdab88ee74e38b28959494965ace2)
 - [FAF5 User Guide](https://www.bts.gov/sites/bts.dot.gov/files/2021-02/FAF5-User-Guide.pdf)
 
 License: [Public domain (US government work)](https://www.arcgis.com/home/item.html?id=539fdab88ee74e38b28959494965ace2). The National Transportation Atlas Database (NTAD) item for this layer states: "This NTAD dataset is a work of the United States government as defined in 17 U.S.C. § 101 and as such are not protected by any U.S. copyrights. This work is available for unrestricted public use." The same item's accessInformation field asks for "Acknowledgment of the Federal Highway Administration (FHWA), the US Census Bureau, the Office Of Management and Budget (OMB), and the Bureau of Transportation Statistics (BTS) [distributor]," which this collection's attribution line follows.

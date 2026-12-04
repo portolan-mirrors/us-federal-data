@@ -63,29 +63,37 @@ providers:
     roles: [producer]
     url: https://faf.ornl.gov/faf5/
 source_assets:
-  - key: source-regions-service
-    href: https://www.arcgis.com/home/item.html?id=539fdab88ee74e38b28959494965ace2
-    type: text/html
-    title: NTAD Freight Analysis Framework (FAF5) Regions (ArcGIS Feature Service item page)
-    roles: [metadata]
-    description: >-
-      The live ArcGIS Online feature service this collection's 132
-      domestic zone polygons were queried from.
   - key: source-metadata-workbook
     href: https://faf.ornl.gov/faf5/data/FAF5_metadata.xlsx
     type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
     title: FAF5_metadata.xlsx (official domestic/foreign zone code lists)
     roles: [metadata]
+    local_path: staging/faf5/FAF5_metadata.xlsx
     description: >-
       ORNL's own workbook giving the "FAF Zone (Domestic)" and "FAF Zone
       (Foreign)" code -> name lookups this collection decodes at build
       time, plus the SCTG2, Mode, Trade Type and Distance Band tables
       faf5_flows uses.
+source_links:
+  - key: source-regions-service
+    rel: related
+    href: https://www.arcgis.com/home/item.html?id=539fdab88ee74e38b28959494965ace2
+    type: text/html
+    title: NTAD Freight Analysis Framework (FAF5) Regions (ArcGIS Feature Service item page)
+    description: >-
+      The live ArcGIS Online feature service this collection's 132
+      domestic zone polygons were queried from. A link, not an asset: an
+      item page, not a downloadable file this catalog holds a cached
+      copy of.
   - key: source-user-guide
+    rel: related
     href: https://www.bts.gov/sites/bts.dot.gov/files/2021-02/FAF5-User-Guide.pdf
     type: application/pdf
     title: FAF5 User Guide
-    roles: [metadata]
+    description: >-
+      BTS's narrative guide to the FAF5 program and its data products. A
+      link, not an asset: this catalog holds no cached copy to checksum
+      honestly.
 links:
   - rel: related
     href: https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/collection.json

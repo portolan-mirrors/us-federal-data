@@ -55,6 +55,7 @@ source_assets:
     type: application/zip
     title: HD2024 Institutional Characteristics directory (original, mirrored vintage)
     roles: [source]
+    local_path: staging/ipeds/HD2024.zip
     description: >-
       The exact Institutional Characteristics (HD) directory file this
       collection's institution list, location and classification columns
@@ -70,6 +71,7 @@ source_assets:
     type: application/zip
     title: HD2024 data dictionary (IPEDS's own; decodes sector, control, locale, Carnegie and other coded columns)
     roles: [metadata]
+    local_path: staging/ipeds/HD2024_Dict.zip
     description: >-
       NCES's own data dictionary for the HD file: variable list,
       long descriptions, and a Frequencies sheet mapping every coded
@@ -82,6 +84,7 @@ source_assets:
     type: application/zip
     title: EFFY2023 12-month enrollment, final/revised release (2022-23)
     roles: [source]
+    local_path: staging/ipeds/EFFY2023.zip
     description: >-
       The 12-month unduplicated headcount enrollment file this
       collection's `enrollment_12mo_*` columns were built from. NCES's own
@@ -99,6 +102,7 @@ source_assets:
     type: application/zip
     title: EFFY2023 data dictionary (decodes EFFYALEV/EFFYLEV student-level categories)
     roles: [metadata]
+    local_path: staging/ipeds/EFFY2023_Dict.zip
     description: >-
       NCES's own data dictionary for the 12-month enrollment file,
       decoding the `EFFYALEV`/`EFFYLEV` level-of-student codes this
@@ -108,6 +112,7 @@ source_assets:
     type: application/zip
     title: EFFY2018 12-month enrollment, final/revised release (2017-18; five-year comparison)
     roles: [source]
+    local_path: staging/ipeds/EFFY2018.zip
     description: >-
       The earlier 12-month enrollment file this collection's
       `enrollment_12mo_change_5yr_pct` style column was derived from:
@@ -121,6 +126,7 @@ source_assets:
     type: application/zip
     title: GR2022 graduation rates, final/revised release (2016/2019 entering cohorts)
     roles: [source]
+    local_path: staging/ipeds/GR2022.zip
     description: >-
       The Graduation Rates file this collection's `grad_rate_150pct_*`
       columns were built from. NCES's own dictionary marks this file
@@ -135,6 +141,7 @@ source_assets:
     type: application/zip
     title: GR2022 data dictionary (decodes GRTYPE cohort/completion codes)
     roles: [metadata]
+    local_path: staging/ipeds/GR2022_Dict.zip
     description: >-
       NCES's own data dictionary for the Graduation Rates file, decoding
       the `GRTYPE` codes this collection pivots on to compute the
@@ -145,6 +152,7 @@ source_assets:
     type: application/zip
     title: C2023_A completions by award level, final/revised release (2022-23)
     roles: [source]
+    local_path: staging/ipeds/C2023_A.zip
     description: >-
       The Completions file (award-level file "A") this collection's
       `completions_*` columns were built from. NCES's own dictionary
@@ -159,6 +167,7 @@ source_assets:
     type: application/zip
     title: C2023_A data dictionary (decodes AWLEVEL award-level codes)
     roles: [metadata]
+    local_path: staging/ipeds/C2023_A_Dict.zip
     description: >-
       NCES's own data dictionary for the Completions file, decoding the
       `AWLEVEL` codes this collection pivots on, and documenting that

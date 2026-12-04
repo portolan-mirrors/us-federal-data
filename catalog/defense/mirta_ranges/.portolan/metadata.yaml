@@ -66,25 +66,24 @@ providers:
       boundary layer for DoD installations, ranges and training areas.
     roles: [producer, licensor]
     url: https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html
-source_assets:
+source_links:
   - key: source-feature-service
+    rel: related
     href: https://services7.arcgis.com/n1YM8pTrFmm7L4hs/ArcGIS/rest/services/mirta/FeatureServer/1
     type: application/json
     title: MIRTA FeatureServer, layer 1 (DoD Sites - Boundary)
-    roles: [source]
     description: >-
       The live ArcGIS FeatureServer layer this catalog queries at build
       time. Esri's own REST directory names it "DoD Sites - Boundary";
       this collection is built from every row this layer returns, with no
-      filtering. This asset carries no file:checksum on purpose: a
-      checksum of a live query endpoint would fail the moment DISDI
-      updates the service, and this catalog does not mirror the service
-      itself, only its data.
+      filtering. A link, not an asset: a checksum of a live query endpoint
+      would fail the moment DISDI updates the service, and this catalog
+      does not mirror the service itself, only its data.
   - key: source-release-notes
+    rel: related
     href: https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/release_notes.pdf
     type: application/pdf
     title: MIRTA release notes
-    roles: [metadata]
     description: >-
       DISDI's own release notes for the current MIRTA release, linked
       from the DISDI program page as "Please examine the release notes to
@@ -96,15 +95,16 @@ source_assets:
       Inventory, even though the DISDI program page that links it still
       labels the release "(2024)".
   - key: source-bulk-download
+    rel: related
     href: https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/installations_ranges.zip
     type: application/zip
     title: MIRTA bulk download (as a ZIP, from the page's own "(2024)"-labeled link)
-    roles: [source]
     description: >-
       DISDI's own bulk-download bundle of the same release this catalog
       queries through the FeatureServer, linked from the DISDI program
       page under "Geospatial Information for U.S. Military Installations,
-      Ranges, and Training Areas (2024)".
+      Ranges, and Training Areas (2024)". A link, not an asset: this
+      catalog holds no cached copy of this zip to checksum honestly.
 links:
   - rel: related
     href: https://parquetry.geomermaids.com/census/catalog/catalog.json

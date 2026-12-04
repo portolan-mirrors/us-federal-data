@@ -61,29 +61,32 @@ providers:
       collection publishes, and partners with BTS on FAF5 overall.
     roles: [producer]
     url: https://ops.fhwa.dot.gov/freight/freight_analysis/faf/
-source_assets:
+source_links:
   - key: source-network-service
+    rel: related
     href: https://www.arcgis.com/home/item.html?id=b33d6a096bb94ca6b5cf5d96bf68a682
     type: text/html
     title: NTAD Freight Analysis Framework (FAF5) Network Links (ArcGIS Feature Service item page)
-    roles: [source]
     description: >-
       The live ArcGIS Online feature service this collection's network
-      link geometries and road attributes were queried from.
+      link geometries and road attributes were queried from. A link, not
+      an asset: an item page, not a downloadable file this catalog holds
+      a cached copy of.
   - key: source-assignment-results
+    rel: related
     href: https://www.arcgis.com/home/item.html?id=9343414b46794fb8be9867db2d1ccb75
     type: text/html
     title: FAF5 Highway Network Assignment Results (ArcGIS item; CSV collection)
-    roles: [source]
     description: >-
       FHWA's truck-tonnage/trip assignment by link, for model years 2017,
       2022 and 2050, joined onto the network geometry on link `ID` at
-      build time.
+      build time. A link, not an asset, for the same reason as the
+      network-service item above.
   - key: source-assignment-dictionary
+    rel: related
     href: https://faf.ornl.gov/faf5/
     type: text/html
     title: FAF5 landing page; the assignment dictionary ships inside the 750 MB assignment ZIP
-    roles: [source]
     description: >-
       "FAF 5 Assignment Flow Tables Data Dictionary.pdf", shipped inside
       the assignment-results ZIP itself, states "all tons are in annual

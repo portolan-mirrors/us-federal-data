@@ -227,47 +227,6 @@
       "file:size": 279114,
       "file:checksum": "1220dc27b031d2611c82af8c5de56eba69c0b45e6959e2f9f4f9d6895cd973b5e090"
     },
-    "source-cagdp2": {
-      "href": "https://apps.bea.gov/regional/zip/CAGDP2.zip",
-      "type": "application/zip",
-      "title": "CAGDP2 bulk zip (GDP by county, current dollars; original, mirrored vintage)",
-      "roles": [
-        "source"
-      ],
-      "description": "The exact bulk zip this collection was built from, including BEA's own definition.xml (line-code decode table) and Footnotes.html (suppression-code definitions and geography-change notes). BEA replaces this URL's content on every release; the content at this URL today may no longer match what this collection mirrors. See versions.json for the release history. Carries no file:checksum on purpose, the same reasoning energy/eia860m_generators documents for a URL whose content rotates on release."
-    },
-    "source-cagdp9": {
-      "href": "https://apps.bea.gov/regional/zip/CAGDP9.zip",
-      "type": "application/zip",
-      "title": "CAGDP9 bulk zip (real GDP by county, chained 2017 dollars)",
-      "roles": [
-        "source"
-      ]
-    },
-    "source-cainc1": {
-      "href": "https://apps.bea.gov/regional/zip/CAINC1.zip",
-      "type": "application/zip",
-      "title": "CAINC1 bulk zip (personal income summary)",
-      "roles": [
-        "source"
-      ]
-    },
-    "source-cainc4": {
-      "href": "https://apps.bea.gov/regional/zip/CAINC4.zip",
-      "type": "application/zip",
-      "title": "CAINC4 bulk zip (personal income by major component)",
-      "roles": [
-        "source"
-      ]
-    },
-    "source-cainc30": {
-      "href": "https://apps.bea.gov/regional/zip/CAINC30.zip",
-      "type": "application/zip",
-      "title": "CAINC30 bulk zip (economic profile, per-capita and transfer-receipts detail)",
-      "roles": [
-        "source"
-      ]
-    },
     "crosswalk": {
       "href": "./bea_tiger_crosswalk.parquet",
       "type": "application/vnd.apache.parquet",
@@ -591,6 +550,41 @@
       "pmtiles:layers": [
         "counties"
       ]
+    },
+    {
+      "rel": "related",
+      "href": "https://apps.bea.gov/regional/zip/CAGDP2.zip",
+      "type": "application/zip",
+      "title": "CAGDP2 bulk zip (GDP by county, current dollars; original, mirrored vintage)",
+      "description": "The exact bulk zip this collection was built from, including BEA's own definition.xml (line-code decode table) and Footnotes.html (suppression-code definitions and geography-change notes). BEA replaces this URL's content on every release; the content at this URL today may no longer match what this collection mirrors. See versions.json for the release history. A link, not an asset: a file:size/file:checksum of the bytes this catalog fetched would misdescribe what is currently at this URL."
+    },
+    {
+      "rel": "related",
+      "href": "https://apps.bea.gov/regional/zip/CAGDP9.zip",
+      "type": "application/zip",
+      "title": "CAGDP9 bulk zip (real GDP by county, chained 2017 dollars)",
+      "description": "BEA replaces this URL's content on every release, the same as CAGDP2 above; a link, not an asset, for the same reason."
+    },
+    {
+      "rel": "related",
+      "href": "https://apps.bea.gov/regional/zip/CAINC1.zip",
+      "type": "application/zip",
+      "title": "CAINC1 bulk zip (personal income summary)",
+      "description": "BEA replaces this URL's content on every release, the same as CAGDP2 above; a link, not an asset, for the same reason."
+    },
+    {
+      "rel": "related",
+      "href": "https://apps.bea.gov/regional/zip/CAINC4.zip",
+      "type": "application/zip",
+      "title": "CAINC4 bulk zip (personal income by major component)",
+      "description": "BEA replaces this URL's content on every release, the same as CAGDP2 above; a link, not an asset, for the same reason."
+    },
+    {
+      "rel": "related",
+      "href": "https://apps.bea.gov/regional/zip/CAINC30.zip",
+      "type": "application/zip",
+      "title": "CAINC30 bulk zip (economic profile, per-capita and transfer-receipts detail)",
+      "description": "BEA replaces this URL's content on every release, the same as CAGDP2 above; a link, not an asset, for the same reason."
     }
   ],
   "bea:vintage": "2026-12",

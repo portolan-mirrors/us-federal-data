@@ -212,13 +212,13 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 
 Producer: [U.S. Bureau of Labor Statistics](https://www.bls.gov/cew/).
 Original source: [BLS Quarterly Census of Employment and Wages (QCEW)](https://www.bls.gov/cew/).
-- [NAICS-based annual file layout (BLS's own column definitions)](https://www.bls.gov/cew/about-data/downloadable-file-layouts/annual/naics-based-annual-layout.htm)
-- [QCEW program overview (coverage, exclusions, disclosure policy)](https://www.bls.gov/cew/overview.htm)
-- [BLS Handbook of Methods, QCEW chapter](https://www.bls.gov/opub/hom/cew/home.htm)
 - [QCEW industry code titles (used to decode industry_code)](https://data.bls.gov/cew/doc/titles/industry/industry_titles.csv)
 - [QCEW ownership code titles (used to decode own_code)](https://data.bls.gov/cew/doc/titles/ownership/ownership_titles.csv)
 - [QCEW aggregation-level code titles (used to decode agglvl_code)](https://data.bls.gov/cew/doc/titles/agglevel/agglevel_titles.csv)
 - [QCEW area code titles (used to decode area_fips into area_title)](https://data.bls.gov/cew/doc/titles/area/area_titles.csv)
+- [NAICS-based annual file layout (BLS's own column definitions)](https://www.bls.gov/cew/about-data/downloadable-file-layouts/annual/naics-based-annual-layout.htm)
+- [QCEW program overview (coverage, exclusions, disclosure policy)](https://www.bls.gov/cew/overview.htm)
+- [BLS Handbook of Methods, QCEW chapter](https://www.bls.gov/opub/hom/cew/home.htm)
 
 License: [Public domain (US government work)](https://www.bls.gov/bls/linksite.htm). BLS's linking and copyright policy states: "The Bureau of Labor Statistics (BLS) is a Federal government agency and everything that we publish, both in hard copy and electronically, is in the public domain, except for previously copyrighted photographs and illustrations. You are free to use our public domain material without specific permission, although we do ask that you cite the Bureau of Labor Statistics as the source." STAC has no SPDX identifier for a US-government-work dedication, so `license` is `other` with this link, the same choice this catalog makes for EIA-860M.
 

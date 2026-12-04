@@ -43,24 +43,12 @@ providers:
     roles: [producer, licensor]
     url: https://www.eia.gov/electricity/data/eia860m/
 source_assets:
-  - key: source-xlsx
-    href: https://www.eia.gov/electricity/data/eia860m/xls/october_generator2026.xlsx
-    type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
-    title: October 2026 EIA-860M workbook (original, mirrored vintage)
-    roles: [source]
-    description: >-
-      The exact monthly workbook this collection was built from. EIA
-      replaces this URL's content every month; the file at this URL today
-      may no longer match what this collection mirrors. See versions.json
-      for the fleet-snapshot history. This asset and the other two EIA
-      links carry no file:checksum on purpose: a checksum of a URL whose
-      content rotates monthly would fail for every reader after the next
-      release, and this catalog does not mirror the workbook itself.
   - key: source-codes
     href: https://www.eia.gov/electricity/data/eia860m/archive/xls/energy_source_codes_prime_mover.xlsx
     type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
     title: EIA-860M energy source and prime mover code list
     roles: [metadata]
+    local_path: staging/eia860m/energy_source_codes_prime_mover.xlsx
     description: >-
       EIA's own code list for the energy_source_code and prime_mover_code
       columns, linked from the EIA-860M page. This catalog joins it in as
@@ -71,11 +59,26 @@ source_assets:
     type: application/pdf
     title: Form EIA-860 instructions (Table 2 prime movers, Table 4 generator status codes)
     roles: [metadata]
+    local_path: staging/eia860m/instructions.pdf
     description: >-
       The annual Form EIA-860 instructions that EIA-860M reuses: Table 2
       defines the prime_mover_code values and Table 4 defines the
       (OP)/(SB)/(OS)/(OA) codes embedded in the Operating sheet's
       Status text.
+source_links:
+  - key: source-xlsx
+    rel: related
+    href: https://www.eia.gov/electricity/data/eia860m/xls/october_generator2026.xlsx
+    type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+    title: October 2026 EIA-860M workbook (original, mirrored vintage)
+    description: >-
+      The exact monthly workbook this collection was built from. EIA
+      replaces this URL's content every month; the file at this URL today
+      may no longer match what this collection mirrors. See versions.json
+      for the fleet-snapshot history. A link, not an asset: a checksum of
+      a URL whose content rotates monthly would fail for every reader
+      after the next release, and this catalog does not mirror the
+      workbook itself.
 links:
   - rel: related
     href: https://parquetry.geomermaids.com/census/catalog/catalog.json

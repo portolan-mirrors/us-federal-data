@@ -965,6 +965,21 @@ def _partition_href(path: Path) -> str:
     return f"./{path.relative_to(COLL_DIR).as_posix()}"
 
 
+def partition_asset_description(year: int, row_count: int) -> str:
+    """The ``description`` every ``data-<year>`` year-partition asset
+    carries (rashid PTL-AST-010: every asset needs one). Shared by the
+    builder and by the one-time metadata patch that added this text to
+    collections built before this function existed, so both ever produce
+    the identical string.
+    """
+    return (
+        f"One year of QCEW county data (year={year}), {row_count:,} rows: "
+        "establishments, employment and wages by NAICS sector and "
+        "ownership. Part of the year-partition series; read them all in "
+        "one query with AGENTS.md's partition-list pattern."
+    )
+
+
 def _partition_assets(partitions: list[dict]) -> dict:
     assets = {}
     for part in partitions:
@@ -972,6 +987,7 @@ def _partition_assets(partitions: list[dict]) -> dict:
             part["path"], f"QCEW county, year={part['year']} partition",
             row_count=part["row_count"], primary_geometry=None,
             key=f"data-{part['year']}",
+            description=partition_asset_description(part["year"], part["row_count"]),
         )
         asset["href"] = _partition_href(part["path"])
         # Not "data": every partition shares the filename
@@ -1022,6 +1038,11 @@ def _joined_copy_assets(joined_path: Path, state_path: Path, county_rows: int, s
     key, asset = stac_lib.data_asset(
         state_path, "QCEW state rollup, latest year, joined to TIGER state geometry (GeoParquet)",
         row_count=state_rows, key="data-state-joined",
+        description=(
+            "State totals for the latest year, pre-joined to TIGER state "
+            "geometry: the state-level counterpart to data-county-joined, "
+            "for a reader who wants a state rather than a county map."
+        ),
     )
     assets[key] = asset
     return assets

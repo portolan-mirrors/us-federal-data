@@ -241,41 +241,6 @@
       "file:size": 203149,
       "file:checksum": "122028138c57f32d82cb399d747ce613ba43ed983b59775a23a10590257e2cfa80d6"
     },
-    "source-regional-database": {
-      "href": "https://faf.ornl.gov/faf5/Data/Download_Files/FAF5.7.1.zip",
-      "type": "application/zip",
-      "title": "FAF5.7.1 regional database (CSV)",
-      "roles": [
-        "source"
-      ],
-      "description": "The exact release this collection was built from: one wide CSV, one row per origin/destination/commodity/mode/trade-type/distance-band combination, with a tons/value/current_value/ton-miles column per year."
-    },
-    "source-metadata-workbook": {
-      "href": "https://faf.ornl.gov/faf5/data/FAF5_metadata.xlsx",
-      "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "title": "FAF5_metadata.xlsx (data dictionary and official code lists)",
-      "roles": [
-        "metadata"
-      ],
-      "description": "ORNL's own data dictionary, and the Commodity (SCTG2), Mode, Trade Type and Distance Band code -> description tables this collection decodes at build time, plus the Domestic/Foreign zone lookups faf5_zones ships."
-    },
-    "source-user-guide": {
-      "href": "https://www.bts.gov/sites/bts.dot.gov/files/2021-02/FAF5-User-Guide.pdf",
-      "type": "application/pdf",
-      "title": "FAF5 User Guide",
-      "roles": [
-        "metadata"
-      ]
-    },
-    "source-sctg": {
-      "href": "https://www.census.gov/programs-surveys/cfs/technical-documentation/commodity-codes.2012.html",
-      "type": "text/html",
-      "title": "Census Bureau Standard Classification of Transported Goods (SCTG) commodity codes",
-      "roles": [
-        "metadata"
-      ],
-      "description": "The Census Bureau's 5-digit SCTG, used in its Commodity Flow Survey, that this catalog's 2-digit `sctg2` (decoded from ORNL's own FAF5 workbook) is the first-two-digit level of."
-    },
     "data-2017": {
       "href": "./year=2017/faf5_flows.parquet",
       "type": "application/vnd.apache.parquet",
@@ -285,7 +250,8 @@
       ],
       "file:size": 36002199,
       "file:checksum": "12201f58605600b581d1237a2ac6db6d9f74f425e01d756eed00ec0c0046e1d8f544",
-      "table:row_count": 2671386
+      "table:row_count": 2671386,
+      "description": "One year of FAF5 zone-to-zone freight flows (year=2017), 2,671,386 rows: tons, value and ton-miles by commodity, mode and trade type. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2018": {
       "href": "./year=2018/faf5_flows.parquet",
@@ -296,7 +262,8 @@
       ],
       "file:size": 48596399,
       "file:checksum": "12200c5aba0ccca69f8e64eb5d72d509c0b7f690dedbcb42b94b90b9061bc558e7e1",
-      "table:row_count": 2671386
+      "table:row_count": 2671386,
+      "description": "One year of FAF5 zone-to-zone freight flows (year=2018), 2,671,386 rows: tons, value and ton-miles by commodity, mode and trade type. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2019": {
       "href": "./year=2019/faf5_flows.parquet",
@@ -307,7 +274,8 @@
       ],
       "file:size": 48514213,
       "file:checksum": "1220fc6a3ea902987f01f51694538ac97b4a928ccb88a7226323cb4f7c4e0cfcc8e7",
-      "table:row_count": 2671386
+      "table:row_count": 2671386,
+      "description": "One year of FAF5 zone-to-zone freight flows (year=2019), 2,671,386 rows: tons, value and ton-miles by commodity, mode and trade type. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2020": {
       "href": "./year=2020/faf5_flows.parquet",
@@ -318,7 +286,8 @@
       ],
       "file:size": 47783844,
       "file:checksum": "12208ed054a700432596ee498a24215a519ae95c60171d212ccf1ec656b88498eedc",
-      "table:row_count": 2671386
+      "table:row_count": 2671386,
+      "description": "One year of FAF5 zone-to-zone freight flows (year=2020), 2,671,386 rows: tons, value and ton-miles by commodity, mode and trade type. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2021": {
       "href": "./year=2021/faf5_flows.parquet",
@@ -329,7 +298,8 @@
       ],
       "file:size": 48237469,
       "file:checksum": "122090f117c9d4bec712fb35628cc69335d1470659469a465ff364e2cbc7e042f79b",
-      "table:row_count": 2671386
+      "table:row_count": 2671386,
+      "description": "One year of FAF5 zone-to-zone freight flows (year=2021), 2,671,386 rows: tons, value and ton-miles by commodity, mode and trade type. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2022": {
       "href": "./year=2022/faf5_flows.parquet",
@@ -340,7 +310,8 @@
       ],
       "file:size": 48682762,
       "file:checksum": "1220c26d0745ebedbc8d7399e790f5e91894d2fbe5c1cdea9fdb851c588bd9a2ba28",
-      "table:row_count": 2671386
+      "table:row_count": 2671386,
+      "description": "One year of FAF5 zone-to-zone freight flows (year=2022), 2,671,386 rows: tons, value and ton-miles by commodity, mode and trade type. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2023": {
       "href": "./year=2023/faf5_flows.parquet",
@@ -351,7 +322,8 @@
       ],
       "file:size": 48108268,
       "file:checksum": "1220c57f55b3f5cb041a68a88ff6fc21829b00a98ef2a4c58282dbba8aca5ee8f0bf",
-      "table:row_count": 2671386
+      "table:row_count": 2671386,
+      "description": "One year of FAF5 zone-to-zone freight flows (year=2023), 2,671,386 rows: tons, value and ton-miles by commodity, mode and trade type. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2024": {
       "href": "./year=2024/faf5_flows.parquet",
@@ -362,7 +334,8 @@
       ],
       "file:size": 48301753,
       "file:checksum": "122086fe89f761e1e22925416b05ea5b2334487b8abba28db8fc7aaba30afd620a1d",
-      "table:row_count": 2671386
+      "table:row_count": 2671386,
+      "description": "One year of FAF5 zone-to-zone freight flows (year=2024), 2,671,386 rows: tons, value and ton-miles by commodity, mode and trade type. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2030": {
       "href": "./year=2030/faf5_flows.parquet",
@@ -373,7 +346,8 @@
       ],
       "file:size": 36484081,
       "file:checksum": "12204de5c93c1efdcfcca15304142605d56b5daa71fc12876d0c411217a8cb866bb3",
-      "table:row_count": 2671386
+      "table:row_count": 2671386,
+      "description": "One year of FAF5 zone-to-zone freight flows (year=2030), 2,671,386 rows: tons, value and ton-miles by commodity, mode and trade type. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2035": {
       "href": "./year=2035/faf5_flows.parquet",
@@ -384,7 +358,8 @@
       ],
       "file:size": 36715193,
       "file:checksum": "122026d8e5cbd83e8a4ee867b38d5d93b0d4f65732792b66ec3cdc6e82266edc4d31",
-      "table:row_count": 2671386
+      "table:row_count": 2671386,
+      "description": "One year of FAF5 zone-to-zone freight flows (year=2035), 2,671,386 rows: tons, value and ton-miles by commodity, mode and trade type. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2040": {
       "href": "./year=2040/faf5_flows.parquet",
@@ -395,7 +370,8 @@
       ],
       "file:size": 36928649,
       "file:checksum": "12209da42440fd6548f0237f79e03c5ac82541dcab8807c684ff1a54ecb2b2a96ac2",
-      "table:row_count": 2671386
+      "table:row_count": 2671386,
+      "description": "One year of FAF5 zone-to-zone freight flows (year=2040), 2,671,386 rows: tons, value and ton-miles by commodity, mode and trade type. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2045": {
       "href": "./year=2045/faf5_flows.parquet",
@@ -406,7 +382,8 @@
       ],
       "file:size": 37174202,
       "file:checksum": "1220d4d91fb42d288bdbda277fd1f754cf967e9da7d57a6a47629c71e2a878e816c9",
-      "table:row_count": 2671386
+      "table:row_count": 2671386,
+      "description": "One year of FAF5 zone-to-zone freight flows (year=2045), 2,671,386 rows: tons, value and ton-miles by commodity, mode and trade type. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2050": {
       "href": "./year=2050/faf5_flows.parquet",
@@ -417,7 +394,8 @@
       ],
       "file:size": 37388333,
       "file:checksum": "1220dc5a52d304981ff175d91dd54daec7ecd9812efc1767ec958a5a32bc35ae54ec",
-      "table:row_count": 2671386
+      "table:row_count": 2671386,
+      "description": "One year of FAF5 zone-to-zone freight flows (year=2050), 2,671,386 rows: tons, value and ton-miles by commodity, mode and trade type. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-top-flows": {
       "href": "./faf5_top_flows.parquet",
@@ -428,7 +406,7 @@
       ],
       "file:size": 25303,
       "file:checksum": "12208574954415582d20085d3368a5a4e8e99b4828c40fd8d7467d91a25cda68ffad",
-      "description": "Derived display asset: lines between FAF5 zone internal points for the top 500 domestic flows by value, 2024, with the dominant mode by value attached. See AGENTS.md for why this lives on faf5_flows rather than as its own collection.",
+      "description": "One year of FAF5 zone-to-zone freight flows (year=top), 500 rows: tons, value and ton-miles by commodity, mode and trade type. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern.",
       "table:primary_geometry": "geometry",
       "table:row_count": 500
     },
@@ -441,7 +419,7 @@
       ],
       "file:size": 32139,
       "file:checksum": "122092d5c347e49a80f78ae45687fa934197b1a7ae923af6d60762703aee40bba31e",
-      "description": "Every domestic crude-petroleum pipeline flow as a zone-centroid line, the same year.",
+      "description": "One year of FAF5 zone-to-zone freight flows (year=pipeline), 1,030 rows: tons, value and ton-miles by commodity, mode and trade type. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern.",
       "table:primary_geometry": "geometry",
       "table:row_count": 1030
     },
@@ -459,6 +437,28 @@
       "pmtiles:layers": [
         "pipeline_crude"
       ]
+    },
+    "source-regional-database": {
+      "href": "https://faf.ornl.gov/faf5/Data/Download_Files/FAF5.7.1.zip",
+      "type": "application/zip",
+      "title": "FAF5.7.1 regional database (CSV)",
+      "roles": [
+        "source"
+      ],
+      "description": "The exact release this collection was built from: one wide CSV, one row per origin/destination/commodity/mode/trade-type/distance-band combination, with a tons/value/current_value/ton-miles column per year.",
+      "file:size": 305397783,
+      "file:checksum": "12201429be77a578f2b32913320a1299c0e3de8aa9c6180ce5aacfd65a7886ba55b8"
+    },
+    "source-metadata-workbook": {
+      "href": "https://faf.ornl.gov/faf5/data/FAF5_metadata.xlsx",
+      "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "title": "FAF5_metadata.xlsx (data dictionary and official code lists)",
+      "roles": [
+        "metadata"
+      ],
+      "description": "ORNL's own data dictionary, and the Commodity (SCTG2), Mode, Trade Type and Distance Band code -> description tables this collection decodes at build time, plus the Domestic/Foreign zone lookups faf5_zones ships.",
+      "file:size": 28768,
+      "file:checksum": "1220f48e2cc5be9e305a5c4dabe1de6f15632d85744e1c318e172c8989bfd601c119"
     }
   },
   "links": [
@@ -547,6 +547,20 @@
       "pmtiles:layers": [
         "top_flows"
       ]
+    },
+    {
+      "rel": "related",
+      "href": "https://www.bts.gov/sites/bts.dot.gov/files/2021-02/FAF5-User-Guide.pdf",
+      "type": "application/pdf",
+      "title": "FAF5 User Guide",
+      "description": "BTS's narrative guide to the FAF5 program and its data products. A link, not an asset: this catalog holds no cached copy to checksum honestly."
+    },
+    {
+      "rel": "related",
+      "href": "https://www.census.gov/programs-surveys/cfs/technical-documentation/commodity-codes.2012.html",
+      "type": "text/html",
+      "title": "Census Bureau Standard Classification of Transported Goods (SCTG) commodity codes",
+      "description": "The Census Bureau's 5-digit SCTG, used in its Commodity Flow Survey, that this catalog's 2-digit `sctg2` (decoded from ORNL's own FAF5 workbook) is the first-two-digit level of."
     }
   ],
   "partition:scheme": "hive",

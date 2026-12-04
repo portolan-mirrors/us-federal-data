@@ -214,33 +214,6 @@
       ],
       "file:size": 60577,
       "file:checksum": "1220383d5af5a905f4c0369016dbc8540cb5a9426904aa85a38af7a60468e08b518b"
-    },
-    "source-feature-service": {
-      "href": "https://services7.arcgis.com/n1YM8pTrFmm7L4hs/ArcGIS/rest/services/mirta/FeatureServer/1",
-      "type": "application/json",
-      "title": "MIRTA FeatureServer, layer 1 (DoD Sites - Boundary)",
-      "roles": [
-        "source"
-      ],
-      "description": "The live ArcGIS FeatureServer layer this catalog queries at build time. Esri's own REST directory names it \"DoD Sites - Boundary\"; this collection is built from every row this layer returns, with no filtering. This asset carries no file:checksum on purpose: a checksum of a live query endpoint would fail the moment DISDI updates the service, and this catalog does not mirror the service itself, only its data."
-    },
-    "source-release-notes": {
-      "href": "https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/release_notes.pdf",
-      "type": "application/pdf",
-      "title": "MIRTA release notes",
-      "roles": [
-        "metadata"
-      ],
-      "description": "DISDI's own release notes for the current MIRTA release, linked from the DISDI program page as \"Please examine the release notes to determine if this dataset is suitable for your needs.\" States that point and boundary locations \"are intended for planning purposes only, and do not necessarily represent the legal or surveyed land parcel boundaries.\" As of 2026-12-04 this link serves a \"November 16, 2026\" edition documenting the FY2025 DoW Real Property Inventory, even though the DISDI program page that links it still labels the release \"(2024)\"."
-    },
-    "source-bulk-download": {
-      "href": "https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/installations_ranges.zip",
-      "type": "application/zip",
-      "title": "MIRTA bulk download (as a ZIP, from the page's own \"(2024)\"-labeled link)",
-      "roles": [
-        "source"
-      ],
-      "description": "DISDI's own bulk-download bundle of the same release this catalog queries through the FeatureServer, linked from the DISDI program page under \"Geospatial Information for U.S. Military Installations, Ranges, and Training Areas (2024)\"."
     }
   },
   "links": [
@@ -323,6 +296,27 @@
       "pmtiles:layers": [
         "ranges"
       ]
+    },
+    {
+      "rel": "related",
+      "href": "https://services7.arcgis.com/n1YM8pTrFmm7L4hs/ArcGIS/rest/services/mirta/FeatureServer/1",
+      "type": "application/json",
+      "title": "MIRTA FeatureServer, layer 1 (DoD Sites - Boundary)",
+      "description": "The live ArcGIS FeatureServer layer this catalog queries at build time. Esri's own REST directory names it \"DoD Sites - Boundary\"; this collection is built from every row this layer returns, with no filtering. A link, not an asset: a checksum of a live query endpoint would fail the moment DISDI updates the service, and this catalog does not mirror the service itself, only its data."
+    },
+    {
+      "rel": "related",
+      "href": "https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/release_notes.pdf",
+      "type": "application/pdf",
+      "title": "MIRTA release notes",
+      "description": "DISDI's own release notes for the current MIRTA release, linked from the DISDI program page as \"Please examine the release notes to determine if this dataset is suitable for your needs.\" States that point and boundary locations \"are intended for planning purposes only, and do not necessarily represent the legal or surveyed land parcel boundaries.\" As of 2026-12-04 this link serves a \"November 16, 2026\" edition documenting the FY2025 DoW Real Property Inventory, even though the DISDI program page that links it still labels the release \"(2024)\"."
+    },
+    {
+      "rel": "related",
+      "href": "https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/installations_ranges.zip",
+      "type": "application/zip",
+      "title": "MIRTA bulk download (as a ZIP, from the page's own \"(2024)\"-labeled link)",
+      "description": "DISDI's own bulk-download bundle of the same release this catalog queries through the FeatureServer, linked from the DISDI program page under \"Geospatial Information for U.S. Military Installations, Ranges, and Training Areas (2024)\". A link, not an asset: this catalog holds no cached copy of this zip to checksum honestly."
     }
   ],
   "table:primary_geometry": "geometry",

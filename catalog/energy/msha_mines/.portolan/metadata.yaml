@@ -46,68 +46,73 @@ providers:
     roles: [producer, licensor]
     url: https://www.msha.gov/
 source_assets:
-  - key: source-mines
-    href: https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip
-    type: application/zip
-    title: Mines data set (pipe-delimited text, zipped)
-    roles: [source]
-    description: >-
-      The mine identity/location file this collection's points are built
-      from. MSHA states these files "are updated every Friday afternoon
-      unless otherwise noted"; this asset's content changes under this
-      URL between releases, so it carries no file:checksum here (a
-      checksum of a URL whose content rotates would fail for every reader
-      after the next release). See versions tracked via this collection's
-      own ETag field in collection.json instead.
   - key: source-mines-definition
     href: https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines_Definition_File.txt
     type: text/plain
     title: Mines data set column definitions
     roles: [metadata]
+    local_path: staging/msha/Mines_Definition_File.txt
     description: >-
       MSHA's own column-by-column layout and description for Mines.txt;
       this collection's table:columns descriptions are taken verbatim
       from this file for every non-derived column.
+source_links:
+  - key: source-mines
+    rel: related
+    href: https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip
+    type: application/zip
+    title: Mines data set (pipe-delimited text, zipped)
+    description: >-
+      The mine identity/location file this collection's points are built
+      from. MSHA states these files "are updated every Friday afternoon
+      unless otherwise noted"; a link, not an asset, since this URL's
+      content changes between releases (a checksum would fail for every
+      reader after the next release). See versions tracked via this
+      collection's own ETag field in collection.json instead.
   - key: source-prodq
+    rel: related
     href: https://arlweb.msha.gov/OpenGovernmentData/DataSets/MinesProdQuarterly.zip
     type: application/zip
     title: Employment/production data set, quarterly
-    roles: [source]
     description: >-
       Quarterly employee count, hours worked and coal production by mine
       and subunit, rolled up into this collection's employment_production
-      related table.
+      related table. A link, not an asset: MSHA refreshes this file on the
+      same weekly cadence as Mines.zip above.
   - key: source-prody
+    rel: related
     href: https://arlweb.msha.gov/OpenGovernmentData/DataSets/MinesProdYearly.zip
     type: application/zip
     title: Employment/production data set, yearly
-    roles: [source]
     description: >-
       Annual coal production by mine and subunit, rolled up into this
       collection's employment_production related table. This file's own
       live column header does not match its definition file (see
-      AGENTS.md); this builder reads the live header.
+      AGENTS.md); this builder reads the live header. A link, not an
+      asset, for the same reason as MinesProdQuarterly.zip above.
   - key: source-accidents
+    rel: related
     href: https://arlweb.msha.gov/OpenGovernmentData/DataSets/Accidents.zip
     type: application/zip
     title: Accident Injuries data set
-    roles: [source]
     description: >-
       One row per reported accident/injury/illness since 2000, rolled up
       into this collection's safety related table (accident, fatality and
-      injury counts per mine).
+      injury counts per mine). A link, not an asset, for the same reason
+      as Mines.zip above.
   - key: source-violations
+    rel: related
     href: https://arlweb.msha.gov/OpenGovernmentData/DataSets/Violations.zip
     type: application/zip
     title: Violations data set
-    roles: [source]
     description: >-
       One row per citation/order. MSHA's own OGIMSHA.asp page describes
       this data set as "violations issued as a result of MSHA inspections
       conducted beginning on 1/1/2000"; the live file's own measured start
       year differs from that claim (see AGENTS.md). Rolled up into this
       collection's safety related table (violation counts and the
-      violation-rate style's numerator per mine).
+      violation-rate style's numerator per mine). A link, not an asset,
+      for the same reason as Mines.zip above.
 links:
   - rel: related
     href: https://parquetry.geomermaids.com/census/catalog/catalog.json

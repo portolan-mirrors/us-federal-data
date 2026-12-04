@@ -57,12 +57,12 @@ providers:
       P repository.
     roles: [licensor]
     url: https://www.bts.gov/geospatial
-source_assets:
+source_links:
   - key: source-rosap-archive
+    rel: related
     href: https://doi.org/10.21949/1520847
     type: text/html
     title: "Principal Ports 2013-Present (ROSA P archive, nine annual vintages: 2013-2016, 2018, 2019, 2022-2024)"
-    roles: [source, metadata]
     description: >-
       The National Transportation Library's own archive of every Principal
       Ports vintage BTS has published (nine annual vintages: 2013, 2014,
@@ -80,10 +80,10 @@ source_assets:
       total tonnage"); there is no standalone download for the
       dictionary, it ships only inside this zip.
   - key: source-live-service
+    rel: related
     href: https://geo.dot.gov/server/rest/services/hosted/principal_ports_view/FeatureServer/0
     type: application/json
     title: "NTAD Principal Ports live feature service (geo.dot.gov, layer 0, \"principal_ports\")"
-    roles: [metadata]
     description: >-
       The live ArcGIS feature service BTS hosts for the current-year
       Principal Ports view (service item 482f352bd7d74dbf83bab4925765f242).

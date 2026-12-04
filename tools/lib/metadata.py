@@ -11,10 +11,22 @@ is.
 Required keys (see ``docs/METADATA_SCHEMA`` once a real collection documents
 one): ``source_name``, ``source_page``, ``license``, ``license_title``,
 ``license_url``, ``attribution``, ``providers``. Optional: ``license_note``,
-``citation``, ``source_assets``, ``links``, ``changes_note``, ``release``,
-``tagline`` (one authored sentence for a catalog-level collections table;
-see ``lib.stac.catalog_table_row``), ``suggested_uses`` (a list of
-attributed, linked real uses; see ``lib.metadata.render_suggested_uses``).
+``citation``, ``source_assets``, ``source_links``, ``links``,
+``changes_note``, ``release``, ``tagline`` (one authored sentence for a
+catalog-level collections table; see ``lib.stac.catalog_table_row``),
+``suggested_uses`` (a list of attributed, linked real uses; see
+``lib.metadata.render_suggested_uses``).
+
+``source_assets`` and ``source_links`` both name a source this collection
+was built from (see ``lib.stac.source_asset_links``), and both render in
+the README's "Source and license" list. ``source_assets`` becomes a STAC
+asset with real, measured ``file:size``/``file:checksum`` when the entry
+names ``local_path`` (bytes this catalog actually fetched, relative to the
+repository root), and with neither field when it does not. ``source_links``
+becomes a plain STAC link: use it for a documentation page, a program page,
+or a live API/service endpoint, where a file:size/checksum would misdescribe
+content that is not a static downloadable file this catalog holds a cached
+copy of.
 """
 from __future__ import annotations
 

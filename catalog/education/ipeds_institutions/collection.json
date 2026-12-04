@@ -435,7 +435,9 @@
       "roles": [
         "source"
       ],
-      "description": "The exact Institutional Characteristics (HD) directory file this collection's institution list, location and classification columns were built from: 2024-25 collection year, \"Release 1\" per its own dictionary (HD carries no provisional/final split; NCES revises it in place as institutions correct their record through the collection year). NCES's own file-naming convention means this URL will be replaced by a later release year once one exists; see versions.json's absence (this collection is current-only, not versioned) and AGENTS.md for how a rebuild picks up the new file."
+      "description": "The exact Institutional Characteristics (HD) directory file this collection's institution list, location and classification columns were built from: 2024-25 collection year, \"Release 1\" per its own dictionary (HD carries no provisional/final split; NCES revises it in place as institutions correct their record through the collection year). NCES's own file-naming convention means this URL will be replaced by a later release year once one exists; see versions.json's absence (this collection is current-only, not versioned) and AGENTS.md for how a rebuild picks up the new file.",
+      "file:size": 1088372,
+      "file:checksum": "1220d98425c123d7c0e872aec6e83960dfb501884818bf17385c340790f3d1f28345"
     },
     "source-hd-dict": {
       "href": "https://nces.ed.gov/ipeds/datacenter/data/HD2024_Dict.zip",
@@ -444,7 +446,9 @@
       "roles": [
         "metadata"
       ],
-      "description": "NCES's own data dictionary for the HD file: variable list, long descriptions, and a Frequencies sheet mapping every coded column's integer codes to text labels. This collection decodes `sector`, `control`, `locale`, `hbcu`, `tribal`, `inst_size` and `carnegie_basic_2021` from this file at build time; no code list is hand-transcribed."
+      "description": "NCES's own data dictionary for the HD file: variable list, long descriptions, and a Frequencies sheet mapping every coded column's integer codes to text labels. This collection decodes `sector`, `control`, `locale`, `hbcu`, `tribal`, `inst_size` and `carnegie_basic_2021` from this file at build time; no code list is hand-transcribed.",
+      "file:size": 140379,
+      "file:checksum": "1220a68c38003a9e56b1b5f444377540d5120d86cecc35855f84f1393480b862487d"
     },
     "source-effy": {
       "href": "https://nces.ed.gov/ipeds/datacenter/data/EFFY2023.zip",
@@ -453,7 +457,9 @@
       "roles": [
         "source"
       ],
-      "description": "The 12-month unduplicated headcount enrollment file this collection's `enrollment_12mo_*` columns were built from. NCES's own dictionary marks this file \"Final/revised release\"; the newer EFFY2024 (2023-24) is still \"Provisional release\" at the time this collection was built, so this collection deliberately uses the older, final file over the newer, provisional one (see the provisional-vs-final policy in README.md and AGENTS.md). The zip ships two CSVs, `EFFY2023.csv` and `EFFY2023_RV.csv`; this builder reads the `_RV` (revised) one, which is the version NCES's own dictionary describes as reflecting \"revisions... made by institutions during the subsequent data collection year.\""
+      "description": "The 12-month unduplicated headcount enrollment file this collection's `enrollment_12mo_*` columns were built from. NCES's own dictionary marks this file \"Final/revised release\"; the newer EFFY2024 (2023-24) is still \"Provisional release\" at the time this collection was built, so this collection deliberately uses the older, final file over the newer, provisional one (see the provisional-vs-final policy in README.md and AGENTS.md). The zip ships two CSVs, `EFFY2023.csv` and `EFFY2023_RV.csv`; this builder reads the `_RV` (revised) one, which is the version NCES's own dictionary describes as reflecting \"revisions... made by institutions during the subsequent data collection year.\"",
+      "file:size": 7295855,
+      "file:checksum": "1220bfc36572b930551f784ebb9c1e428b8f985fa70a80dab2e7c7121bd2c6feb433"
     },
     "source-effy-dict": {
       "href": "https://nces.ed.gov/ipeds/datacenter/data/EFFY2023_Dict.zip",
@@ -462,7 +468,9 @@
       "roles": [
         "metadata"
       ],
-      "description": "NCES's own data dictionary for the 12-month enrollment file, decoding the `EFFYALEV`/`EFFYLEV` level-of-student codes this collection pivots on."
+      "description": "NCES's own data dictionary for the 12-month enrollment file, decoding the `EFFYALEV`/`EFFYLEV` level-of-student codes this collection pivots on.",
+      "file:size": 20264,
+      "file:checksum": "1220994163601b2feb3b29276f6b407de5724572446a04f0728487e6d5a62ecba11c"
     },
     "source-effy-5yr": {
       "href": "https://nces.ed.gov/ipeds/datacenter/data/EFFY2018.zip",
@@ -471,7 +479,9 @@
       "roles": [
         "source"
       ],
-      "description": "The earlier 12-month enrollment file this collection's `enrollment_12mo_change_5yr_pct` style column was derived from: 2017-18 total 12-month enrollment versus the 2022-23 figure above, five collection years apart. This file predates the EFFYALEV breakdown (added in a later collection year); this builder reads its `EFFYLEV`/`LSTUDY` \"all students total\" row instead, the one total every vintage of this survey component carries."
+      "description": "The earlier 12-month enrollment file this collection's `enrollment_12mo_change_5yr_pct` style column was derived from: 2017-18 total 12-month enrollment versus the 2022-23 figure above, five collection years apart. This file predates the EFFYALEV breakdown (added in a later collection year); this builder reads its `EFFYLEV`/`LSTUDY` \"all students total\" row instead, the one total every vintage of this survey component carries.",
+      "file:size": 898036,
+      "file:checksum": "1220b23a85650ca03d1c2ab402233cd1f84fff02288d802d095c7abc8c608b6a7d95"
     },
     "source-gr": {
       "href": "https://nces.ed.gov/ipeds/datacenter/data/GR2022.zip",
@@ -480,7 +490,9 @@
       "roles": [
         "source"
       ],
-      "description": "The Graduation Rates file this collection's `grad_rate_150pct_*` columns were built from. NCES's own dictionary marks this file \"Final/revised release\"; the newer GR2023 (2017/2020 cohorts) is still \"Provisional release\" at the time this collection was built, so this collection uses the older, final file (see the provisional-vs-final policy in README.md and AGENTS.md). As with EFFY2023, the zip ships a `_rv` revised CSV that this builder reads in preference to the plain one."
+      "description": "The Graduation Rates file this collection's `grad_rate_150pct_*` columns were built from. NCES's own dictionary marks this file \"Final/revised release\"; the newer GR2023 (2017/2020 cohorts) is still \"Provisional release\" at the time this collection was built, so this collection uses the older, final file (see the provisional-vs-final policy in README.md and AGENTS.md). As with EFFY2023, the zip ships a `_rv` revised CSV that this builder reads in preference to the plain one.",
+      "file:size": 1758420,
+      "file:checksum": "1220c164e8706fce663ee1bfd382a6b21b0129dfaee977906bf730ca4b2b6f686bfe"
     },
     "source-gr-dict": {
       "href": "https://nces.ed.gov/ipeds/datacenter/data/GR2022_Dict.zip",
@@ -489,7 +501,9 @@
       "roles": [
         "metadata"
       ],
-      "description": "NCES's own data dictionary for the Graduation Rates file, decoding the `GRTYPE` codes this collection pivots on to compute the 150-percent-of-normal-time graduation rate (IPEDS's own named metric, not a measured figure)."
+      "description": "NCES's own data dictionary for the Graduation Rates file, decoding the `GRTYPE` codes this collection pivots on to compute the 150-percent-of-normal-time graduation rate (IPEDS's own named metric, not a measured figure).",
+      "file:size": 39495,
+      "file:checksum": "122005a6e3f181e510d80ef3fded0a9cd15caf7e4f3fa3f68ca1389afe7ed16cd7b4"
     },
     "source-c": {
       "href": "https://nces.ed.gov/ipeds/datacenter/data/C2023_A.zip",
@@ -498,7 +512,9 @@
       "roles": [
         "source"
       ],
-      "description": "The Completions file (award-level file \"A\") this collection's `completions_*` columns were built from. NCES's own dictionary marks this file \"Final/revised release\"; the newer C2024_A (2023-24) is still \"Provisional release\" at the time this collection was built, so this collection uses the older, final file (see the provisional-vs-final policy in README.md and AGENTS.md). As with EFFY2023 and GR2022, this builder reads the `_RV` revised CSV in preference to the plain one."
+      "description": "The Completions file (award-level file \"A\") this collection's `completions_*` columns were built from. NCES's own dictionary marks this file \"Final/revised release\"; the newer C2024_A (2023-24) is still \"Provisional release\" at the time this collection was built, so this collection uses the older, final file (see the provisional-vs-final policy in README.md and AGENTS.md). As with EFFY2023 and GR2022, this builder reads the `_RV` revised CSV in preference to the plain one.",
+      "file:size": 9294160,
+      "file:checksum": "1220651d95b6405bb86c6c14884ed54225a27492199d21d8acd63cda2581aa60838a"
     },
     "source-c-dict": {
       "href": "https://nces.ed.gov/ipeds/datacenter/data/C2023_A_Dict.zip",
@@ -507,7 +523,9 @@
       "roles": [
         "metadata"
       ],
-      "description": "NCES's own data dictionary for the Completions file, decoding the `AWLEVEL` codes this collection pivots on, and documenting that `CIPCODE = 99` is NCES's own all-fields-of-study total row at a given award level. See AGENTS.md for this collection's own exhaustive check of that identity against every unitid/AWLEVEL group in the file this builder reads, not a handful of spot-checked institutions."
+      "description": "NCES's own data dictionary for the Completions file, decoding the `AWLEVEL` codes this collection pivots on, and documenting that `CIPCODE = 99` is NCES's own all-fields-of-study total row at a given award level. See AGENTS.md for this collection's own exhaustive check of that identity against every unitid/AWLEVEL group in the file this builder reads, not a handful of spot-checked institutions.",
+      "file:size": 115320,
+      "file:checksum": "12202738d0a2675f475e1c2bc92a63e7cea92b3caf5210d80f19eaf6a5523919f2e2"
     }
   },
   "links": [

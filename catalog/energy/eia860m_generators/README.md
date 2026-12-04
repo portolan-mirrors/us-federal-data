@@ -176,9 +176,9 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 
 Producer: [U.S. Energy Information Administration](https://www.eia.gov/electricity/data/eia860m/).
 Original source: [EIA-860M Preliminary Monthly Electric Generator Inventory](https://www.eia.gov/electricity/data/eia860m/).
-- [October 2026 EIA-860M workbook (original, mirrored vintage)](https://www.eia.gov/electricity/data/eia860m/xls/october_generator2026.xlsx)
 - [EIA-860M energy source and prime mover code list](https://www.eia.gov/electricity/data/eia860m/archive/xls/energy_source_codes_prime_mover.xlsx)
 - [Form EIA-860 instructions (Table 2 prime movers, Table 4 generator status codes)](https://www.eia.gov/survey/form/eia_860/instructions.pdf)
+- [October 2026 EIA-860M workbook (original, mirrored vintage)](https://www.eia.gov/electricity/data/eia860m/xls/october_generator2026.xlsx)
 
 License: [Public domain (US government work)](https://www.eia.gov/about/copyrights_reuse.php). EIA's copyrights-and-reuse page states "U.S. government publications are in the public domain and are not subject to copyright protection," and asks that reuse carry an acknowledgment naming EIA and the publication date. STAC has no SPDX identifier for a US-government-work dedication, so `license` is `other` with this link, the same choice ourairports/airports in global-airports-catalog makes for a different public-domain source.
 

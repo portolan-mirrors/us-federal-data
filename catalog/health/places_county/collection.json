@@ -1003,15 +1003,6 @@
       "file:size": 257733,
       "file:checksum": "1220c4c259f388bb6a150566c9a298d388447ec61df970a2ebf860474ce9990db1e8"
     },
-    "source-csv": {
-      "href": "https://data.cdc.gov/resource/i46a-9kgh.csv?$limit=200000",
-      "type": "text/csv",
-      "title": "PLACES County Data (GIS Friendly Format), 2025 release, Socrata SODA export",
-      "roles": [
-        "source"
-      ],
-      "description": "The exact Socrata SODA CSV export this collection was built from (dataset i46a-9kgh on data.cdc.gov). CDC's older bulk `rows.csv?accessType=DOWNLOAD` export carries its own `Deprecation` and `Sunset: Tue, 22 Dec 2026` response headers (checked 2026-12-04), so this builder uses the SODA `/resource/` endpoint instead. CDC replaces this URL's content on the next annual release; the file at this URL today may no longer match what this collection mirrors. This collection is current-only (no versions/ archive); see tools/sources.yaml."
-    },
     "joined": {
       "href": "./places_county_joined.parquet",
       "type": "application/vnd.apache.parquet",
@@ -1136,6 +1127,13 @@
       "pmtiles:layers": [
         "places_county"
       ]
+    },
+    {
+      "rel": "related",
+      "href": "https://data.cdc.gov/resource/i46a-9kgh.csv?$limit=200000",
+      "type": "text/csv",
+      "title": "PLACES County Data (GIS Friendly Format), 2025 release, Socrata SODA export",
+      "description": "The exact Socrata SODA CSV export this collection was built from (dataset i46a-9kgh on data.cdc.gov). CDC's older bulk `rows.csv?accessType=DOWNLOAD` export carries its own `Deprecation` and `Sunset: Tue, 22 Dec 2026` response headers (checked 2026-12-04), so this builder uses the SODA `/resource/` endpoint instead. CDC replaces this URL's content on the next annual release; the file at this URL today may no longer match what this collection mirrors. This collection is current-only (no versions/ archive); see tools/sources.yaml."
     }
   ],
   "places:release": "2025 release",

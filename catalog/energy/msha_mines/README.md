@@ -220,8 +220,8 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 
 Producer: [US Mine Safety and Health Administration](https://www.msha.gov/).
 Original source: [MSHA Mine Data Retrieval System (Open Government Data)](https://arlweb.msha.gov/OpenGovernmentData/OGIMSHA.asp).
-- [Mines data set (pipe-delimited text, zipped)](https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip)
 - [Mines data set column definitions](https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines_Definition_File.txt)
+- [Mines data set (pipe-delimited text, zipped)](https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip)
 - [Employment/production data set, quarterly](https://arlweb.msha.gov/OpenGovernmentData/DataSets/MinesProdQuarterly.zip)
 - [Employment/production data set, yearly](https://arlweb.msha.gov/OpenGovernmentData/DataSets/MinesProdYearly.zip)
 - [Accident Injuries data set](https://arlweb.msha.gov/OpenGovernmentData/DataSets/Accidents.zip)

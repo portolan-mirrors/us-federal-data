@@ -354,33 +354,6 @@
       ],
       "file:size": 546941,
       "file:checksum": "1220e225d8819ed9a58ca1c3f43d7b9cf7bad87e6ee8881ec6160e76fd6459fab70b"
-    },
-    "source-network-service": {
-      "href": "https://www.arcgis.com/home/item.html?id=b33d6a096bb94ca6b5cf5d96bf68a682",
-      "type": "text/html",
-      "title": "NTAD Freight Analysis Framework (FAF5) Network Links (ArcGIS Feature Service item page)",
-      "roles": [
-        "source"
-      ],
-      "description": "The live ArcGIS Online feature service this collection's network link geometries and road attributes were queried from."
-    },
-    "source-assignment-results": {
-      "href": "https://www.arcgis.com/home/item.html?id=9343414b46794fb8be9867db2d1ccb75",
-      "type": "text/html",
-      "title": "FAF5 Highway Network Assignment Results (ArcGIS item; CSV collection)",
-      "roles": [
-        "source"
-      ],
-      "description": "FHWA's truck-tonnage/trip assignment by link, for model years 2017, 2022 and 2050, joined onto the network geometry on link `ID` at build time."
-    },
-    "source-assignment-dictionary": {
-      "href": "https://faf.ornl.gov/faf5/",
-      "type": "text/html",
-      "title": "FAF5 landing page; the assignment dictionary ships inside the 750 MB assignment ZIP",
-      "roles": [
-        "source"
-      ],
-      "description": "\"FAF 5 Assignment Flow Tables Data Dictionary.pdf\", shipped inside the assignment-results ZIP itself, states \"all tons are in annual thousands of units and all trips are daily total truck trips,\" and defines the AB/BA/TOT topology-direction fields this collection keeps. This href is the FAF5 landing page, not the dictionary itself: ORNL publishes no direct URL to the PDF outside that ZIP."
     }
   },
   "links": [
@@ -463,6 +436,27 @@
       "pmtiles:layers": [
         "network"
       ]
+    },
+    {
+      "rel": "related",
+      "href": "https://www.arcgis.com/home/item.html?id=b33d6a096bb94ca6b5cf5d96bf68a682",
+      "type": "text/html",
+      "title": "NTAD Freight Analysis Framework (FAF5) Network Links (ArcGIS Feature Service item page)",
+      "description": "The live ArcGIS Online feature service this collection's network link geometries and road attributes were queried from. A link, not an asset: an item page, not a downloadable file this catalog holds a cached copy of."
+    },
+    {
+      "rel": "related",
+      "href": "https://www.arcgis.com/home/item.html?id=9343414b46794fb8be9867db2d1ccb75",
+      "type": "text/html",
+      "title": "FAF5 Highway Network Assignment Results (ArcGIS item; CSV collection)",
+      "description": "FHWA's truck-tonnage/trip assignment by link, for model years 2017, 2022 and 2050, joined onto the network geometry on link `ID` at build time. A link, not an asset, for the same reason as the network-service item above."
+    },
+    {
+      "rel": "related",
+      "href": "https://faf.ornl.gov/faf5/",
+      "type": "text/html",
+      "title": "FAF5 landing page; the assignment dictionary ships inside the 750 MB assignment ZIP",
+      "description": "\"FAF 5 Assignment Flow Tables Data Dictionary.pdf\", shipped inside the assignment-results ZIP itself, states \"all tons are in annual thousands of units and all trips are daily total truck trips,\" and defines the AB/BA/TOT topology-direction fields this collection keeps. This href is the FAF5 landing page, not the dictionary itself: ORNL publishes no direct URL to the PDF outside that ZIP."
     }
   ],
   "table:primary_geometry": "geometry",

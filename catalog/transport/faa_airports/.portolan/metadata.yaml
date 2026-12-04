@@ -59,41 +59,43 @@ providers:
       supplies this collection's airport locations.
     roles: [producer]
     url: https://geodata.bts.gov/datasets/usdot::aviation-facilities
-source_assets:
+source_links:
   - key: source-categories
+    rel: related
     href: https://www.faa.gov/airports/planning_capacity/categories
     type: text/html
     title: FAA Airport Categories (statutory hub classification definitions, 49 U.S.C. §47102)
-    roles: [metadata]
     description: >-
       The statutory definitions this collection's AGENTS.md quotes for
       Commercial Service, Primary, Large/Medium/Small/Nonhub, Reliever and
       General Aviation airport categories.
   - key: source-collection-use
+    rel: related
     href: https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/collection
     type: text/html
     title: Collection and Use of Passenger and All-Cargo Data
-    roles: [metadata]
     description: >-
       FAA's own methodology page: how enplanement and all-cargo data is
       collected and used to set airport categories and entitlements.
   - key: source-nasr
+    rel: related
     href: https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/
     type: text/html
     title: FAA 28-Day NASR Subscription
-    roles: [metadata]
     description: >-
       The 28-day AIRAC cycle this collection's probe() checks and that the
       BTS NTAD Aviation Facilities service tracks for its own refresh.
   - key: source-ntad
+    rel: related
     href: https://geodata.bts.gov/datasets/usdot::aviation-facilities
     type: text/html
     title: BTS NTAD Aviation Facilities (location source)
-    roles: [source]
     description: >-
       The ArcGIS feature service this collection's airport point
       geometry, ICAO code, ownership and Part 139 certification fields are
-      read from, matched to the FAA statistics on `ARPT_ID` = `locid`.
+      read from, matched to the FAA statistics on `ARPT_ID` = `locid`. A
+      link, not an asset: an item page, not a downloadable file this
+      catalog holds a cached copy of.
 links:
   - rel: related
     href: https://parquetry.geomermaids.com/census/catalog/catalog.json

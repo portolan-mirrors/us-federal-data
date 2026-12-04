@@ -45,12 +45,12 @@ providers:
       Socrata Open Data datasets on data.cdc.gov.
     roles: [producer, licensor]
     url: https://www.cdc.gov/places/index.html
-source_assets:
+source_links:
   - key: source-csv
+    rel: related
     href: https://data.cdc.gov/resource/kee5-23sr.csv?$limit=200000
     type: text/csv
     title: PLACES ZCTA Data (GIS Friendly Format), 2025 release, Socrata SODA export
-    roles: [source]
     description: >-
       The exact Socrata SODA CSV export this collection was built from
       (dataset kee5-23sr on data.cdc.gov). CDC's older bulk

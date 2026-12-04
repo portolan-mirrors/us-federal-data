@@ -45,12 +45,12 @@ providers:
       Socrata Open Data datasets on data.cdc.gov.
     roles: [producer, licensor]
     url: https://www.cdc.gov/places/index.html
-source_assets:
+source_links:
   - key: source-csv
+    rel: related
     href: https://data.cdc.gov/resource/yjkw-uj5s.csv?$limit=200000
     type: text/csv
     title: PLACES Census Tract Data (GIS Friendly Format), 2025 release, Socrata SODA export
-    roles: [source]
     description: >-
       The exact Socrata SODA CSV export this collection was built from
       (dataset yjkw-uj5s on data.cdc.gov). CDC's older bulk

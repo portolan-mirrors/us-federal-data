@@ -608,15 +608,6 @@
       "file:size": 458382,
       "file:checksum": "1220f541238cf45eaa672ddf44b77c94d9c0dcd998e0d95554d95dcc6760916f07f4"
     },
-    "source-csv": {
-      "href": "https://data.cdc.gov/resource/yjkw-uj5s.csv?$limit=200000",
-      "type": "text/csv",
-      "title": "PLACES Census Tract Data (GIS Friendly Format), 2025 release, Socrata SODA export",
-      "roles": [
-        "source"
-      ],
-      "description": "The exact Socrata SODA CSV export this collection was built from (dataset yjkw-uj5s on data.cdc.gov). CDC's older bulk `rows.csv?accessType=DOWNLOAD` export carries its own `Deprecation` and `Sunset: Tue, 22 Dec 2026` response headers (checked 2026-12-04), so this builder uses the SODA `/resource/` endpoint instead. CDC replaces this URL's content on the next annual release; the file at this URL today may no longer match what this collection mirrors. This collection is current-only (no versions/ archive); see tools/sources.yaml."
-    },
     "points": {
       "href": "./places_tract_points.parquet",
       "type": "application/vnd.apache.parquet",
@@ -741,6 +732,13 @@
       "pmtiles:layers": [
         "places_tract"
       ]
+    },
+    {
+      "rel": "related",
+      "href": "https://data.cdc.gov/resource/yjkw-uj5s.csv?$limit=200000",
+      "type": "text/csv",
+      "title": "PLACES Census Tract Data (GIS Friendly Format), 2025 release, Socrata SODA export",
+      "description": "The exact Socrata SODA CSV export this collection was built from (dataset yjkw-uj5s on data.cdc.gov). CDC's older bulk `rows.csv?accessType=DOWNLOAD` export carries its own `Deprecation` and `Sunset: Tue, 22 Dec 2026` response headers (checked 2026-12-04), so this builder uses the SODA `/resource/` endpoint instead. CDC replaces this URL's content on the next annual release; the file at this URL today may no longer match what this collection mirrors. This collection is current-only (no versions/ archive); see tools/sources.yaml."
     }
   ],
   "places:release": "2025 release",

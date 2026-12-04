@@ -1581,6 +1581,13 @@ def _flows_partition_assets(partitions: list[dict]) -> dict:
         key, asset = stac_lib.data_asset(
             part["path"], f"FAF5 flows, year={part['year']} partition",
             row_count=part["row_count"], primary_geometry=None, key=f"data-{part['year']}",
+            description=(
+                f"One year of FAF5 zone-to-zone freight flows (year="
+                f"{part['year']}), {part['row_count']:,} rows: tons, value "
+                "and ton-miles by commodity, mode and trade type. Part of "
+                "the year-partition series; read them all in one query "
+                "with AGENTS.md's partition-list pattern."
+            ),
         )
         asset["href"] = _flows_partition_href(part["path"])
         asset["roles"] = ["year-partition"]

@@ -201,32 +201,6 @@
       "file:size": 93170,
       "file:checksum": "1220fbdbe45ea37179f6b1851cdc41f298911ba44b4bbc601982a25e378f9a2f6cb1"
     },
-    "source-regions-service": {
-      "href": "https://www.arcgis.com/home/item.html?id=539fdab88ee74e38b28959494965ace2",
-      "type": "text/html",
-      "title": "NTAD Freight Analysis Framework (FAF5) Regions (ArcGIS Feature Service item page)",
-      "roles": [
-        "metadata"
-      ],
-      "description": "The live ArcGIS Online feature service this collection's 132 domestic zone polygons were queried from."
-    },
-    "source-metadata-workbook": {
-      "href": "https://faf.ornl.gov/faf5/data/FAF5_metadata.xlsx",
-      "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "title": "FAF5_metadata.xlsx (official domestic/foreign zone code lists)",
-      "roles": [
-        "metadata"
-      ],
-      "description": "ORNL's own workbook giving the \"FAF Zone (Domestic)\" and \"FAF Zone (Foreign)\" code -> name lookups this collection decodes at build time, plus the SCTG2, Mode, Trade Type and Distance Band tables faf5_flows uses."
-    },
-    "source-user-guide": {
-      "href": "https://www.bts.gov/sites/bts.dot.gov/files/2021-02/FAF5-User-Guide.pdf",
-      "type": "application/pdf",
-      "title": "FAF5 User Guide",
-      "roles": [
-        "metadata"
-      ]
-    },
     "foreign-zones": {
       "href": "./faf5_foreign_zones.parquet",
       "type": "application/vnd.apache.parquet",
@@ -307,6 +281,17 @@
       "description": "The same 132 zones with outbound freight value/tons (2024), the 2050 forecast and derived growth percent, and the dominant outbound commodity -- the source this collection's PMTiles and map styles are built from.",
       "table:primary_geometry": "geometry",
       "table:row_count": 132
+    },
+    "source-metadata-workbook": {
+      "href": "https://faf.ornl.gov/faf5/data/FAF5_metadata.xlsx",
+      "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "title": "FAF5_metadata.xlsx (official domestic/foreign zone code lists)",
+      "roles": [
+        "metadata"
+      ],
+      "description": "ORNL's own workbook giving the \"FAF Zone (Domestic)\" and \"FAF Zone (Foreign)\" code -> name lookups this collection decodes at build time, plus the SCTG2, Mode, Trade Type and Distance Band tables faf5_flows uses.",
+      "file:size": 28768,
+      "file:checksum": "1220f48e2cc5be9e305a5c4dabe1de6f15632d85744e1c318e172c8989bfd601c119"
     }
   },
   "links": [
@@ -401,6 +386,20 @@
       "pmtiles:layers": [
         "zones"
       ]
+    },
+    {
+      "rel": "related",
+      "href": "https://www.arcgis.com/home/item.html?id=539fdab88ee74e38b28959494965ace2",
+      "type": "text/html",
+      "title": "NTAD Freight Analysis Framework (FAF5) Regions (ArcGIS Feature Service item page)",
+      "description": "The live ArcGIS Online feature service this collection's 132 domestic zone polygons were queried from. A link, not an asset: an item page, not a downloadable file this catalog holds a cached copy of."
+    },
+    {
+      "rel": "related",
+      "href": "https://www.bts.gov/sites/bts.dot.gov/files/2021-02/FAF5-User-Guide.pdf",
+      "type": "application/pdf",
+      "title": "FAF5 User Guide",
+      "description": "BTS's narrative guide to the FAF5 program and its data products. A link, not an asset: this catalog holds no cached copy to checksum honestly."
     }
   ],
   "table:primary_geometry": "geometry",

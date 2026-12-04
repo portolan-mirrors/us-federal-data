@@ -328,15 +328,6 @@
       "file:size": 265165,
       "file:checksum": "12205e752a3d3d72720c84eb74ddab2c269b6cfbefa39b423b5167a603561a2ebb58"
     },
-    "source-parquet": {
-      "href": "https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries.parquet",
-      "type": "application/vnd.apache.parquet",
-      "title": "OpenFEMA full-file Parquet download (original, mirrored vintage)",
-      "roles": [
-        "source"
-      ],
-      "description": "The exact full-file download this collection was built from. FEMA updates this URL's content in place roughly every 20 minutes, so the content at this URL today is very likely newer than what this collection mirrors. Carries no file:checksum on purpose, the same reasoning energy/eia860m_generators and economy/bea_regional_accounts document for a URL whose content rotates after the mirrored build."
-    },
     "crosswalk": {
       "href": "./fema_tiger_crosswalk.parquet",
       "type": "application/vnd.apache.parquet",
@@ -590,6 +581,13 @@
       "pmtiles:layers": [
         "counties"
       ]
+    },
+    {
+      "rel": "related",
+      "href": "https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "OpenFEMA full-file Parquet download (original, mirrored vintage)",
+      "description": "The exact full-file download this collection was built from. FEMA updates this URL's content in place roughly every 20 minutes, so the content at this URL today is very likely newer than what this collection mirrors. A link, not an asset: the same reasoning energy/eia860m_generators and economy/bea_regional_accounts document for a URL whose content rotates after the mirrored build."
     }
   ],
   "fema:row_count": 70699,

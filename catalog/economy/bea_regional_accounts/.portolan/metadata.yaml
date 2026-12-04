@@ -49,41 +49,53 @@ providers:
       publishes them as keyless bulk CSV zips with no API key required.
     roles: [producer, licensor]
     url: https://www.bea.gov/data/economic-accounts/regional
-source_assets:
+source_links:
   - key: source-cagdp2
+    rel: related
     href: https://apps.bea.gov/regional/zip/CAGDP2.zip
     type: application/zip
     title: CAGDP2 bulk zip (GDP by county, current dollars; original, mirrored vintage)
-    roles: [source]
     description: >-
       The exact bulk zip this collection was built from, including BEA's
       own definition.xml (line-code decode table) and Footnotes.html
       (suppression-code definitions and geography-change notes). BEA
       replaces this URL's content on every release; the content at this
       URL today may no longer match what this collection mirrors. See
-      versions.json for the release history. Carries no file:checksum on
-      purpose, the same reasoning energy/eia860m_generators documents for
-      a URL whose content rotates on release.
+      versions.json for the release history. A link, not an asset: a
+      file:size/file:checksum of the bytes this catalog fetched would
+      misdescribe what is currently at this URL.
   - key: source-cagdp9
+    rel: related
     href: https://apps.bea.gov/regional/zip/CAGDP9.zip
     type: application/zip
     title: CAGDP9 bulk zip (real GDP by county, chained 2017 dollars)
-    roles: [source]
+    description: >-
+      BEA replaces this URL's content on every release, the same as
+      CAGDP2 above; a link, not an asset, for the same reason.
   - key: source-cainc1
+    rel: related
     href: https://apps.bea.gov/regional/zip/CAINC1.zip
     type: application/zip
     title: CAINC1 bulk zip (personal income summary)
-    roles: [source]
+    description: >-
+      BEA replaces this URL's content on every release, the same as
+      CAGDP2 above; a link, not an asset, for the same reason.
   - key: source-cainc4
+    rel: related
     href: https://apps.bea.gov/regional/zip/CAINC4.zip
     type: application/zip
     title: CAINC4 bulk zip (personal income by major component)
-    roles: [source]
+    description: >-
+      BEA replaces this URL's content on every release, the same as
+      CAGDP2 above; a link, not an asset, for the same reason.
   - key: source-cainc30
+    rel: related
     href: https://apps.bea.gov/regional/zip/CAINC30.zip
     type: application/zip
     title: CAINC30 bulk zip (economic profile, per-capita and transfer-receipts detail)
-    roles: [source]
+    description: >-
+      BEA replaces this URL's content on every release, the same as
+      CAGDP2 above; a link, not an asset, for the same reason.
 links:
   - rel: related
     href: https://parquetry.geomermaids.com/census/catalog/catalog.json

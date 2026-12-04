@@ -242,33 +242,6 @@
       "file:size": 36439,
       "file:checksum": "12207a59f50702fda9044bf6eb49c075300537bc123cd3a0ef2e25e176326063ac68"
     },
-    "source-boundary-service": {
-      "href": "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/2",
-      "type": "application/json",
-      "title": "NPS Land Resources Division Boundary and Tract Data Service, boundary layer (ArcGIS FeatureServer)",
-      "roles": [
-        "source"
-      ],
-      "description": "The authoritative, live ArcGIS FeatureServer this collection's polygons are queried from (layer 2, `nps_boundary`). Also download the same data directly from NPS at https://irma.nps.gov/DataStore/DownloadFile/757730 (the same reference every feature's own `irma_reference` field points to). This asset carries no file:checksum: it is a live queryable service, not a static file, and NPS can revise any unit's boundary at any time."
-    },
-    "source-tract-service": {
-      "href": "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/1",
-      "type": "application/json",
-      "title": "NPS Land Resources Division Boundary and Tract Data Service, tract (ownership) layer",
-      "roles": [
-        "metadata"
-      ],
-      "description": "The same ArcGIS service's tract-level land-ownership layer (`nps_tracts`; see this collection's own collection.json for the measured feature count), showing fee/easement/ inholding status parcel by parcel inside and outside each unit's boundary. Not mirrored by this collection (out of scope: an order of magnitude more rows than the boundary layer, at a different grain); linked here because it is the authoritative answer to \"does NPS own this parcel inside the boundary\", which this collection's boundary polygons alone cannot answer. See AGENTS.md's \"boundary is not ownership\" quirk."
-    },
-    "source-visitation-api": {
-      "href": "https://irmaservices.nps.gov/v3/rest/stats/visitation",
-      "type": "application/xml",
-      "title": "NPS IRMA Stats visitation API",
-      "roles": [
-        "source"
-      ],
-      "description": "The live REST endpoint this collection's visits table is built from (`?startYear=YYYY&endYear=YYYY`, XML, no working per-unit filter — see AGENTS.md). Human-facing reports at https://irma.nps.gov/Stats/."
-    },
     "visits": {
       "href": "./nps_parks_visits.parquet",
       "type": "application/vnd.apache.parquet",
@@ -539,6 +512,27 @@
       "pmtiles:layers": [
         "parks"
       ]
+    },
+    {
+      "rel": "related",
+      "href": "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/2",
+      "type": "application/json",
+      "title": "NPS Land Resources Division Boundary and Tract Data Service, boundary layer (ArcGIS FeatureServer)",
+      "description": "The authoritative, live ArcGIS FeatureServer this collection's polygons are queried from (layer 2, `nps_boundary`). Also download the same data directly from NPS at https://irma.nps.gov/DataStore/DownloadFile/757730 (the same reference every feature's own `irma_reference` field points to). A link, not an asset: it is a live queryable service, not a static file, and NPS can revise any unit's boundary at any time."
+    },
+    {
+      "rel": "related",
+      "href": "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/1",
+      "type": "application/json",
+      "title": "NPS Land Resources Division Boundary and Tract Data Service, tract (ownership) layer",
+      "description": "The same ArcGIS service's tract-level land-ownership layer (`nps_tracts`; see this collection's own collection.json for the measured feature count), showing fee/easement/ inholding status parcel by parcel inside and outside each unit's boundary. Not mirrored by this collection (out of scope: an order of magnitude more rows than the boundary layer, at a different grain); linked here because it is the authoritative answer to \"does NPS own this parcel inside the boundary\", which this collection's boundary polygons alone cannot answer. See AGENTS.md's \"boundary is not ownership\" quirk."
+    },
+    {
+      "rel": "related",
+      "href": "https://irmaservices.nps.gov/v3/rest/stats/visitation",
+      "type": "application/xml",
+      "title": "NPS IRMA Stats visitation API",
+      "description": "The live REST endpoint this collection's visits table is built from (`?startYear=YYYY&endYear=YYYY`, XML, no working per-unit filter — see AGENTS.md). Human-facing reports at https://irma.nps.gov/Stats/."
     }
   ],
   "table:primary_geometry": "geometry",

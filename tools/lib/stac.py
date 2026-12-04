@@ -305,11 +305,15 @@ def refresh_source_assets(sub_catalog: str, collection_id: str) -> bool:
     between its ``source_assets`` and ``source_links`` has (see
     ``source_asset_links``): removes every existing asset whose key
     starts with ``"source-"``, rebuilds that set plus any ``source_links``
-    from metadata.yaml, and drops any existing link sharing an href with
-    one just (re)written before appending the fresh ones, so running this
-    twice is a no-op. Every other field -- ``data``, ``pmtiles``,
-    styles, ``table:*``, ``extent``, ``updated`` -- is left untouched.
-    Returns whether the file changed.
+    from metadata.yaml, and drops any existing link sharing both the rel
+    and the href of one just (re)written before appending the fresh ones,
+    so running this twice is a no-op. The match checks rel and href
+    together, never href alone: a source link may share its href with the
+    collection's own ``via`` or ``license`` link (for example a DOI that
+    is both the license text and a mirrored source page), and matching on
+    href alone would delete that unrelated link. Every other field --
+    ``data``, ``pmtiles``, styles, ``table:*``, ``extent``, ``updated`` --
+    is left untouched. Returns whether the file changed.
     """
     from . import metadata as meta_lib
 
@@ -325,9 +329,10 @@ def refresh_source_assets(sub_catalog: str, collection_id: str) -> bool:
     }
     new_assets, new_links = source_asset_links(meta)
     doc["assets"].update(new_assets)
-    new_hrefs = {link["href"] for link in new_links}
+    new_rel_hrefs = {(link["rel"], link["href"]) for link in new_links}
     doc["links"] = [
-        link for link in doc["links"] if link.get("href") not in new_hrefs
+        link for link in doc["links"]
+        if (link.get("rel"), link.get("href")) not in new_rel_hrefs
     ] + new_links
 
     after = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"

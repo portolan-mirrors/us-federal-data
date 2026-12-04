@@ -62,6 +62,7 @@ source_assets:
     type: application/zip
     title: FAF5.7.1 regional database (CSV)
     roles: [source]
+    local_path: staging/faf5/FAF5.7.1.zip
     description: >-
       The exact release this collection was built from: one wide CSV, one
       row per origin/destination/commodity/mode/trade-type/distance-band
@@ -72,21 +73,27 @@ source_assets:
     type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
     title: FAF5_metadata.xlsx (data dictionary and official code lists)
     roles: [metadata]
+    local_path: staging/faf5/FAF5_metadata.xlsx
     description: >-
       ORNL's own data dictionary, and the Commodity (SCTG2), Mode, Trade
       Type and Distance Band code -> description tables this collection
       decodes at build time, plus the Domestic/Foreign zone lookups
       faf5_zones ships.
+source_links:
   - key: source-user-guide
+    rel: related
     href: https://www.bts.gov/sites/bts.dot.gov/files/2021-02/FAF5-User-Guide.pdf
     type: application/pdf
     title: FAF5 User Guide
-    roles: [metadata]
+    description: >-
+      BTS's narrative guide to the FAF5 program and its data products. A
+      link, not an asset: this catalog holds no cached copy to checksum
+      honestly.
   - key: source-sctg
+    rel: related
     href: https://www.census.gov/programs-surveys/cfs/technical-documentation/commodity-codes.2012.html
     type: text/html
     title: Census Bureau Standard Classification of Transported Goods (SCTG) commodity codes
-    roles: [metadata]
     description: >-
       The Census Bureau's 5-digit SCTG, used in its Commodity Flow Survey,
       that this catalog's 2-digit `sctg2` (decoded from ORNL's own FAF5

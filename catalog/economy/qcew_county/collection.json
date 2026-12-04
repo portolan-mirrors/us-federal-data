@@ -287,63 +287,6 @@
       "file:size": 271220,
       "file:checksum": "122068889f64f8b8afdb8d0faa81c33089d4784ba47ba872f2ff6b547b125ff3a0ee"
     },
-    "source-layout": {
-      "href": "https://www.bls.gov/cew/about-data/downloadable-file-layouts/annual/naics-based-annual-layout.htm",
-      "type": "text/html",
-      "title": "NAICS-based annual file layout (BLS's own column definitions)",
-      "roles": [
-        "metadata"
-      ],
-      "description": "BLS's own column-by-column definition of the annual single-file layout this collection is built from, including the disclosure, location-quotient and over-the-year-change fields."
-    },
-    "source-overview": {
-      "href": "https://www.bls.gov/cew/overview.htm",
-      "type": "text/html",
-      "title": "QCEW program overview (coverage, exclusions, disclosure policy)",
-      "roles": [
-        "metadata"
-      ]
-    },
-    "source-handbook": {
-      "href": "https://www.bls.gov/opub/hom/cew/home.htm",
-      "type": "text/html",
-      "title": "BLS Handbook of Methods, QCEW chapter",
-      "roles": [
-        "metadata"
-      ]
-    },
-    "source-industry-titles": {
-      "href": "https://data.bls.gov/cew/doc/titles/industry/industry_titles.csv",
-      "type": "text/csv",
-      "title": "QCEW industry code titles (used to decode industry_code)",
-      "roles": [
-        "metadata"
-      ]
-    },
-    "source-ownership-titles": {
-      "href": "https://data.bls.gov/cew/doc/titles/ownership/ownership_titles.csv",
-      "type": "text/csv",
-      "title": "QCEW ownership code titles (used to decode own_code)",
-      "roles": [
-        "metadata"
-      ]
-    },
-    "source-agglevel-titles": {
-      "href": "https://data.bls.gov/cew/doc/titles/agglevel/agglevel_titles.csv",
-      "type": "text/csv",
-      "title": "QCEW aggregation-level code titles (used to decode agglvl_code)",
-      "roles": [
-        "metadata"
-      ]
-    },
-    "source-area-titles": {
-      "href": "https://data.bls.gov/cew/doc/titles/area/area_titles.csv",
-      "type": "text/csv",
-      "title": "QCEW area code titles (used to decode area_fips into area_title)",
-      "roles": [
-        "metadata"
-      ]
-    },
     "data-2015": {
       "href": "./year=2015/qcew_county.parquet",
       "type": "application/vnd.apache.parquet",
@@ -353,7 +296,8 @@
       ],
       "file:size": 2467186,
       "file:checksum": "1220df549a510e460d85118b72e4a06e72aaffe1797ee2ddecbf369d327bb2e8ba09",
-      "table:row_count": 116450
+      "table:row_count": 116450,
+      "description": "One year of QCEW county data (year=2015), 116,450 rows: establishments, employment and wages by NAICS sector and ownership. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2016": {
       "href": "./year=2016/qcew_county.parquet",
@@ -364,7 +308,8 @@
       ],
       "file:size": 2462473,
       "file:checksum": "1220a068fed822c1a50fec80a65bd6a2e4e73083e9c33a771ba56c1bf303b9dd2b7c",
-      "table:row_count": 116263
+      "table:row_count": 116263,
+      "description": "One year of QCEW county data (year=2016), 116,263 rows: establishments, employment and wages by NAICS sector and ownership. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2017": {
       "href": "./year=2017/qcew_county.parquet",
@@ -375,7 +320,8 @@
       ],
       "file:size": 2459737,
       "file:checksum": "1220510e1ef06f84c4e605dae90f1c871967f81f8a4ae3556167c82d974109af13c9",
-      "table:row_count": 116111
+      "table:row_count": 116111,
+      "description": "One year of QCEW county data (year=2017), 116,111 rows: establishments, employment and wages by NAICS sector and ownership. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2018": {
       "href": "./year=2018/qcew_county.parquet",
@@ -386,7 +332,8 @@
       ],
       "file:size": 2466728,
       "file:checksum": "1220d82cdb6dd50ef61f5c742392499a2774c1b757b4a81ccf87c88eabc193aa41dc",
-      "table:row_count": 116049
+      "table:row_count": 116049,
+      "description": "One year of QCEW county data (year=2018), 116,049 rows: establishments, employment and wages by NAICS sector and ownership. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2019": {
       "href": "./year=2019/qcew_county.parquet",
@@ -397,7 +344,8 @@
       ],
       "file:size": 2467682,
       "file:checksum": "12209b8b2e38a1955ab49ee3855ff6e517cc9d828d2eee60fb78c061fc12f3e914d6",
-      "table:row_count": 116163
+      "table:row_count": 116163,
+      "description": "One year of QCEW county data (year=2019), 116,163 rows: establishments, employment and wages by NAICS sector and ownership. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2020": {
       "href": "./year=2020/qcew_county.parquet",
@@ -408,7 +356,8 @@
       ],
       "file:size": 2507334,
       "file:checksum": "1220e83ad6465b154c9cd59b7a7b739b9f2bab3bcb0db5417cf923c95ca4b4e65e15",
-      "table:row_count": 116298
+      "table:row_count": 116298,
+      "description": "One year of QCEW county data (year=2020), 116,298 rows: establishments, employment and wages by NAICS sector and ownership. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2021": {
       "href": "./year=2021/qcew_county.parquet",
@@ -419,7 +368,8 @@
       ],
       "file:size": 2512483,
       "file:checksum": "12206992de2dfbb806b80a6458456063510597df0946fc37757dcae798582a46e36c",
-      "table:row_count": 116490
+      "table:row_count": 116490,
+      "description": "One year of QCEW county data (year=2021), 116,490 rows: establishments, employment and wages by NAICS sector and ownership. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2022": {
       "href": "./year=2022/qcew_county.parquet",
@@ -430,7 +380,8 @@
       ],
       "file:size": 2756927,
       "file:checksum": "122004503cb4a36a2a10901a7bf13e3857f35f23eae6427e3ae4d8950d8caba50ef5",
-      "table:row_count": 116816
+      "table:row_count": 116816,
+      "description": "One year of QCEW county data (year=2022), 116,816 rows: establishments, employment and wages by NAICS sector and ownership. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2023": {
       "href": "./year=2023/qcew_county.parquet",
@@ -441,7 +392,8 @@
       ],
       "file:size": 2850622,
       "file:checksum": "12200f25b31585e6b96a776624f60ecd6a99ea5aaa9aa811a0a27dd58779876099f6",
-      "table:row_count": 116864
+      "table:row_count": 116864,
+      "description": "One year of QCEW county data (year=2023), 116,864 rows: establishments, employment and wages by NAICS sector and ownership. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2024": {
       "href": "./year=2024/qcew_county.parquet",
@@ -452,7 +404,8 @@
       ],
       "file:size": 2780293,
       "file:checksum": "1220c4f2e212fc6e19d57e1b2a23eea2eafbafde654cb9348a1b4b23f80cd4baf3a8",
-      "table:row_count": 116903
+      "table:row_count": 116903,
+      "description": "One year of QCEW county data (year=2024), 116,903 rows: establishments, employment and wages by NAICS sector and ownership. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-2025": {
       "href": "./year=2025/qcew_county.parquet",
@@ -463,7 +416,8 @@
       ],
       "file:size": 2681657,
       "file:checksum": "1220c798a227b44e700377e67b10535865f475f552f74597fb7bb1ee508b507236b7",
-      "table:row_count": 116917
+      "table:row_count": 116917,
+      "description": "One year of QCEW county data (year=2025), 116,917 rows: establishments, employment and wages by NAICS sector and ownership. Part of the year-partition series; read them all in one query with AGENTS.md's partition-list pattern."
     },
     "data-county-joined": {
       "href": "./qcew_county_county_joined.parquet",
@@ -488,7 +442,52 @@
       "file:size": 6555351,
       "file:checksum": "12206e9bb0faa186d1d0cfe60f4087e43cb3e0cad70ffe5645a42e4a66df698d6bc7",
       "table:primary_geometry": "geometry",
-      "table:row_count": 53
+      "table:row_count": 53,
+      "description": "State totals for the latest year, pre-joined to TIGER state geometry: the state-level counterpart to data-county-joined, for a reader who wants a state rather than a county map."
+    },
+    "source-industry-titles": {
+      "href": "https://data.bls.gov/cew/doc/titles/industry/industry_titles.csv",
+      "type": "text/csv",
+      "title": "QCEW industry code titles (used to decode industry_code)",
+      "roles": [
+        "metadata"
+      ],
+      "description": "BLS's own industry_code -> industry_title lookup, the file this collection's derived industry_title column is decoded from at build time; no code list is hand-transcribed.",
+      "file:size": 164248,
+      "file:checksum": "1220facc122ef582f3efdbb5294f103331894d8fdab694de38e4ee7bff1b941ab8e1"
+    },
+    "source-ownership-titles": {
+      "href": "https://data.bls.gov/cew/doc/titles/ownership/ownership_titles.csv",
+      "type": "text/csv",
+      "title": "QCEW ownership code titles (used to decode own_code)",
+      "roles": [
+        "metadata"
+      ],
+      "description": "BLS's own own_code -> own_title lookup, the file this collection's derived own_title column is decoded from at build time; no code list is hand-transcribed.",
+      "file:size": 230,
+      "file:checksum": "12209586b30199a494e1add8615998638801b58cc7d52dacacd5e62b41feab5b11b6"
+    },
+    "source-agglevel-titles": {
+      "href": "https://data.bls.gov/cew/doc/titles/agglevel/agglevel_titles.csv",
+      "type": "text/csv",
+      "title": "QCEW aggregation-level code titles (used to decode agglvl_code)",
+      "roles": [
+        "metadata"
+      ],
+      "description": "BLS's own agglvl_code -> agglvl_title lookup, the file this collection's filter to county-level aggregation levels (70, 71, 74) is checked against at build time.",
+      "file:size": 2750,
+      "file:checksum": "12207de7143e739476ff4ef605a4f043550d376b4d5695260d0674f6e0c7f9f95250"
+    },
+    "source-area-titles": {
+      "href": "https://data.bls.gov/cew/doc/titles/area/area_titles.csv",
+      "type": "text/csv",
+      "title": "QCEW area code titles (used to decode area_fips into area_title)",
+      "roles": [
+        "metadata"
+      ],
+      "description": "BLS's own area_fips -> area_title lookup, the file this collection's derived area_title column is decoded from at build time; no code list is hand-transcribed.",
+      "file:size": 343559,
+      "file:checksum": "122092ec00f591bd986cd46e027a05e35b33b0d2d724f3b76c96969f0e73145698d6"
     }
   },
   "links": [
@@ -577,6 +576,25 @@
       "pmtiles:layers": [
         "counties"
       ]
+    },
+    {
+      "rel": "related",
+      "href": "https://www.bls.gov/cew/about-data/downloadable-file-layouts/annual/naics-based-annual-layout.htm",
+      "type": "text/html",
+      "title": "NAICS-based annual file layout (BLS's own column definitions)",
+      "description": "BLS's own column-by-column definition of the annual single-file layout this collection is built from, including the disclosure, location-quotient and over-the-year-change fields."
+    },
+    {
+      "rel": "related",
+      "href": "https://www.bls.gov/cew/overview.htm",
+      "type": "text/html",
+      "title": "QCEW program overview (coverage, exclusions, disclosure policy)"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.bls.gov/opub/hom/cew/home.htm",
+      "type": "text/html",
+      "title": "BLS Handbook of Methods, QCEW chapter"
     }
   ],
   "partition:scheme": "hive",

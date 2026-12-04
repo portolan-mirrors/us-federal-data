@@ -373,15 +373,6 @@
       "file:size": 171786,
       "file:checksum": "122087722dd3c7821bd5da37447de1539e7423088988e82f8afffaf6179ea8f89f09"
     },
-    "source-xlsx": {
-      "href": "https://www.eia.gov/electricity/data/eia860m/xls/october_generator2026.xlsx",
-      "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "title": "October 2026 EIA-860M workbook (original, mirrored vintage)",
-      "roles": [
-        "source"
-      ],
-      "description": "The exact monthly workbook this collection was built from. EIA replaces this URL's content every month; the file at this URL today may no longer match what this collection mirrors. See versions.json for the fleet-snapshot history. This asset and the other two EIA links carry no file:checksum on purpose: a checksum of a URL whose content rotates monthly would fail for every reader after the next release, and this catalog does not mirror the workbook itself."
-    },
     "source-codes": {
       "href": "https://www.eia.gov/electricity/data/eia860m/archive/xls/energy_source_codes_prime_mover.xlsx",
       "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -389,7 +380,9 @@
       "roles": [
         "metadata"
       ],
-      "description": "EIA's own code list for the energy_source_code and prime_mover_code columns, linked from the EIA-860M page. This catalog joins it in as the derived energy_source_description and prime_mover_description columns."
+      "description": "EIA's own code list for the energy_source_code and prime_mover_code columns, linked from the EIA-860M page. This catalog joins it in as the derived energy_source_description and prime_mover_description columns.",
+      "file:size": 16047,
+      "file:checksum": "1220661176329dd77269ceb9d5b5883277c6cd319660c10e29ac4a7d65e61a8c4795"
     },
     "source-instructions": {
       "href": "https://www.eia.gov/survey/form/eia_860/instructions.pdf",
@@ -398,7 +391,9 @@
       "roles": [
         "metadata"
       ],
-      "description": "The annual Form EIA-860 instructions that EIA-860M reuses: Table 2 defines the prime_mover_code values and Table 4 defines the (OP)/(SB)/(OS)/(OA) codes embedded in the Operating sheet's Status text."
+      "description": "The annual Form EIA-860 instructions that EIA-860M reuses: Table 2 defines the prime_mover_code values and Table 4 defines the (OP)/(SB)/(OS)/(OA) codes embedded in the Operating sheet's Status text.",
+      "file:size": 782653,
+      "file:checksum": "1220a8a620d9a3323914f1078881f9d6a31ca611263eb3616b64569efa9b1fa247c4"
     }
   },
   "links": [
@@ -487,6 +482,13 @@
       "pmtiles:layers": [
         "generators"
       ]
+    },
+    {
+      "rel": "related",
+      "href": "https://www.eia.gov/electricity/data/eia860m/xls/october_generator2026.xlsx",
+      "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "title": "October 2026 EIA-860M workbook (original, mirrored vintage)",
+      "description": "The exact monthly workbook this collection was built from. EIA replaces this URL's content every month; the file at this URL today may no longer match what this collection mirrors. See versions.json for the fleet-snapshot history. A link, not an asset: a checksum of a URL whose content rotates monthly would fail for every reader after the next release, and this catalog does not mirror the workbook itself."
     }
   ],
   "table:primary_geometry": "geometry",

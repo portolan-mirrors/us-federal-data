@@ -55,45 +55,66 @@ providers:
     roles: [producer, licensor]
     url: https://www.bls.gov/cew/
 source_assets:
-  - key: source-layout
-    href: https://www.bls.gov/cew/about-data/downloadable-file-layouts/annual/naics-based-annual-layout.htm
-    type: text/html
-    title: NAICS-based annual file layout (BLS's own column definitions)
-    roles: [metadata]
-    description: >-
-      BLS's own column-by-column definition of the annual single-file
-      layout this collection is built from, including the disclosure,
-      location-quotient and over-the-year-change fields.
-  - key: source-overview
-    href: https://www.bls.gov/cew/overview.htm
-    type: text/html
-    title: QCEW program overview (coverage, exclusions, disclosure policy)
-    roles: [metadata]
-  - key: source-handbook
-    href: https://www.bls.gov/opub/hom/cew/home.htm
-    type: text/html
-    title: BLS Handbook of Methods, QCEW chapter
-    roles: [metadata]
   - key: source-industry-titles
     href: https://data.bls.gov/cew/doc/titles/industry/industry_titles.csv
     type: text/csv
     title: QCEW industry code titles (used to decode industry_code)
     roles: [metadata]
+    local_path: staging/qcew/industry_titles.csv
+    description: >-
+      BLS's own industry_code -> industry_title lookup, the file this
+      collection's derived industry_title column is decoded from at
+      build time; no code list is hand-transcribed.
   - key: source-ownership-titles
     href: https://data.bls.gov/cew/doc/titles/ownership/ownership_titles.csv
     type: text/csv
     title: QCEW ownership code titles (used to decode own_code)
     roles: [metadata]
+    local_path: staging/qcew/ownership_titles.csv
+    description: >-
+      BLS's own own_code -> own_title lookup, the file this collection's
+      derived own_title column is decoded from at build time; no code
+      list is hand-transcribed.
   - key: source-agglevel-titles
     href: https://data.bls.gov/cew/doc/titles/agglevel/agglevel_titles.csv
     type: text/csv
     title: QCEW aggregation-level code titles (used to decode agglvl_code)
     roles: [metadata]
+    local_path: staging/qcew/agglevel_titles.csv
+    description: >-
+      BLS's own agglvl_code -> agglvl_title lookup, the file this
+      collection's filter to county-level aggregation levels (70, 71, 74)
+      is checked against at build time.
   - key: source-area-titles
     href: https://data.bls.gov/cew/doc/titles/area/area_titles.csv
     type: text/csv
     title: QCEW area code titles (used to decode area_fips into area_title)
     roles: [metadata]
+    local_path: staging/qcew/area_titles.csv
+    description: >-
+      BLS's own area_fips -> area_title lookup, the file this
+      collection's derived area_title column is decoded from at build
+      time; no code list is hand-transcribed.
+source_links:
+  - key: source-layout
+    rel: related
+    href: https://www.bls.gov/cew/about-data/downloadable-file-layouts/annual/naics-based-annual-layout.htm
+    type: text/html
+    title: NAICS-based annual file layout (BLS's own column definitions)
+    description: >-
+      BLS's own column-by-column definition of the annual single-file
+      layout this collection is built from, including the disclosure,
+      location-quotient and over-the-year-change fields.
+  - key: source-overview
+    rel: related
+    href: https://www.bls.gov/cew/overview.htm
+    type: text/html
+    title: QCEW program overview (coverage, exclusions, disclosure policy)
+  - key: source-handbook
+    rel: related
+    href: https://www.bls.gov/opub/hom/cew/home.htm
+    type: text/html
+    title: BLS Handbook of Methods, QCEW chapter
 links:
   - rel: related
     href: https://parquetry.geomermaids.com/census/catalog/catalog.json

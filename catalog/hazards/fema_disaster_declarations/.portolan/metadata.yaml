@@ -57,19 +57,19 @@ providers:
       roughly every 20 minutes.
     roles: [producer, licensor]
     url: https://www.fema.gov/about/openfema
-source_assets:
+source_links:
   - key: source-parquet
+    rel: related
     href: https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries.parquet
     type: application/vnd.apache.parquet
     title: OpenFEMA full-file Parquet download (original, mirrored vintage)
-    roles: [source]
     description: >-
       The exact full-file download this collection was built from. FEMA
       updates this URL's content in place roughly every 20 minutes, so
       the content at this URL today is very likely newer than what this
-      collection mirrors. Carries no file:checksum on purpose, the same
-      reasoning energy/eia860m_generators and economy/bea_regional_accounts
-      document for a URL whose content rotates after the mirrored build.
+      collection mirrors. A link, not an asset: the same reasoning
+      energy/eia860m_generators and economy/bea_regional_accounts document
+      for a URL whose content rotates after the mirrored build.
 links:
   - rel: related
     href: https://parquetry.geomermaids.com/census/catalog/catalog.json
