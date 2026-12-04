@@ -149,7 +149,7 @@ from lib import thumbnails as thumb_lib
 from lib import tiger_join as tiger_lib
 from lib import tiles as tiles_lib
 from lib import versions as versions_lib
-from lib.fedcommon import PUBLIC_BASE, STAGING, checksum, log, now_iso
+from lib.fedcommon import PUBLIC_BASE, S3_BASE, STAGING, checksum, log, now_iso
 
 SUB_CATALOG = "transport"
 ZONES_ID = "faf5_zones"
@@ -1521,6 +1521,15 @@ def build_flows(con, decode: dict, zones_gdf, release: str) -> dict:
         styles=style_specs,
         extra_assets=extra_assets,
         primary_geometry=None,
+        partition={
+            "scheme": "hive",
+            "keys": [{
+                "name": "year", "type": "int32",
+                "description": "Calendar year of the flow (annual, or a "
+                                "forecast year for a forecast release).",
+            }],
+            "glob": f"{S3_BASE}/{SUB_CATALOG}/{FLOWS_ID}/year=*/{FLOWS_ID}.parquet",
+        },
         extra_fields={
             "faf5:release": release,
             "faf5:extracted": now_iso(),
@@ -1741,6 +1750,7 @@ def _write_flows_agents_md(
     top_mode_code: int, top_mode_name: str, top_mode_value: float,
 ) -> None:
     base_url = f"{PUBLIC_BASE}/{SUB_CATALOG}/{FLOWS_ID}"
+    s3_base = f"{S3_BASE}/{SUB_CATALOG}/{FLOWS_ID}"
     partition_expr = _faf5_partition_list_expr(base_url, ALL_YEARS, f"{FLOWS_ID}.parquet")
     base_year_rows = next(p["row_count"] for p in partitions if p["year"] == ALL_YEARS[0])
     text = f"""# Agent guide: FAF5 flows
@@ -1759,6 +1769,19 @@ Every year in one query (HTTPS cannot glob, so build the list):
 
 ```sql
 SELECT year, count(*) FROM {partition_expr} GROUP BY year ORDER BY year;
+```
+
+On object storage (`s3://`, `gs://`, `az://`), `partition:glob` expands
+directly, no list needed. Anonymous access to this catalog's own bucket
+needs the Source Cooperative gateway's endpoint, not AWS's default one:
+
+<!-- not-runnable -->
+```sql
+SET s3_endpoint = 'data.source.coop';
+SET s3_url_style = 'path';
+SELECT year, count(*)
+FROM read_parquet('{s3_base}/year=*/{FLOWS_ID}.parquet')
+GROUP BY year ORDER BY year;
 ```
 
 ## Keys

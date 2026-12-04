@@ -16,6 +16,19 @@ Every year in one query (HTTPS cannot glob, so build the list):
 SELECT year, count(*) FROM read_parquet(list_transform([2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2030, 2035, 2040, 2045, 2050], y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows' || '/year=' || y || '/faf5_flows.parquet'), hive_partitioning = true) GROUP BY year ORDER BY year;
 ```
 
+On object storage (`s3://`, `gs://`, `az://`), `partition:glob` expands
+directly, no list needed. Anonymous access to this catalog's own bucket
+needs the Source Cooperative gateway's endpoint, not AWS's default one:
+
+<!-- not-runnable -->
+```sql
+SET s3_endpoint = 'data.source.coop';
+SET s3_url_style = 'path';
+SELECT year, count(*)
+FROM read_parquet('s3://portolan-mirrors/us-federal-data/transport/faf5_flows/year=*/faf5_flows.parquet')
+GROUP BY year ORDER BY year;
+```
+
 ## Keys
 
 | Column | Use |

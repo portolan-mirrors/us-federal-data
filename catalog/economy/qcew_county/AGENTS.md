@@ -16,6 +16,19 @@ Every year in one query (HTTPS cannot glob, so build the list):
 SELECT year, count(*) FROM read_parquet(list_transform(generate_series(2015, 2025), y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county' || '/year=' || y || '/qcew_county.parquet'), hive_partitioning = true) GROUP BY year ORDER BY year;
 ```
 
+On object storage (`s3://`, `gs://`, `az://`), `partition:glob` expands
+directly, no list needed. Anonymous access to this catalog's own bucket
+needs the Source Cooperative gateway's endpoint, not AWS's default one:
+
+<!-- not-runnable -->
+```sql
+SET s3_endpoint = 'data.source.coop';
+SET s3_url_style = 'path';
+SELECT year, count(*)
+FROM read_parquet('s3://portolan-mirrors/us-federal-data/economy/qcew_county/year=*/qcew_county.parquet')
+GROUP BY year ORDER BY year;
+```
+
 ## Keys
 
 | Column | Use |

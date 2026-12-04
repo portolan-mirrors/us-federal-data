@@ -26,6 +26,7 @@ from .fedcommon import (
     CATALOG,
     FILE_EXT,
     HOST_PROVIDER,
+    PARTITION_EXT,
     PORTOLAN_SCHEMA,
     PUBLIC_BASE,
     ROOT_TITLE,
@@ -202,6 +203,7 @@ def write_collection(
     extra_links: list | None = None,
     primary_geometry: str | None = "geometry",
     extra_fields: dict | None = None,
+    partition: dict | None = None,
 ) -> dict:
     """Write ``catalog/<sub_catalog>/<collection_id>/collection.json``.
 
@@ -210,6 +212,16 @@ def write_collection(
     directory (see ``lib.styles``). `temporal`: ``(start, end)`` ISO
     datetimes, `end` ``None`` for open. Producer, license, attribution and
     citation come from ``.portolan/metadata.yaml`` via ``lib.metadata``.
+
+    `partition`, for a Hive-partitioned collection, is
+    ``{"scheme": "hive", "keys": [...], "glob": "s3://..."}``: this writes
+    `partition:scheme`/`partition:keys`/`partition:glob` and appends
+    `PARTITION_EXT` to `stac_extensions`, together, since rashid's
+    PTL-PRT-001 (ERROR) fires once any `partition:*` field exists and
+    checks for all four at once. `keys` is already the extension's own
+    shape, one dict per key -- ``{"name": "year", "type": "int32"}``, an
+    optional ``"description"`` -- never a bare column-name string: the
+    extension's own JSON Schema (PTL-EXT-001) rejects a string there.
     """
     from . import metadata as meta_lib
     from .tiles import pmtiles_layers
@@ -313,6 +325,8 @@ def write_collection(
         # web-map rel (pmtiles, xyz, wms...); a collection with no PMTiles
         # yet (geometry pending a TIGER join, say) must not declare it.
         stac_extensions.append(WEB_MAP_LINKS_EXT)
+    if partition is not None:
+        stac_extensions.append(PARTITION_EXT)
 
     coll: dict[str, Any] = {
         "type": "Collection",
@@ -337,6 +351,10 @@ def write_collection(
     }
     if primary_geometry:
         coll["table:primary_geometry"] = primary_geometry
+    if partition is not None:
+        coll["partition:scheme"] = partition["scheme"]
+        coll["partition:keys"] = partition["keys"]
+        coll["partition:glob"] = partition["glob"]
     if extra_fields:
         coll.update(extra_fields)
 

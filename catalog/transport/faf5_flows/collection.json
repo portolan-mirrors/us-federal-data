@@ -5,7 +5,8 @@
     "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
     "https://stac-extensions.github.io/table/v1.2.0/schema.json",
     "https://stac-extensions.github.io/file/v2.1.0/schema.json",
-    "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json"
+    "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json",
+    "https://schemas.portolan-sdi.org/incubating/partition/v1.0.0/schema.json"
   ],
   "id": "transport/faf5_flows",
   "title": "FAF5 flows",
@@ -70,7 +71,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T18:32:48Z",
+  "updated": "2026-12-04T22:33:07Z",
   "table:row_count": 34728018,
   "table:columns": [
     {
@@ -536,6 +537,15 @@
       ]
     }
   ],
+  "partition:scheme": "hive",
+  "partition:keys": [
+    {
+      "name": "year",
+      "type": "int32",
+      "description": "Calendar year of the flow (annual, or a forecast year for a forecast release)."
+    }
+  ],
+  "partition:glob": "s3://portolan-mirrors/us-federal-data/transport/faf5_flows/year=*/faf5_flows.parquet",
   "faf5:release": "7.1",
   "faf5:extracted": "2026-12-04T18:32:48Z",
   "faf5:first_year": 2017,

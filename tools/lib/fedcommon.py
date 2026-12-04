@@ -31,6 +31,11 @@ BIN = Path(sys.executable).parent
 REPO = "https://github.com/portolan-mirrors/us-federal-data"
 PUBLIC_BASE = "https://data.source.coop/portolan-mirrors/us-federal-data"
 HOSTING_PAGE = "https://source.coop/portolan-mirrors/us-federal-data"
+# Same bucket as catalog.publish.yaml's write_prefix. A partition:glob must
+# be an s3://, gs:// or az:// URL a client can list (DuckDB does not expand
+# an https glob), so this is the base a Hive-partitioned collection's own
+# partition:glob is built from, never PUBLIC_BASE.
+S3_BASE = "s3://portolan-mirrors/us-federal-data"
 BROWSER = "https://browser.portolan-sdi.org/#/external/"
 ROOT_TITLE = "US Federal Data"
 
@@ -44,6 +49,10 @@ FILE_EXT = "https://stac-extensions.github.io/file/v2.1.0/schema.json"
 WEB_MAP_LINKS_EXT = (
     "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json"
 )
+# Incubating Portolan extension for a Hive-partitioned collection (rashid's
+# PTL-PRT-001, ERROR severity, fires once any partition:* field exists and
+# requires this URI in stac_extensions plus partition:scheme/keys/glob).
+PARTITION_EXT = "https://schemas.portolan-sdi.org/incubating/partition/v1.0.0/schema.json"
 STYLE_TYPE = "application/vnd.mapbox.style+json"
 GLYPHS = (
     "https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf"

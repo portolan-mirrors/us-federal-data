@@ -85,7 +85,7 @@ from lib import styles as styles_lib
 from lib import thumbnails as thumb_lib
 from lib import tiger_join as tiger_lib
 from lib import tiles as tiles_lib
-from lib.fedcommon import STAGING, log, now_iso
+from lib.fedcommon import S3_BASE, STAGING, log, now_iso
 
 SUB_CATALOG = "economy"
 COLLECTION_ID = "qcew_county"
@@ -921,6 +921,15 @@ def build() -> None:
         styles=_style_asset_specs(),
         extra_assets=extra_assets,
         primary_geometry=None,
+        partition={
+            "scheme": "hive",
+            "keys": [{
+                "name": "year", "type": "int32",
+                "description": "Calendar year of the QCEW annual average.",
+            }],
+            "glob": f"{S3_BASE}/{SUB_CATALOG}/{COLLECTION_ID}/year=*/"
+                    f"{COLLECTION_ID}.parquet",
+        },
         extra_fields={
             "qcew:latest_year": years[-1],
             "qcew:first_year": years[0],
@@ -1314,6 +1323,7 @@ def _write_agents_md(
         base, years[0], years[-1], f"{COLLECTION_ID}.parquet",
     )
     one_year = f"'{base}/year={years[-1]}/qcew_county.parquet'"
+    s3_base = f"{S3_BASE}/{SUB_CATALOG}/{COLLECTION_ID}"
     text = f"""# Agent guide: QCEW county
 
 Geometry-free table, {row_count:,} rows, annual averages,
@@ -1330,6 +1340,19 @@ Every year in one query (HTTPS cannot glob, so build the list):
 
 ```sql
 SELECT year, count(*) FROM {data_glob} GROUP BY year ORDER BY year;
+```
+
+On object storage (`s3://`, `gs://`, `az://`), `partition:glob` expands
+directly, no list needed. Anonymous access to this catalog's own bucket
+needs the Source Cooperative gateway's endpoint, not AWS's default one:
+
+<!-- not-runnable -->
+```sql
+SET s3_endpoint = 'data.source.coop';
+SET s3_url_style = 'path';
+SELECT year, count(*)
+FROM read_parquet('{s3_base}/year=*/qcew_county.parquet')
+GROUP BY year ORDER BY year;
 ```
 
 ## Keys
