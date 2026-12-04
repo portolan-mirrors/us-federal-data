@@ -7,6 +7,8 @@ Mirrors National Park Service data served through [NPS IRMA, the Integrated Reso
 ## Collections
 
 <!-- generated:collections-table:start -->
+| Collection | Geometry | Rows | Description |
+|---|---|---:|---|
 | [`nps_parks`](nps_parks/README.md) | multipolygon, polygon | 437 | Every National Park Service unit's legislated boundary, paired with its monthly recreation-visit history back to 1979. |
 <!-- generated:collections-table:end -->
 

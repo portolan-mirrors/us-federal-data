@@ -10,9 +10,9 @@ Geometry and row count are measured from each built collection's own
 published data and `collection.json`, never hand-typed, via
 `lib.stac.catalog_table_row`:
 
+<!-- generated:collections-table:start -->
 | Collection | Geometry | Rows | Description |
 |---|---|---:|---|
-<!-- generated:collections-table:start -->
 | [`ipeds_institutions`](ipeds_institutions/README.md) | point | 6,072 | Every institution in the IPEDS universe (not only Title IV participants), located and sized from IPEDS's own directory, enrollment, completions and graduation-rate files. |
 <!-- generated:collections-table:end -->
 

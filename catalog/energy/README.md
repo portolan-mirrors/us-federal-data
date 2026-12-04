@@ -10,9 +10,9 @@ Geometry and row count are measured from each built collection's own
 published data and `collection.json`, never hand-typed, via
 `lib.stac.catalog_table_row`:
 
+<!-- generated:collections-table:start -->
 | Collection | Geometry | Rows | Description |
 |---|---|---:|---|
-<!-- generated:collections-table:start -->
 | [`eia860m_generators`](eia860m_generators/README.md) | point | 40,194 | Every US electric generator at a plant of 1 MW or greater combined nameplate capacity, from EIA's monthly preliminary inventory. |
 | [`msha_mines`](msha_mines/README.md) | point | 92,144 | Every mine the Mine Safety and Health Administration regulates, active and historical, with employment, production, accident and violation counts rolled up per mine. |
 <!-- generated:collections-table:end -->

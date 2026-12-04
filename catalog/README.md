@@ -36,9 +36,9 @@ tracks status at [portolan-sdi/portolan-data#91](https://github.com/portolan-sdi
 Geometry and row count are measured from each collection's own
 published data and `collection.json`, never hand-typed:
 
+<!-- generated:collections-table:start -->
 | Collection | Geometry | Rows | Description |
 |---|---|---:|---|
-<!-- generated:collections-table:start -->
 | [`defense/mirta_installations`](defense/mirta_installations/README.md) | point | 737 | Point locations of DoD installations, ranges and training areas, by service component, operational status and joint-base flag. |
 | [`defense/mirta_ranges`](defense/mirta_ranges/README.md) | multipolygon, polygon | 825 | Boundary polygons of DoD installations, ranges and training areas, by service component, operational status and joint-base flag. |
 | [`economy/bea_regional_accounts`](economy/bea_regional_accounts/README.md) | none (multipolygon in a joined copy) | 13,831,898 | County, state and region GDP and personal income from BEA's regional accounts, reshaped from five wide bulk tables into one long table. |

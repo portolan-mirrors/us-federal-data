@@ -624,12 +624,6 @@
       "type": "application/json"
     },
     {
-      "rel": "self",
-      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/collection.json",
-      "type": "application/json",
-      "title": "PLACES ZCTA"
-    },
-    {
       "rel": "describedby",
       "href": "./README.md",
       "type": "text/markdown",
@@ -656,11 +650,13 @@
     {
       "rel": "vcs",
       "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "type": "text/html",
       "title": "Source repository"
     },
     {
       "rel": "issues",
       "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "type": "text/html",
       "title": "Issue tracker"
     },
     {

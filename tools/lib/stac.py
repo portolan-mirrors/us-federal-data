@@ -218,7 +218,6 @@ def write_collection(
     cpath = coll_path(sub_catalog, collection_id)
     coll_dir = CATALOG / cpath
     coll_dir.mkdir(parents=True, exist_ok=True)
-    rel = f"{cpath}/collection.json"
     up = "../../"
 
     assets: dict[str, Any] = {}
@@ -283,8 +282,6 @@ def write_collection(
         {"rel": "root", "href": f"{up}catalog.json", "type": "application/json",
          "title": ROOT_TITLE},
         {"rel": "parent", "href": "../catalog.json", "type": "application/json"},
-        {"rel": "self", "href": json_url(rel), "type": "application/json",
-         "title": title},
         {"rel": "describedby", "href": "./README.md", "type": "text/markdown",
          "title": "Collection README"},
         {"rel": "agents", "href": "./AGENTS.md", "type": "text/markdown",
@@ -294,10 +291,10 @@ def write_collection(
         {"rel": "license", "href": meta["license_url"], "type": "text/html",
          "title": meta["license_title"]},
         {"rel": "vcs", "href": "https://github.com/portolan-mirrors/us-federal-data",
-         "title": "Source repository"},
+         "type": "text/html", "title": "Source repository"},
         {"rel": "issues",
          "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
-         "title": "Issue tracker"},
+         "type": "text/html", "title": "Issue tracker"},
     ]
     for extra in meta.get("links", []):
         links.append(extra)
@@ -425,17 +422,29 @@ def regenerate_links(catalog_root: Path = CATALOG) -> list:
 GENERATED_TABLE_START = "<!-- generated:collections-table:start -->"
 GENERATED_TABLE_END = "<!-- generated:collections-table:end -->"
 
+# The header and separator row every Built-collections table shares,
+# per portolan-spec documentation.md's "collections table (title, feature
+# count, geometry, one-line description)". Emitted inside the generated
+# block itself, not authored above it in each README, so a README cannot
+# carry the marker pair without its header, or carry a header the marker
+# pair duplicates. A README that reviewers once found missing its header
+# (transport, economy, hazards, public-lands, at different times) and one
+# that still had it hand-typed above the markers now render identically.
+TABLE_HEADER = "| Collection | Geometry | Rows | Description |"
+TABLE_SEPARATOR = "|---|---|---:|---|"
+
 
 def _replace_between_markers(text: str, rows: list) -> str | None:
     """`text` with the lines between the generated-table markers replaced
-    by `rows`. Returns ``None`` if `text` carries no marker pair (nothing
-    to do: this README has no generated table yet).
+    by the header, separator row, and `rows`. Returns ``None`` if `text`
+    carries no marker pair (nothing to do: this README has no generated
+    table yet).
     """
     if GENERATED_TABLE_START not in text or GENERATED_TABLE_END not in text:
         return None
     before, rest = text.split(GENERATED_TABLE_START, 1)
     _, after = rest.split(GENERATED_TABLE_END, 1)
-    body = "".join(f"{row}\n" for row in rows)
+    body = "".join(f"{row}\n" for row in [TABLE_HEADER, TABLE_SEPARATOR, *rows])
     return f"{before}{GENERATED_TABLE_START}\n{body}{GENERATED_TABLE_END}{after}"
 
 

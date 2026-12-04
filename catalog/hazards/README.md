@@ -7,6 +7,8 @@ Mirrors FEMA's [OpenFEMA disaster declarations data](https://www.fema.gov/about/
 ## Collections
 
 <!-- generated:collections-table:start -->
+| Collection | Geometry | Rows | Description |
+|---|---|---:|---|
 | [`fema_disaster_declarations`](fema_disaster_declarations/README.md) | none (multipolygon in a joined copy) | 70,699 | Every federally declared disaster since 1953, plus a derived county rollup keyed on GEOID, with and without the 2020 biological (COVID-19) declarations that hit every county at once. |
 <!-- generated:collections-table:end -->
 

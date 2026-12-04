@@ -7,6 +7,8 @@ Gathers four federal transportation data programs under one theme. The [FAA's Na
 ## Collections
 
 <!-- generated:collections-table:start -->
+| Collection | Geometry | Rows | Description |
+|---|---|---:|---|
 | [`faa_airports`](faa_airports/README.md) | point | 1,677 | US airports with FAA calendar-year enplanement and all-cargo landed-weight statistics, hub classification, joined to BTS NTAD locations. |
 | [`faf5_flows`](faf5_flows/README.md) | none (linestring in a joined copy) | 34,728,018 | Zone-to-zone freight flows by commodity and mode, FAF5's base year 2017 through annual estimates to 2024 and decadal forecasts to 2050: tons, value and ton-miles, modeled, not observed. |
 | [`faf5_network`](faf5_network/README.md) | linestring, multilinestring | 487,394 | The FAF5 highway network, with FHWA's own truck-tonnage assignment for 2017, 2022 and 2050 joined on. Measured on this release's 2022 tonnage, summed by signed route and excluding centroid connectors: I-80, I-10 and I-40 are the heaviest corridors. |

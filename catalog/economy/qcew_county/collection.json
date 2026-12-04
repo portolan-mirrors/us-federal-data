@@ -503,12 +503,6 @@
       "type": "application/json"
     },
     {
-      "rel": "self",
-      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/collection.json",
-      "type": "application/json",
-      "title": "QCEW county"
-    },
-    {
       "rel": "describedby",
       "href": "./README.md",
       "type": "text/markdown",
@@ -535,11 +529,13 @@
     {
       "rel": "vcs",
       "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "type": "text/html",
       "title": "Source repository"
     },
     {
       "rel": "issues",
       "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "type": "text/html",
       "title": "Issue tracker"
     },
     {

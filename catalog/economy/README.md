@@ -9,9 +9,9 @@ Mirrors county- and area-level economic statistics from two federal statistical 
 Geometry and row count are measured from each collection's own
 published data and `collection.json`, never hand-typed:
 
+<!-- generated:collections-table:start -->
 | Collection | Geometry | Rows | Description |
 |---|---|---:|---|
-<!-- generated:collections-table:start -->
 | [`bea_regional_accounts`](bea_regional_accounts/README.md) | none (multipolygon in a joined copy) | 13,831,898 | County, state and region GDP and personal income from BEA's regional accounts, reshaped from five wide bulk tables into one long table. |
 | [`qcew_county`](qcew_county/README.md) | none (multipolygon in a joined copy) | 1,281,324 | County establishments, employment and wages by NAICS sector and ownership, from BLS's quarterly census covering more than 95 percent of US jobs. |
 <!-- generated:collections-table:end -->

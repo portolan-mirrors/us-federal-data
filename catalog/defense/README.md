@@ -9,9 +9,9 @@ Mirrors the Department of Defense's [DISDI Military Installations, Ranges and Tr
 Geometry and row count are measured from each collection's own
 published data and `collection.json`, never hand-typed:
 
+<!-- generated:collections-table:start -->
 | Collection | Geometry | Rows | Description |
 |---|---|---:|---|
-<!-- generated:collections-table:start -->
 | [`mirta_installations`](mirta_installations/README.md) | point | 737 | Point locations of DoD installations, ranges and training areas, by service component, operational status and joint-base flag. |
 | [`mirta_ranges`](mirta_ranges/README.md) | multipolygon, polygon | 825 | Boundary polygons of DoD installations, ranges and training areas, by service component, operational status and joint-base flag. |
 <!-- generated:collections-table:end -->

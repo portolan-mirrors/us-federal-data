@@ -9,9 +9,9 @@ Mirrors the Centers for Disease Control and Prevention's [PLACES project](https:
 Geometry and row count are measured from each collection's own
 published data and `collection.json`, never hand-typed:
 
+<!-- generated:collections-table:start -->
 | Collection | Geometry | Rows | Description |
 |---|---|---:|---|
-<!-- generated:collections-table:start -->
 | [`places_county`](places_county/README.md) | none (multipolygon in a joined copy) | 3,143 | Forty modeled chronic-disease, risk-behavior and health-outcome measures for every US county, joined to TIGER county geometry. |
 | [`places_place`](places_place/README.md) | none (point in a joined copy) | 29,923 | Forty modeled chronic-disease and health-outcome measures for every US incorporated and census-designated place, joined to TIGER place geometry. |
 | [`places_tract`](places_tract/README.md) | none (point in a joined copy) | 83,522 | Forty modeled chronic-disease and health-outcome measures for every US census tract, the finest geography PLACES publishes. |
