@@ -228,9 +228,24 @@ def s3_client(session, config: dict[str, str]):
     The kwarg is omitted rather than passed as ``None`` so a caller testing
     against a fake session with a narrower ``client(self, name)`` still
     works when no endpoint is configured.
+
+    The gateway rejects the checksum headers newer SDKs sign by default
+    ("There were headers present in the request which were not signed"),
+    so checksum calculation is restricted to operations that require it.
     """
     endpoint = config.get("endpoint_url") or None
-    return session.client("s3", endpoint_url=endpoint) if endpoint else session.client("s3")
+    if not endpoint:
+        return session.client("s3")
+    from botocore.config import Config
+
+    return session.client(
+        "s3",
+        endpoint_url=endpoint,
+        config=Config(
+            request_checksum_calculation="when_required",
+            response_checksum_validation="when_required",
+        ),
+    )
 
 
 def remote_index(
