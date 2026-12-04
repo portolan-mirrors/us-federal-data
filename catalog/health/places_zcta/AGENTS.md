@@ -70,11 +70,11 @@ cast.
 
 ## Kentucky and Pennsylvania (measured)
 
-Measured: 753 Kentucky and 1,787 Pennsylvania row(s) in this release. This dataset carries no state column; KY/PA rows above are matched by ZCTA numeric range (Kentucky 400-427, Pennsylvania 150-196), an approximation -- a boundary ZCTA can belong to a neighboring state and still fall in that range. All 35 of the other 35 measures are NULL on every one of those rows (for example `access2_crudeprev`, confirmed NULL on 100% of them). The five measures built from 2022 BRFSS are retained: `colon_screen`, `dental`, `mammouse`, `sleep`, `teethlost`.
+Measured: 753 Kentucky and 1,787 Pennsylvania row(s) in this release. This dataset carries no state column; KY/PA rows above are matched by ZCTA numeric range (Kentucky 400-427, Pennsylvania 150-196), an approximation -- a boundary ZCTA can belong to a neighboring state and still fall in that range. 2,537 of those 2,540 in-range rows are NULL for `access2_crudeprev` (not every one: 3 boundary ZCTA(s) carry a real estimate), and -- the stronger, more useful fact -- all 2,537 of this measure's NULL rows nationwide fall inside the KY/PA ranges (0 outside them): the approximation has zero false negatives for this measure, even though it is not exact on which in-range rows are NULL. The five measures built from 2022 BRFSS are retained: `colon_screen`, `dental`, `mammouse`, `sleep`, `teethlost`.
 
 ## Measured TIGER join
 
-- 32,520/32,520 rows matched a "
+- 32,520/32,520 rows matched a
   TIGER/Line 2026 `zcta` GEOID.
 - 0 row(s) in this collection matched no TIGER feature.
 - 1,271 of the 33,791 TIGER features carry no row from this collection.
@@ -91,7 +91,7 @@ tylertoo tiles places_zcta_tiling_input.parquet places_zcta.pmtiles --layer-name
 
 ## Recipes (all run against this release's output)
 
-Top 10 counties-or-equivalent by diabetes prevalence:
+Top 10 ZCTAs by diabetes prevalence:
 
 ```sql
 SELECT geoid, diabetes_crudeprev
@@ -149,4 +149,4 @@ so a blank already becomes NULL on cast.
 ## Related collections
 
 - [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json): the `zcta` geometry this collection's PMTiles are tiled from.
-- `health/places_county`, `health/places_tract`, `health/places_place`, `health/places_zcta` (this catalog): the same 2025 release release at the other three geographies.
+- `health/places_county`, `health/places_tract`, `health/places_place` (this catalog): the same 2025 release at the other three geographies.

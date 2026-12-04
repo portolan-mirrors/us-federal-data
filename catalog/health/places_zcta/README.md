@@ -7,8 +7,7 @@ CDC's [PLACES: Local Data for Better Health](https://www.cdc.gov/places/),
 measures of chronic disease, prevention, health-risk behavior, health
 status, disability and health-related social needs. PLACES is "a
 collaboration between CDC, the Robert Wood Johnson Foundation, and the
-CDC Foundation" ([County Health Rankings & Roadmaps]
-(https://www.countyhealthrankings.org/explore-health-rankings/use-data/go-beyond-the-snapshot)'s
+CDC Foundation" ([County Health Rankings & Roadmaps](https://www.countyhealthrankings.org/explore-health-rankings/use-data/go-beyond-the-snapshot)'s
 own description), estimated with a small area estimation methodology
 against the [Behavioral Risk Factor Surveillance System](https://www.cdc.gov/brfss/),
 Census and American Community Survey data -- **modeled estimates, not a
@@ -66,7 +65,7 @@ Socrata column metadata:
 
 ## Kentucky and Pennsylvania
 
-Measured: 753 Kentucky and 1,787 Pennsylvania row(s) in this release. This dataset carries no state column; KY/PA rows above are matched by ZCTA numeric range (Kentucky 400-427, Pennsylvania 150-196), an approximation -- a boundary ZCTA can belong to a neighboring state and still fall in that range. All 35 of the other 35 measures are NULL on every one of those rows (for example `access2_crudeprev`, confirmed NULL on 100% of them). The five measures built from 2022 BRFSS are retained: `colon_screen`, `dental`, `mammouse`, `sleep`, `teethlost`. See CDC's own
+Measured: 753 Kentucky and 1,787 Pennsylvania row(s) in this release. This dataset carries no state column; KY/PA rows above are matched by ZCTA numeric range (Kentucky 400-427, Pennsylvania 150-196), an approximation -- a boundary ZCTA can belong to a neighboring state and still fall in that range. 2,537 of those 2,540 in-range rows are NULL for `access2_crudeprev` (not every one: 3 boundary ZCTA(s) carry a real estimate), and -- the stronger, more useful fact -- all 2,537 of this measure's NULL rows nationwide fall inside the KY/PA ranges (0 outside them): the approximation has zero false negatives for this measure, even though it is not exact on which in-range rows are NULL. The five measures built from 2022 BRFSS are retained: `colon_screen`, `dental`, `mammouse`, `sleep`, `teethlost`. See CDC's own
 [current release notes](https://www.cdc.gov/places/current-release-notes/index.html).
 
 ## Quick Start
@@ -81,25 +80,54 @@ LIMIT 10;
 
 ## PMTiles and styles
 
-The main table stays geometry-free. Its PMTiles and five named map styles are tiled from a TIGER polygon join done at build time, not published as a separate asset (only `health/places_county` ships a persisted polygon joined copy, per this catalog's middle-path convention). A lighter `places_zcta_points.parquet` asset (`points` key) carries the same five headline measures with real point geometry, the GeoParquet reference for this collection's PMTiles.
+Tiled at build time from an ephemeral TIGER join. See collection.json for the `points` asset (real point geometry).
 
 ## Suggested uses
 
-- CDC's own [About PLACES](https://www.cdc.gov/places/about/index.html) page states PLACES gives small-area estimates "for all counties, places, census tracts, and ZCTAs across the entire United States"; ZCTA is the geography health plans and ZIP-code-oriented public health reporting use most often.
+- CDC's own [About PLACES](https://www.cdc.gov/places/about/index.html) page states PLACES provides data "for all U.S. counties, incorporated and census designated places, census tracts, and ZIP Code Tabulation Areas (ZCTAs)." The same page states "A small area estimation methodology is used to obtain data on 40 chronic disease and other health-related measures for the entire United States" -- ZCTA is the geography health plans and ZIP-code-oriented public health reporting use most often.
 - The [interactive map tool](https://www.cdc.gov/places/tools/interactive-map-tool.html) renders this same ZCTA release for ZIP-code-level exploration.
 
 ## Limitations
 
 PLACES estimates are **model-based small-area estimates**, not a direct
-survey of every area: CDC's own [About PLACES]
-(https://www.cdc.gov/places/about/index.html) page describes "a small
-area estimation methodology...to obtain data on 40 chronic disease and
-other health-related measures," built from BRFSS (a phone survey),
-Census and ACS data through multilevel regression and poststratification,
-not a census of the area itself. Kentucky and Pennsylvania carry 35 of
-40 measures as NULL in this release (see above); never `COALESCE` a
-measure column to 0 before checking it for NULL, or a state's absence
-reads as a zero prevalence. Carries no age-adjusted prevalence at this geography.
+survey of every area: CDC's own [About PLACES](https://www.cdc.gov/places/about/index.html) page states "A small
+area estimation methodology is used to obtain data on 40 chronic
+disease and other health-related measures for the entire United
+States," built from BRFSS (a phone survey), Census and ACS data through
+multilevel regression and poststratification, not a census of the area
+itself. Kentucky and Pennsylvania carry
+35
+of 40 measures as NULL in this release (see above);
+never `COALESCE` a measure column to 0 before checking it for NULL, or
+a state's absence reads as a zero prevalence.
+Carries no age-adjusted prevalence at this geography.
+
+**This collection's styles map crude
+prevalence**, not the other variant: places_county and places_place map age-adjusted prevalence instead
+(see `table:columns` below for both, where this geography carries
+both). Do not compare a map from this collection against a map from one
+of the other three geographies and read the difference as a real
+health gap -- age-adjustment removes a population's age-structure
+effect that crude prevalence does not, so the two variants are not on
+the same scale.
+
+**Do not compare across PLACES releases as a trend.** Year-to-year
+changes in a measure's modeled estimate can reflect a BRFSS
+methodology change, a small-area model refinement, or added/dropped
+survey questions, not a real change in the underlying population's
+health; CDC publishes PLACES as a cross-sectional snapshot, not a
+calibrated time series.
+
+**A `_crude95ci`/`_adj95ci` column is a model-based interval, not a
+survey margin of error.** CDC's own [PLACES
+methodology](https://www.cdc.gov/places/methodology/index.html) states
+"Monte Carlo simulation is used to generate 1,000 simulated datasets
+for the point estimate, the final estimates are reported as the mean
+and 95% confidence interval (the 2.5th, 97.5th percentiles) over 1,000
+draws" -- a spread across simulated draws of the small-area model, not
+a classical sampling confidence interval. This collection's own
+uncertainty style maps that width directly; wider is a noisier
+estimate, not a higher or lower prevalence.
 
 ## Files
 
@@ -227,5 +255,5 @@ Attribution: *Centers for Disease Control and Prevention, PLACES: Local Data for
 
 Cite as: *Centers for Disease Control and Prevention (CDC). PLACES: Local Data for Better Health, ZCTA Data, 2025 release. https://www.cdc.gov/places/index.html*
 
-Changes from the source: CDC's wide GIS-Friendly CSV columns are snake_cased (ACCESS2_CrudePrev -> access2_crude_prev); Geolocation is dropped; a blank cell stays NULL, never 0. ZCTA data carries no state/county fields and crude prevalence only (no age-adjusted columns); see AGENTS.md. Measure full names and categories are decoded at build time from this release's own Socrata metadata, never hand-typed. Columns marked *Derived.* are computed by this catalog; every other value is as published.
+Changes from the source: CDC's wide GIS-Friendly CSV columns are snake_cased (ACCESS2_CrudePrev -> access2_crudeprev); Geolocation is dropped; a blank cell stays NULL, never 0. ZCTA data carries no state/county fields and crude prevalence only (no age-adjusted columns); see AGENTS.md. Measure full names and categories are decoded at build time from this release's own Socrata metadata, never hand-typed. Columns marked *Derived.* are computed by this catalog; every other value is as published.
 The producer does not endorse this mirror.

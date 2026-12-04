@@ -10,9 +10,13 @@ suggested_uses:
   - >-
     CDC's own [About PLACES](https://www.cdc.gov/places/about/index.html)
     page states the project traces back to the 500 Cities project and now
-    gives "small area estimates for ... places ... across the entire
-    United States", the geography city and town health departments use to
-    compare their own community against neighbors.
+    provides data "for all U.S. counties, incorporated and census
+    designated places, census tracts, and ZIP Code Tabulation Areas
+    (ZCTAs)." The same page states "A small area estimation methodology
+    is used to obtain data on 40 chronic disease and other health-related
+    measures for the entire United States" -- the geography city and
+    town health departments use to compare their own community against
+    neighbors.
   - >-
     The [interactive map tool](https://www.cdc.gov/places/tools/interactive-map-tool.html)
     renders this same place release for city- and town-level exploration.
@@ -86,7 +90,7 @@ links:
 changes_note: >-
   Changes from the source: CDC's wide GIS-Friendly CSV columns are
   snake_cased (StateAbbr -> state_abbr, ACCESS2_CrudePrev ->
-  access2_crude_prev); the source's own PlaceName column repeats PlaceFIPS
+  access2_crudeprev); the source's own PlaceName column repeats PlaceFIPS
   verbatim in this release (a source quirk, not a transform this catalog
   introduced; see AGENTS.md), so it is dropped and LocationName (the real
   place name) is kept as place_name; the source's own Isolation_* columns

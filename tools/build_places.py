@@ -392,14 +392,20 @@ def ky_pa_gap(collection_id: str, df: pd.DataFrame) -> dict:
         ky = df[df["state_abbr"] == "KY"]
         pa = df[df["state_abbr"] == "PA"]
         approx = False
+    in_range_idx = ky.index.union(pa.index)
     out = {"approx": approx, "ky_rows": int(len(ky)), "pa_rows": int(len(pa)), "measures": {}}
     for measure in MEASURES:
         col = f"{measure}_crudeprev"
         ky_null = int(ky[col].isna().sum()) if len(ky) else 0
         pa_null = int(pa[col].isna().sum()) if len(pa) else 0
+        total_null = int(df[col].isna().sum())
+        in_range_null = int(df.loc[in_range_idx, col].isna().sum())
         out["measures"][measure] = {
             "ky_null": ky_null, "pa_null": pa_null,
             "retained": measure in retained,
+            "total_null": total_null,
+            "null_outside_range": total_null - in_range_null,
+            "non_null_in_range": int(len(in_range_idx)) - in_range_null,
         }
     return out
 
@@ -700,20 +706,38 @@ def _render_ky_pa(gap: dict) -> str:
     missing = [m for m, v in gap["measures"].items() if not v["retained"]
                and v["ky_null"] > 0 and v["pa_null"] > 0]
     retained = [m for m, v in gap["measures"].items() if v["retained"]]
-    approx_note = (
-        " This dataset carries no state column; KY/PA rows above are "
-        "matched by ZCTA numeric range (Kentucky 400-427, Pennsylvania "
-        "150-196), an approximation -- a boundary ZCTA can belong to a "
-        "neighboring state and still fall in that range."
-        if gap["approx"] else ""
-    )
+    example = gap["measures"][missing[0]]
+    if gap["approx"]:
+        approx_note = (
+            " This dataset carries no state column; KY/PA rows above are "
+            "matched by ZCTA numeric range (Kentucky 400-427, Pennsylvania "
+            "150-196), an approximation -- a boundary ZCTA can belong to a "
+            "neighboring state and still fall in that range."
+        )
+        n_in_range = gap["ky_rows"] + gap["pa_rows"]
+        measure_detail = (
+            f"{example['total_null']:,} of those {n_in_range:,} "
+            f"in-range rows are NULL for `{missing[0]}_crudeprev` (not "
+            f"every one: {example['non_null_in_range']} boundary ZCTA(s) "
+            "carry a real estimate), and -- the stronger, more useful "
+            f"fact -- all {example['total_null']:,} of this measure's "
+            "NULL rows nationwide fall inside the KY/PA ranges "
+            f"({example['null_outside_range']} outside them): the "
+            "approximation has zero false negatives for this measure, "
+            "even though it is not exact on which in-range rows are NULL."
+        )
+    else:
+        approx_note = ""
+        measure_detail = (
+            f"{len(missing)} of the {len(gap['measures'])} measures are "
+            f"NULL on every one of those rows (for example "
+            f"`{missing[0]}_crudeprev`, confirmed NULL on 100% of them)."
+        )
     return (
         f"Measured: {gap['ky_rows']:,} Kentucky and {gap['pa_rows']:,} "
-        f"Pennsylvania row(s) in this release.{approx_note} All "
-        f"{len(missing)} of the other 35 measures are NULL on every one "
-        f"of those rows (for example `{missing[0]}_crudeprev`, confirmed "
-        "NULL on 100% of them). The five measures built from 2022 BRFSS "
-        f"are retained: {', '.join(f'`{m}`' for m in retained)}."
+        f"Pennsylvania row(s) in this release.{approx_note} "
+        f"{measure_detail} The five measures built from "
+        f"2022 BRFSS are retained: {', '.join(f'`{m}`' for m in retained)}."
     )
 
 
@@ -742,8 +766,10 @@ def _description(collection_id: str, row_count: int, gap: dict) -> str:
         f"(https://www.cdc.gov/places/about/index.html)), using a small "
         f"area estimation methodology against BRFSS, Census and American "
         f"Community Survey data -- modeled estimates, not direct local "
-        f"surveys. Kentucky and Pennsylvania carry 35 of the 40 measures "
-        f"as NULL in this release (see AGENTS.md for the measured gap). "
+        f"surveys. Kentucky and Pennsylvania carry "
+        f"{sum(1 for v in gap['measures'].values() if not v['retained'] and v['ky_null'] > 0 and v['pa_null'] > 0)} "
+        f"of the {len(gap['measures'])} measures as NULL in this release "
+        f"(see AGENTS.md for the measured gap). "
         f"Read the [AGENTS.md](AGENTS.md) guide for the geoid join, the "
         f"measure-id decode table and tested queries."
     )
@@ -767,14 +793,23 @@ def _readme_body(collection_id: str, row_count: int, gap: dict,
         "Carries crude prevalence only for every measure; CDC does not "
         "compute an age-adjusted figure at this geography."
     )
+    geometry_note = ""
+    if join_report is not None and join_report["unmatched_df"]["count"]:
+        geometry_note = (
+            f"\n\n**{join_report['unmatched_df']['count']:,} row(s) in "
+            f"this release carry no TIGER/Line {join_report['tiger_vintage']}"
+            f" `{join_report['level']}` geometry** (measured; see "
+            "AGENTS.md's \"Measured TIGER join\" section for the full "
+            "report) -- those rows are in the non-spatial table but "
+            "absent from this collection's joined copy, PMTiles and map."
+        )
     return f"""
 CDC's [PLACES: Local Data for Better Health](https://www.cdc.gov/places/),
 {RELEASE_LABEL}, {geo_word} level: **{row_count:,} rows**, 40 model-based
 measures of chronic disease, prevention, health-risk behavior, health
 status, disability and health-related social needs. PLACES is "a
 collaboration between CDC, the Robert Wood Johnson Foundation, and the
-CDC Foundation" ([County Health Rankings & Roadmaps]
-(https://www.countyhealthrankings.org/explore-health-rankings/use-data/go-beyond-the-snapshot)'s
+CDC Foundation" ([County Health Rankings & Roadmaps](https://www.countyhealthrankings.org/explore-health-rankings/use-data/go-beyond-the-snapshot)'s
 own description), estimated with a small area estimation methodology
 against the [Behavioral Risk Factor Surveillance System](https://www.cdc.gov/brfss/),
 Census and American Community Survey data -- **modeled estimates, not a
@@ -813,15 +848,44 @@ LIMIT 10;
 ## Limitations
 
 PLACES estimates are **model-based small-area estimates**, not a direct
-survey of every area: CDC's own [About PLACES]
-(https://www.cdc.gov/places/about/index.html) page describes "a small
-area estimation methodology...to obtain data on 40 chronic disease and
-other health-related measures," built from BRFSS (a phone survey),
-Census and ACS data through multilevel regression and poststratification,
-not a census of the area itself. Kentucky and Pennsylvania carry 35 of
-40 measures as NULL in this release (see above); never `COALESCE` a
-measure column to 0 before checking it for NULL, or a state's absence
-reads as a zero prevalence. {"Carries no age-adjusted prevalence at this geography." if not cfg["has_adjusted"] else ""}
+survey of every area: CDC's own [About PLACES](https://www.cdc.gov/places/about/index.html) page states "A small
+area estimation methodology is used to obtain data on 40 chronic
+disease and other health-related measures for the entire United
+States," built from BRFSS (a phone survey), Census and ACS data through
+multilevel regression and poststratification, not a census of the area
+itself. Kentucky and Pennsylvania carry
+{sum(1 for v in gap['measures'].values() if not v['retained'] and v['ky_null'] > 0 and v['pa_null'] > 0)}
+of {len(gap['measures'])} measures as NULL in this release (see above);
+never `COALESCE` a measure column to 0 before checking it for NULL, or
+a state's absence reads as a zero prevalence.
+{"Carries no age-adjusted prevalence at this geography." if not cfg["has_adjusted"] else ""}
+
+**This collection's styles map {"age-adjusted" if cfg["has_adjusted"] else "crude"}
+prevalence**, not the other variant: {"places_tract and places_zcta map crude prevalence instead" if cfg["has_adjusted"] else "places_county and places_place map age-adjusted prevalence instead"}
+(see `table:columns` below for both, where this geography carries
+both). Do not compare a map from this collection against a map from one
+of the other three geographies and read the difference as a real
+health gap -- age-adjustment removes a population's age-structure
+effect that crude prevalence does not, so the two variants are not on
+the same scale.
+
+**Do not compare across PLACES releases as a trend.** Year-to-year
+changes in a measure's modeled estimate can reflect a BRFSS
+methodology change, a small-area model refinement, or added/dropped
+survey questions, not a real change in the underlying population's
+health; CDC publishes PLACES as a cross-sectional snapshot, not a
+calibrated time series.
+
+**A `_crude95ci`/`_adj95ci` column is a model-based interval, not a
+survey margin of error.** CDC's own [PLACES
+methodology](https://www.cdc.gov/places/methodology/index.html) states
+"Monte Carlo simulation is used to generate 1,000 simulated datasets
+for the point estimate, the final estimates are reported as the mean
+and 95% confidence interval (the 2.5th, 97.5th percentiles) over 1,000
+draws" -- a spread across simulated draws of the small-area model, not
+a classical sampling confidence interval. This collection's own
+uncertainty style maps that width directly; wider is a noisier
+estimate, not a higher or lower prevalence.{geometry_note}
 """.strip()
 
 
@@ -877,12 +941,17 @@ def _write_agents_md(collection_id: str, row_count: int, gap: dict,
     coll_dir = COLL_DIR[collection_id]
     base = f"https://data.source.coop/portolan-mirrors/us-federal-data/{SUB_CATALOG}/{collection_id}"
     data_url = f"{base}/{collection_id}.parquet"
+    geo_plural = {
+        "places_county": "counties-or-equivalent", "places_tract": "census tracts",
+        "places_place": "places", "places_zcta": "ZCTAs",
+    }[collection_id]
+    other_geos = [c for c in GEOS if c != collection_id]
     join_section = ""
     if join_report is not None:
         join_section = f"""
 ## Measured TIGER join
 
-- {join_report['matched']:,}/{join_report['df_rows']:,} rows matched a "
+- {join_report['matched']:,}/{join_report['df_rows']:,} rows matched a
   TIGER/Line {join_report['tiger_vintage']} `{join_report['level']}` GEOID.
 - {join_report['unmatched_df']['count']:,} row(s) in this collection matched no TIGER feature.
 - {join_report['unmatched_tiger']['count']:,} of the {join_report['tiger_rows']:,} TIGER features carry no row from this collection.
@@ -942,7 +1011,7 @@ cast.
 {join_section}{tile_section}
 ## Recipes (all run against this release's output)
 
-Top 10 counties-or-equivalent by diabetes prevalence:
+Top 10 {geo_plural} by diabetes prevalence:
 
 ```sql
 SELECT geoid, diabetes_crudeprev
@@ -993,7 +1062,7 @@ so a blank already becomes NULL on cast.
 ## Related collections
 
 - [us-census-tiger]({tiger_lib.tiger_base_url()}/catalog.json): the `{cfg['tiger_level']}` geometry this collection's PMTiles are tiled from.
-- `health/places_county`, `health/places_tract`, `health/places_place`, `health/places_zcta` (this catalog): the same {RELEASE_LABEL} release at the other three geographies.
+- {", ".join(f"`health/{c}`" for c in other_geos)} (this catalog): the same {RELEASE_LABEL} at the other three geographies.
 """
     (coll_dir / "AGENTS.md").write_text(text.strip() + "\n")
 

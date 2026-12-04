@@ -9,11 +9,13 @@ tagline: >-
 suggested_uses:
   - >-
     CDC's own [About PLACES](https://www.cdc.gov/places/about/index.html)
-    page states the project gives "the first ever specific and reliable
-    small area estimates for all counties, places, census tracts, and
-    ZCTAs across the entire United States", tract being the geography most
-    local health departments and researchers use for intra-city equity
-    analysis.
+    page states PLACES provides data "for all U.S. counties, incorporated
+    and census designated places, census tracts, and ZIP Code Tabulation
+    Areas (ZCTAs)." The same page states "A small area estimation
+    methodology is used to obtain data on 40 chronic disease and other
+    health-related measures for the entire United States" -- tract being
+    the geography most local health departments and researchers use for
+    intra-city equity analysis.
   - >-
     The [interactive map tool](https://www.cdc.gov/places/tools/interactive-map-tool.html)
     renders this same tract release for neighborhood-level exploration.
@@ -91,7 +93,7 @@ links:
 changes_note: >-
   Changes from the source: CDC's wide GIS-Friendly CSV columns are
   snake_cased (StateAbbr -> state_abbr, ACCESS2_CrudePrev ->
-  access2_crude_prev); Geolocation is dropped; a blank cell (Kentucky and
+  access2_crudeprev); Geolocation is dropped; a blank cell (Kentucky and
   Pennsylvania's missing 2023-BRFSS-based measures, or any other withheld
   estimate) stays NULL, never 0. Tract data carries crude prevalence only
   (no age-adjusted columns); see AGENTS.md. Measure full names and

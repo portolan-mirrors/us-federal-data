@@ -9,10 +9,13 @@ tagline: >-
 suggested_uses:
   - >-
     CDC's own [About PLACES](https://www.cdc.gov/places/about/index.html)
-    page states PLACES gives small-area estimates "for all counties,
-    places, census tracts, and ZCTAs across the entire United States";
-    ZCTA is the geography health plans and ZIP-code-oriented public health
-    reporting use most often.
+    page states PLACES provides data "for all U.S. counties, incorporated
+    and census designated places, census tracts, and ZIP Code Tabulation
+    Areas (ZCTAs)." The same page states "A small area estimation
+    methodology is used to obtain data on 40 chronic disease and other
+    health-related measures for the entire United States" -- ZCTA is the
+    geography health plans and ZIP-code-oriented public health reporting
+    use most often.
   - >-
     The [interactive map tool](https://www.cdc.gov/places/tools/interactive-map-tool.html)
     renders this same ZCTA release for ZIP-code-level exploration.
@@ -85,7 +88,7 @@ links:
     title: Source dataset page on data.cdc.gov
 changes_note: >-
   Changes from the source: CDC's wide GIS-Friendly CSV columns are
-  snake_cased (ACCESS2_CrudePrev -> access2_crude_prev); Geolocation is
+  snake_cased (ACCESS2_CrudePrev -> access2_crudeprev); Geolocation is
   dropped; a blank cell stays NULL, never 0. ZCTA data carries no
   state/county fields and crude prevalence only (no age-adjusted columns);
   see AGENTS.md. Measure full names and categories are decoded at build

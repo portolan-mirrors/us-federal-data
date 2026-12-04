@@ -9,11 +9,13 @@ tagline: >-
 suggested_uses:
   - >-
     CDC's own [About PLACES](https://www.cdc.gov/places/about/index.html)
-    page states the project "allows local health departments and
-    communities to better understand the burden and geographic distribution
-    of chronic diseases and risk factors in their jurisdictions", the
-    standard use local health departments and partners such as the Robert
-    Wood Johnson Foundation cite for PLACES county data.
+    page states PLACES provides data "for all U.S. counties, incorporated
+    and census designated places, census tracts, and ZIP Code Tabulation
+    Areas (ZCTAs)." The same page states "A small area estimation
+    methodology is used to obtain data on 40 chronic disease and other
+    health-related measures for the entire United States" -- the
+    standard use local health departments and partners such as the
+    Robert Wood Johnson Foundation cite for PLACES county data.
   - >-
     CDC's own [interactive map tool](https://www.cdc.gov/places/tools/interactive-map-tool.html)
     and [county comparison tool](https://www.cdc.gov/places/tools/county-comparison-tool.html)
@@ -94,7 +96,7 @@ links:
 changes_note: >-
   Changes from the source: CDC's wide GIS-Friendly CSV columns are
   snake_cased (StateAbbr -> state_abbr, ACCESS2_CrudePrev ->
-  access2_crude_prev); Geolocation is dropped (this collection's joined
+  access2_crudeprev); Geolocation is dropped (this collection's joined
   copy uses TIGER county geometry instead); a blank cell (Kentucky and
   Pennsylvania's missing 2023-BRFSS-based measures, or any other withheld
   estimate) stays NULL, never 0. Measure full names and categories are

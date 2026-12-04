@@ -70,11 +70,11 @@ cast.
 
 ## Kentucky and Pennsylvania (measured)
 
-Measured: 550 Kentucky and 1,844 Pennsylvania row(s) in this release. All 35 of the other 35 measures are NULL on every one of those rows (for example `access2_crudeprev`, confirmed NULL on 100% of them). The five measures built from 2022 BRFSS are retained: `colon_screen`, `dental`, `mammouse`, `sleep`, `teethlost`.
+Measured: 550 Kentucky and 1,844 Pennsylvania row(s) in this release. 35 of the 40 measures are NULL on every one of those rows (for example `access2_crudeprev`, confirmed NULL on 100% of them). The five measures built from 2022 BRFSS are retained: `colon_screen`, `dental`, `mammouse`, `sleep`, `teethlost`.
 
 ## Measured TIGER join
 
-- 29,876/29,923 rows matched a "
+- 29,876/29,923 rows matched a
   TIGER/Line 2026 `place` GEOID.
 - 47 row(s) in this collection matched no TIGER feature.
 - 2,766 of the 32,642 TIGER features carry no row from this collection.
@@ -91,7 +91,7 @@ tylertoo tiles places_place_tiling_input.parquet places_place.pmtiles --layer-na
 
 ## Recipes (all run against this release's output)
 
-Top 10 counties-or-equivalent by diabetes prevalence:
+Top 10 places by diabetes prevalence:
 
 ```sql
 SELECT geoid, diabetes_crudeprev
@@ -151,4 +151,4 @@ so a blank already becomes NULL on cast.
 ## Related collections
 
 - [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json): the `place` geometry this collection's PMTiles are tiled from.
-- `health/places_county`, `health/places_tract`, `health/places_place`, `health/places_zcta` (this catalog): the same 2025 release release at the other three geographies.
+- `health/places_county`, `health/places_tract`, `health/places_zcta` (this catalog): the same 2025 release at the other three geographies.
