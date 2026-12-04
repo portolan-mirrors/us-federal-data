@@ -1,0 +1,106 @@
+{
+  "version": 8,
+  "name": "Unit area (log scale)",
+  "metadata": {
+    "portolan:collection": "public-lands/nps_parks"
+  },
+  "sources": {
+    "parks": {
+      "type": "vector",
+      "url": "pmtiles://../nps_parks_latest.pmtiles",
+      "attribution": "NPS Land Resources Division / NPS Stats (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "parks",
+      "type": "fill",
+      "source": "parks",
+      "source-layer": "parks",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "area_km2_log10"
+          ],
+          "#eef4e2",
+          -1.5066,
+          "#cfe3b0",
+          -0.1623,
+          "#a8cc7e",
+          0.7139,
+          "#7cae4e",
+          1.9227,
+          "#4f8a2c",
+          2.9966,
+          "#2a5c12"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      }
+    },
+    {
+      "id": "parks-pt",
+      "type": "circle",
+      "source": "parks",
+      "source-layer": "parks",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "area_km2_log10"
+          ],
+          "#eef4e2",
+          -1.5066,
+          "#cfe3b0",
+          -0.1623,
+          "#a8cc7e",
+          0.7139,
+          "#7cae4e",
+          1.9227,
+          "#4f8a2c",
+          2.9966,
+          "#2a5c12"
+        ],
+        "circle-radius": 3,
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "area_km2_log10"
+          ],
+          "rgba(20,20,20,0.6)",
+          -1.5066,
+          "rgba(20,20,20,0.6)",
+          -0.1623,
+          "rgba(20,20,20,0.6)",
+          0.7139,
+          "rgba(20,20,20,0.6)",
+          1.9227,
+          "rgba(20,20,20,0.6)",
+          2.9966,
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}

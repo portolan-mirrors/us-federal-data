@@ -1,0 +1,112 @@
+# Authored facts for public-lands/nps_parks. Never hand-type a measured
+# number (row count, extent, vintage count) here: tools/build_nps.py
+# injects those into collection.json, README.md and AGENTS.md at build time.
+source_name: NPS Land Resources Division boundaries and NPS Visitor Use Statistics
+source_page: https://irma.nps.gov/Stats/
+tagline: >-
+  Every National Park Service unit's legislated boundary, paired with its
+  monthly recreation-visit history back to 1979.
+suggested_uses:
+  - >-
+    NPS's own [Visitor Use Statistics program
+    page](https://www.nps.gov/subjects/socialscience/visitor-use-statistics.htm)
+    states the office "collects, manages and reports visitation data from
+    all 400+ National Park Service units" for the same IRMA Stats series
+    mirrored here, citing it as the source of record for the agency's own
+    visitation reporting.
+  - >-
+    NPS's [Visitor Spending Effects
+    reports](https://www.nps.gov/subjects/socialscience/vse.htm) (produced
+    with the National Park Service Social Science Program) use this same
+    recreation-visits series as the demand input to their local economic
+    impact estimates.
+license: other
+license_title: Public domain (US government work)
+license_url: https://www.nps.gov/aboutus/disclaimer.htm
+license_note: >-
+  NPS's own disclaimer page states material the agency produces is "a work
+  prepared by an officer or employee of the U.S. Government as part of
+  that person's official duties" under 17 U.S.C. §§ 101, 105, and is
+  "generally considered in the public domain." STAC has no SPDX identifier
+  for a US-government-work dedication, so `license` is `other` with this
+  link, the same choice this catalog's other federal sources make.
+attribution: National Park Service, Land Resources Division (unit boundaries) and NPS Stats / IRMA (visitor use statistics)
+citation: >-
+  National Park Service. NPS Land Resources Division Boundary and Tract
+  Data Service (boundaries); National Park Service Visitor Use Statistics,
+  IRMA Stats (visitation). https://irma.nps.gov/Stats/
+providers:
+  - name: National Park Service
+    description: >-
+      Federal agency within the Department of the Interior. The Land
+      Resources Division (LRD) compiles and maintains unit boundary and
+      tract (land ownership) data; the NPS Social Science Program's IRMA
+      Stats office compiles and publishes monthly recreation-visit counts
+      submitted by every park unit.
+    roles: [producer, licensor]
+    url: https://www.nps.gov/
+source_assets:
+  - key: source-boundary-service
+    href: https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/2
+    type: application/json
+    title: NPS Land Resources Division Boundary and Tract Data Service, boundary layer (ArcGIS FeatureServer)
+    roles: [source]
+    description: >-
+      The authoritative, live ArcGIS FeatureServer this collection's
+      polygons are queried from (layer 2, `nps_boundary`). Also download
+      the same data directly from NPS at
+      https://irma.nps.gov/DataStore/DownloadFile/757730 (the same
+      reference every feature's own `irma_reference` field points to).
+      This asset carries no file:checksum: it is a live queryable
+      service, not a static file, and NPS can revise any unit's boundary
+      at any time.
+  - key: source-tract-service
+    href: https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/1
+    type: application/json
+    title: NPS Land Resources Division Boundary and Tract Data Service, tract (ownership) layer
+    roles: [metadata]
+    description: >-
+      The same ArcGIS service's tract-level land-ownership layer
+      (`nps_tracts`, measured at 129,719 features), showing fee/easement/
+      inholding status parcel by parcel inside and outside each unit's
+      boundary. Not mirrored by this collection (out of scope: an order of
+      magnitude more rows than the boundary layer, at a different grain);
+      linked here because it is the authoritative answer to "does NPS own
+      this parcel inside the boundary", which this collection's boundary
+      polygons alone cannot answer. See AGENTS.md's "boundary is not
+      ownership" quirk.
+  - key: source-visitation-api
+    href: https://irmaservices.nps.gov/v3/rest/stats/visitation
+    type: application/xml
+    title: NPS IRMA Stats visitation API
+    roles: [source]
+    description: >-
+      The live REST endpoint this collection's visits table is built
+      from (`?startYear=YYYY&endYear=YYYY`, XML, no working per-unit
+      filter — see AGENTS.md). Human-facing reports at
+      https://irma.nps.gov/Stats/.
+links:
+  - rel: related
+    href: https://www.nps.gov/subjects/socialscience/visitor-use-statistics.htm
+    type: text/html
+    title: NPS Visitor Use Statistics program page
+  - rel: related
+    href: https://nps.maps.arcgis.com/home/item.html?id=8a40c80626634d42a9062ac15b426179
+    type: text/html
+    title: TractsNet 1.5 (the ArcGIS Online item this service supports)
+  - rel: related
+    href: https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-data-overview
+    type: text/html
+    title: USGS Protected Areas Database (PAD-US) — all federal/state/local protected land, a natural companion to this NPS-only collection
+changes_note: >-
+  Changes from the source: the ArcGIS service's custom CRS (wkid 104145) is
+  reprojected to OGC:CRS84 on fetch (`outSR=4326`); ArcGIS housekeeping
+  fields with no populated value in this service (CreationDate, Creator,
+  EditDate, Editor, GlobalID) are dropped; `area_km2`/`area_acres` are
+  derived (geodesic area computed from the geometry, not an NPS-supplied
+  acreage figure); the IRMA Stats XML response is parsed into a long table
+  with snake_case columns. `visits_latest_year`, `visits_per_km2`,
+  `visits_change_10yr_pct` and `peak_month` in the joined copy are all
+  derived — see AGENTS.md for exactly how each is computed. Columns marked
+  *Derived.* are computed by this catalog; every other value is as
+  published.

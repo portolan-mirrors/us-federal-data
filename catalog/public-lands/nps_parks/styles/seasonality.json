@@ -1,0 +1,148 @@
+{
+  "version": 8,
+  "name": "Peak visitation month",
+  "metadata": {
+    "portolan:collection": "public-lands/nps_parks"
+  },
+  "sources": {
+    "parks": {
+      "type": "vector",
+      "url": "pmtiles://../nps_parks_latest.pmtiles",
+      "attribution": "NPS Land Resources Division / NPS Stats (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "parks",
+      "type": "fill",
+      "source": "parks",
+      "source-layer": "parks",
+      "paint": {
+        "fill-color": [
+          "match",
+          [
+            "get",
+            "peak_month_name"
+          ],
+          "January",
+          "#1a3409",
+          "February",
+          "#1f4d2e",
+          "March",
+          "#2e7d32",
+          "April",
+          "#4caf50",
+          "May",
+          "#81c784",
+          "June",
+          "#c5e1a5",
+          "July",
+          "#dce775",
+          "August",
+          "#d4e157",
+          "September",
+          "#afb42b",
+          "October",
+          "#827717",
+          "November",
+          "#4e5d1e",
+          "December",
+          "#33691e",
+          "#5b5f66"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      }
+    },
+    {
+      "id": "parks-pt",
+      "type": "circle",
+      "source": "parks",
+      "source-layer": "parks",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "peak_month_name"
+          ],
+          "January",
+          "#1a3409",
+          "February",
+          "#1f4d2e",
+          "March",
+          "#2e7d32",
+          "April",
+          "#4caf50",
+          "May",
+          "#81c784",
+          "June",
+          "#c5e1a5",
+          "July",
+          "#dce775",
+          "August",
+          "#d4e157",
+          "September",
+          "#afb42b",
+          "October",
+          "#827717",
+          "November",
+          "#4e5d1e",
+          "December",
+          "#33691e",
+          "#5b5f66"
+        ],
+        "circle-radius": 3,
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "peak_month_name"
+          ],
+          "January",
+          "rgba(255,255,255,0.85)",
+          "February",
+          "rgba(255,255,255,0.85)",
+          "March",
+          "rgba(255,255,255,0.85)",
+          "April",
+          "rgba(20,20,20,0.6)",
+          "May",
+          "rgba(20,20,20,0.6)",
+          "June",
+          "rgba(20,20,20,0.6)",
+          "July",
+          "rgba(20,20,20,0.6)",
+          "August",
+          "rgba(20,20,20,0.6)",
+          "September",
+          "rgba(20,20,20,0.6)",
+          "October",
+          "rgba(20,20,20,0.6)",
+          "November",
+          "rgba(255,255,255,0.85)",
+          "December",
+          "rgba(255,255,255,0.85)",
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}

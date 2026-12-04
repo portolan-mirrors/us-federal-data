@@ -29,6 +29,13 @@
       "href": "./AGENTS.md",
       "type": "text/markdown",
       "title": "Public lands agent guide"
+    },
+    {
+      "rel": "child",
+      "href": "./nps_parks/collection.json",
+      "type": "application/json",
+      "title": "NPS park units, boundaries and visits"
     }
-  ]
+  ],
+  "updated": "2026-12-04T18:07:08Z"
 }
