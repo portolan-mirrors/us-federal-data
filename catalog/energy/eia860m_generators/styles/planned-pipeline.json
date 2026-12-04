@@ -1,0 +1,139 @@
+{
+  "version": 8,
+  "name": "Planned pipeline",
+  "metadata": {
+    "portolan:collection": "energy/eia860m_generators"
+  },
+  "sources": {
+    "generators": {
+      "type": "vector",
+      "url": "pmtiles://../eia860m_generators.pmtiles",
+      "attribution": "EIA-860M (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "planned",
+      "type": "circle",
+      "source": "generators",
+      "source-layer": "generators",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "technology"
+          ],
+          "Solar Photovoltaic",
+          "#f2b705",
+          "Onshore Wind Turbine",
+          "#2a9d8f",
+          "Offshore Wind Turbine",
+          "#1d7874",
+          "Batteries",
+          "#8e44ad",
+          "Conventional Hydroelectric",
+          "#2563eb",
+          "Hydroelectric Pumped Storage",
+          "#1e40af",
+          "Natural Gas Fired Combined Cycle",
+          "#e76f51",
+          "Natural Gas Fired Combustion Turbine",
+          "#f4a261",
+          "Natural Gas Internal Combustion Engine",
+          "#f8961e",
+          "Natural Gas Steam Turbine",
+          "#fb8500",
+          "Conventional Steam Coal",
+          "#4b3621",
+          "Nuclear",
+          "#6a4c93",
+          "Petroleum Liquids",
+          "#9b5de5",
+          "Geothermal",
+          "#c1121f",
+          "#9aa0a6"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "nameplate_capacity_mw"
+          ],
+          1,
+          2,
+          50,
+          5,
+          500,
+          9,
+          2000,
+          16
+        ],
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "technology"
+          ],
+          "Solar Photovoltaic",
+          "rgba(20,20,20,0.6)",
+          "Onshore Wind Turbine",
+          "rgba(20,20,20,0.6)",
+          "Offshore Wind Turbine",
+          "rgba(255,255,255,0.85)",
+          "Batteries",
+          "rgba(255,255,255,0.85)",
+          "Conventional Hydroelectric",
+          "rgba(255,255,255,0.85)",
+          "Hydroelectric Pumped Storage",
+          "rgba(255,255,255,0.85)",
+          "Natural Gas Fired Combined Cycle",
+          "rgba(20,20,20,0.6)",
+          "Natural Gas Fired Combustion Turbine",
+          "rgba(20,20,20,0.6)",
+          "Natural Gas Internal Combustion Engine",
+          "rgba(20,20,20,0.6)",
+          "Natural Gas Steam Turbine",
+          "rgba(20,20,20,0.6)",
+          "Conventional Steam Coal",
+          "rgba(255,255,255,0.85)",
+          "Nuclear",
+          "rgba(255,255,255,0.85)",
+          "Petroleum Liquids",
+          "rgba(20,20,20,0.6)",
+          "Geothermal",
+          "rgba(255,255,255,0.85)",
+          "rgba(20,20,20,0.6)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "==",
+        [
+          "get",
+          "status"
+        ],
+        "planned"
+      ]
+    }
+  ]
+}

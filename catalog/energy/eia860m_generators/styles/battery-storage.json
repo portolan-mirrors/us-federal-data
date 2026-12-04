@@ -1,0 +1,51 @@
+{
+  "version": 8,
+  "name": "Battery storage",
+  "metadata": {
+    "portolan:collection": "energy/eia860m_generators"
+  },
+  "sources": {
+    "generators": {
+      "type": "vector",
+      "url": "pmtiles://../eia860m_generators.pmtiles",
+      "attribution": "EIA-860M (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "batteries",
+      "type": "circle",
+      "source": "generators",
+      "source-layer": "generators",
+      "paint": {
+        "circle-color": "#8e44ad",
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "nameplate_capacity_mw"
+          ],
+          1,
+          2,
+          50,
+          6,
+          200,
+          10,
+          1000,
+          18
+        ]
+      },
+      "filter": [
+        "==",
+        [
+          "get",
+          "technology"
+        ],
+        "Batteries"
+      ]
+    }
+  ]
+}

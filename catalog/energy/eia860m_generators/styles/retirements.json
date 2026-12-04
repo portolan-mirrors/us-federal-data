@@ -1,0 +1,134 @@
+{
+  "version": 8,
+  "name": "Retirements by year",
+  "metadata": {
+    "portolan:collection": "energy/eia860m_generators"
+  },
+  "sources": {
+    "generators": {
+      "type": "vector",
+      "url": "pmtiles://../eia860m_generators.pmtiles",
+      "attribution": "EIA-860M (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "no-retirement-year",
+      "type": "circle",
+      "source": "generators",
+      "source-layer": "generators",
+      "paint": {
+        "circle-color": "#5b5f66",
+        "circle-radius": 2.5
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "status"
+          ],
+          "retired"
+        ],
+        [
+          "!",
+          [
+            "has",
+            "retirement_year"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "retired",
+      "type": "circle",
+      "source": "generators",
+      "source-layer": "generators",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "retirement_year"
+          ],
+          "#fee08b",
+          2010,
+          "#fdae61",
+          2015,
+          "#f46d43",
+          2020,
+          "#d73027",
+          2023,
+          "#a50026",
+          2025,
+          "#67000d"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "nameplate_capacity_mw"
+          ],
+          1,
+          1.5,
+          500,
+          6
+        ],
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "retirement_year"
+          ],
+          "rgba(20,20,20,0.6)",
+          2010,
+          "rgba(20,20,20,0.6)",
+          2015,
+          "rgba(20,20,20,0.6)",
+          2020,
+          "rgba(255,255,255,0.85)",
+          2023,
+          "rgba(255,255,255,0.85)",
+          2025,
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "status"
+          ],
+          "retired"
+        ],
+        [
+          "has",
+          "retirement_year"
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "version": 8,
+  "name": "Generator age",
+  "metadata": {
+    "portolan:collection": "energy/eia860m_generators"
+  },
+  "sources": {
+    "generators": {
+      "type": "vector",
+      "url": "pmtiles://../eia860m_generators.pmtiles",
+      "attribution": "EIA-860M (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "no-operating-year",
+      "type": "circle",
+      "source": "generators",
+      "source-layer": "generators",
+      "paint": {
+        "circle-color": "#5b5f66",
+        "circle-radius": 2
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "status"
+          ],
+          "operating"
+        ],
+        [
+          "!",
+          [
+            "has",
+            "operating_year"
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "operating",
+      "type": "circle",
+      "source": "generators",
+      "source-layer": "generators",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "operating_year"
+          ],
+          "#2c1a4d",
+          1980,
+          "#3b528b",
+          2000,
+          "#21918c",
+          2015,
+          "#5ec962",
+          2022,
+          "#fde725"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "nameplate_capacity_mw"
+          ],
+          1,
+          1.5,
+          500,
+          7
+        ],
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "operating_year"
+          ],
+          "rgba(255,255,255,0.85)",
+          1980,
+          "rgba(255,255,255,0.85)",
+          2000,
+          "rgba(20,20,20,0.6)",
+          2015,
+          "rgba(20,20,20,0.6)",
+          2022,
+          "rgba(20,20,20,0.6)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "status"
+          ],
+          "operating"
+        ],
+        [
+          "has",
+          "operating_year"
+        ]
+      ]
+    }
+  ]
+}

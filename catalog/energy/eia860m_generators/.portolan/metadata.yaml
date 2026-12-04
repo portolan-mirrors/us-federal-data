@@ -1,0 +1,91 @@
+# Authored facts for energy/eia860m_generators. Never hand-type a measured
+# number (row count, extent, vintage count) here: tools/build_eia860m.py
+# injects those into collection.json and README.md at build time.
+source_name: EIA-860M Preliminary Monthly Electric Generator Inventory
+source_page: https://www.eia.gov/electricity/data/eia860m/
+license: other
+license_title: Public domain (US government work)
+license_url: https://www.eia.gov/about/copyrights_reuse.php
+license_note: >-
+  EIA's copyrights-and-reuse page states "U.S. government publications are
+  in the public domain and are not subject to copyright protection," and
+  asks that reuse carry an acknowledgment naming EIA and the publication
+  date. STAC has no SPDX identifier for a US-government-work dedication, so
+  `license` is `other` with this link, the same choice
+  ourairports/airports in global-airports-catalog makes for a different
+  public-domain source.
+attribution: U.S. Energy Information Administration, Preliminary Monthly Electric Generator Inventory (EIA-860M)
+citation: >-
+  U.S. Energy Information Administration, Preliminary Monthly Electric
+  Generator Inventory (Form EIA-860M). https://www.eia.gov/electricity/data/eia860m/
+providers:
+  - name: U.S. Energy Information Administration
+    description: >-
+      Federal statistical agency within the Department of Energy. Collects
+      Form EIA-860M, a monthly supplement to the annual Form EIA-860
+      Annual Electric Generator Report, and publishes the preliminary
+      generator inventory as a monthly Excel workbook.
+    roles: [producer, licensor]
+    url: https://www.eia.gov/electricity/data/eia860m/
+source_assets:
+  - key: source-xlsx
+    href: https://www.eia.gov/electricity/data/eia860m/xls/october_generator2026.xlsx
+    type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+    title: October 2026 EIA-860M workbook (original, mirrored vintage)
+    roles: [source]
+    description: >-
+      The exact monthly workbook this collection was built from. EIA
+      replaces this URL's content every month; the file at this URL today
+      may no longer match what this collection mirrors. See versions.json
+      for the fleet-snapshot history.
+  - key: source-codes
+    href: https://www.eia.gov/electricity/data/eia860m/archive/xls/energy_source_codes_prime_mover.xlsx
+    type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+    title: EIA-860M energy source and prime mover code list
+    roles: [metadata]
+    description: >-
+      EIA's own code list for the energy_source_code and prime_mover_code
+      columns, linked from the EIA-860M page. This catalog joins it in as
+      the derived energy_source_description and prime_mover_description
+      columns.
+  - key: source-instructions
+    href: https://www.eia.gov/survey/form/eia_860/instructions.pdf
+    type: application/pdf
+    title: Form EIA-860 instructions (Table 2 prime movers, Table 4 generator status codes)
+    roles: [metadata]
+    description: >-
+      The annual Form EIA-860 instructions that EIA-860M reuses: Table 2
+      defines the prime_mover_code values and Table 4 defines the
+      (OP)/(SB)/(OS)/(OA)/(RE) codes embedded in the Operating sheet's
+      Status text.
+links:
+  - rel: related
+    href: https://data.source.coop/portolan-mirrors/us-census-tiger/catalog.json
+    type: application/json
+    title: US Census TIGER/Line boundaries (future county join target)
+  - rel: related
+    href: https://www.eia.gov/electricity/data/eia860/
+    type: text/html
+    title: Form EIA-860 Annual Electric Generator Report (fuller annual detail, joins on plant_id)
+  - rel: related
+    href: https://www.eia.gov/electricity/data/eia923/
+    type: text/html
+    title: Form EIA-923 Power Plant Operations Report (generation and fuel use, joins on plant_id)
+changes_note: >-
+  Changes from the source: the four status sheets (Operating, Planned,
+  Retired, Canceled or Postponed) and their three Puerto Rico counterparts
+  (Operating_PR, Planned_PR, Retired_PR) are combined into one table with a
+  derived `status` column; snake_case column names; point geometry built
+  from the source's own latitude/longitude columns, which are dropped;
+  `energy_source_description` and `prime_mover_description` are derived by
+  joining EIA's own code list; the Google Map and Bing Map hyperlink
+  columns are dropped (they carried only the literal text "Map", with the
+  real link target reproducible from the kept latitude/longitude); the two
+  trailing blank/footnote rows every source sheet carries are removed, and
+  their footnote text ("Capacity from facilities with a total generator
+  nameplate capacity less than 1 MW are excluded from this report") is
+  reproduced in this collection's README and AGENTS.md instead. Columns
+  marked *Derived.* are computed by this catalog; every other value is as
+  published, down to blank space characters in a numeric column, which
+  become NULL (EIA leaves a cell blank, not zero, when a field does not
+  apply to that generator, for example storage MWh on a non-battery unit).

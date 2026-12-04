@@ -18,11 +18,13 @@ PMTiles, organized into eight themed sub-catalogs: `economy/`, `energy/`
 (`catalog.publish.yaml`'s `public_base`).
 
 **Collections arrive in phases; most of this catalog is not built yet.**
-As of this writing every sub-catalog carries the `catalog.json`, `README.md`
-and `AGENTS.md` for its theme, and zero collections. Each sub-catalog's own
-README states which collections are planned for it and that none is built.
-Check a sub-catalog's `links` for `rel:child` entries before assuming a
-collection exists: an empty sub-catalog has none.
+One collection is published so far: `energy/eia860m_generators` (Phase 1
+of the build plan). Every other sub-catalog still carries only the
+`catalog.json`, `README.md` and `AGENTS.md` for its theme, with zero
+collections. Each sub-catalog's own README states which collections are
+planned for it and which, if any, are built. Check a sub-catalog's
+`links` for `rel:child` entries before assuming a collection exists: a
+sub-catalog with none has an empty child list.
 
 ## Join keys
 
@@ -67,11 +69,12 @@ load-bearing convention.
 
 ## Quirks that produce silently wrong answers
 
-None recorded yet: no collection is built, so there is nothing to have
-found a quirk in. Each collection's own `AGENTS.md` carries its quirks (a
-non-WGS84 projection, a renamed column, inconsistent casing) once it is
-built; this file stays about conventions that hold across the whole
-catalog.
+Each collection's own `AGENTS.md` carries its quirks (a non-WGS84
+projection, a renamed column, inconsistent casing) once it is built; this
+file stays about conventions that hold across the whole catalog. See
+[`energy/eia860m_generators`'s AGENTS.md](energy/eia860m_generators/AGENTS.md)
+for the first example: preliminary-data revisions, a status column whose
+code set depends on another column, and rows with no coordinates.
 
 ## Structure
 

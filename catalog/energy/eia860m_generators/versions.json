@@ -1,0 +1,19 @@
+[
+  {
+    "label": "2026-10",
+    "recorded": "2026-12-04T15:09:05Z",
+    "note": "October 2026 EIA-860M release, 40194 generator rows",
+    "files": [
+      {
+        "name": "eia860m_generators.parquet",
+        "size": 1557342,
+        "checksum": "122030c46c43aece59bd4a4bd5f7cfa2bc88454890e099451b387bab3af7189cf638"
+      },
+      {
+        "name": "eia860m_generators.pmtiles",
+        "size": 8773815,
+        "checksum": "12209680187114fbfde1be485c3592b6dd6900abfd53302928ae2e77c152ba141917"
+      }
+    ]
+  }
+]

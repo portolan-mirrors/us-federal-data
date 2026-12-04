@@ -4,17 +4,23 @@ Guidance for AI agents working with this sub-catalog of [US Federal
 Data](../AGENTS.md).
 
 **Every claim here is either quoted from a source or measured from the
-data.** This sub-catalog holds no collections yet, so there is nothing here
-to measure. Once a collection lands, its own `AGENTS.md` carries the join
-keys, quirks and tested queries; this file stays about the sub-catalog as a
-whole.
+data.**
 
-## What this sub-catalog will hold
+## What this sub-catalog holds
 
-Planned generator and mine datasets from the Energy Information Administration and the Mine Safety and Health Administration.
+Generator and mine datasets from the Energy Information Administration
+and the Mine Safety and Health Administration.
+
+- [`eia860m_generators`](eia860m_generators/AGENTS.md): built. US electric
+  generators (>=1 MW) from EIA-860M, all statuses (operating, planned,
+  retired, canceled or postponed), as points. Read that collection's own
+  `AGENTS.md` for its join keys (`plant_id`, future EIA-860/EIA-923
+  joins), quirks and tested queries — this file does not repeat them.
+- `msha_mines`: planned, not built yet.
 
 ## Status
 
-No collection is published yet. See the [root AGENTS.md](../AGENTS.md) for
-the catalog's conventions: GEOID joins, the pinned TIGER vintage, the NULL
-suppression rule, and the phased order collections arrive in.
+One collection is published; one is planned. See the [root
+AGENTS.md](../AGENTS.md) for the catalog's conventions: GEOID joins, the
+pinned TIGER vintage, the NULL suppression rule, and the phased order
+collections arrive in.

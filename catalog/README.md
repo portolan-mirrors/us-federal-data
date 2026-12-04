@@ -14,7 +14,7 @@ catalog, including the join keys and the suppression convention below.
 | Sub-catalog | Agencies | Planned collections | Status |
 |---|---|---|---|
 | [Economy](economy/README.md) | Bureau of Labor Statistics, Bureau of Economic Analysis | `qcew_county`, `bea_regional_accounts` | planned |
-| [Energy and minerals](energy/README.md) | Energy Information Administration, Mine Safety and Health Administration | `eia860m_generators`, `msha_mines` | planned |
+| [Energy and minerals](energy/README.md) | Energy Information Administration, Mine Safety and Health Administration | `eia860m_generators` (built), `msha_mines` | 1 of 2 built |
 | [Health](health/README.md) | Centers for Disease Control and Prevention | `places_county`, `places_tract`, `places_place`, `places_zcta` | planned |
 | [Hazards](hazards/README.md) | Federal Emergency Management Agency | `fema_disaster_declarations` | planned |
 | [Education](education/README.md) | National Center for Education Statistics | `ipeds_institutions` | planned |
@@ -22,10 +22,12 @@ catalog, including the join keys and the suppression convention below.
 | [Transport](transport/README.md) | FAA, US Army Corps of Engineers, Bureau of Transportation Statistics / ORNL | `faa_airports`, `usace_ports`, `faf5_zones`, `faf5_flows`, `faf5_network` | planned |
 | [Defense](defense/README.md) | Department of Defense (DISDI) | `mirta_installations`, `mirta_ranges` | planned |
 
-No collection is published yet. This README, the sub-catalog pages and the
-root [catalog.json](catalog.json) are live now so the catalog's shape is
-reviewable before the first collection lands; the build plan tracks status
-at [portolan-sdi/portolan-data#91](https://github.com/portolan-sdi/portolan-data/issues/91).
+[`energy/eia860m_generators`](energy/eia860m_generators/README.md) is the
+first collection to land (Phase 1 of the build plan). Every other
+collection listed above is planned but not built yet; this README, the
+sub-catalog pages and the root [catalog.json](catalog.json) are live now
+so the catalog's shape is reviewable as each one lands. The build plan
+tracks status at [portolan-sdi/portolan-data#91](https://github.com/portolan-sdi/portolan-data/issues/91).
 
 ## Where the data comes from
 
@@ -82,10 +84,21 @@ These apply once collections start landing; see
 
 ## Quick start
 
-No collection is published yet, so there is nothing to query. The first
-one, `energy/eia860m_generators`, is Phase 1 of the build plan; once it
-lands, this section becomes a runnable DuckDB query against the published
-GeoParquet.
+```sql
+-- US electric generators from EIA-860M, by technology and status.
+-- This URL goes live with this catalog's first publish to Source
+-- Cooperative; until then it is the layout the collection will publish to.
+INSTALL spatial; LOAD spatial;
+SELECT status, technology, count(*) AS n, round(sum(nameplate_capacity_mw)) AS mw
+FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_generators/eia860m_generators.parquet')
+GROUP BY status, technology
+ORDER BY mw DESC
+LIMIT 10;
+```
+
+See [`energy/eia860m_generators`](energy/eia860m_generators/README.md) for
+more queries, and its [AGENTS.md](energy/eia860m_generators/AGENTS.md) for
+every recipe run against this release.
 
 ## For agents
 
