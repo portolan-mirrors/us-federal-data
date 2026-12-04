@@ -783,9 +783,19 @@ def _headline_sql(level: str) -> str:
         f"AND year={HEADLINE_YEAR} THEN value END) AS _sector_{code}"
         for code in INDUSTRY_SECTOR_CODES
     )
+    # GROUP BY geoid alone, never geoid + geo_name: BEA's own CAINC1/
+    # CAINC4/CAINC30 tables carry a trailing "*" on some single-county
+    # geo_names (e.g. "Aleutians East Borough, AK*") that its CAGDP2/
+    # CAGDP9 tables omit for that identical geoid, so grouping by the raw
+    # geo_name split one real geoid's income columns and GDP columns into
+    # two half-NULL rows (measured: 18 county geoids, each a plain
+    # single-county area, not a VA/HI combination code). `trim(geo_name,
+    # '*')` normalizes the two variants to one string before picking a
+    # value, so every table's rows for a geoid collapse into the one
+    # group regardless of which source table wrote the asterisk.
     return f"""
     SELECT
-      geoid, geo_name,
+      geoid, max(trim(geo_name, '*')) AS geo_name,
       max(CASE WHEN "table"='CAINC1' AND line_code='2' AND year={HEADLINE_YEAR} THEN value END) AS population,
       max(CASE WHEN "table"='CAINC4' AND line_code='10' AND year={HEADLINE_YEAR} THEN value END) AS personal_income_total,
       max(CASE WHEN "table"='CAINC1' AND line_code='3' AND year={HEADLINE_YEAR} THEN value END) AS per_capita_personal_income,
@@ -797,7 +807,7 @@ def _headline_sql(level: str) -> str:
       {sector_cols}
     FROM t
     WHERE geo_level = '{level}'
-    GROUP BY geoid, geo_name
+    GROUP BY geoid
     """
 
 
@@ -1677,6 +1687,25 @@ this build:
   rows matched (BEA's 5-digit state GeoFIPS is truncated to the bare
   2-digit STATEFP before this join; see the county-joined copy's own
   `table:columns` note on `geoid`).
+
+**Join trap, fixed 2026-12-04**: `_headline_sql` used to `GROUP BY
+geoid, geo_name`, not `geoid` alone. BEA's own CAINC1/CAINC4/CAINC30
+tables carry a trailing `*` on some single-county `geo_name` values
+(e.g. "Aleutians East Borough, AK*") that its CAGDP2/CAGDP9 tables omit
+for that identical geoid -- a BEA source-table footnote inconsistency,
+not a real naming difference. Grouping by the raw `geo_name` split 18
+real county geoids into two half-NULL rows apiece: one row carried
+`population`/`personal_income_total`/`per_capita_personal_income` from
+the asterisked tables with `gdp_total` and every other GDP column NULL,
+the other carried `gdp_total`/`real_gdp_2025`/`real_gdp_2020` from the
+plain tables with `population` NULL -- so `gdp_per_capita`
+(`gdp_total * 1000 / population`) was silently NULL for all 18 geoids,
+never flagged as suppressed. The fix groups by `geoid` alone and
+normalizes `geo_name` with `trim(geo_name, '*')` before picking a
+value, so every source table's columns for one geoid land in the one
+row. This was a build-time bug, not BEA-published data; it never
+affected `bea_regional_accounts.parquet` (the long table), only the
+county-joined copy.
 
 The county copy also backs this collection's PMTiles (layer `counties`)
 and its six named map styles: GDP per capita (sequential blue, default),

@@ -2,7 +2,7 @@
   {
     "label": "2026-12-02",
     "recorded": "2026-12-04T16:22:04Z",
-    "note": "BEA release dated 2026-12-02, 13,831,898 rows across 5 tables",
+    "note": "BEA release dated 2026-12-02, 13,831,898 rows across 5 tables (county/state joined copies and PMTiles corrected 2026-12-04: a GROUP BY bug fanned out 18 county geoids into two half-NULL rows each; see collection AGENTS.md)",
     "files": [
       {
         "name": "bea_regional_accounts.parquet",
@@ -16,18 +16,18 @@
       },
       {
         "name": "bea_regional_accounts_county.parquet",
-        "size": 61816171,
-        "checksum": "1220b6975781f3259795d99e0eda29bd70b1e883f69eb8d51c8d125ee3a7ce662ae8"
+        "size": 60081751,
+        "checksum": "12208539dd34520339db772736e61f1157c11f7b18d2e348a7e3ed385d76cfbd80d1"
       },
       {
         "name": "bea_regional_accounts_state.parquet",
-        "size": 5714570,
-        "checksum": "122076dedd2f5e71362a25f1adab8a6f99ad05b7f57e43bc607e13a912d96c466b5c"
+        "size": 6401855,
+        "checksum": "122003d12491f4b01e19a75b943cbdce8458a291fcd7eb71d7b273f1580cdaee07b5"
       },
       {
         "name": "bea_regional_accounts.pmtiles",
-        "size": 2004234,
-        "checksum": "1220376b529ecd811f8cfe6276be6649e05e75c385667ee30e617e04e793d3b21ee5"
+        "size": 1999832,
+        "checksum": "122024bebcd10dd045b3b90142a79d214bf45f955b191246c420e6c25f72b30653ed"
       }
     ]
   }

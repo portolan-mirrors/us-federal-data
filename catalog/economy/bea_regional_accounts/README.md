@@ -95,7 +95,7 @@ Two "middle path" joined-copy GeoParquet files ship alongside the long
 table, both for 2025, geometry from TIGER/Line
 2026:
 
-- `bea_regional_accounts_county.parquet`: 3,170 counties
+- `bea_regional_accounts_county.parquet`: 3,152 counties
   (per-capita personal income, GDP per capita, 5-year real GDP CAGR,
   largest industry by GDP share, two personal-income shares). Virginia and
   Hawaii combination-area values are repeated across their TIGER
@@ -178,8 +178,8 @@ territories.
 | Parquet | [`bea_regional_accounts.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet) | 55.0 MB |
 | PMTiles | [`bea_regional_accounts.pmtiles`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.pmtiles) | 2.0 MB |
 | Parquet | [`bea_tiger_crosswalk.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_tiger_crosswalk.parquet) | 4.3 KB |
-| GeoParquet | [`bea_regional_accounts_county.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_county.parquet) | 61.8 MB |
-| GeoParquet | [`bea_regional_accounts_state.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_state.parquet) | 5.7 MB |
+| GeoParquet | [`bea_regional_accounts_county.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_county.parquet) | 60.1 MB |
+| GeoParquet | [`bea_regional_accounts_state.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_state.parquet) | 6.4 MB |
 
 Row count: 13,831,898 (`table:row_count` in
 [collection.json](collection.json)).

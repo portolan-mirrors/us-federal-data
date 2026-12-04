@@ -63,7 +63,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T17:19:23Z",
+  "updated": "2026-12-04T20:12:41Z",
   "table:row_count": 13831898,
   "table:columns": [
     {
@@ -143,8 +143,8 @@
       "roles": [
         "visual"
       ],
-      "file:size": 2004234,
-      "file:checksum": "1220376b529ecd811f8cfe6276be6649e05e75c385667ee30e617e04e793d3b21ee5",
+      "file:size": 1999832,
+      "file:checksum": "122024bebcd10dd045b3b90142a79d214bf45f955b191246c420e6c25f72b30653ed",
       "pmtiles:layers": [
         "counties"
       ]
@@ -158,8 +158,8 @@
         "style",
         "default"
       ],
-      "file:size": 2188,
-      "file:checksum": "12207c78061564351f68dc3e4f25cd5697cc9bc3dc3417dbfb0d11b8620928c470d0"
+      "file:size": 2182,
+      "file:checksum": "1220c847e1ddf9cb21e01d3a31b2f037eaa55ad81e09ee0fefe6fe496e41c90de2f9"
     },
     "style-per-capita-income": {
       "href": "./styles/per-capita-income.json",
@@ -224,8 +224,8 @@
       "roles": [
         "thumbnail"
       ],
-      "file:size": 279035,
-      "file:checksum": "1220575794e964b9ac1d7d008991022140c5e1a4feb83254a32b115d1f731c2acd36"
+      "file:size": 279114,
+      "file:checksum": "1220dc27b031d2611c82af8c5de56eba69c0b45e6959e2f9f4f9d6895cd973b5e090"
     },
     "source-cagdp2": {
       "href": "https://apps.bea.gov/regional/zip/CAGDP2.zip",
@@ -309,11 +309,11 @@
       "roles": [
         "data"
       ],
-      "file:size": 61816171,
-      "file:checksum": "1220b6975781f3259795d99e0eda29bd70b1e883f69eb8d51c8d125ee3a7ce662ae8",
+      "file:size": 60081751,
+      "file:checksum": "12208539dd34520339db772736e61f1157c11f7b18d2e348a7e3ed385d76cfbd80d1",
       "description": "The 'middle path' joined copy: 2025 per-capita personal income, GDP per capita, 5-year real GDP CAGR, largest industry by GDP share, and two personal-income shares, one row per TIGER/Line 2026 county, geometry included. Virginia and Hawaii combination-area values are repeated on every TIGER county/city they cover (see the crosswalk asset); historical-only GeoFIPS codes with no 2025 data are absent. This is the source for this collection's own PMTiles and map styles.",
       "table:primary_geometry": "geometry",
-      "table:row_count": 3170,
+      "table:row_count": 3152,
       "table:columns": [
         {
           "name": "geoid",
@@ -404,8 +404,8 @@
       "roles": [
         "data"
       ],
-      "file:size": 5714570,
-      "file:checksum": "122076dedd2f5e71362a25f1adab8a6f99ad05b7f57e43bc607e13a912d96c466b5c",
+      "file:size": 6401855,
+      "file:checksum": "122003d12491f4b01e19a75b943cbdce8458a291fcd7eb71d7b273f1580cdaee07b5",
       "description": "The same headline indicators as the county-joined copy, rolled up at the state level BEA itself reports (not summed from counties), geometry included.",
       "table:primary_geometry": "geometry",
       "table:row_count": 51,
@@ -506,12 +506,6 @@
       "type": "application/json"
     },
     {
-      "rel": "self",
-      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/collection.json",
-      "type": "application/json",
-      "title": "BEA regional economic accounts"
-    },
-    {
       "rel": "describedby",
       "href": "./README.md",
       "type": "text/markdown",
@@ -538,11 +532,13 @@
     {
       "rel": "vcs",
       "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "type": "text/html",
       "title": "Source repository"
     },
     {
       "rel": "issues",
       "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "type": "text/html",
       "title": "Issue tracker"
     },
     {
@@ -587,7 +583,7 @@
   ],
   "bea:vintage": "2026-12",
   "bea:release_date": "2026-12-02",
-  "bea:extracted": "2026-12-04T16:22:04Z",
+  "bea:extracted": "2026-12-04T20:12:40Z",
   "bea:footer_notes": {
     "CAGDP2": "Last updated: December 2, 2026-- new statistics for 2025; revised statistics for 2013-2024.",
     "CAGDP9": "Last updated: December 2, 2026-- new statistics for 2025; revised statistics for 2013-2024.",
@@ -600,9 +596,9 @@
     "county": {
       "tiger_vintage": 2026,
       "level": "county",
-      "df_rows": 3170,
+      "df_rows": 3152,
       "tiger_rows": 3235,
-      "matched": 3162,
+      "matched": 3144,
       "unmatched_df": {
         "count": 8,
         "examples": [
