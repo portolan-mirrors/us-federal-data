@@ -1032,7 +1032,7 @@ def _style_docs(pmtiles_name: str, stats: dict) -> dict:
         return styles_lib.style_doc(
             pmtiles_name, name, [
                 fill(layer, source_id, layer, color=color),
-                circle(layer + "-pt", source_id, layer, color=color, radius=3),
+                circle(layer + "-pt", source_id, layer, color=color, radius=3, collapsed=True),
             ], attribution, source_id=source_id,
             portolan_collection=portolan_collection,
         )
@@ -1068,7 +1068,7 @@ def _style_docs(pmtiles_name: str, stats: dict) -> dict:
     largest_industry = styles_lib.style_doc(
         pmtiles_name, "Largest industry by GDP share", [
             fill(layer, source_id, layer, color=industry_color),
-            circle(layer + "-pt", source_id, layer, color=industry_color, radius=3),
+            circle(layer + "-pt", source_id, layer, color=industry_color, radius=3, collapsed=True),
         ], attribution, source_id=source_id,
         portolan_collection=portolan_collection,
     )

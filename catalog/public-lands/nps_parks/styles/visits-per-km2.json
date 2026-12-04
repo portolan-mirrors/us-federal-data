@@ -40,10 +40,20 @@
         "circle-radius": 3
       },
       "filter": [
-        "!",
+        "all",
         [
-          "has",
-          "visits_per_km2"
+          "==",
+          [
+            "geometry-type"
+          ],
+          "Point"
+        ],
+        [
+          "!",
+          [
+            "has",
+            "visits_per_km2"
+          ]
         ]
       ]
     },
@@ -141,8 +151,18 @@
         ]
       },
       "filter": [
-        "has",
-        "visits_per_km2"
+        "all",
+        [
+          "==",
+          [
+            "geometry-type"
+          ],
+          "Point"
+        ],
+        [
+          "has",
+          "visits_per_km2"
+        ]
       ]
     }
   ]

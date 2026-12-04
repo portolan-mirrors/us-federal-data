@@ -40,10 +40,20 @@
         "circle-radius": 3
       },
       "filter": [
-        "!",
+        "all",
         [
-          "has",
-          "visits_change_10yr_pct"
+          "==",
+          [
+            "geometry-type"
+          ],
+          "Point"
+        ],
+        [
+          "!",
+          [
+            "has",
+            "visits_change_10yr_pct"
+          ]
         ]
       ]
     },
@@ -141,8 +151,18 @@
         ]
       },
       "filter": [
-        "has",
-        "visits_change_10yr_pct"
+        "all",
+        [
+          "==",
+          [
+            "geometry-type"
+          ],
+          "Point"
+        ],
+        [
+          "has",
+          "visits_change_10yr_pct"
+        ]
       ]
     }
   ]

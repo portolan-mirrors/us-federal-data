@@ -636,7 +636,7 @@ def _style_docs(pmtiles_name: str, breaks: dict) -> dict:
         return styles_lib.style_doc(
             pmtiles_name, name, [
                 fill(layer, source_id, layer, color=color),
-                circle(layer + "-pt", source_id, layer, color=color, radius=3),
+                circle(layer + "-pt", source_id, layer, color=color, radius=3, collapsed=True),
             ], attribution, source_id=source_id,
             portolan_collection=portolan_collection,
         )
@@ -676,7 +676,7 @@ def _style_docs(pmtiles_name: str, breaks: dict) -> dict:
     most_frequent = styles_lib.style_doc(
         pmtiles_name, "Most frequent hazard (excluding COVID-19)", [
             fill(layer, source_id, layer, color=incident_color),
-            circle(layer + "-pt", source_id, layer, color=incident_color, radius=3),
+            circle(layer + "-pt", source_id, layer, color=incident_color, radius=3, collapsed=True),
         ], attribution, source_id=source_id,
         portolan_collection=portolan_collection,
     )
@@ -1124,6 +1124,7 @@ def styles_only() -> None:
 
     breaks = _measured_breaks(rollup)
     styles_lib.write_style_files(COLL_DIR, _style_docs(pmtiles_name, breaks))
+    styles_lib.polish_styles(COLL_DIR)
 
     for spec in _style_asset_docs(breaks):
         key = "style-" + Path(spec["file"]).stem

@@ -63,7 +63,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T19:34:01Z",
+  "updated": "2026-12-04T22:25:17Z",
   "table:row_count": 437,
   "table:columns": [
     {
@@ -184,8 +184,8 @@
         "style",
         "default"
       ],
-      "file:size": 5365,
-      "file:checksum": "122098752fc0cbf055b32973684b13b1c3a051f17ce11ef9a357308929315bf121fe"
+      "file:size": 5469,
+      "file:checksum": "12207ce446b7f8e51b4e58073ce5917f33516a9c7b3762d5333660955c87eb993f8f"
     },
     "style-visits-per-km2": {
       "href": "./styles/visits-per-km2.json",
@@ -195,8 +195,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2978,
-      "file:checksum": "12207679386610327dbfd39ce8ae4c99114cc74168f90ecfc3e10ae4d9ab68ca8f93"
+      "file:size": 3278,
+      "file:checksum": "1220e136db3b1a34f252083a6330ffd03a3b5025bea3c48f66bd6cd9601de5b9bbe0"
     },
     "style-visit-change-10yr": {
       "href": "./styles/visit-change-10yr.json",
@@ -206,8 +206,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2947,
-      "file:checksum": "1220756ea5314e73734476d7c93da3d37619e9ff790f64b7557c6c5be68ce7675ccc"
+      "file:size": 3247,
+      "file:checksum": "1220afee126543dae817320c93c9739b2c207cab3a519a650a5a3ae622dddde36c93"
     },
     "style-seasonality": {
       "href": "./styles/seasonality.json",
@@ -217,8 +217,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 3106,
-      "file:checksum": "1220a80aa55334337118656e7772cc36b5e1b946d729961e76dbde55839114f34770"
+      "file:size": 3210,
+      "file:checksum": "12208fc2c69be5d7dbd175cd2834d79ce8f5f2f2318c27fc0d63e24596ce5988132e"
     },
     "style-area": {
       "href": "./styles/area.json",
@@ -228,8 +228,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2112,
-      "file:checksum": "1220f6a4ce6c00440ebed82c00e6902fd0ed2adf3367d26e18bc2bf4c7a5d6703738"
+      "file:size": 2216,
+      "file:checksum": "12200b3dd9d17d5eee269eb94a5a08fc8842a92d34cbd3bb0830a5fbc755682067af"
     },
     "thumbnail": {
       "href": "./thumbnail.png",

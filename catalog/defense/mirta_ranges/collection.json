@@ -63,7 +63,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T19:14:23Z",
+  "updated": "2026-12-04T22:25:17Z",
   "table:row_count": 825,
   "table:columns": [
     {
@@ -179,8 +179,8 @@
         "style",
         "default"
       ],
-      "file:size": 3064,
-      "file:checksum": "1220d4769f9b83cd187e758fe5cfce7a78be887b0d82e66a0295d9437a7a3a602f07"
+      "file:size": 3168,
+      "file:checksum": "1220e6a84a2bca10bcab69d80ab19c1af8e961d467eabd1bdf0f8e042d40b1d873d9"
     },
     "style-large-ranges": {
       "href": "./styles/large-ranges.json",
@@ -190,8 +190,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 1921,
-      "file:checksum": "122021665c21c16c0ddeed4726f034e146fff4989544cdb2bda04b8beeb1cfc5c231"
+      "file:size": 2025,
+      "file:checksum": "1220b9e3eef5e266e789aeb848c444ef171ea1ba4aafb9e8e46f9c7940cf6ff059fe"
     },
     "style-status": {
       "href": "./styles/status.json",
@@ -201,8 +201,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2491,
-      "file:checksum": "12209fc40b0d2407caf6e1b1a8f910e6a1e3be27aa5dae923bc249ce2033db25d22a"
+      "file:size": 2595,
+      "file:checksum": "1220f928f53f162e0b24a2c52c957cdf93157514f2a1da65ecd2d2d440aff7e55827"
     },
     "thumbnail": {
       "href": "./thumbnail.png",

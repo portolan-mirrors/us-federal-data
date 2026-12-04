@@ -26,6 +26,15 @@ about any column at all, so (d)/(e) do not apply to it; a `match` or
 directly inside the collection's own directory (not `versions/`) is noted,
 not failed: this gate cannot prove a column it never located is wrong.
 
+(f) a style pairing a fill layer with a circle layer on the SAME source
+    and source-layer (the tippecanoe `--collapse` guard for a sparse small
+    polygon: the circle stands in for the fill once it collapses to a
+    point) must restrict that circle layer to collapsed features with
+    `["==", ["geometry-type"], "Point"]`, alone or ANDed into the circle's
+    own filter via `["all", ...]`. Without it, MapLibre draws the circle
+    at every vertex of the (uncollapsed) polygon, not just at a collapsed
+    feature's single point -- a fringe of dots tracing every border.
+
 (d) itself is a note, not a failure, when a branch value is simply absent
 from the current snapshot: `defense/mirta_installations`' own `status.json`
 matches on the full published MIRTA operational-status domain (`act`,
@@ -48,6 +57,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
 from lib.fedcommon import CATALOG  # noqa: E402
+from lib.styles import COLLAPSED_POINT_FILTER  # noqa: E402
 
 CI_LIGHT = os.environ.get("CI_LIGHT") == "1"
 
@@ -97,6 +107,16 @@ def get_field(input_expr) -> str | None:
 
 def strictly_ascending(values: list) -> bool:
     return all(a < b for a, b in zip(values, values[1:]))
+
+
+def filter_has_geometry_type_point(filter_) -> bool:
+    """True if `filter_` IS `COLLAPSED_POINT_FILTER`, or an ``"all"``
+    filter ANDing it in alongside some other condition."""
+    if filter_ == COLLAPSED_POINT_FILTER:
+        return True
+    if isinstance(filter_, list) and filter_[:1] == ["all"]:
+        return any(filter_has_geometry_type_point(f) for f in filter_[1:])
+    return False
 
 
 def local_parquet_files(coll_dir: Path) -> list:
@@ -166,6 +186,24 @@ for style_path in sorted(CATALOG.glob("*/*/styles/*.json")):
             if not strictly_ascending(stops):
                 errors.append(f"{rel}: a {kind!r} expression's stops do not "
                                f"strictly ascend: {stops!r}")
+
+    fill_source_layers = {
+        (layer.get("source"), layer.get("source-layer"))
+        for layer in doc.get("layers", [])
+        if layer.get("type") == "fill"
+    }
+    for layer in doc.get("layers", []):
+        if layer.get("type") != "circle":
+            continue
+        key = (layer.get("source"), layer.get("source-layer"))
+        if key not in fill_source_layers:
+            continue
+        if not filter_has_geometry_type_point(layer.get("filter")):
+            errors.append(
+                f"{rel}: circle layer {layer.get('id')!r} pairs with a "
+                f"fill layer on source-layer {key[1]!r} but carries no "
+                "[\"==\", [\"geometry-type\"], \"Point\"] filter"
+            )
 
     if CI_LIGHT:
         continue

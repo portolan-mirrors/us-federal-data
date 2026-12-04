@@ -64,7 +64,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T19:17:14Z",
+  "updated": "2026-12-04T22:24:35Z",
   "table:row_count": 70699,
   "table:columns": [
     {
@@ -259,8 +259,8 @@
         "style",
         "default"
       ],
-      "file:size": 2211,
-      "file:checksum": "12209852a4705a68ed2521387ad1fbeebba5089a14df11967cd9d30bbed27ef5ac9c"
+      "file:size": 2315,
+      "file:checksum": "1220020bd76e03dc14005926744c5193798c33979bdfd64a2592f875a08c709c5a42"
     },
     "style-declarations-since-2000-incl-biological": {
       "href": "./styles/declarations-since-2000-incl-biological.json",
@@ -270,8 +270,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2166,
-      "file:checksum": "1220a690c6a7c693df159aa563d68c906e2680e202e58154609d74776ae480870427"
+      "file:size": 2270,
+      "file:checksum": "1220458326bbcbe1edf4afbdb80d11317911f6c5d027a7e9fdd230f58e24e5000e5a"
     },
     "style-most-frequent-hazard": {
       "href": "./styles/most-frequent-hazard.json",
@@ -281,8 +281,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 3357,
-      "file:checksum": "1220fe21fee503854c901a051b98922ba31caf4cde413750267838232244bc2e4ffe"
+      "file:size": 3461,
+      "file:checksum": "122037dc9f66ba2274eb5713190aac238f367c9b0dd5a86f6c47d5fd3d718d428203"
     },
     "style-years-since-last-declaration": {
       "href": "./styles/years-since-last-declaration.json",
@@ -292,8 +292,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2237,
-      "file:checksum": "12207614fc48c976c17fe24db76acf826014012725a5920b582eed8411cee6639363"
+      "file:size": 2341,
+      "file:checksum": "12209fa618dc83d036fafb2795b988d131e1261d39cc59534fc19b0b3b0f6f3d1d14"
     },
     "style-recent-declarations-12mo": {
       "href": "./styles/recent-declarations-12mo.json",
@@ -303,8 +303,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 1968,
-      "file:checksum": "1220e7829deb1bff5e5ddbfad7fee430fbd05d896ffd8391f50f45aae1e8bc1794e8"
+      "file:size": 2072,
+      "file:checksum": "12200df642eae2b82481f24206292d2e5436ac35969944eda05b0f5a0bcb3a7c4355"
     },
     "style-hurricanes-only": {
       "href": "./styles/hurricanes-only.json",
@@ -314,8 +314,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 1995,
-      "file:checksum": "1220e7d8bdc00cd5783ac59dfa2c477cbc162d205117c1916504bdc04b0f01ff13d8"
+      "file:size": 2099,
+      "file:checksum": "12206cb81f6bc78748e70baea39fd812b62d85b9166b3872b46a08c6dc17cdda5da4"
     },
     "thumbnail": {
       "href": "./thumbnail.png",

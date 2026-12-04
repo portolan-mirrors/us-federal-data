@@ -639,7 +639,8 @@ def _style_docs(pmtiles_name: str, stats: dict) -> dict:
     def plain(name: str, color) -> dict:
         return doc(name, [
             fill(layer, source_id, layer, color=color),
-            circle(layer + "-pt", source_id, layer, color=color, radius=3),
+            circle(layer + "-pt", source_id, layer, color=color, radius=3,
+                   collapsed=True),
         ])
 
     def with_nulls(name: str, field: str, edges: list) -> dict:
@@ -648,9 +649,11 @@ def _style_docs(pmtiles_name: str, stats: dict) -> dict:
         not_has = ["!", has]
         return doc(name, [
             fill(layer + "-nodata", source_id, layer, color=NO_DATA_GREY, filter_=not_has),
-            circle(layer + "-nodata-pt", source_id, layer, color=NO_DATA_GREY, radius=3, filter_=not_has),
+            circle(layer + "-nodata-pt", source_id, layer, color=NO_DATA_GREY, radius=3,
+                   filter_=not_has, collapsed=True),
             fill(layer, source_id, layer, color=color, filter_=has),
-            circle(layer + "-pt", source_id, layer, color=color, radius=3, filter_=has),
+            circle(layer + "-pt", source_id, layer, color=color, radius=3,
+                   filter_=has, collapsed=True),
         ])
 
     unit_type = plain("Unit type", match(

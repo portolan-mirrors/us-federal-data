@@ -482,7 +482,8 @@ def _style_docs_ranges(pmtiles_name: str, area_edges: list) -> dict:
     component = styles_lib.style_doc(
         pmtiles_name, "Component", [
             fill("ranges-component", source_id, layer, color=component_color),
-            circle("ranges-component-pt", source_id, layer, color=component_color, radius=4),
+            circle("ranges-component-pt", source_id, layer, color=component_color,
+                   radius=4, collapsed=True),
         ], attribution, source_id=source_id, portolan_collection=portolan_collection,
     )
 
@@ -490,7 +491,8 @@ def _style_docs_ranges(pmtiles_name: str, area_edges: list) -> dict:
     large = styles_lib.style_doc(
         pmtiles_name, "Large ranges", [
             fill("ranges-area", source_id, layer, color=area_color),
-            circle("ranges-area-pt", source_id, layer, color=area_color, radius=4),
+            circle("ranges-area-pt", source_id, layer, color=area_color,
+                   radius=4, collapsed=True),
         ], attribution, source_id=source_id, portolan_collection=portolan_collection,
     )
 
@@ -498,7 +500,8 @@ def _style_docs_ranges(pmtiles_name: str, area_edges: list) -> dict:
     status = styles_lib.style_doc(
         pmtiles_name, "Status", [
             fill("ranges-status", source_id, layer, color=status_color),
-            circle("ranges-status-pt", source_id, layer, color=status_color, radius=4),
+            circle("ranges-status-pt", source_id, layer, color=status_color,
+                   radius=4, collapsed=True),
         ], attribution, source_id=source_id, portolan_collection=portolan_collection,
     )
 

@@ -98,6 +98,24 @@ def diverging_edges(
     return edges, breaks
 
 
+#: Matches only a feature tippecanoe's ``--collapse`` turned into a point
+#: (a polygon too small to draw at the current zoom). Pass `collapsed=True`
+#: to `circle_layer` whenever that circle layer is paired with a fill layer
+#: over the SAME polygon source-layer, so the circle only stands in for a
+#: collapsed polygon instead of marking every polygon vertex.
+COLLAPSED_POINT_FILTER = ["==", ["geometry-type"], "Point"]
+
+
+def and_filter(filter_, extra):
+    """AND two MapLibre filter expressions, skipping whichever side is
+    ``None``. Returns ``None`` if both are."""
+    if filter_ is None:
+        return extra
+    if extra is None:
+        return filter_
+    return ["all", filter_, extra]
+
+
 def circle_layer(
     layer_id: str,
     source_id: str,
@@ -106,8 +124,17 @@ def circle_layer(
     color,
     radius=4,
     filter_=None,
+    collapsed=False,
 ) -> dict:
-    """A point (circle) layer. `color` is a literal or a match/step expression."""
+    """A point (circle) layer. `color` is a literal or a match/step expression.
+
+    `collapsed=True` ANDs in `COLLAPSED_POINT_FILTER`, restricting the
+    layer to features ``--collapse`` turned into a point. Set it whenever
+    this circle layer is paired with a fill layer over the same polygon
+    source-layer (the small-polygon collapse guard); leave it False on a
+    collection whose source-layer is already point geometry, where every
+    feature is a point and the filter would be a no-op.
+    """
     layer: dict = {
         "id": layer_id,
         "type": "circle",
@@ -115,8 +142,11 @@ def circle_layer(
         "source-layer": source_layer,
         "paint": {"circle-color": color, "circle-radius": radius},
     }
-    if filter_ is not None:
-        layer["filter"] = filter_
+    final_filter = and_filter(
+        COLLAPSED_POINT_FILTER if collapsed else None, filter_,
+    )
+    if final_filter is not None:
+        layer["filter"] = final_filter
     return layer
 
 

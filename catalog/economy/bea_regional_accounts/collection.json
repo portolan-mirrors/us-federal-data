@@ -63,7 +63,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T20:12:41Z",
+  "updated": "2026-12-04T22:22:29Z",
   "table:row_count": 13831898,
   "table:columns": [
     {
@@ -158,8 +158,8 @@
         "style",
         "default"
       ],
-      "file:size": 2182,
-      "file:checksum": "1220c847e1ddf9cb21e01d3a31b2f037eaa55ad81e09ee0fefe6fe496e41c90de2f9"
+      "file:size": 2286,
+      "file:checksum": "1220b533e63889436fc0e49e94061fa0e8abb70528b974f9be1dc13d562b318c293a"
     },
     "style-per-capita-income": {
       "href": "./styles/per-capita-income.json",
@@ -169,8 +169,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2188,
-      "file:checksum": "1220cf57621e56a76e52e5b377b86262094ae2ecf6b95644675deff0999bb58613af"
+      "file:size": 2292,
+      "file:checksum": "12206bd8778fe8736fc755d2dbe96aab484dc68f5e99fd3077f399e6dfe67ef9c015"
     },
     "style-real-gdp-cagr": {
       "href": "./styles/real-gdp-cagr.json",
@@ -180,8 +180,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2141,
-      "file:checksum": "12205ce9aa3b320e4c6853916d9ff7a32c663e9a498060fa5efff3ac808b9acb2b84"
+      "file:size": 2245,
+      "file:checksum": "1220155a2d9021ee7392b16c0e6f617db476e828c9a70ce1e8384e9f1f4a99bf995e"
     },
     "style-largest-industry": {
       "href": "./styles/largest-industry.json",
@@ -191,8 +191,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 3372,
-      "file:checksum": "12206f06484eb60ddb45780160cd99bdcd95f4db9a0c08a6724f59459e721ec7f109"
+      "file:size": 3476,
+      "file:checksum": "1220000728b24075f19ed072fabcdfb84edddabdf185b3c68550b8e09183f301e400"
     },
     "style-transfer-receipts-share": {
       "href": "./styles/transfer-receipts-share.json",
@@ -202,8 +202,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2171,
-      "file:checksum": "1220efa28365c8054cb585c6f368831e908e287c3fe5b85fd6d2548648b2a544331f"
+      "file:size": 2275,
+      "file:checksum": "1220138c4e40720e678772361c95cdbaa8bfca3ca6e012a23aba88dbe0afc4f6e262"
     },
     "style-dividends-interest-rent-share": {
       "href": "./styles/dividends-interest-rent-share.json",
@@ -213,8 +213,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2191,
-      "file:checksum": "12207f57b95f76904cc8de57a805d730832d31ca339f998f26775cac7441984f26a5"
+      "file:size": 2295,
+      "file:checksum": "12206ebc5a82407330b2a695594f17caa40b285efb78e66ee105ea4948168e693f13"
     },
     "thumbnail": {
       "href": "./thumbnail.png",
