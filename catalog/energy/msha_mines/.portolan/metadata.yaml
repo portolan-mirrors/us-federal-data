@@ -19,13 +19,18 @@ suggested_uses:
     files this collection's related tables roll up per mine.
 license: other
 license_title: Public domain (US government work)
-license_url: https://www.msha.gov/data-reports/reports
+license_url: https://www.law.cornell.edu/uscode/text/17/105
 license_note: >-
   MSHA states no specific copyright or terms of use on the OGIMSHA.asp
   open-data page itself; its data is produced by a US federal agency in
-  the course of its regulatory duties. STAC has no SPDX identifier for a
-  US-government-work dedication, so `license` is `other` with this link,
-  the same choice `energy/eia860m_generators` makes for EIA.
+  the course of its regulatory duties. 17 U.S.C. 105 states "Copyright
+  protection under this title is not available for any work of the United
+  States Government," the legal basis this catalog anchors to since MSHA
+  itself states nothing more specific (the same pattern
+  `education/ipeds_institutions` uses for NCES). STAC has no SPDX
+  identifier for a US-government-work dedication, so `license` is `other`
+  with this link, the same choice `energy/eia860m_generators` makes for
+  EIA.
 attribution: US Mine Safety and Health Administration, Mine Data Retrieval System
 citation: >-
   US Mine Safety and Health Administration, Mine Data Retrieval System.
@@ -97,7 +102,10 @@ source_assets:
     title: Violations data set
     roles: [source]
     description: >-
-      One row per citation/order since 1994, rolled up into this
+      One row per citation/order. MSHA's own OGIMSHA.asp page describes
+      this data set as "violations issued as a result of MSHA inspections
+      conducted beginning on 1/1/2000"; the live file's own measured start
+      year differs from that claim (see AGENTS.md). Rolled up into this
       collection's safety related table (violation counts and the
       violation-rate style's numerator per mine).
 links:

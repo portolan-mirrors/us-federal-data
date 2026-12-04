@@ -7,16 +7,18 @@ Every mine the US Mine Safety and Health Administration
 [Mine Data Retrieval System open-data page](https://arlweb.msha.gov/OpenGovernmentData/OGIMSHA.asp):
 **92,144 mines**, active and historical, as points with status,
 commodity, operator, type (surface, underground or facility) and
-coordinates where MSHA reports one. Two related tables, described below
-and joined on `mine_id`, carry quarterly/annual employment and production
-and rolled-up accident/violation counts. Read the
-[AGENTS.md](AGENTS.md) guide for join keys, the coordinate-plausibility
-checks this catalog applies, and tested queries.
+coordinates where MSHA reports one. Two related tables, joined on
+`mine_id` and schema'd below: `employment_production` (one row per mine,
+latest reported quarter and latest full calendar year — not a time
+series) and `safety` (one row per mine, rolled-up accident and violation
+counts). Read the [AGENTS.md](AGENTS.md) guide for join keys, the
+coordinate-plausibility checks this catalog applies, and tested queries.
 
 ## What a row is
 
-One row per mine, with a derived `status` carried in MSHA's own
-`current_mine_status` column:
+One row per mine, with `status` taken directly from MSHA's own
+`current_mine_status` column (not derived — `commodity_group` below is
+this catalog's own derived field):
 
 | Status | Mines |
 |---|---:|
@@ -36,6 +38,39 @@ Active mines by derived `commodity_group`:
 | nonmetal | 634 |
 | coal | 579 |
 | metal | 171 |
+| None | 9 |
+
+## Related tables
+
+`employment_production`, one row per mine with employment/production data
+on file (the latest reported quarter and the latest full calendar year
+only, not a time series):
+
+| Column | Type | Description |
+|---|---|---|
+| `mine_id` | string | MSHA's own 7-character mine identifier. Joins to the mine points and to `safety`. |
+| `latest_quarter_avg_employees` | float64 | Average employee count summed across subunits for this mine's most recently reported quarter (MinesProdQuarterly.txt). NULL if no quarter has been reported for this mine. |
+| `latest_quarter_hours_worked` | float64 | Hours worked summed across subunits for that same latest reported quarter. |
+| `latest_quarter_coal_tons` | float64 | Coal tons produced, summed across subunits, for that same latest reported quarter. |
+| `latest_year_coal_tons` | float64 | Total coal tons from MinesProdYearly.txt for this mine's latest full calendar year (the prior calendar year, measured to have a complete set of quarterly reports behind it). NULL for a non-coal mine or one with no coal production reported that year. |
+
+`safety`, one row per mine with an accident or violation on file (rolled-up
+totals, not a time series):
+
+| Column | Type | Description |
+|---|---|---|
+| `mine_id` | string | MSHA's own 7-character mine identifier. Joins to the mine points and to `employment_production`. |
+| `hours_worked_trailing` | float64 | Hours worked summed over the trailing 3 calendar years (MinesProdQuarterly.txt); the denominator for both rate columns below. |
+| `accidents_total` | int64 | All-time accident/injury/illness report count since Accidents.txt's own start year (see AGENTS.md). |
+| `fatalities_total` | int64 | All-time count of accidents MSHA coded as a fatality (DEGREE_INJURY_CD='01'). |
+| `injuries_total` | int64 | All-time sum of reported injury counts across every accident report. |
+| `accidents_trailing` | int64 | Accident report count over the trailing 3 calendar years. |
+| `injuries_trailing` | int64 | Injury count over the trailing 3 calendar years. |
+| `violations_total` | int64 | All-time citation/order count since Violations.txt's own start year (see AGENTS.md for why that differs from MSHA's own stated start year). |
+| `violations_sig_sub_total` | int64 | All-time count of violations MSHA flagged "significant and substantial" (SIG_SUB='Y'). |
+| `violations_trailing` | int64 | Violation count over the trailing 3 calendar years. |
+| `violation_rate_per_200k_hours` | float64 | violations_trailing * 200,000 / hours_worked_trailing (OSHA's incidence-rate convention). NULL where hours_worked_trailing is 0 or unreported, never a divide-by-zero 0. |
+| `injury_rate_per_200k_hours` | float64 | injuries_trailing * 200,000 / hours_worked_trailing (same convention). NULL under the same condition. |
 
 ## Coverage
 
@@ -91,7 +126,7 @@ extraction and are not re-verified by this catalog.
 
 | Asset | File | Size |
 |---|---|---|
-| GeoParquet | [`msha_mines.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/energy/msha_mines/msha_mines.parquet) | 7.4 MB |
+| GeoParquet | [`msha_mines.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/energy/msha_mines/msha_mines.parquet) | 6.7 MB |
 | PMTiles | [`msha_mines.pmtiles`](https://data.source.coop/portolan-mirrors/us-federal-data/energy/msha_mines/msha_mines.pmtiles) | 16.6 MB |
 | Parquet | [`msha_mines_employment_production.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/energy/msha_mines/msha_mines_employment_production.parquet) | 0.3 MB |
 | Parquet | [`msha_mines_safety.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/energy/msha_mines/msha_mines_safety.parquet) | 0.7 MB |
@@ -163,7 +198,7 @@ Row count: 92,144 (`table:row_count` in
 | `latest_quarter_avg_employees` | float64 | Derived. Average employee count summed across subunits for this mine's most recently reported quarter in MinesProdQuarterly.txt. Duplicated from the employment_production related table so the default point styles can size by it directly. NULL where no quarter has been reported for this mine. |
 | `latest_year_coal_tons` | float64 | Derived. Total coal tons from MinesProdYearly.txt for this mine's latest full calendar year. Duplicated from the employment_production related table for the Coal production point style. NULL for a non-coal mine or one with no coal production reported that year. |
 | `violation_rate_per_200k_hours` | float64 | Derived. Violations per 200,000 hours worked (OSHA's incidence-rate convention) over the trailing 3 calendar years, from the safety related table. Duplicated here for the Safety point style. NULL where trailing hours worked are 0 or unreported, never a divide-by-zero 0. |
-| `county_geoid` | string | Derived. US Census county GEOID from a point-in-polygon spatial join against TIGER/Line county polygons (tools/lib/tiger_join.spatial_join; vintage 2026; 47109/92144 point(s) matched). NULL where `geometry` is NULL. |
+| `county_geoid` | string | Derived. US Census county GEOID from a point-in-polygon spatial join against TIGER/Line county polygons (tools/lib/tiger_join.spatial_join; vintage 2026). 47,109/92,144 point(s) matched by the join itself; this catalog's state-plausibility check (see AGENTS.md) then nulls a further mismatch or out-of-polygon match, leaving 46,035/92,144 point(s) with a populated county_geoid in this file. NULL where `geometry` is NULL. |
 | `state_geoid` | string | Derived. US Census state GEOID, the first two characters of county_geoid. NULL where `geometry` is NULL. |
 | `geometry` | geometry | Derived. Point (WKB, OGC:CRS84) built from the source's own latitude/longitude. NULL for a mine with no coordinate on file (44,255 this release), an impossible coordinate (63), or a coordinate this catalog's state cross-check found implausible (1,791 land in a different state than MSHA reports or outside every US state polygon). Excluded from the PMTiles in every case. |
 | `bbox` | struct | Derived. GeoParquet 1.1 bounding-box covering column (xmin, ymin, xmax, ymax); for a point it repeats the coordinates. |
@@ -192,7 +227,7 @@ Original source: [MSHA Mine Data Retrieval System (Open Government Data)](https:
 - [Accident Injuries data set](https://arlweb.msha.gov/OpenGovernmentData/DataSets/Accidents.zip)
 - [Violations data set](https://arlweb.msha.gov/OpenGovernmentData/DataSets/Violations.zip)
 
-License: [Public domain (US government work)](https://www.msha.gov/data-reports/reports). MSHA states no specific copyright or terms of use on the OGIMSHA.asp open-data page itself; its data is produced by a US federal agency in the course of its regulatory duties. STAC has no SPDX identifier for a US-government-work dedication, so `license` is `other` with this link, the same choice `energy/eia860m_generators` makes for EIA.
+License: [Public domain (US government work)](https://www.law.cornell.edu/uscode/text/17/105). MSHA states no specific copyright or terms of use on the OGIMSHA.asp open-data page itself; its data is produced by a US federal agency in the course of its regulatory duties. 17 U.S.C. 105 states "Copyright protection under this title is not available for any work of the United States Government," the legal basis this catalog anchors to since MSHA itself states nothing more specific (the same pattern `education/ipeds_institutions` uses for NCES). STAC has no SPDX identifier for a US-government-work dedication, so `license` is `other` with this link, the same choice `energy/eia860m_generators` makes for EIA.
 
 Attribution: *US Mine Safety and Health Administration, Mine Data Retrieval System*
 

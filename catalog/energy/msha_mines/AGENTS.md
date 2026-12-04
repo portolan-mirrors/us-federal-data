@@ -72,6 +72,15 @@ Safety: `https://data.source.coop/portolan-mirrors/us-federal-data/energy/msha_m
   reaches as far back as every mine's own history, so `accidents_total`/
   `violations_total` in the safety table are "since the respective file's
   own start year", not "since the mine opened".
+- MSHA's own OGIMSHA.asp page describes the Violations data set as
+  "violations issued as a result of MSHA inspections conducted beginning
+  on 1/1/2000" -- this builder follows that wording in
+  `.portolan/metadata.yaml`. The live file measures differently: the
+  earliest `CAL_YR` in this release's Violations.txt is
+  1994, not 2000. This builder uses the file's own measured
+  range for `violations_total`/`vio_year_range` above (what the data
+  actually contains); the source page's claim is recorded here, not used
+  for a stamp.
 - Every file here is Windows-1252 encoded (not UTF-8) with a quote-only-
   if-non-empty, no-escaping pipe format; several free-text columns carry
   a literal unescaped `"`. This catalog's own published GeoParquet/Parquet

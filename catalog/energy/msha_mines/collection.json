@@ -9,7 +9,7 @@
   ],
   "id": "energy/msha_mines",
   "title": "MSHA mines",
-  "description": "Every mine the US Mine Safety and Health Administration (MSHA) regulates, active and historical: 92,144 mines (69,684 Abandoned, 8,833 Abandoned and Sealed, 6,681 Active, 5,387 Intermittent, 978 Temporarily Idled, 363 NonProducing, 218 New Mine), as points with status, commodity, operator and type (surface, underground or facility). Active mines break down by commodity group as 5,288 stone_sand_gravel, 634 nonmetal, 579 coal, 171 metal. Two related tables, joined on mine_id, carry employment/production by quarter and year and rolled-up accident/violation counts. Read the [AGENTS.md](AGENTS.md) guide for join keys and coordinate quirks. Source: MSHA Mine Data Retrieval System (Open Government Data) (https://arlweb.msha.gov/OpenGovernmentData/OGIMSHA.asp). License: Public domain (US government work).",
+  "description": "Every mine the US Mine Safety and Health Administration (MSHA) regulates, active and historical: 92,144 mines (69,684 Abandoned, 8,833 Abandoned and Sealed, 6,681 Active, 5,387 Intermittent, 978 Temporarily Idled, 363 NonProducing, 218 New Mine), as points with status, commodity, operator and type (surface, underground or facility). Active mines break down by commodity group as 5,288 stone_sand_gravel, 634 nonmetal, 579 coal, 171 metal, 9 with no commodity_group. Two related tables, joined on mine_id: employment_production (one row per mine, latest reported quarter and latest full calendar year, not a time series) and safety (one row per mine, rolled-up accident and violation counts). Read the [AGENTS.md](AGENTS.md) guide for join keys and coordinate quirks. Source: MSHA Mine Data Retrieval System (Open Government Data) (https://arlweb.msha.gov/OpenGovernmentData/OGIMSHA.asp). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "mining",
@@ -64,7 +64,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T18:09:57Z",
+  "updated": "2026-12-04T19:24:27Z",
   "table:row_count": 92144,
   "table:columns": [
     {
@@ -370,7 +370,7 @@
     {
       "name": "county_geoid",
       "type": "string",
-      "description": "Derived. US Census county GEOID from a point-in-polygon spatial join against TIGER/Line county polygons (tools/lib/tiger_join.spatial_join; vintage 2026; 47109/92144 point(s) matched). NULL where `geometry` is NULL."
+      "description": "Derived. US Census county GEOID from a point-in-polygon spatial join against TIGER/Line county polygons (tools/lib/tiger_join.spatial_join; vintage 2026). 47,109/92,144 point(s) matched by the join itself; this catalog's state-plausibility check (see AGENTS.md) then nulls a further mismatch or out-of-polygon match, leaving 46,035/92,144 point(s) with a populated county_geoid in this file. NULL where `geometry` is NULL."
     },
     {
       "name": "state_geoid",
@@ -396,8 +396,8 @@
       "roles": [
         "data"
       ],
-      "file:size": 7365499,
-      "file:checksum": "1220f0ff1a7e025be6d665a673c2426bc68162a4ebf737038ceed28a751d9363f14d",
+      "file:size": 6709383,
+      "file:checksum": "1220ffa7b13fa1ace80b4595178a32a7abce6bdd90ab16868cde726900d51bbe73d4",
       "description": "One row per mine MSHA regulates, every status, with point geometry in OGC:CRS84 where a usable coordinate exists. Query it in place over HTTP range requests with DuckDB; see AGENTS.md for tested recipes.",
       "table:primary_geometry": "geometry",
       "table:row_count": 92144
@@ -535,7 +535,7 @@
       "roles": [
         "source"
       ],
-      "description": "One row per citation/order since 1994, rolled up into this collection's safety related table (violation counts and the violation-rate style's numerator per mine)."
+      "description": "One row per citation/order. MSHA's own OGIMSHA.asp page describes this data set as \"violations issued as a result of MSHA inspections conducted beginning on 1/1/2000\"; the live file's own measured start year differs from that claim (see AGENTS.md). Rolled up into this collection's safety related table (violation counts and the violation-rate style's numerator per mine)."
     },
     "employment_production": {
       "href": "./msha_mines_employment_production.parquet",
@@ -600,7 +600,7 @@
     },
     {
       "rel": "license",
-      "href": "https://www.msha.gov/data-reports/reports",
+      "href": "https://www.law.cornell.edu/uscode/text/17/105",
       "type": "text/html",
       "title": "Public domain (US government work)"
     },
@@ -650,7 +650,7 @@
   ],
   "table:primary_geometry": "geometry",
   "msha:mines_etag": "\"e9c2895acf83dd1:0\"",
-  "msha:extracted": "2026-12-04T18:09:57Z",
+  "msha:extracted": "2026-12-04T19:24:27Z",
   "msha:tiger_join": {
     "tiger_vintage": 2026,
     "level": "county",
@@ -683,5 +683,7 @@
       ]
     },
     "multi_match": 0
-  }
+  },
+  "msha:county_geoid_matched_before_plausibility": 47109,
+  "msha:county_geoid_populated": 46035
 }
