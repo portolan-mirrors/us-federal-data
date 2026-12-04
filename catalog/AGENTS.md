@@ -26,6 +26,18 @@ planned for it and which, if any, are built. Check a sub-catalog's
 `links` for `rel:child` entries before assuming a collection exists: a
 sub-catalog with none has an empty child list.
 
+## Where facts live
+
+Three homes, never a fourth. Authored facts (producer, license, citation,
+the tagline and suggested uses) live in a collection's own
+`.portolan/metadata.yaml`, gated by `tests/test_no_data_numbers.py`
+against a hand-typed measured number. Measured facts (row counts, extents,
+column stats) are stamped into that collection's `collection.json` at
+build time, for example `eia860m:extracted`. Method narrative (how a
+builder produced the file, the exact commands run) lives in that
+collection's own `AGENTS.md`. A new collection's builder writes to these
+three places and nowhere else.
+
 ## Join keys
 
 Once a GEOID-keyed collection lands, it carries one of these columns, per

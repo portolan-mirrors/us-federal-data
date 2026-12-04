@@ -3,6 +3,21 @@
 # injects those into collection.json and README.md at build time.
 source_name: EIA-860M Preliminary Monthly Electric Generator Inventory
 source_page: https://www.eia.gov/electricity/data/eia860m/
+tagline: >-
+  Every US electric generator at a plant of 1 MW or greater combined
+  nameplate capacity, from EIA's monthly preliminary inventory.
+suggested_uses:
+  - >-
+    EIA's own [Today in Energy](https://www.eia.gov/todayinenergy/detail.php?id=67205)
+    piece "New U.S. electric generating capacity expected to reach a record
+    high in 2026" (February 20, 2026) reports planned capacity additions
+    straight from this same Preliminary Monthly Electric Generator
+    Inventory release series.
+  - >-
+    Global Energy Monitor's own power-plants data cross-references this
+    source: its `other_ids_unit_phase` column carries EIA generator IDs for
+    a set of US units, mirrored at
+    [global-energy-monitor-catalog](https://source.coop/portolan-mirrors/global-energy-monitor-catalog).
 license: other
 license_title: Public domain (US government work)
 license_url: https://www.eia.gov/about/copyrights_reuse.php

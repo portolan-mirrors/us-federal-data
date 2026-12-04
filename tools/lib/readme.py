@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from .fedcommon import CATALOG, PUBLIC_BASE, REPO
+from .fedcommon import CATALOG, HOSTING_PAGE, PUBLIC_BASE, REPO
 from .metadata import load_metadata
 from .stac import browser_url, coll_path
 
@@ -19,9 +19,25 @@ def nav_markdown(cpath: str) -> str:
     rel = f"{cpath}/collection.json"
     return (
         f"[Open in data browser]({browser_url(rel)}) · "
+        f"[View on Source Cooperative]({HOSTING_PAGE}) · "
         f"[Source repository]({REPO}) · "
         f"[Report a problem]({REPO}/issues)"
     )
+
+
+def schema_table(columns: list) -> str:
+    """A markdown column table (name, type, description) from `table:columns`.
+
+    Reads a collection's own ``table:columns`` list straight out of
+    ``collection.json``; never a hand-typed copy, so the generated schema
+    table in a README cannot drift from the schema the collection was
+    actually built with.
+    """
+    rows = "\n".join(
+        f"| `{c['name']}` | {c['type']} | {c.get('description', '')} |"
+        for c in columns
+    )
+    return f"| Column | Type | Description |\n|---|---|---|\n{rows}\n"
 
 
 def _size(num_bytes: int) -> str:
@@ -87,9 +103,13 @@ def write_readme(sub_catalog: str, collection_id: str, body_markdown: str) -> No
 {chr(10).join(files)}
 
 Row count: {coll['table:row_count']:,} (`table:row_count` in
-[collection.json](collection.json)). Column meanings:
-`table:columns` in the same file, and the [agent guide](AGENTS.md) for join
-keys, quirks and tested queries.
+[collection.json](collection.json)).
+
+## Schema
+
+{schema_table(coll['table:columns'])}
+Generated from `table:columns` in [collection.json](collection.json); see
+the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 {style_block}
 ## Source and license
 

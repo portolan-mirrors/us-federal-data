@@ -53,6 +53,61 @@ def browser_url(rel: str) -> str:
     return BROWSER + json_url(rel).removeprefix("https://")
 
 
+def measured_geometry_type(parquet_path: Path) -> str | None:
+    """The geometry type(s) measured from `parquet_path`'s own GeoParquet
+    "geo" metadata, lowercased (for example "point", "multipolygon").
+
+    Read from the file every time, never hand-typed, so a catalog or
+    sub-catalog table's "Geometry" column cannot claim a shape the data
+    does not actually have. Returns ``None`` for a non-spatial table (no
+    "geo" key in the Parquet schema metadata).
+    """
+    import pyarrow.parquet as pq
+
+    meta = pq.ParquetFile(parquet_path).schema_arrow.metadata or {}
+    raw = meta.get(b"geo")
+    if not raw:
+        return None
+    geo = json.loads(raw)
+    primary = geo.get("primary_column", "geometry")
+    types = geo.get("columns", {}).get(primary, {}).get("geometry_types", [])
+    return ", ".join(sorted({t.lower() for t in types})) or None
+
+
+def catalog_table_row(sub_catalog: str, collection_id: str) -> str:
+    """One markdown row for a catalog- or sub-catalog-level collections table.
+
+    Columns: collection id, geometry, feature count, one-line description —
+    per portolan-spec documentation.md's "collections table (title, feature
+    count, geometry, one-line description)". Geometry and the feature count
+    are measured straight from the collection's own committed
+    ``collection.json`` and published data file. The one-line description is
+    the authored ``tagline`` in ``.portolan/metadata.yaml`` where present
+    (short authored prose belongs there, per the metadata split), falling
+    back to the first sentence of the STAC ``description`` field. Either
+    way this row is generated from committed files, never hand-typed into a
+    README, so a catalog table cannot drift from what is actually built.
+    """
+    from . import metadata as meta_lib
+
+    cpath = coll_path(sub_catalog, collection_id)
+    coll_dir = CATALOG / cpath
+    coll = json.loads((coll_dir / "collection.json").read_text())
+    data_href = next(
+        asset["href"] for asset in coll["assets"].values()
+        if "data" in asset.get("roles", [])
+    )
+    geometry = measured_geometry_type(coll_dir / data_href) or "none"
+    meta = meta_lib.load_metadata(sub_catalog, collection_id)
+    one_liner = meta.get("tagline") or (
+        coll["description"].strip().split(". ")[0].rstrip(". ") + "."
+    )
+    return (
+        f"| [`{collection_id}`]({collection_id}/README.md) | {geometry} | "
+        f"{coll['table:row_count']:,} | {one_liner} |"
+    )
+
+
 def data_asset(
     path: Path,
     title: str,

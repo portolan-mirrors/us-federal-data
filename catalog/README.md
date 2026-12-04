@@ -1,5 +1,7 @@
 # US Federal Data
 
+[View on Source Cooperative](https://source.coop/portolan-mirrors/us-federal-data) · [Source repository](https://github.com/portolan-mirrors/us-federal-data) · [Report a problem](https://github.com/portolan-mirrors/us-federal-data/issues)
+
 Cloud-native mirrors of statistical and geospatial datasets published by US
 federal agencies, organized into eight themed sub-catalogs and keyed to
 Census GEOIDs so collections join to each other and to Census statistics.
@@ -28,6 +30,16 @@ collection listed above is planned but not built yet; this README, the
 sub-catalog pages and the root [catalog.json](catalog.json) are live now
 so the catalog's shape is reviewable as each one lands. The build plan
 tracks status at [portolan-sdi/portolan-data#91](https://github.com/portolan-sdi/portolan-data/issues/91).
+
+## Built collections
+
+Geometry and feature count are measured from each collection's own
+published data, generated with `lib.stac.catalog_table_row`, never
+hand-typed. The only row today:
+
+| Collection | Geometry | Features | Description |
+|---|---|---:|---|
+| [`energy/eia860m_generators`](energy/eia860m_generators/README.md) | point | 40,194 | Every US electric generator at a plant of 1 MW or greater combined nameplate capacity, from EIA's monthly preliminary inventory. |
 
 ## Where the data comes from
 

@@ -60,6 +60,7 @@ meaningful than Last-Modified on the listing page itself.
 """
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -104,6 +105,7 @@ MONTHS = {
     "june": 6, "july": 7, "august": 8, "september": 9, "october": 10,
     "november": 11, "december": 12,
 }
+MONTH_NAMES = {v: k.capitalize() for k, v in MONTHS.items()}
 
 # Sheet name -> our derived `status` value. Puerto Rico sheets fold into
 # the same status as their mainland counterpart; EIA-860M carries no
@@ -369,11 +371,18 @@ def _thumbnail(table: pd.DataFrame, out: Path) -> None:
 
 
 def _style_docs(pmtiles_name: str, stats: dict) -> dict:
-    """The >=5 named styles, built from measured category/range evidence.
+    """The >=5 named styles, mixing measured breaks with a fixed palette.
 
-    `stats` holds the distributions this builder measured with DuckDB
-    against the final GeoParquet right before tiling (see build()); every
-    match/step branch below exists because a row in `stats` says so.
+    `stats` holds the retirement-year and operating-year bucket edges this
+    builder measured with DuckDB against the final GeoParquet right before
+    tiling (see build()); every `step` branch below (retirements, generator
+    age) exists because a row in `stats` says so. `tech_colors` is not
+    measured: it is a fixed, hand-picked palette assigning one color per
+    EIA technology, verified against this release's own `technology`
+    values but not derived from their counts. The grey "no-retirement-year"
+    and "no-operating-year" defensive layers below are not measured either;
+    they catch whatever a `stats` edge does not cover and carry no stats
+    row of their own.
     """
     match, step = styles_lib.match, styles_lib.step
     circle = styles_lib.circle_layer
@@ -493,6 +502,50 @@ def _style_docs(pmtiles_name: str, stats: dict) -> dict:
         "generator-age.json": age,
         "battery-storage.json": battery,
     }
+
+
+def docs() -> None:
+    """Regenerate README.md with no network call and no data rebuild.
+
+    For a shared-library change to ``lib.readme`` or ``.portolan/metadata.yaml``
+    that should reach this collection's docs without re-downloading the
+    EIA-860M workbook: measures the already-published GeoParquet on disk
+    and the already-written ``collection.json`` with DuckDB, re-derives the
+    same facts ``build()``'s doc step uses (status counts, the
+    missing-coordinate count, the measured bbox, the release label), and
+    calls ``lib.readme.write_readme`` again. Run:
+
+        python3 tools/build_eia860m.py --docs-only
+    """
+    coll = json.loads((COLL_DIR / "collection.json").read_text())
+    vintage = coll["eia860m:vintage"]
+    year, month = vintage.split("-")
+    label = f"{MONTH_NAMES[int(month)]} {year}"
+    data_path = COLL_DIR / f"{COLLECTION_ID}.parquet"
+
+    import duckdb
+    con = duckdb.connect()
+    con.execute("INSTALL spatial; LOAD spatial;")
+    con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{data_path}')")
+    status_counts = con.execute(
+        "SELECT status, count(*) FROM t GROUP BY status ORDER BY 1"
+    ).fetchall()
+    row_count = con.execute("SELECT count(*) FROM t").fetchone()[0]
+    n_no_coords = con.execute(
+        "SELECT count(*) FROM t WHERE geometry IS NULL"
+    ).fetchone()[0]
+    bbox_row = con.execute(
+        "SELECT min(ST_X(geometry)), min(ST_Y(geometry)), "
+        "max(ST_X(geometry)), max(ST_Y(geometry)) FROM t "
+        "WHERE geometry IS NOT NULL"
+    ).fetchone()
+    con.close()
+
+    body = _readme_body(
+        row_count, label, vintage, status_counts, n_no_coords, bbox_row,
+    )
+    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
+    log(COLLECTION_ID, "README.md regenerated (docs-only; no network, no rebuild)")
 
 
 def build() -> None:
@@ -940,12 +993,15 @@ LIMIT 10;
 
 ## Suggested uses
 
-Mapping where new solar, wind and battery capacity is being built
-(`status = 'planned'`); tracking the coal and other fossil retirement
-pipeline (`status = 'retired'`, by `retirement_year`); estimating current
-operating capacity by state, technology or balancing authority; joining
-to the annual EIA-860/EIA-923 on `plant_id` for fuller detail once those
-collections land in this catalog.
+{meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID))}
+
+Beyond those attested uses: mapping where new solar, wind and battery
+capacity is being built (`status = 'planned'`); tracking the coal and
+other fossil retirement pipeline (`status = 'retired'`, by
+`retirement_year`); estimating current operating capacity by state,
+technology or balancing authority; joining to the annual EIA-860/EIA-923
+on `plant_id` for fuller detail once those collections land in this
+catalog.
 
 ## Limitations
 
@@ -1134,4 +1190,9 @@ tylertoo tiles eia860m_generators.parquet eia860m_generators.pmtiles --layer-nam
 
 
 if __name__ == "__main__":
-    build()
+    import sys
+
+    if "--docs-only" in sys.argv:
+        docs()
+    else:
+        build()

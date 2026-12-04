@@ -11,7 +11,10 @@ is.
 Required keys (see ``docs/METADATA_SCHEMA`` once a real collection documents
 one): ``source_name``, ``source_page``, ``license``, ``license_title``,
 ``license_url``, ``attribution``, ``providers``. Optional: ``license_note``,
-``citation``, ``source_assets``, ``links``, ``changes_note``, ``release``.
+``citation``, ``source_assets``, ``links``, ``changes_note``, ``release``,
+``tagline`` (one authored sentence for a catalog-level collections table;
+see ``lib.stac.catalog_table_row``), ``suggested_uses`` (a list of
+attributed, linked real uses; see ``lib.metadata.render_suggested_uses``).
 """
 from __future__ import annotations
 
@@ -66,3 +69,15 @@ def render_description(meta: dict[str, Any], body: str) -> str:
         f"{body.strip()} Source: {meta['source_name']} "
         f"({meta['source_page']}). License: {meta['license_title']}."
     )
+
+
+def render_suggested_uses(meta: dict[str, Any]) -> str:
+    """Markdown bullets from authored ``suggested_uses``, or "" if none.
+
+    ``suggested_uses`` is a list of one-sentence, attributed, linked real
+    uses (documentation.md: "attributed real uses beat abstract claims").
+    Each entry is already-written markdown, authored once in
+    ``.portolan/metadata.yaml`` and rendered here, never typed twice.
+    """
+    uses = meta.get("suggested_uses") or []
+    return "\n".join(f"- {use.strip()}" for use in uses)

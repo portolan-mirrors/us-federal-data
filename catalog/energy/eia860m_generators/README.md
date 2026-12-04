@@ -1,6 +1,6 @@
 # EIA-860M generators
 
-[Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_generators/collection.json) · [Source repository](https://github.com/portolan-mirrors/us-federal-data) · [Report a problem](https://github.com/portolan-mirrors/us-federal-data/issues)
+[Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_generators/collection.json) · [View on Source Cooperative](https://source.coop/portolan-mirrors/us-federal-data) · [Source repository](https://github.com/portolan-mirrors/us-federal-data) · [Report a problem](https://github.com/portolan-mirrors/us-federal-data/issues)
 
 Every US electric generator at a power plant of 1 megawatt or greater
 combined nameplate capacity, as EIA tracks it in the **October 2026**
@@ -80,12 +80,16 @@ LIMIT 10;
 
 ## Suggested uses
 
-Mapping where new solar, wind and battery capacity is being built
-(`status = 'planned'`); tracking the coal and other fossil retirement
-pipeline (`status = 'retired'`, by `retirement_year`); estimating current
-operating capacity by state, technology or balancing authority; joining
-to the annual EIA-860/EIA-923 on `plant_id` for fuller detail once those
-collections land in this catalog.
+- EIA's own [Today in Energy](https://www.eia.gov/todayinenergy/detail.php?id=67205) piece "New U.S. electric generating capacity expected to reach a record high in 2026" (February 20, 2026) reports planned capacity additions straight from this same Preliminary Monthly Electric Generator Inventory release series.
+- Global Energy Monitor's own power-plants data cross-references this source: its `other_ids_unit_phase` column carries EIA generator IDs for a set of US units, mirrored at [global-energy-monitor-catalog](https://source.coop/portolan-mirrors/global-energy-monitor-catalog).
+
+Beyond those attested uses: mapping where new solar, wind and battery
+capacity is being built (`status = 'planned'`); tracking the coal and
+other fossil retirement pipeline (`status = 'retired'`, by
+`retirement_year`); estimating current operating capacity by state,
+technology or balancing authority; joining to the annual EIA-860/EIA-923
+on `plant_id` for fuller detail once those collections land in this
+catalog.
 
 ## Limitations
 
@@ -106,9 +110,57 @@ and distributed solar in particular.
 | PMTiles | [`eia860m_generators.pmtiles`](https://data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_generators/eia860m_generators.pmtiles) | 8.8 MB |
 
 Row count: 40,194 (`table:row_count` in
-[collection.json](collection.json)). Column meanings:
-`table:columns` in the same file, and the [agent guide](AGENTS.md) for join
-keys, quirks and tested queries.
+[collection.json](collection.json)).
+
+## Schema
+
+| Column | Type | Description |
+|---|---|---|
+| `status` | string | Derived. Which EIA-860M status sheet this row came from: operating, planned, retired or canceled. Puerto Rico sheets are folded into the same status as their mainland counterpart. |
+| `entity_id` | int64 | EIA entity (company) identifier. |
+| `entity_name` | string | Reporting entity (company) name. |
+| `plant_id` | int64 | EIA plant code. Stable key; joins to the annual Form EIA-860 and Form EIA-923 on plant_id. |
+| `plant_name` | string | Plant name. |
+| `plant_state` | string | Two-letter state or territory postal code (includes PR for Puerto Rico). |
+| `county` | string | County name as EIA reports it, not a FIPS code. A spatial join to US Census TIGER counties is planned for a later phase; do not string-match this column to a FIPS table. |
+| `balancing_authority_code` | string | EIA/NERC balancing authority code (for example MISO, PJM, ERCO). Not decoded in this table; see EIA's balancing authority reference at https://www.eia.gov/electricity/data/eia860m/. |
+| `sector` | string | EIA sector classification (for example Electric Utility, IPP Non-CHP, Industrial CHP). |
+| `generator_id` | string | Generator identifier, unique within a plant_id. Not always numeric (for example 'WT1'); kept as text. |
+| `unit_code` | string | Multi-generator unit code shared by generators that operate as one unit (for example a combined-cycle train). NULL where the generator does not operate as part of a unit. |
+| `nameplate_capacity_mw` | float64 | Nameplate capacity in megawatts (AC). |
+| `net_summer_capacity_mw` | float64 | Net summer capacity in megawatts. |
+| `net_winter_capacity_mw` | float64 | Net winter capacity in megawatts. |
+| `nameplate_energy_capacity_mwh` | float64 | Nameplate energy capacity in megawatt-hours, reported for energy storage generators. NULL where not applicable (not a withheld value). |
+| `dc_net_capacity_mw` | float64 | DC net capacity in megawatts, reported for photovoltaic solar generators. NULL where not applicable. |
+| `technology` | string | EIA's technology category (for example 'Solar Photovoltaic', 'Natural Gas Fired Combined Cycle'). Already human-readable text in the source; no code to decode. |
+| `energy_source_code` | string | EIA energy source code for the predominant fuel (for example NG, SUN, WND). Source: EIA's energy_source_codes_prime_mover.xlsx, linked from the EIA-860M page. |
+| `energy_source_description` | string | Derived. energy_source_code decoded, joined from EIA's own code list. |
+| `prime_mover_code` | string | EIA prime mover code (for example PV, WT, CT). Source: Form EIA-860 instructions, Table 2. |
+| `prime_mover_description` | string | Derived. prime_mover_code decoded, joined from EIA's own code list. |
+| `operating_month` | int32 | Month of initial commercial operation (operating and retired generators). |
+| `operating_year` | int32 | Year of initial commercial operation (operating and retired generators). |
+| `planned_operation_month` | int32 | Expected month of initial commercial operation (planned generators). A proposal date, not a commitment. |
+| `planned_operation_year` | int32 | Expected year of initial commercial operation (planned generators). |
+| `retirement_month` | int32 | Month the generator retired (retired generators only). |
+| `retirement_year` | int32 | Year the generator retired (retired generators only). |
+| `planned_retirement_month` | int32 | Expected month of a future retirement, where EIA has one on file (operating generators only). NULL for most operating generators. |
+| `planned_retirement_year` | int32 | Expected year of a future retirement, where EIA has one on file (operating generators only). |
+| `source_status` | string | EIA's own status text with its code, verbatim (for example '(SB) Standby/Backup: available for service but not normally used'). Present for operating and planned rows only; the code set differs between the two (Form EIA-860 instructions Table 4 for operating: OP/SB/OS/OA; EIA-860M's own planned-status codes for planned: P/U/L/V/T/TS/OT). NULL for retired and canceled rows, whose status is already the `status` column. |
+| `planned_derate_year` | int32 | Expected year of a planned capacity derate. |
+| `planned_derate_month` | int32 | Expected month of a planned capacity derate. |
+| `planned_derate_of_summer_capacity_mw` | float64 | Expected decrease in net summer capacity from a planned derate, in megawatts. |
+| `planned_uprate_year` | int32 | Expected year of a planned capacity uprate. |
+| `planned_uprate_month` | int32 | Expected month of a planned capacity uprate. |
+| `planned_uprate_of_summer_capacity_mw` | float64 | Expected increase in net summer capacity from a planned uprate, in megawatts. |
+| `planned_repower_year` | int32 | Expected year of a planned repowering. |
+| `planned_repower_month` | int32 | Expected month of a planned repowering. |
+| `other_modification_year` | int32 | Year of another planned modification not covered by uprate/derate/repower. |
+| `other_modification_month` | int32 | Month of another planned modification. |
+| `geometry` | geometry | Derived. Point (WKB, OGC:CRS84) built from the source's latitude and longitude columns, which are dropped. NULL for a row with no coordinates (97 in this release), which the PMTiles therefore omit. |
+| `bbox` | struct | Derived. GeoParquet 1.1 bounding-box covering column (xmin, ymin, xmax, ymax); for a point it repeats the coordinates. |
+
+Generated from `table:columns` in [collection.json](collection.json); see
+the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 
 ## Map styles
 
