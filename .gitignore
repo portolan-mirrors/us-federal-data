@@ -16,10 +16,14 @@
 *.gpkg
 *.shp
 *.zip
+*.csv
+*.xlsx
+*.xls
 
 # Downloaded sources and build scratch. Re-fetchable by your own tooling.
+# One directory per source (tools/sources.yaml), never shared scratch.
 sources/
-staging/*/data/
+staging/
 .cache/
 
 # Secrets
