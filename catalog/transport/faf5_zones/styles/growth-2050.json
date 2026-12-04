@@ -1,0 +1,40 @@
+{
+  "version": 8,
+  "name": "2050 growth vs latest",
+  "metadata": {
+    "portolan:collection": "transport/faf5_zones"
+  },
+  "sources": {
+    "zones": {
+      "type": "vector",
+      "url": "pmtiles://../faf5_zones.pmtiles",
+      "attribution": "FAF5 (BTS/FHWA/ORNL), public domain"
+    }
+  },
+  "layers": [
+    {
+      "id": "zones",
+      "type": "fill",
+      "source": "zones",
+      "source-layer": "zones",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "growth_pct_2050"
+          ],
+          "#4a0a3d",
+          0,
+          "#8c3b78",
+          78.0,
+          "#c98fc2",
+          99.0,
+          "#c7f0e8"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      }
+    }
+  ]
+}

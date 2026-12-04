@@ -1,0 +1,42 @@
+{
+  "version": 8,
+  "name": "Outbound freight value",
+  "metadata": {
+    "portolan:collection": "transport/faf5_zones"
+  },
+  "sources": {
+    "zones": {
+      "type": "vector",
+      "url": "pmtiles://../faf5_zones.pmtiles",
+      "attribution": "FAF5 (BTS/FHWA/ORNL), public domain"
+    }
+  },
+  "layers": [
+    {
+      "id": "zones",
+      "type": "fill",
+      "source": "zones",
+      "source-layer": "zones",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "outbound_value_latest"
+          ],
+          "#fde0ef",
+          48857,
+          "#f1b6da",
+          83563,
+          "#de77ae",
+          117197,
+          "#c51b7d",
+          171825,
+          "#8e0152"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      }
+    }
+  ]
+}

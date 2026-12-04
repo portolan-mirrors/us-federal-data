@@ -1,0 +1,67 @@
+{
+  "version": 8,
+  "name": "Top flows by mode",
+  "metadata": {
+    "portolan:collection": "transport/faf5_flows"
+  },
+  "sources": {
+    "top_flows": {
+      "type": "vector",
+      "url": "pmtiles://../faf5_top_flows.pmtiles",
+      "attribution": "FAF5 (BTS/FHWA/ORNL), public domain"
+    }
+  },
+  "layers": [
+    {
+      "id": "top_flows",
+      "type": "line",
+      "source": "top_flows",
+      "source-layer": "top_flows",
+      "paint": {
+        "line-color": [
+          "match",
+          [
+            "get",
+            "dominant_mode"
+          ],
+          1,
+          "#c9184a",
+          2,
+          "#4361ee",
+          3,
+          "#0f9b8e",
+          4,
+          "#f9c74f",
+          5,
+          "#7b5e57",
+          6,
+          "#8e0b3d",
+          7,
+          "#9aa0a6",
+          8,
+          "#d9d9d9",
+          "#9aa0a6"
+        ],
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "value"
+          ],
+          0,
+          0.4,
+          1000,
+          1.5,
+          20000,
+          4,
+          100000,
+          10
+        ],
+        "line-opacity": 0.85
+      }
+    }
+  ]
+}

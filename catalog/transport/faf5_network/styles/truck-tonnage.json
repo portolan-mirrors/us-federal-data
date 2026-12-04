@@ -1,0 +1,81 @@
+{
+  "version": 8,
+  "name": "Truck tonnage (2022)",
+  "metadata": {
+    "portolan:collection": "transport/faf5_network"
+  },
+  "sources": {
+    "network": {
+      "type": "vector",
+      "url": "pmtiles://../faf5_network.pmtiles",
+      "attribution": "FAF5 (BTS/FHWA/ORNL), public domain"
+    }
+  },
+  "layers": [
+    {
+      "id": "network",
+      "type": "line",
+      "source": "network",
+      "source-layer": "network",
+      "paint": {
+        "line-color": "#c9b8c4",
+        "line-width": 0.4,
+        "line-opacity": 0.85
+      },
+      "filter": [
+        "!",
+        [
+          "has",
+          "tot_tons_2022"
+        ]
+      ]
+    },
+    {
+      "id": "network-tonnage",
+      "type": "line",
+      "source": "network",
+      "source-layer": "network",
+      "paint": {
+        "line-color": [
+          "step",
+          [
+            "get",
+            "tot_tons_2022"
+          ],
+          "#f1b6da",
+          1578,
+          "#de77ae",
+          6085,
+          "#c51b7d",
+          15259,
+          "#8e0152",
+          28292,
+          "#4a0a3d"
+        ],
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "tot_tons_2022"
+          ],
+          0,
+          0.3,
+          5000,
+          1.5,
+          50000,
+          5,
+          200000,
+          12
+        ],
+        "line-opacity": 0.85
+      },
+      "filter": [
+        "has",
+        "tot_tons_2022"
+      ]
+    }
+  ]
+}

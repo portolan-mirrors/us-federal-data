@@ -1,0 +1,19 @@
+[
+  {
+    "label": "7.1",
+    "recorded": "2026-12-04T18:29:46Z",
+    "note": "FAF5 release 7.1, 487,394 network links",
+    "files": [
+      {
+        "name": "faf5_network.parquet",
+        "size": 150163727,
+        "checksum": "1220ba26601cb3c4403107cce5cf51609bf36214422f31d4aceb5c994ac1a7fbbaa5"
+      },
+      {
+        "name": "faf5_network.pmtiles",
+        "size": 184296546,
+        "checksum": "1220b3b70f2b6c643236ac3c60853e102dd0e1d5a2cd2603d402187c614e5a07fcd6"
+      }
+    ]
+  }
+]

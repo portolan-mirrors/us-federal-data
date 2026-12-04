@@ -1,0 +1,29 @@
+[
+  {
+    "label": "7.1",
+    "recorded": "2026-12-04T18:29:46Z",
+    "note": "FAF5 release 7.1, 34,728,018 flow rows across 13 years",
+    "files": [
+      {
+        "name": "faf5_pipeline_crude.parquet",
+        "size": 32139,
+        "checksum": "122092d5c347e49a80f78ae45687fa934197b1a7ae923af6d60762703aee40bba31e"
+      },
+      {
+        "name": "faf5_top_flows.parquet",
+        "size": 25296,
+        "checksum": "12208221862c6c1e0a0769bd9141decff9de58f255727465c42fa57fc5c76bfba82f"
+      },
+      {
+        "name": "faf5_pipeline_crude.pmtiles",
+        "size": 259161,
+        "checksum": "1220c4487740356cf2eb92e98fdf863fcef62e967ffa0d4a7f90dca23bd771010bd8"
+      },
+      {
+        "name": "faf5_top_flows.pmtiles",
+        "size": 134478,
+        "checksum": "122013aeb7cc719223ef68fdf80353a70351e1ceba9c6c5291f88c4f6231164bba3b"
+      }
+    ]
+  }
+]

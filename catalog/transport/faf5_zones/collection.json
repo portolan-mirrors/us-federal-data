@@ -1,0 +1,486 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/table/v1.2.0/schema.json",
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json"
+  ],
+  "id": "transport/faf5_zones",
+  "title": "FAF5 zones",
+  "description": "The 132 domestic zones of the FHWA/BTS [Freight Analysis Framework, version 5](https://faf.ornl.gov/faf5/) (FAF5): metro Commodity Flow Survey areas and state remainders, carried over unchanged from the 2017 CFS geography. A derived `county_geoid` crosswalk (spatial largest-overlap; 3144/3235 TIGER counties matched) and a geometry-free foreign-zone reference table (8 codes FAF5 uses for import/export origins and destinations) ship as additional assets. A flows-joined copy carries outbound freight value/tons (2024), a 2050 growth forecast and each zone's dominant outbound commodity, the columns the three named map styles use. Read the [AGENTS.md](AGENTS.md) guide for the crosswalk's measured coverage and the territories it does not reach. Source: FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Regions (https://faf.ornl.gov/faf5/). License: Public domain (US government work).",
+  "license": "other",
+  "keywords": [
+    "freight",
+    "FAF5",
+    "zones",
+    "CFS areas",
+    "transportation",
+    "logistics",
+    "crosswalk"
+  ],
+  "providers": [
+    {
+      "name": "Bureau of Transportation Statistics",
+      "description": "Statistical agency of the US Department of Transportation. Publishes FAF5's zone geometry through the National Transportation Atlas Database (NTAD), with the Federal Highway Administration as a partner agency and Oak Ridge National Laboratory as the technical developer.",
+      "roles": [
+        "producer",
+        "licensor"
+      ],
+      "url": "https://www.bts.gov/"
+    },
+    {
+      "name": "Oak Ridge National Laboratory",
+      "description": "Developed FAF5 for BTS and FHWA, hosts the regional database download and the FAF5 Data Tabulation Tool.",
+      "roles": [
+        "producer"
+      ],
+      "url": "https://faf.ornl.gov/faf5/"
+    },
+    {
+      "name": "Portolan Mirrors",
+      "description": "Republishes open federal statistical and geospatial data as cloud-native GeoParquet and PMTiles with documentation, map styles and GEOID joins to US Census TIGER/Line boundaries. Converts formats, builds geometry where a source ships coordinates or codes, and renames columns to snake_case; derived columns are marked 'Derived.' in their descriptions. Replaces a source's suppression codes with NULL plus a reason column; it never substitutes a zero for a withheld value.",
+      "roles": [
+        "processor",
+        "host"
+      ],
+      "url": "https://github.com/portolan-mirrors/us-federal-data"
+    }
+  ],
+  "attribution": "Federal Highway Administration (FHWA), US Census Bureau, Office of Management and Budget (OMB), and Bureau of Transportation Statistics (BTS) [distributor], Freight Analysis Framework, version 5 (FAF5)",
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -179.231101,
+          18.865464,
+          179.859666,
+          71.439786
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2017-01-01T00:00:00Z",
+          null
+        ]
+      ]
+    }
+  },
+  "updated": "2026-12-04T18:25:37Z",
+  "table:row_count": 132,
+  "table:columns": [
+    {
+      "name": "faf_zone",
+      "type": "string",
+      "description": "3-digit FAF5 domestic zone code (011-560). Primary key."
+    },
+    {
+      "name": "faf_zone_name",
+      "type": "string",
+      "description": "Official FAF5 long name, decoded from ORNL's FAF5_metadata.xlsx."
+    },
+    {
+      "name": "faf_zone_name_short",
+      "type": "string",
+      "description": "Official FAF5 short name, same source."
+    },
+    {
+      "name": "cfs_area_name",
+      "type": "string",
+      "description": "The 2017 Commodity Flow Survey area name NTAD's own service carries (informational; faf_zone_name is the decoded official name)."
+    },
+    {
+      "name": "sample_county_geoid",
+      "type": "string",
+      "description": "One representative TIGER county GEOID NTAD's own service carries per zone -- not a full membership list. See the crosswalk asset for every county in this zone."
+    },
+    {
+      "name": "land_area_sqm",
+      "type": "int64",
+      "description": "Land area, square meters, as NTAD publishes it (its own ALAND field)."
+    },
+    {
+      "name": "water_area_sqm",
+      "type": "int64",
+      "description": "Water area, square meters (AWATER)."
+    },
+    {
+      "name": "intptlat",
+      "type": "double",
+      "description": "Zone internal point latitude, as NTAD publishes it. Used by faf5_flows' top-flows line assets as the zone's representative point."
+    },
+    {
+      "name": "intptlon",
+      "type": "double",
+      "description": "Zone internal point longitude."
+    },
+    {
+      "name": "geometry",
+      "type": "geometry",
+      "description": "Zone polygon, OGC:CRS84, as published by NTAD's live feature service."
+    },
+    {
+      "name": "bbox",
+      "type": "struct",
+      "description": "Derived. GeoParquet 1.1 bounding-box covering column."
+    }
+  ],
+  "assets": {
+    "data": {
+      "href": "./faf5_zones.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "FAF5 domestic zones, GeoParquet (polygons)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 16810777,
+      "file:checksum": "122042b739753e6fccb8ec334ee53fb0769491fbcd2f3799518285d39613307c7005",
+      "description": "The 132 domestic zones alone: id, official name and area. No flow-derived columns; see the data-flows-joined asset for the columns the map styles use.",
+      "table:primary_geometry": "geometry",
+      "table:row_count": 132
+    },
+    "pmtiles": {
+      "href": "./faf5_zones.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "FAF5 zones (flows-joined), PMTiles (layer: zones)",
+      "description": "Vector tiles of the zones-flows-joined copy, carrying the outbound value/tons, 2050 growth and dominant-commodity properties the three named styles use.",
+      "roles": [
+        "visual"
+      ],
+      "file:size": 146559,
+      "file:checksum": "122091292a4f17b6cecc6f6813b5e3cbe77507f5a7e9985c29a5aeabd8d778920072",
+      "pmtiles:layers": [
+        "zones"
+      ]
+    },
+    "style-outbound-value": {
+      "href": "./styles/outbound-value.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Outbound freight value",
+      "description": "Sequential plum/magenta fill by total outbound freight value (2024, every mode and commodity, domestic plus import/export legs that begin their domestic portion in this zone).",
+      "roles": [
+        "style",
+        "default"
+      ],
+      "file:size": 841,
+      "file:checksum": "122063c93d052829ec8fbcdeeb65fd82fd17f2976d20c702deb67966bb3f1e20ff8b"
+    },
+    "style-growth-2050": {
+      "href": "./styles/growth-2050.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "2050 growth vs latest",
+      "description": "Diverging fill (plum/magenta shrinking, teal growing, zero-anchored) by the percent change in outbound freight value from 2024 to the 2050 forecast.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 788,
+      "file:checksum": "1220d84536ab1e7d152da2ba9629f2d12b682cbd3798bd59ff085cb7386dec92c77a"
+    },
+    "style-dominant-commodity": {
+      "href": "./styles/dominant-commodity.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Dominant outbound commodity",
+      "description": "Categorical fill by each zone's highest-value outbound SCTG2 commodity in 2024.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 1398,
+      "file:checksum": "1220613c10343547224da79278ac9c7f564e7220b053068f52218bb47dd36e4e09e2"
+    },
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "title": "Thumbnail rendered from the default style",
+      "description": "US zones shaded by outbound freight value, the default style.",
+      "roles": [
+        "thumbnail"
+      ],
+      "file:size": 93170,
+      "file:checksum": "1220fbdbe45ea37179f6b1851cdc41f298911ba44b4bbc601982a25e378f9a2f6cb1"
+    },
+    "source-regions-service": {
+      "href": "https://www.arcgis.com/home/item.html?id=539fdab88ee74e38b28959494965ace2",
+      "type": "text/html",
+      "title": "NTAD Freight Analysis Framework (FAF5) Regions (ArcGIS Feature Service item page)",
+      "roles": [
+        "metadata"
+      ],
+      "description": "The live ArcGIS Online feature service this collection's 132 domestic zone polygons were queried from."
+    },
+    "source-metadata-workbook": {
+      "href": "https://faf.ornl.gov/faf5/data/FAF5_metadata.xlsx",
+      "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "title": "FAF5_metadata.xlsx (official domestic/foreign zone code lists)",
+      "roles": [
+        "metadata"
+      ],
+      "description": "ORNL's own workbook giving the \"FAF Zone (Domestic)\" and \"FAF Zone (Foreign)\" code -> name lookups this collection decodes at build time, plus the SCTG2, Mode, Trade Type and Distance Band tables faf5_flows uses."
+    },
+    "source-user-guide": {
+      "href": "https://www.bts.gov/sites/bts.dot.gov/files/2021-02/FAF5-User-Guide.pdf",
+      "type": "application/pdf",
+      "title": "FAF5 User Guide",
+      "roles": [
+        "metadata"
+      ]
+    },
+    "foreign-zones": {
+      "href": "./faf5_foreign_zones.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "FAF5 foreign zone reference (no geometry)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 1887,
+      "file:checksum": "1220b1756a1f56a9fc7ea16c25b14c625ee20715c3b7f495decec2b453241719e227",
+      "description": "The 8 foreign region codes (801-808) FAF5 assigns import/export flows to or from. ORNL/FHWA publish no polygon for these; see README Limitations.",
+      "table:row_count": 8,
+      "table:columns": [
+        {
+          "name": "faf_zone",
+          "type": "string",
+          "description": "3-digit FAF5 foreign zone code (801-808)."
+        },
+        {
+          "name": "faf_zone_name",
+          "type": "string",
+          "description": "Official FAF5 foreign zone name."
+        }
+      ]
+    },
+    "crosswalk": {
+      "href": "./faf5_zones_county_crosswalk.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "County-to-zone crosswalk (derived, spatial largest-overlap)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 48854,
+      "file:checksum": "12203571560595404736d778d24662817334a2f439580f23ae109602aec9c776c9f9",
+      "description": "One row per TIGER/Line county, giving the FAF5 zone it overlaps the most by area and that zone's share of the county's own area (`coverage_pct`). Derived spatially; see AGENTS.md.",
+      "table:row_count": 3144,
+      "table:columns": [
+        {
+          "name": "county_geoid",
+          "type": "string",
+          "description": "5-digit TIGER/Line county GEOID."
+        },
+        {
+          "name": "county_name",
+          "type": "string",
+          "description": "TIGER/Line county NAMELSAD."
+        },
+        {
+          "name": "faf_zone",
+          "type": "string",
+          "description": "The FAF5 domestic zone with the largest spatial overlap."
+        },
+        {
+          "name": "faf_zone_name",
+          "type": "string",
+          "description": "That zone's official long name."
+        },
+        {
+          "name": "coverage_pct",
+          "type": "double",
+          "description": "Derived. The winning zone's share of the county's own area, 0-100."
+        }
+      ]
+    },
+    "data-flows-joined": {
+      "href": "./faf5_zones_flows_joined.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "FAF5 zones joined to outbound-flow aggregates (GeoParquet)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 16815937,
+      "file:checksum": "1220ddc9ca8c4a8ef841a5bb5fff934911ea1c97db0c93ce40b1e3d457affc49544a",
+      "description": "The same 132 zones with outbound freight value/tons (2024), the 2050 forecast and derived growth percent, and the dominant outbound commodity -- the source this collection's PMTiles and map styles are built from.",
+      "table:primary_geometry": "geometry",
+      "table:row_count": 132
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../catalog.json",
+      "type": "application/json",
+      "title": "US Federal Data"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "self",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/collection.json",
+      "type": "application/json",
+      "title": "FAF5 zones"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Collection README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Collection agent guide"
+    },
+    {
+      "rel": "via",
+      "href": "https://faf.ornl.gov/faf5/",
+      "type": "text/html",
+      "title": "FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Regions (original source)"
+    },
+    {
+      "rel": "license",
+      "href": "https://www.arcgis.com/home/item.html?id=539fdab88ee74e38b28959494965ace2",
+      "type": "text/html",
+      "title": "Public domain (US government work)"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "title": "Issue tracker"
+    },
+    {
+      "rel": "related",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/catalog.json",
+      "type": "application/json",
+      "title": "transport/faf5_flows (the zone-to-zone flow table these zones key)"
+    },
+    {
+      "rel": "related",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/catalog.json",
+      "type": "application/json",
+      "title": "transport/faf5_network (FAF5 highway network with assigned truck flows)"
+    },
+    {
+      "rel": "related",
+      "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
+      "type": "application/json",
+      "title": "US Census TIGER/Line boundaries (crosswalk target; counties)"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.bts.gov/faf/county",
+      "type": "text/html",
+      "title": "BTS's own FAF5 Experimental County-Level Estimates (an official zone<->county product this builder could not fetch; see AGENTS.md)"
+    },
+    {
+      "rel": "pmtiles",
+      "href": "./faf5_zones.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "FAF5 zones (flows-joined), PMTiles (layer: zones)",
+      "pmtiles:layers": [
+        "zones"
+      ]
+    }
+  ],
+  "table:primary_geometry": "geometry",
+  "faf5:zones_crosswalk": {
+    "n_counties": 3235,
+    "matched": 3144,
+    "unmatched_count": 91,
+    "unmatched_examples": [
+      "60010 Eastern District",
+      "60020 Manu'a District",
+      "60030 Rose Island",
+      "60040 Swains Island",
+      "60050 Western District",
+      "66010 Guam",
+      "69085 Northern Islands Municipality",
+      "69100 Rota Municipality",
+      "69110 Saipan Municipality",
+      "69120 Tinian Municipality",
+      "72001 Adjuntas Municipio",
+      "72003 Aguada Municipio",
+      "72005 Aguadilla Municipio",
+      "72007 Aguas Buenas Municipio",
+      "72009 Aibonito Municipio",
+      "72011 Añasco Municipio",
+      "72013 Arecibo Municipio",
+      "72015 Arroyo Municipio",
+      "72017 Barceloneta Municipio",
+      "72019 Barranquitas Municipio"
+    ],
+    "low_confidence_count": 18,
+    "low_confidence_examples": [
+      [
+        "12103",
+        "Pinellas County",
+        "124",
+        69.7
+      ],
+      [
+        "12087",
+        "Monroe County",
+        "129",
+        70.6
+      ],
+      [
+        "12037",
+        "Franklin County",
+        "129",
+        71.3
+      ],
+      [
+        "12005",
+        "Bay County",
+        "129",
+        72.5
+      ],
+      [
+        "12115",
+        "Sarasota County",
+        "129",
+        74.3
+      ],
+      [
+        "12033",
+        "Escambia County",
+        "129",
+        77.7
+      ],
+      [
+        "12071",
+        "Lee County",
+        "129",
+        80.0
+      ],
+      [
+        "12123",
+        "Taylor County",
+        "129",
+        81.6
+      ],
+      [
+        "12017",
+        "Citrus County",
+        "129",
+        82.1
+      ],
+      [
+        "12029",
+        "Dixie County",
+        "129",
+        82.3
+      ]
+    ],
+    "zones_used": 132
+  },
+  "faf5:latest_year": 2024
+}

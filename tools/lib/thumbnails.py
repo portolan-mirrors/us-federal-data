@@ -38,7 +38,7 @@ def default_style_path(coll_dir: Path) -> Path:
 
 
 def _color_rule(style_doc: dict):
-    """``(field, color_for)`` from the first fill/circle layer in
+    """``(field, color_for)`` from the first fill/circle/line layer in
     `style_doc` whose paint color is a ``step()`` or ``match()``
     expression, exactly as ``tools/lib/styles.py`` builds them.
 
@@ -46,10 +46,22 @@ def _color_rule(style_doc: dict):
     exact MapLibre expression would paint it, NULL/unmatched values to
     ``None``. Raises ``ValueError`` if no layer carries a recognized
     expression (a purely categorical style built some other way, say).
+
+    LIB BUG FIX (transport/faf5_network, the catalog's first line-geometry
+    collection to need a lib-rendered thumbnail; see AGENTS.md "Where
+    facts live" discipline on tools/lib changes): originally only read
+    ``fill-color``/``circle-color``, so a line style's own ``line-color``
+    expression was invisible to this function and every call raised
+    ValueError. Reading ``line-color`` too is additive — no existing
+    fill/circle style's behavior changes — so no other collection's
+    thumbnail is affected.
     """
     for layer in style_doc.get("layers", []):
         paint = layer.get("paint", {})
-        color = paint.get("fill-color") or paint.get("circle-color")
+        color = (
+            paint.get("fill-color") or paint.get("circle-color")
+            or paint.get("line-color")
+        )
         if not (isinstance(color, list) and len(color) > 2 and color[0] in ("step", "match")):
             continue
         field = color[1][1]  # ["get", field]
@@ -81,7 +93,10 @@ def _color_rule(style_doc: dict):
                 return mapping.get(value, fallback)
 
         return field, color_for
-    raise ValueError("no step()/match() fill-color or circle-color layer in this style")
+    raise ValueError(
+        "no step()/match() fill-color, circle-color or line-color layer "
+        "in this style"
+    )
 
 
 def render_thumbnail(
@@ -126,7 +141,19 @@ def render_thumbnail(
     fig, ax = plt.subplots(figsize=figsize, dpi=dpi)
     fig.patch.set_facecolor(background)
     ax.set_facecolor(background)
-    gdf.plot(ax=ax, color=colors, linewidth=0.1, edgecolor=background)
+    # LIB BUG FIX (see _color_rule above): a line GeoDataFrame has no
+    # fill, so `edgecolor` (meant for a polygon's outline) does not apply,
+    # and the polygon/point default linewidth of 0.1 is too faint to read
+    # as a highway network. geopandas dispatches `.plot()` by geometry
+    # type on its own; this only widens the one kwarg set a line geometry
+    # actually uses.
+    is_line = len(gdf) > 0 and gdf.geometry.iloc[0].geom_type in (
+        "LineString", "MultiLineString",
+    )
+    if is_line:
+        gdf.plot(ax=ax, color=colors, linewidth=0.6)
+    else:
+        gdf.plot(ax=ax, color=colors, linewidth=0.1, edgecolor=background)
     if conus:
         ax.set_xlim(minx, maxx)
         ax.set_ylim(miny, maxy)

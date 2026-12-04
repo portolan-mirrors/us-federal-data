@@ -1,0 +1,78 @@
+{
+  "version": 8,
+  "name": "Truck tonnage growth 2017-2050",
+  "metadata": {
+    "portolan:collection": "transport/faf5_network"
+  },
+  "sources": {
+    "network": {
+      "type": "vector",
+      "url": "pmtiles://../faf5_network.pmtiles",
+      "attribution": "FAF5 (BTS/FHWA/ORNL), public domain"
+    }
+  },
+  "layers": [
+    {
+      "id": "network-growth",
+      "type": "line",
+      "source": "network",
+      "source-layer": "network",
+      "paint": {
+        "line-color": [
+          "step",
+          [
+            "get",
+            "tonnage_growth_2017_2050"
+          ],
+          "#4a0a3d",
+          -90.0,
+          "#8c3b78",
+          -7.0,
+          "#c98fc2",
+          0,
+          "#c7f0e8",
+          323.0,
+          "#5fc9b8",
+          2236.0,
+          "#0b6e5f"
+        ],
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "abs",
+            [
+              "-",
+              [
+                "get",
+                "tot_tons_2050"
+              ],
+              [
+                "get",
+                "tot_tons_2017"
+              ]
+            ]
+          ],
+          0,
+          0.3,
+          50000,
+          5
+        ],
+        "line-opacity": 0.85
+      },
+      "filter": [
+        "all",
+        [
+          "has",
+          "tot_tons_2017"
+        ],
+        [
+          "has",
+          "tot_tons_2050"
+        ]
+      ]
+    }
+  ]
+}

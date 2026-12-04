@@ -38,6 +38,24 @@
     },
     {
       "rel": "child",
+      "href": "./faf5_flows/collection.json",
+      "type": "application/json",
+      "title": "FAF5 flows"
+    },
+    {
+      "rel": "child",
+      "href": "./faf5_network/collection.json",
+      "type": "application/json",
+      "title": "FAF5 network"
+    },
+    {
+      "rel": "child",
+      "href": "./faf5_zones/collection.json",
+      "type": "application/json",
+      "title": "FAF5 zones"
+    },
+    {
+      "rel": "child",
       "href": "./usace_ports/collection.json",
       "type": "application/json",
       "title": "USACE Principal Ports"

@@ -1,0 +1,72 @@
+{
+  "version": 8,
+  "name": "Dominant outbound commodity",
+  "metadata": {
+    "portolan:collection": "transport/faf5_zones"
+  },
+  "sources": {
+    "zones": {
+      "type": "vector",
+      "url": "pmtiles://../faf5_zones.pmtiles",
+      "attribution": "FAF5 (BTS/FHWA/ORNL), public domain"
+    }
+  },
+  "layers": [
+    {
+      "id": "zones",
+      "type": "fill",
+      "source": "zones",
+      "source-layer": "zones",
+      "paint": {
+        "fill-color": [
+          "match",
+          [
+            "get",
+            "dominant_commodity_code"
+          ],
+          "02",
+          "#c9184a",
+          "03",
+          "#7b2d8e",
+          "05",
+          "#4a0a3d",
+          "07",
+          "#b5179e",
+          "16",
+          "#f72585",
+          "17",
+          "#560bad",
+          "18",
+          "#3a0ca3",
+          "19",
+          "#7209b7",
+          "21",
+          "#f15bb5",
+          "26",
+          "#9b5de5",
+          "30",
+          "#480ca8",
+          "32",
+          "#e0aaff",
+          "34",
+          "#ff006e",
+          "35",
+          "#d81159",
+          "36",
+          "#8f2d56",
+          "37",
+          "#6a4c93",
+          "39",
+          "#a4133c",
+          "40",
+          "#c71f8a",
+          "43",
+          "#c9184a",
+          "#d9d9d9"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      }
+    }
+  ]
+}

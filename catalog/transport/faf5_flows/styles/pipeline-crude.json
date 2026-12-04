@@ -1,0 +1,42 @@
+{
+  "version": 8,
+  "name": "Crude petroleum by pipeline",
+  "metadata": {
+    "portolan:collection": "transport/faf5_flows"
+  },
+  "sources": {
+    "pipeline_crude": {
+      "type": "vector",
+      "url": "pmtiles://../faf5_pipeline_crude.pmtiles",
+      "attribution": "FAF5 (BTS/FHWA/ORNL), public domain"
+    }
+  },
+  "layers": [
+    {
+      "id": "pipeline_crude",
+      "type": "line",
+      "source": "pipeline_crude",
+      "source-layer": "pipeline_crude",
+      "paint": {
+        "line-color": "#8e0b3d",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "get",
+            "value"
+          ],
+          0,
+          0.5,
+          200,
+          2,
+          2000,
+          6
+        ],
+        "line-opacity": 0.85
+      }
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+# Authored facts for transport/faf5_network. Never hand-type a measured
+# number (link count, tonnage range) here: tools/build_faf5.py injects
+# those into collection.json, README.md and AGENTS.md at build time.
+source_name: FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Network Links and Highway Assignment Results
+source_page: https://faf.ornl.gov/faf5/
+tagline: >-
+  The FAF5 highway network, with FHWA's own truck-tonnage assignment for
+  2017, 2022 and 2050 joined on; I-80, I-40 and I-35 should read as the
+  heaviest corridors.
+suggested_uses:
+  - >-
+    Minnesota's statewide freight plan states "the freight forecast for
+    this freight plan is based on Federal Highway Administration's (FHWA)
+    Freight Analysis Framework (FAF)" and uses FAF5 "to estimate the
+    freight tonnage and value by mode in Minnesota by 2050"
+    ([MinnesotaGO Statewide Freight
+    Plan](https://www.dot.state.mn.us/minnesotago/freight/4-forecasts.html)),
+    the same truck-assignment modeling this collection's network carries.
+  - >-
+    FHWA's own assignment-results documentation states each of these
+    tables "can be linked to the network geography to display truck flows
+    by link" ("FAF 5 Assignment Flow Tables Data Dictionary"), which is
+    exactly what this collection does.
+license: other
+license_title: Public domain (US government work)
+license_url: https://www.arcgis.com/home/item.html?id=b33d6a096bb94ca6b5cf5d96bf68a682
+license_note: >-
+  The National Transportation Atlas Database (NTAD) item for the network
+  link layer states: "This NTAD dataset is a work of the United States
+  government as defined in 17 U.S.C. § 101 and as such are not protected
+  by any U.S. copyrights. This work is available for unrestricted public
+  use." The same item's accessInformation field asks for "Acknowledgment
+  of the Federal Highway Administration (FHWA), the US Census Bureau, the
+  Office Of Management and Budget (OMB), and the Bureau of Transportation
+  Statistics (BTS) [distributor]," which this collection's attribution
+  line follows. The separate highway-assignment-results item this
+  collection joins truck tonnage from carries the identical licenseInfo
+  statement.
+attribution: >-
+  Federal Highway Administration (FHWA), US Census Bureau, Office of
+  Management and Budget (OMB), and Bureau of Transportation Statistics
+  (BTS) [distributor], Freight Analysis Framework, version 5 (FAF5)
+citation: >-
+  U.S. Department of Transportation, Bureau of Transportation Statistics
+  and Federal Highway Administration, Freight Analysis Framework, version
+  5 (FAF5) Network Links and Highway Assignment Results. National
+  Transportation Atlas Database. https://faf.ornl.gov/faf5/
+providers:
+  - name: Bureau of Transportation Statistics
+    description: >-
+      Statistical agency of the US Department of Transportation. Publishes
+      the FAF5 highway network and its truck-assignment results through
+      the National Transportation Atlas Database (NTAD), with the Federal
+      Highway Administration as the modeling partner.
+    roles: [producer, licensor]
+    url: https://www.bts.gov/
+  - name: Federal Highway Administration
+    description: >-
+      Assigns FAF5's modeled truck flows to the highway network links this
+      collection publishes, and partners with BTS on FAF5 overall.
+    roles: [producer]
+    url: https://ops.fhwa.dot.gov/freight/freight_analysis/faf/
+source_assets:
+  - key: source-network-service
+    href: https://www.arcgis.com/home/item.html?id=b33d6a096bb94ca6b5cf5d96bf68a682
+    type: text/html
+    title: NTAD Freight Analysis Framework (FAF5) Network Links (ArcGIS Feature Service item page)
+    roles: [metadata]
+    description: >-
+      The live ArcGIS Online feature service this collection's network
+      link geometries and road attributes were queried from.
+  - key: source-assignment-results
+    href: https://www.arcgis.com/home/item.html?id=9343414b46794fb8be9867db2d1ccb75
+    type: text/html
+    title: FAF5 Highway Network Assignment Results (ArcGIS item; CSV collection)
+    roles: [metadata]
+    description: >-
+      FHWA's truck-tonnage/trip assignment by link, for model years 2017,
+      2022 and 2050, joined onto the network geometry on link `ID` at
+      build time.
+  - key: source-assignment-dictionary
+    href: https://faf.ornl.gov/faf5/
+    type: text/html
+    title: FAF 5 Assignment Flow Tables Data Dictionary (bundled inside the assignment-results download)
+    roles: [metadata]
+    description: >-
+      "FAF 5 Assignment Flow Tables Data Dictionary.pdf", shipped inside
+      the assignment-results ZIP itself, states "all tons are in annual
+      thousands of units and all trips are daily total truck trips," and
+      defines the AB/BA/TOT topology-direction fields this collection
+      keeps.
+links:
+  - rel: related
+    href: https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/catalog.json
+    type: application/json
+    title: transport/faf5_zones (the FAF5 zone geometry the network's FAFZONE attribute references)
+  - rel: related
+    href: https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/catalog.json
+    type: application/json
+    title: transport/faf5_flows (the zone-to-zone commodity/mode flow table the network assignment is derived from)
+changes_note: >-
+  Changes from the source: network link geometry and attributes are
+  queried from BTS's live NTAD ArcGIS feature service in pages of 1000
+  features (its own paging limit is 2000; this builder pages at half
+  that for reliability) rather than downloaded as one file, because the service
+  publishes no bulk shapefile/geodatabase export. Per-link truck tonnage
+  and trips for model years 2017, 2022 and 2050 are extracted from the
+  "FAF5 Total Truck Flows by Commodity" CSV in each year's assignment
+  results (all trade types and truck classes combined; the 12
+  commodity-group and SU/CU/domestic/import/export breakdowns in that same
+  download are not carried here, since this catalog's commodity detail
+  lives in `faf5_flows`) and left-joined onto the network geometry on link
+  `ID`; a link absent from the assignment output (fewer links carry
+  assigned truck volume than exist in the full network) keeps NULL
+  tonnage, never a zero. For model year 2050, the "...Commodity_2050Base"
+  file is used rather than the sibling "...Commodity 2050" file in the
+  same download, because it carries a later file-modification date
+  (2022-04-05 vs. 2022-03-24); see AGENTS.md. Columns marked *Derived.*
+  are computed by this catalog; every other value is as BTS/FHWA
+  published it.
