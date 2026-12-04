@@ -1,0 +1,34 @@
+{
+  "type": "Catalog",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json"
+  ],
+  "id": "us-federal-defense",
+  "title": "Defense",
+  "description": "Will mirror the Department of Defense's [DISDI Military Installations, Ranges and Training Areas (MIRTA) dataset](https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html), the authoritative public point and boundary dataset for major US military sites. Planned collections: `mirta_installations` (point locations) and `mirta_ranges` (training-area and range boundaries). MIRTA documents itself as neither complete nor a legal boundary record, which the collections' own `AGENTS.md` files will repeat once they exist. Neither is built yet.",
+  "links": [
+    {
+      "rel": "root",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Defense README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Defense agent guide"
+    }
+  ]
+}

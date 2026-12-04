@@ -1,0 +1,34 @@
+{
+  "type": "Catalog",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json"
+  ],
+  "id": "us-federal-hazards",
+  "title": "Hazards",
+  "description": "Will mirror FEMA's [OpenFEMA disaster declarations data](https://www.fema.gov/about/openfema/data-sets), the authoritative record of every federal disaster, emergency and fire-management declaration since 1953, with the counties and tribal areas each declaration covers. The planned collection, `fema_disaster_declarations`, ships the declarations table plus a county-level rollup asset with TIGER geometry pre-joined. Connecticut's 2022 switch from counties to planning regions and the all-counties placeholder FIPS `000` are quirks the collection's own `AGENTS.md` will document once it exists. Not built yet.",
+  "links": [
+    {
+      "rel": "root",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Hazards README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Hazards agent guide"
+    }
+  ]
+}

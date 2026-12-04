@@ -2,7 +2,7 @@
   "type": "Catalog",
   "stac_version": "1.1.0",
   "stac_extensions": [
-    "https://schemas.portolan-sdi.org/portolan/v0.2.0/schema.json"
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json"
   ],
   "id": "us-federal-data",
   "title": "US Federal Data",
@@ -51,6 +51,54 @@
       "href": "https://data.source.coop/portolan-mirrors/us-census-catalog/catalog.json",
       "type": "application/json",
       "title": "US Census statistics (ACS and 2020 Decennial)"
+    },
+    {
+      "rel": "child",
+      "href": "./defense/catalog.json",
+      "type": "application/json",
+      "title": "Defense"
+    },
+    {
+      "rel": "child",
+      "href": "./economy/catalog.json",
+      "type": "application/json",
+      "title": "Economy"
+    },
+    {
+      "rel": "child",
+      "href": "./education/catalog.json",
+      "type": "application/json",
+      "title": "Education"
+    },
+    {
+      "rel": "child",
+      "href": "./energy/catalog.json",
+      "type": "application/json",
+      "title": "Energy and minerals"
+    },
+    {
+      "rel": "child",
+      "href": "./hazards/catalog.json",
+      "type": "application/json",
+      "title": "Hazards"
+    },
+    {
+      "rel": "child",
+      "href": "./health/catalog.json",
+      "type": "application/json",
+      "title": "Health"
+    },
+    {
+      "rel": "child",
+      "href": "./public-lands/catalog.json",
+      "type": "application/json",
+      "title": "Public lands"
+    },
+    {
+      "rel": "child",
+      "href": "./transport/catalog.json",
+      "type": "application/json",
+      "title": "Transport"
     }
   ]
 }

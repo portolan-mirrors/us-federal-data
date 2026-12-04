@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""regenerate_links produces exactly the committed child links.
+
+``tools/lib/stac.py``'s ``regenerate_links`` is the only place a
+``rel:child`` link is ever written: every catalog.json's child links come
+from scanning its own directory, never from a hand edit. This gate proves
+that claim by running the regenerator into a throwaway copy of ``catalog/``
+and diffing every file it touched against what is actually committed. A
+mismatch here means someone hand-edited a child link, or added a
+sub-catalog/collection directory without running the regenerator.
+
+No network, no data bytes: this reads only the catalog.json files.
+
+Run: python3 tests/test_catalog_links.py
+"""
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+
+from publish import load_config  # noqa: E402
+from lib import stac  # noqa: E402
+
+config = load_config()
+committed = ROOT / config["publish_dir"]
+
+errors: list[str] = []
+
+with tempfile.TemporaryDirectory() as tmp:
+    scratch = Path(tmp) / "catalog"
+    shutil.copytree(committed, scratch)
+    touched = stac.regenerate_links(scratch)
+
+    if not touched:
+        errors.append("regenerate_links scanned no catalog.json at all")
+
+    for path in touched:
+        rel = path.relative_to(scratch)
+        original = committed / rel
+        if not original.is_file():
+            errors.append(f"{rel}: regenerated but not committed")
+            continue
+        if path.read_text() != original.read_text():
+            errors.append(
+                f"{rel}: committed child links are stale; "
+                "regenerate and commit the result"
+            )
+
+if errors:
+    print("\n".join(f"error  {e}" for e in errors))
+    raise SystemExit(1)
+print(f"OK: {len(touched)} catalog.json file(s) match their regenerated links")
