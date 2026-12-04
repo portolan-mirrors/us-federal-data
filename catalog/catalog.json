@@ -4,13 +4,18 @@
   "stac_extensions": [
     "https://schemas.portolan-sdi.org/portolan/v0.2.0/schema.json"
   ],
-  "id": "example-catalog",
-  "title": "Example Catalog",
-  "description": "TODO(setup): one or two sentences saying what this catalog holds, who produced the data, and who it is for. A person and an agent both read this first.",
+  "id": "us-federal-data",
+  "title": "US Federal Data",
+  "description": "Cloud-native mirrors of statistical and geospatial datasets published by US federal agencies — the Bureau of Labor Statistics, Bureau of Economic Analysis, Energy Information Administration, Centers for Disease Control and Prevention, FEMA, the National Center for Education Statistics, the Mine Safety and Health Administration, the National Park Service, the FAA, the US Army Corps of Engineers, the Department of Defense, and FHWA/BTS — organized in themed sub-catalogs and keyed to Census GEOIDs so collections join to each other and to Census statistics. Data is served as GeoParquet and PMTiles from Source Cooperative.",
   "links": [
     {
       "rel": "root",
       "href": "./catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "self",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/catalog.json",
       "type": "application/json"
     },
     {
@@ -27,13 +32,25 @@
     },
     {
       "rel": "vcs",
-      "href": "https://github.com/TODO(setup)",
+      "href": "https://github.com/portolan-mirrors/us-federal-data",
       "title": "Source repository"
     },
     {
       "rel": "issues",
-      "href": "https://github.com/TODO(setup)/issues",
+      "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
       "title": "Issue tracker"
+    },
+    {
+      "rel": "related",
+      "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
+      "type": "application/json",
+      "title": "US Census TIGER/Line boundaries (geometry for GEOID-keyed tables)"
+    },
+    {
+      "rel": "related",
+      "href": "https://data.source.coop/portolan-mirrors/us-census-catalog/catalog.json",
+      "type": "application/json",
+      "title": "US Census statistics (ACS and 2020 Decennial)"
     }
   ]
 }
