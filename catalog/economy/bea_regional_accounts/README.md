@@ -73,6 +73,7 @@ INSTALL httpfs; LOAD httpfs;
 SELECT geoid, geo_name, year, value
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet')
 WHERE "table" = 'CAINC1' AND line_code = '3' AND geo_level = 'county'
+  AND year = 2025
 ORDER BY value DESC
 LIMIT 10;
 ```
@@ -176,7 +177,7 @@ territories.
 |---|---|---|
 | Parquet | [`bea_regional_accounts.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet) | 55.0 MB |
 | PMTiles | [`bea_regional_accounts.pmtiles`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.pmtiles) | 2.0 MB |
-| Parquet | [`bea_tiger_crosswalk.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_tiger_crosswalk.parquet) | 0.0 MB |
+| Parquet | [`bea_tiger_crosswalk.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_tiger_crosswalk.parquet) | 4.3 KB |
 | GeoParquet | [`bea_regional_accounts_county.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_county.parquet) | 61.8 MB |
 | GeoParquet | [`bea_regional_accounts_state.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_state.parquet) | 5.7 MB |
 
@@ -208,7 +209,7 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 |---|---|
 | GDP per capita (default) | GDP per capita, 2025, sequential blue, 6 buckets at measured quantile breaks. Energy and finance counties are dramatic outliers (see AGENTS.md). |
 | Per-capita personal income | Per-capita personal income, 2025, sequential green, 6 buckets at measured quantile breaks. |
-| Real GDP growth, 5-year CAGR | Compound annual growth rate of real GDP, 2020-2025, diverging teal (shrinking) to maroon (growing), 6 buckets at measured quantile breaks. |
+| Real GDP growth, 5-year CAGR | Compound annual growth rate of real GDP, 2020-2025, diverging teal (shrinking) to maroon (growing), anchored at 0: every teal shade is a county whose real GDP shrank, every maroon shade is a county that held steady or grew, each shaded by quantile within its own sign. |
 | Largest industry by GDP share | Categorical: the CAGDP2 top-level NAICS sector with the largest share of county GDP in 2025, one color per sector. |
 | Transfer-receipts share of income | Share of 2025 personal income from government transfer receipts (Social Security, Medicare, Medicaid and more), sequential amber, 6 buckets at measured quantile breaks. |
 | Dividends, interest and rent share | Share of 2025 personal income from dividends, interest and rent, sequential purple, 6 buckets at measured quantile breaks. Highlights retirement and wealth destinations. |

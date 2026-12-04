@@ -73,7 +73,7 @@ SELECT year, count(*) AS rows
 FROM read_parquet(
   list_transform(
     generate_series(2015, 2025),
-    y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=' || y || '/qcew_county.parquet'
+    y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county' || '/year=' || y || '/qcew_county.parquet'
   ),
   hive_partitioning = true
 )
@@ -203,7 +203,7 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 | Style | What it shows |
 |---|---|
 | Average annual pay (default) | Sequential pink-to-purple fill by average annual pay per worker, latest year, all industries, all ownership. |
-| 5-year employment change | Diverging red-to-blue fill by the percent change in total covered employment over the trailing 5 years. |
+| 5-year employment change | Diverging red-to-blue fill by the percent change in total covered employment over the trailing 5 years, anchored at 0: every red shade is a county that shrank, every blue shade is a county that held steady or grew, each shaded by quantile within its own sign. |
 | Dominant industry | Categorical fill by each county's highest-location-quotient NAICS sector (employment at least 50 jobs), giving an 'economic character' map of the country. |
 | Public-sector employment share | Sequential purple fill by federal+state+local government employment as a share of total covered employment. |
 | Suppressed cell coverage | Sequential red fill by the share of this county's county-by-sector-by-ownership cells BLS withheld, so a reader does not mistake a data gap for a real zero. |

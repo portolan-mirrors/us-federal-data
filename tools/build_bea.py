@@ -113,6 +113,7 @@ from lib import nulls as nulls_lib
 from lib import readme as readme_lib
 from lib import stac as stac_lib
 from lib import styles as styles_lib
+from lib import thumbnails as thumb_lib
 from lib import tiger_join as tiger_lib
 from lib import tiles as tiles_lib
 from lib import versions as versions_lib
@@ -447,6 +448,52 @@ def docs() -> None:
     log(COLLECTION_ID, "README.md/AGENTS.md regenerated (docs-only; no network, no rebuild)")
 
 
+# --- styles-only -------------------------------------------------------------
+def styles_only() -> None:
+    """Rebuild the six map styles, the thumbnail, and their collection.json
+    asset entries from the already-written county-joined headline Parquet.
+    No network call, no re-download, no PMTiles rebuild: the styled
+    columns are already in the tiles, only the style JSON (break values,
+    colors), the thumbnail.png rendered from the default style, and the
+    matching collection.json asset checksums/descriptions change.
+
+    Run: python3 tools/build_bea.py --styles-only
+    """
+    coll_path = COLL_DIR / "collection.json"
+    coll = json.loads(coll_path.read_text())
+    pmtiles_name = Path(coll["assets"]["pmtiles"]["href"]).name
+    county_path = COLL_DIR / f"{COLLECTION_ID}_county.parquet"
+    county = pd.read_parquet(county_path, columns=[
+        "gdp_per_capita", "per_capita_personal_income", "real_gdp_cagr_5yr",
+        "transfer_receipts_share", "dividends_interest_rent_share",
+    ])
+
+    stats = _measured_breaks(county)
+    styles_lib.write_style_files(COLL_DIR, _style_docs(pmtiles_name, stats))
+    styles_lib.polish_styles(COLL_DIR)
+    for spec in _style_asset_docs():
+        key = "style-" + Path(spec["file"]).stem
+        coll["assets"][key] = styles_lib.style_asset(
+            COLL_DIR, spec["file"], spec["title"], spec["default"],
+            spec["description"],
+        )
+
+    default_spec = next(s for s in _style_asset_docs() if s["default"])
+    thumb_path = COLL_DIR / "thumbnail.png"
+    thumb_lib.render_thumbnail(
+        COLL_DIR / "styles" / default_spec["file"], county_path, thumb_path,
+    )
+    coll["assets"]["thumbnail"]["file:size"] = thumb_path.stat().st_size
+    coll["assets"]["thumbnail"]["file:checksum"] = stac_lib.checksum(thumb_path)
+
+    coll["updated"] = now_iso()
+    coll_path.write_text(json.dumps(coll, indent=2, ensure_ascii=False) + "\n")
+    log(COLLECTION_ID,
+        "styles + thumbnail regenerated from the local county-joined copy "
+        "(styles-only; no network, no PMTiles rebuild); collection.json "
+        "asset entries refreshed")
+
+
 def _measure(con) -> dict:
     row_count = con.execute("SELECT count(*) FROM t").fetchone()[0]
     by_table = con.execute(
@@ -573,7 +620,12 @@ def build() -> None:
 
     joined = _build_joined_copies(con, descriptions)
 
-    _thumbnail(joined["county_path"], COLL_DIR / "thumbnail.png")
+    default_spec = next(s for s in _style_asset_docs() if s["default"])
+    thumb_lib.render_thumbnail(
+        COLL_DIR / "styles" / default_spec["file"],
+        joined["county_path"], COLL_DIR / "thumbnail.png",
+    )
+    log(COLLECTION_ID, f"thumbnail rendered from {default_spec['file']}")
 
     vintage = live_date[:7]  # "YYYY-MM"
     columns = _table_columns()
@@ -880,28 +932,77 @@ def _build_joined_copies(con, descriptions: dict) -> dict:
     }
 
 
+GDP_PER_CAPITA_COLORS = [
+    "#eef3fb", "#c6dbef", "#9ecae1", "#6baed6", "#3182bd", "#08519c",
+]
+PER_CAPITA_INCOME_COLORS = [
+    "#edf8e9", "#c7e9c0", "#a1d99b", "#74c476", "#31a354", "#006d2c",
+]
+TRANSFER_SHARE_COLORS = [
+    "#fff7ec", "#fee8c8", "#fdd49e", "#fdbb84", "#e6730c", "#993404",
+]
+DIVIDENDS_SHARE_COLORS = [
+    "#f8f4fb", "#dcd0e8", "#bba3d6", "#9873bf", "#7449a3", "#512a7d",
+]
+# The real-GDP-growth ramp's colors, most-shrinking first through
+# most-growing last. Split at the shared helper's zero anchor: the 3 teal
+# shades classify counties whose real GDP shrank over the 5-year window
+# (quantiles within the negative subset alone), the 3 maroon shades
+# classify counties that held steady or grew (quantiles within the
+# non-negative subset alone). Same hex values the pure-quantile version
+# used; only the anchor moved.
+CAGR_NEG_COLORS = ["#276e6e", "#7fb3ab", "#dcdcd4"]
+CAGR_POS_COLORS = ["#d79a7a", "#a84848", "#6e1f1f"]
+
+
 def _measured_breaks(county: pd.DataFrame) -> dict:
-    """Quantile breaks for each sequential/diverging style, measured from
-    the county headline slice (never hand-typed): 6 colors per ramp, so 5
-    interior break points at the 10/30/50/70/90th percentiles.
+    """Every named style's measured edges, from the county headline slice
+    (never hand-typed): a sequential ramp uses 6 colors at the
+    10/30/50/70/90th percentiles; the diverging real-GDP-growth ramp
+    anchors one break at 0 instead of a quantile (``lib.styles.diverging_edges``),
+    so a county whose real GDP grew is never painted a shrinking color.
     """
     qs = [0.10, 0.30, 0.50, 0.70, 0.90]
 
-    def edges(col: str) -> list:
+    def seq_edges(col: str, colors: list) -> tuple[list, list]:
         vals = county[col].dropna()
-        return [round(float(vals.quantile(q)), 4) for q in qs]
+        breaks = [round(float(vals.quantile(q)), 4) for q in qs]
+        edges = [(None, colors[0])] + list(zip(breaks, colors[1:]))
+        return edges, breaks
+
+    gdp_edges, gdp_breaks = seq_edges("gdp_per_capita", GDP_PER_CAPITA_COLORS)
+    income_edges, income_breaks = seq_edges(
+        "per_capita_personal_income", PER_CAPITA_INCOME_COLORS,
+    )
+    transfer_edges, transfer_breaks = seq_edges(
+        "transfer_receipts_share", TRANSFER_SHARE_COLORS,
+    )
+    dividends_edges, dividends_breaks = seq_edges(
+        "dividends_interest_rent_share", DIVIDENDS_SHARE_COLORS,
+    )
+
+    cagr_vals = county["real_gdp_cagr_5yr"].dropna()
+    cagr_edges, cagr_breaks = styles_lib.diverging_edges(
+        cagr_vals, CAGR_NEG_COLORS, CAGR_POS_COLORS, round_to=4,
+    )
+
+    log(COLLECTION_ID,
+        f"measured breaks: gdp_per_capita={gdp_breaks} "
+        f"per_capita_income={income_breaks} transfer_share={transfer_breaks} "
+        f"dividends_share={dividends_breaks} "
+        f"real_gdp_cagr_5yr (zero-anchored)={cagr_breaks}")
 
     return {
-        "gdp_per_capita": edges("gdp_per_capita"),
-        "per_capita_personal_income": edges("per_capita_personal_income"),
-        "real_gdp_cagr_5yr": edges("real_gdp_cagr_5yr"),
-        "transfer_receipts_share": edges("transfer_receipts_share"),
-        "dividends_interest_rent_share": edges("dividends_interest_rent_share"),
+        "gdp_per_capita_edges": gdp_edges,
+        "per_capita_personal_income_edges": income_edges,
+        "real_gdp_cagr_5yr_edges": cagr_edges,
+        "transfer_receipts_share_edges": transfer_edges,
+        "dividends_interest_rent_share_edges": dividends_edges,
     }
 
 
-def _style_docs(pmtiles_name: str, breaks: dict) -> dict:
-    """The six named styles, >=5 per the build plan, breaks measured by
+def _style_docs(pmtiles_name: str, stats: dict) -> dict:
+    """The six named styles, >=5 per the build plan, edges measured by
     `_measured_breaks` against this release's own county headline slice.
 
     Distinct hue families from energy/eia860m_generators' warm
@@ -917,12 +1018,7 @@ def _style_docs(pmtiles_name: str, breaks: dict) -> dict:
     portolan_collection = f"{SUB_CATALOG}/{COLLECTION_ID}"
     attribution = "U.S. Bureau of Economic Analysis (public domain)"
 
-    def sequential(field: str, colors: list, edge_values: list) -> list:
-        pairs = list(zip(edge_values, colors[1:]))
-        return step(field, colors[0], pairs)
-
-    def seq_style(name: str, field: str, colors: list, edges: list) -> dict:
-        color = sequential(field, colors, edges)
+    def doc(name: str, color) -> dict:
         return styles_lib.style_doc(
             pmtiles_name, name, [
                 fill(layer, source_id, layer, color=color),
@@ -931,36 +1027,28 @@ def _style_docs(pmtiles_name: str, breaks: dict) -> dict:
             portolan_collection=portolan_collection,
         )
 
-    gdp_per_capita = seq_style(
-        "GDP per capita", "gdp_per_capita",
-        ["#eef3fb", "#c6dbef", "#9ecae1", "#6baed6", "#3182bd", "#08519c"],
-        breaks["gdp_per_capita"],
-    )
-    per_capita_income = seq_style(
-        "Per-capita personal income", "per_capita_personal_income",
-        ["#edf8e9", "#c7e9c0", "#a1d99b", "#74c476", "#31a354", "#006d2c"],
-        breaks["per_capita_personal_income"],
-    )
-    transfer_share = seq_style(
-        "Transfer-receipts share of income", "transfer_receipts_share",
-        ["#fff7ec", "#fee8c8", "#fdd49e", "#fdbb84", "#e6730c", "#993404"],
-        breaks["transfer_receipts_share"],
-    )
-    dividends_share = seq_style(
-        "Dividends, interest and rent share", "dividends_interest_rent_share",
-        ["#f8f4fb", "#dcd0e8", "#bba3d6", "#9873bf", "#7449a3", "#512a7d"],
-        breaks["dividends_interest_rent_share"],
-    )
+    def style(name: str, field: str, edges: list) -> dict:
+        color = step(field, edges[0][1], edges[1:])
+        return doc(name, color)
 
-    cagr_edges = breaks["real_gdp_cagr_5yr"]
-    cagr_colors = ["#276e6e", "#7fb3ab", "#dcdcd4", "#d79a7a", "#a84848", "#6e1f1f"]
-    cagr_color = step("real_gdp_cagr_5yr", cagr_colors[0], list(zip(cagr_edges, cagr_colors[1:])))
-    real_gdp_cagr = styles_lib.style_doc(
-        pmtiles_name, "Real GDP growth, 5-year CAGR", [
-            fill(layer, source_id, layer, color=cagr_color),
-            circle(layer + "-pt", source_id, layer, color=cagr_color, radius=3),
-        ], attribution, source_id=source_id,
-        portolan_collection=portolan_collection,
+    gdp_per_capita = style(
+        "GDP per capita", "gdp_per_capita", stats["gdp_per_capita_edges"],
+    )
+    per_capita_income = style(
+        "Per-capita personal income", "per_capita_personal_income",
+        stats["per_capita_personal_income_edges"],
+    )
+    transfer_share = style(
+        "Transfer-receipts share of income", "transfer_receipts_share",
+        stats["transfer_receipts_share_edges"],
+    )
+    dividends_share = style(
+        "Dividends, interest and rent share", "dividends_interest_rent_share",
+        stats["dividends_interest_rent_share_edges"],
+    )
+    real_gdp_cagr = style(
+        "Real GDP growth, 5-year CAGR", "real_gdp_cagr_5yr",
+        stats["real_gdp_cagr_5yr_edges"],
     )
 
     industry_pairs = [(code, INDUSTRY_COLORS[code]) for code in INDUSTRY_SECTOR_CODES]
@@ -985,45 +1073,14 @@ def _style_docs(pmtiles_name: str, breaks: dict) -> dict:
     }
 
 
-def _thumbnail(county_path: Path, out: Path) -> None:
-    """A 3:2 continental-US county choropleth of per-capita personal income,
-    rendered from the real TIGER-joined county GeoParquet.
-
-    Matplotlib/geopandas, not the rendered Portolan style: no basemap
-    dependency, and this is the same "GDP per capita / per-capita income"
-    family the default map style shows, at a glance.
-    """
-    import geopandas as gpd
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    gdf = gpd.read_parquet(county_path, columns=[
-        "per_capita_personal_income", "geometry",
-    ])
-    gdf = gdf[gdf.geometry.notna()]
-    # Continental US only, the same "show data, not emptiness" crop
-    # energy/eia860m_generators' own thumbnail uses: Alaska, Hawaii and the
-    # Virginia/Hawaii combination-area duplicates are real coverage but a
-    # handful of specks at this bbox.
-    minx, miny, maxx, maxy = -125, 24, -66, 50
-    gdf = gdf.cx[minx:maxx, miny:maxy]
-
-    fig, ax = plt.subplots(figsize=(9, 6), dpi=100)
-    fig.patch.set_facecolor("#0b1020")
-    ax.set_facecolor("#0b1020")
-    gdf.plot(
-        column="per_capita_personal_income", ax=ax, cmap="YlGn",
-        linewidth=0.1, edgecolor="#0b1020", legend=False,
-        missing_kwds={"color": "#30363f"},
-    )
-    ax.set_xlim(minx, maxx)
-    ax.set_ylim(miny, maxy)
-    ax.set_aspect(1.3)
-    ax.axis("off")
-    fig.tight_layout(pad=0)
-    fig.savefig(out, facecolor=fig.get_facecolor())
-    plt.close(fig)
+# _thumbnail used to hand-pick a matplotlib "YlGn" colormap over
+# per_capita_personal_income -- a different column AND a different
+# palette than the default map style (gdp-per-capita.json's measured
+# sequential blue ramp), which rendered as a near-uniform yellow card.
+# Now rendered by tools/lib/thumbnails.render_default_thumbnail, which
+# reads gdp-per-capita.json's own step() expression and paints the exact
+# same column at the exact same colors and breaks (see
+# _build_joined_copies()).
 
 
 def _table_columns() -> list:
@@ -1161,7 +1218,9 @@ def _style_asset_docs() -> list:
          "default": False, "description": (
              f"Compound annual growth rate of real GDP, {CAGR_BASE_YEAR}-"
              f"{HEADLINE_YEAR}, diverging teal (shrinking) to maroon "
-             "(growing), 6 buckets at measured quantile breaks."
+             "(growing), anchored at 0: every teal shade is a county whose "
+             "real GDP shrank, every maroon shade is a county that held "
+             "steady or grew, each shaded by quantile within its own sign."
          )},
         {"file": "largest-industry.json", "title": "Largest industry by GDP share",
          "default": False, "description": (
@@ -1288,6 +1347,7 @@ INSTALL httpfs; LOAD httpfs;
 SELECT geoid, geo_name, year, value
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet')
 WHERE \"table\" = 'CAINC1' AND line_code = '3' AND geo_level = 'county'
+  AND year = {HEADLINE_YEAR}
 ORDER BY value DESC
 LIMIT 10;
 ```
@@ -1605,7 +1665,14 @@ this build:
   TIGER county/city feature(s) this slice never references (mostly US
   territories BEA does not cover, and counties already folded into their
   state total if that state reports no counties at all this year, neither
-  of which this collection claims to cover).
+  of which this collection claims to cover). The unmatched df geoid(s) are
+  the legacy Connecticut county codes ({', '.join(joined['county_report']['unmatched_df']['examples'])}).
+  `bea_regional_accounts_county.parquet` therefore carries
+  {joined['county_report']['unmatched_df']['count']} row(s) with a real
+  {HEADLINE_YEAR} value and a NULL `geometry`: TIGER {tiger_lib.tiger_vintage()}
+  carries only Connecticut's 9 planning regions (see the Connecticut
+  crosswalk note above). Filter `WHERE geometry IS NOT NULL` before
+  mapping this asset, or those rows render as a gap.
 - State: {joined['state_report']['matched']:,}/{joined['state_report']['df_rows']:,}
   rows matched (BEA's 5-digit state GeoFIPS is truncated to the bare
   2-digit STATEFP before this join; see the county-joined copy's own
@@ -1663,5 +1730,7 @@ if __name__ == "__main__":
 
     if "--docs-only" in sys.argv:
         docs()
+    elif "--styles-only" in sys.argv:
+        styles_only()
     else:
         build()

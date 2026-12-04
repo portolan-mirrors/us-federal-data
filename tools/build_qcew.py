@@ -82,6 +82,7 @@ from lib import nulls as nulls_lib
 from lib import readme as readme_lib
 from lib import stac as stac_lib
 from lib import styles as styles_lib
+from lib import thumbnails as thumb_lib
 from lib import tiger_join as tiger_lib
 from lib import tiles as tiles_lib
 from lib.fedcommon import STAGING, log, now_iso
@@ -523,12 +524,20 @@ def _style_docs(pmtiles_name: str, stats: dict) -> dict:
     Palette distinct from energy/eia860m_generators' warm
     technology-color scheme: this collection uses cool sequential blues
     and purples for pay and public share, a diverging red/blue for
-    growth, a 21-color qualitative palette (`SECTOR_COLORS`, fixed and
+    growth (zero-anchored via `lib.styles.diverging_edges`, not a plain
+    quantile split, so a county that grew is never painted a shrinking
+    color), a 21-color qualitative palette (`SECTOR_COLORS`, fixed and
     hand-picked, not measured) for dominant sector, and a flat
     grey/red duotone for suppression coverage.
+
+    No circle layer: this collection tiles with ``--no-collapse``
+    (counties fully tile the country at every zoom and should never
+    collapse to points), so the ``lib.styles`` "collapsed-point" circle
+    layer every sparse-point/polygon style pairs with its fill layer
+    never has a point feature to draw. A circle layer here would be
+    dead weight in every style file.
     """
     fill, step, match = styles_lib.fill_layer, styles_lib.step, styles_lib.match
-    circle = styles_lib.circle_layer
     source_id = "counties"
     layer = "counties"
     portolan_collection = f"{SUB_CATALOG}/{COLLECTION_ID}"
@@ -543,30 +552,25 @@ def _style_docs(pmtiles_name: str, stats: dict) -> dict:
     pay_edges = stats["avg_annual_pay_edges"]
     pay = doc("Average annual pay", [
         fill(layer, source_id, layer, color=step("avg_annual_pay", pay_edges[0][1], pay_edges[1:])),
-        circle(layer + "-pt", source_id, layer, color="#22223b", radius=1.5),
     ])
 
     growth_edges = stats["emp_5yr_pct_change_edges"]
     growth = doc("5-year employment change", [
         fill(layer, source_id, layer, color=step("emp_5yr_pct_change", growth_edges[0][1], growth_edges[1:])),
-        circle(layer + "-pt", source_id, layer, color="#808080", radius=1.5),
     ])
 
     dominant = doc("Dominant industry", [
         fill(layer, source_id, layer, color=match("dominant_sector_code", SECTOR_COLORS, fallback="#d9d9d9")),
-        circle(layer + "-pt", source_id, layer, color=match("dominant_sector_code", SECTOR_COLORS, fallback="#d9d9d9"), radius=1.5),
     ])
 
     public_edges = stats["public_share_pct_edges"]
     public = doc("Public-sector employment share", [
         fill(layer, source_id, layer, color=step("public_share_pct", public_edges[0][1], public_edges[1:])),
-        circle(layer + "-pt", source_id, layer, color="#4a4e69", radius=1.5),
     ])
 
     supp_edges = stats["sector_suppressed_pct_edges"]
     suppression = doc("Suppressed cell coverage", [
         fill(layer, source_id, layer, color=step("sector_suppressed_pct", supp_edges[0][1], supp_edges[1:])),
-        circle(layer + "-pt", source_id, layer, color="#9d0208", radius=1.5),
     ])
 
     return {
@@ -585,24 +589,70 @@ def _measure_edges(series: pd.Series, breaks: list, colors: list) -> list:
     return out
 
 
-def _thumbnail(gdf, out: Path) -> None:
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+# The 5-year employment-change ramp's colors, most-shrinking first,
+# through most-growing last. Split at the shared helper's zero anchor:
+# the 3 red shades classify counties that shrank (quantiles within the
+# negative subset alone), the 2 blue shades classify counties that grew
+# (quantiles within the non-negative subset alone). Same hex values the
+# pure-quantile version used; only the anchor moved.
+GROWTH_NEG_COLORS = ["#67001f", "#d6604d", "#f4a582"]
+GROWTH_POS_COLORS = ["#92c5de", "#2166ac"]
 
-    rows = gdf[gdf.geometry.notna() & gdf["avg_annual_pay"].notna()].copy()
-    fig, ax = plt.subplots(figsize=(9, 6), dpi=100)
-    fig.patch.set_facecolor("#0b1020")
-    ax.set_facecolor("#0b1020")
-    rows.plot(column="avg_annual_pay", ax=ax, cmap="viridis", linewidth=0.1,
-               edgecolor="#1a1a2e", legend=False)
-    ax.set_xlim(-125, -66)
-    ax.set_ylim(24, 50)
-    ax.set_aspect(1.45)
-    ax.axis("off")
-    fig.tight_layout(pad=0)
-    fig.savefig(out, facecolor=fig.get_facecolor())
-    plt.close(fig)
+
+def _measure_breaks(con) -> dict:
+    """Every named style's measured edges/breaks, from a DuckDB connection
+    that already has a ``j`` table/view (the joined copy's non-geometry
+    columns) registered.
+
+    Shared by ``build()`` and ``styles_only()``, so a styles-only rerun
+    measures breaks exactly the way a full build does, against whichever
+    joined-copy GeoParquet is already on disk.
+    """
+    def quantile_edges(col: str, quantiles: tuple, colors: list, round_to: int = 0) -> tuple[list, list]:
+        vals = con.execute(f"SELECT {col} FROM j WHERE {col} IS NOT NULL").df()[col]
+        breaks = [round(vals.quantile(q), round_to) for q in quantiles]
+        if round_to == 0:
+            breaks = [int(b) for b in breaks]
+        return _measure_edges(vals, breaks, colors), breaks
+
+    def diverging_edges(col: str, neg_colors: list, pos_colors: list, round_to: int = 1) -> tuple[list, list]:
+        vals = con.execute(f"SELECT {col} FROM j WHERE {col} IS NOT NULL").df()[col]
+        return styles_lib.diverging_edges(vals, neg_colors, pos_colors, round_to=round_to)
+
+    pay_edges, pay_breaks = quantile_edges(
+        "avg_annual_pay", (0.2, 0.4, 0.6, 0.8),
+        ["#fde0dd", "#fa9fb5", "#c51b8a", "#7a0177", "#49006a"],
+    )
+    growth_edges, growth_breaks = diverging_edges(
+        "emp_5yr_pct_change", GROWTH_NEG_COLORS, GROWTH_POS_COLORS,
+    )
+    public_edges, public_breaks = quantile_edges(
+        "public_share_pct", (0.2, 0.4, 0.6, 0.8),
+        ["#f2f0f7", "#cbc9e2", "#9e9ac8", "#756bb1", "#54278f"], round_to=1,
+    )
+    supp_edges, supp_breaks = quantile_edges(
+        "sector_suppressed_pct", (0.5, 0.75, 0.9, 0.97),
+        ["#f7f7f7", "#fcbba1", "#fb6a4a", "#de2d26", "#a50f15"], round_to=1,
+    )
+
+    stats = {
+        "avg_annual_pay_edges": pay_edges,
+        "emp_5yr_pct_change_edges": growth_edges,
+        "public_share_pct_edges": public_edges,
+        "sector_suppressed_pct_edges": supp_edges,
+    }
+    log(COLLECTION_ID, f"measured breaks: pay={pay_breaks} "
+        f"growth (zero-anchored)={growth_breaks} public_share={public_breaks} "
+        f"suppression={supp_breaks}")
+    return stats
+
+
+# _thumbnail used to hand-pick a matplotlib colormap ("viridis") for the
+# thumbnail, independently of the default style's own measured pink-to-
+# purple ramp -- two different color stories for the same column. Now
+# rendered by tools/lib/thumbnails.render_default_thumbnail, which reads
+# average-annual-pay.json's own step() expression and paints the exact
+# same colors at the exact same breaks (see build()).
 
 
 # --- docs-only -------------------------------------------------------------
@@ -635,6 +685,91 @@ def docs() -> None:
     log(COLLECTION_ID,
         "README.md/AGENTS.md regenerated (docs-only; no network, no rebuild)")
     log(COLLECTION_ID, f"collection.json unchanged; qcew:latest_year={coll.get('qcew:latest_year')}")
+
+
+def _style_asset_specs() -> list:
+    return [
+        {"file": "average-annual-pay.json", "title": "Average annual pay",
+         "default": True, "description": (
+             "Sequential pink-to-purple fill by average annual pay per "
+             "worker, latest year, all industries, all ownership."
+         )},
+        {"file": "employment-change.json", "title": "5-year employment change",
+         "default": False, "description": (
+             "Diverging red-to-blue fill by the percent change in total "
+             "covered employment over the trailing 5 years, anchored at "
+             "0: every red shade is a county that shrank, every blue "
+             "shade is a county that held steady or grew, each shaded "
+             "by quantile within its own sign."
+         )},
+        {"file": "dominant-industry.json", "title": "Dominant industry",
+         "default": False, "description": (
+             "Categorical fill by each county's highest-location-"
+             "quotient NAICS sector (employment at least 50 jobs), "
+             "giving an 'economic character' map of the country."
+         )},
+        {"file": "public-share.json", "title": "Public-sector employment share",
+         "default": False, "description": (
+             "Sequential purple fill by federal+state+local government "
+             "employment as a share of total covered employment."
+         )},
+        {"file": "suppression-coverage.json", "title": "Suppressed cell coverage",
+         "default": False, "description": (
+             "Sequential red fill by the share of this county's "
+             "county-by-sector-by-ownership cells BLS withheld, so a "
+             "reader does not mistake a data gap for a real zero."
+         )},
+    ]
+
+
+# --- styles-only -------------------------------------------------------------
+def styles_only() -> None:
+    """Rebuild the 5 map styles, the thumbnail, and their collection.json
+    asset entries from the already-written county-joined GeoParquet. No
+    network call, no re-download, no PMTiles rebuild: the styled columns
+    are already in the tiles, only the style JSON (break values, colors),
+    the thumbnail.png rendered from the default style, and the matching
+    collection.json asset checksums/descriptions change.
+
+    Run: python3 tools/build_qcew.py --styles-only
+    """
+    import duckdb
+    import geopandas as gpd
+
+    coll_path = COLL_DIR / "collection.json"
+    coll = json.loads(coll_path.read_text())
+    pmtiles_name = Path(coll["assets"]["pmtiles"]["href"]).name
+    joined_path = COLL_DIR / f"{COLLECTION_ID}_county_joined.parquet"
+    joined = gpd.read_parquet(joined_path)
+
+    con = duckdb.connect()
+    con.register("j", joined.drop(columns="geometry"))
+    stats = _measure_breaks(con)
+    con.close()
+
+    styles_lib.write_style_files(COLL_DIR, _style_docs(pmtiles_name, stats))
+    styles_lib.polish_styles(COLL_DIR)
+    for spec in _style_asset_specs():
+        key = "style-" + Path(spec["file"]).stem
+        coll["assets"][key] = styles_lib.style_asset(
+            COLL_DIR, spec["file"], spec["title"], spec["default"],
+            spec["description"],
+        )
+
+    default_spec = next(s for s in _style_asset_specs() if s["default"])
+    thumb_path = COLL_DIR / "thumbnail.png"
+    thumb_lib.render_thumbnail(
+        COLL_DIR / "styles" / default_spec["file"], joined_path, thumb_path,
+    )
+    coll["assets"]["thumbnail"]["file:size"] = thumb_path.stat().st_size
+    coll["assets"]["thumbnail"]["file:checksum"] = stac_lib.checksum(thumb_path)
+
+    coll["updated"] = now_iso()
+    coll_path.write_text(json.dumps(coll, indent=2, ensure_ascii=False) + "\n")
+    log(COLLECTION_ID,
+        "styles + thumbnail regenerated from the local joined copy "
+        "(styles-only; no network, no PMTiles rebuild); collection.json "
+        "asset entries refreshed")
 
 
 # --- build -----------------------------------------------------------------
@@ -717,39 +852,7 @@ def build() -> None:
     import duckdb
     con = duckdb.connect()
     con.register("j", joined.drop(columns="geometry"))
-
-    def quantile_edges(col: str, quantiles: tuple, colors: list, round_to: int = 0) -> tuple[list, list]:
-        vals = con.execute(f"SELECT {col} FROM j WHERE {col} IS NOT NULL").df()[col]
-        breaks = [round(vals.quantile(q), round_to) for q in quantiles]
-        if round_to == 0:
-            breaks = [int(b) for b in breaks]
-        return _measure_edges(vals, breaks, colors), breaks
-
-    pay_edges, pay_breaks = quantile_edges(
-        "avg_annual_pay", (0.2, 0.4, 0.6, 0.8),
-        ["#fde0dd", "#fa9fb5", "#c51b8a", "#7a0177", "#49006a"],
-    )
-    growth_edges, growth_breaks = quantile_edges(
-        "emp_5yr_pct_change", (0.1, 0.3, 0.7, 0.9),
-        ["#67001f", "#d6604d", "#f4a582", "#92c5de", "#2166ac"], round_to=1,
-    )
-    public_edges, public_breaks = quantile_edges(
-        "public_share_pct", (0.2, 0.4, 0.6, 0.8),
-        ["#f2f0f7", "#cbc9e2", "#9e9ac8", "#756bb1", "#54278f"], round_to=1,
-    )
-    supp_edges, supp_breaks = quantile_edges(
-        "sector_suppressed_pct", (0.5, 0.75, 0.9, 0.97),
-        ["#f7f7f7", "#fcbba1", "#fb6a4a", "#de2d26", "#a50f15"], round_to=1,
-    )
-
-    stats = {
-        "avg_annual_pay_edges": pay_edges,
-        "emp_5yr_pct_change_edges": growth_edges,
-        "public_share_pct_edges": public_edges,
-        "sector_suppressed_pct_edges": supp_edges,
-    }
-    log(COLLECTION_ID, f"measured breaks: pay={pay_breaks} growth={growth_breaks} "
-        f"public_share={public_breaks} suppression={supp_breaks}")
+    stats = _measure_breaks(con)
     con.close()
 
     pmtiles_path = COLL_DIR / f"{COLLECTION_ID}.pmtiles"
@@ -770,7 +873,12 @@ def build() -> None:
     log(COLLECTION_ID, f"tylertoo: {tile_stats}")
 
     styles_lib.write_style_files(COLL_DIR, _style_docs(pmtiles_path.name, stats))
-    _thumbnail(joined, COLL_DIR / "thumbnail.png")
+    default_spec = next(s for s in _style_asset_specs() if s["default"])
+    thumb_lib.render_thumbnail(
+        COLL_DIR / "styles" / default_spec["file"],
+        joined_path, COLL_DIR / "thumbnail.png",
+    )
+    log(COLLECTION_ID, f"thumbnail rendered from {default_spec['file']}")
 
     row_count = total_rows
     bbox = list(joined.total_bounds)
@@ -810,35 +918,7 @@ def build() -> None:
             "styles use."
         ),
         thumbnail_description="County choropleth of average annual pay, latest year.",
-        styles=[
-            {"file": "average-annual-pay.json", "title": "Average annual pay",
-             "default": True, "description": (
-                 "Sequential pink-to-purple fill by average annual pay per "
-                 "worker, latest year, all industries, all ownership."
-             )},
-            {"file": "employment-change.json", "title": "5-year employment change",
-             "default": False, "description": (
-                 "Diverging red-to-blue fill by the percent change in total "
-                 "covered employment over the trailing 5 years."
-             )},
-            {"file": "dominant-industry.json", "title": "Dominant industry",
-             "default": False, "description": (
-                 "Categorical fill by each county's highest-location-"
-                 "quotient NAICS sector (employment at least 50 jobs), "
-                 "giving an 'economic character' map of the country."
-             )},
-            {"file": "public-share.json", "title": "Public-sector employment share",
-             "default": False, "description": (
-                 "Sequential purple fill by federal+state+local government "
-                 "employment as a share of total covered employment."
-             )},
-            {"file": "suppression-coverage.json", "title": "Suppressed cell coverage",
-             "default": False, "description": (
-                 "Sequential red fill by the share of this county's "
-                 "county-by-sector-by-ownership cells BLS withheld, so a "
-                 "reader does not mistake a data gap for a real zero."
-             )},
-        ],
+        styles=_style_asset_specs(),
         extra_assets=extra_assets,
         primary_geometry=None,
         extra_fields={
@@ -1118,15 +1198,7 @@ partition URLs instead. `hive_partitioning` still reads `year` back out
 of each path.
 
 ```sql
-SELECT year, count(*) AS rows
-FROM read_parquet(
-  list_transform(
-    generate_series({years[0]}, {years[-1]}),
-    y -> '{BASE}/year=' || y || '/qcew_county.parquet'
-  ),
-  hive_partitioning = true
-)
-GROUP BY year ORDER BY year;
+{readme_lib.partition_glob_query(BASE, years[0], years[-1], f"{COLLECTION_ID}.parquet")}
 ```
 
 ## Output per job: this collection joined to BEA county GDP
@@ -1238,10 +1310,8 @@ def _write_agents_md(
     # in a URL: it requests the literal path and gets a 404. Every recipe
     # below builds the partition URLs instead (verified against the
     # published layout).
-    data_glob = (
-        "read_parquet(list_transform(generate_series("
-        f"{years[0]}, {years[-1]}), y -> '{base}/year=' || y || "
-        "'/qcew_county.parquet'), hive_partitioning = true)"
+    data_glob = readme_lib.partition_list_expr(
+        base, years[0], years[-1], f"{COLLECTION_ID}.parquet",
     )
     one_year = f"'{base}/year={years[-1]}/qcew_county.parquet'"
     text = f"""# Agent guide: QCEW county
@@ -1418,5 +1488,7 @@ if __name__ == "__main__":
 
     if "--docs-only" in sys.argv:
         docs()
+    elif "--styles-only" in sys.argv:
+        styles_only()
     else:
         build()

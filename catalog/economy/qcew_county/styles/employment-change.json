@@ -25,27 +25,17 @@
             "emp_5yr_pct_change"
           ],
           "#67001f",
-          -2.4,
+          -5.5,
           "#d6604d",
-          3.3,
+          -1.9,
           "#f4a582",
-          11.2,
+          0,
           "#92c5de",
-          18.8,
+          8.7,
           "#2166ac"
         ],
         "fill-opacity": 0.75,
         "fill-outline-color": "rgba(20,20,20,0.4)"
-      }
-    },
-    {
-      "id": "counties-pt",
-      "type": "circle",
-      "source": "counties",
-      "source-layer": "counties",
-      "paint": {
-        "circle-color": "#808080",
-        "circle-radius": 1.5
       }
     }
   ]

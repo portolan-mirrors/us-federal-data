@@ -63,7 +63,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T16:37:54Z",
+  "updated": "2026-12-04T17:19:19Z",
   "table:row_count": 1281324,
   "table:columns": [
     {
@@ -228,19 +228,19 @@
         "style",
         "default"
       ],
-      "file:size": 1064,
-      "file:checksum": "12201bd83ceeab69ac87423be1292ac5c6888d2b67942ff182ebf54b6ceff6cd228c"
+      "file:size": 849,
+      "file:checksum": "12208f9f67c6d449aaacc1ca6ce2599e6443d125f9b4f98aef4c4d076a04f9a1de67"
     },
     "style-employment-change": {
       "href": "./styles/employment-change.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "5-year employment change",
-      "description": "Diverging red-to-blue fill by the percent change in total covered employment over the trailing 5 years.",
+      "description": "Diverging red-to-blue fill by the percent change in total covered employment over the trailing 5 years, anchored at 0: every red shade is a county that shrank, every blue shade is a county that held steady or grew, each shaded by quantile within its own sign.",
       "roles": [
         "style"
       ],
-      "file:size": 1069,
-      "file:checksum": "1220c6a510d32639b002caad43dc178fd19aa12e2282b5b2363d6feae62cd45d7b33"
+      "file:size": 851,
+      "file:checksum": "122054b756ad726823764e62519224f9af30f6ffac0e64e90c80ebb98eb88f597fe1"
     },
     "style-dominant-industry": {
       "href": "./styles/dominant-industry.json",
@@ -250,8 +250,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 4104,
-      "file:checksum": "12200e1dd63f36270f26e5f36f8b3e7d7013d639b96f2e3ff6a5620a6bfb47105ddf"
+      "file:size": 1489,
+      "file:checksum": "1220324ac7a577d51382506ad754dec8a35d29533f3d74eb06effc215275a2ae04cc"
     },
     "style-public-share": {
       "href": "./styles/public-share.json",
@@ -261,8 +261,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 1074,
-      "file:checksum": "12206aab13121a230c9f7499ab5ec9dba9f09af1fc52f7f911958674caf400bab247"
+      "file:size": 859,
+      "file:checksum": "1220dd4f7bbbfbbee31337b04e8d645455f8d209ff7a6cbc5c1e1d8c59a17f498021"
     },
     "style-suppression-coverage": {
       "href": "./styles/suppression-coverage.json",
@@ -272,8 +272,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 1073,
-      "file:checksum": "12206e86477cd89401e02d15daac40b90affb7a95cacaa841951875b3ce6fde39ab9"
+      "file:size": 858,
+      "file:checksum": "12201c963b7e342c5670cc9107aa04558af5ebd26a5626dae1b27c9480e7b4826a4d"
     },
     "thumbnail": {
       "href": "./thumbnail.png",
@@ -283,8 +283,8 @@
       "roles": [
         "thumbnail"
       ],
-      "file:size": 246102,
-      "file:checksum": "12209cf321ddef17f2d2738ce6e9b569f5e3da3e047e9e84444fe5a6abe08f176865"
+      "file:size": 271220,
+      "file:checksum": "122068889f64f8b8afdb8d0faa81c33089d4784ba47ba872f2ff6b547b125ff3a0ee"
     },
     "source-layout": {
       "href": "https://www.bls.gov/cew/about-data/downloadable-file-layouts/annual/naics-based-annual-layout.htm",

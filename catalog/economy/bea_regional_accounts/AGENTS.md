@@ -173,7 +173,14 @@ this build:
   TIGER county/city feature(s) this slice never references (mostly US
   territories BEA does not cover, and counties already folded into their
   state total if that state reports no counties at all this year, neither
-  of which this collection claims to cover).
+  of which this collection claims to cover). The unmatched df geoid(s) are
+  the legacy Connecticut county codes (09001, 09003, 09005, 09007, 09009, 09011, 09013, 09015).
+  `bea_regional_accounts_county.parquet` therefore carries
+  8 row(s) with a real
+  2025 value and a NULL `geometry`: TIGER 2026
+  carries only Connecticut's 9 planning regions (see the Connecticut
+  crosswalk note above). Filter `WHERE geometry IS NOT NULL` before
+  mapping this asset, or those rows render as a gap.
 - State: 51/51
   rows matched (BEA's 5-digit state GeoFIPS is truncated to the bare
   2-digit STATEFP before this join; see the county-joined copy's own

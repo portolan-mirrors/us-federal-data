@@ -13,7 +13,7 @@ One year is one file:
 Every year in one query (HTTPS cannot glob, so build the list):
 
 ```sql
-SELECT year, count(*) FROM read_parquet(list_transform(generate_series(2015, 2025), y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=' || y || '/qcew_county.parquet'), hive_partitioning = true) GROUP BY year ORDER BY year;
+SELECT year, count(*) FROM read_parquet(list_transform(generate_series(2015, 2025), y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county' || '/year=' || y || '/qcew_county.parquet'), hive_partitioning = true) GROUP BY year ORDER BY year;
 ```
 
 ## Keys
@@ -90,7 +90,7 @@ SELECT year, count(*) FROM read_parquet(list_transform(generate_series(2015, 202
 Every partition, one query:
 
 ```sql
-SELECT year, count(*) FROM read_parquet(list_transform(generate_series(2015, 2025), y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=' || y || '/qcew_county.parquet'), hive_partitioning = true) GROUP BY year ORDER BY year;
+SELECT year, count(*) FROM read_parquet(list_transform(generate_series(2015, 2025), y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county' || '/year=' || y || '/qcew_county.parquet'), hive_partitioning = true) GROUP BY year ORDER BY year;
 ```
 
 County totals for one year:

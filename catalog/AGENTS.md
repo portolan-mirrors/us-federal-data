@@ -80,6 +80,35 @@ A query that `GROUP BY`s or averages a column without checking its
 `_suppressed` sibling for NULLs is reading right past this catalog's one
 load-bearing convention.
 
+## Partitioned collections: HTTPS does not glob
+
+A collection published as Hive `year=YYYY/` partitions (`economy/qcew_county`
+is the first) cannot be read with a `year=*` wildcard over plain HTTPS:
+HTTPS offers no directory listing, so DuckDB requests the literal `*`
+path and gets a 404, not an expansion. Every published recipe that reads
+"every partition" instead builds the list of partition URLs explicitly
+with `generate_series` + `list_transform`, and reads `year` back out of
+each one with `hive_partitioning = true`:
+
+```sql
+SELECT year, count(*) AS rows
+FROM read_parquet(
+  list_transform(
+    generate_series(2015, 2025),
+    y -> 'https://.../collection/year=' || y || '/collection.parquet'
+  ),
+  hive_partitioning = true
+)
+GROUP BY year ORDER BY year;
+```
+
+`tools/lib/readme.py`'s `partition_list_expr` and `partition_glob_query`
+render exactly this idiom; a builder for a new partitioned collection
+calls one of those, so a later collection's docs copy the helper, not a
+hand-typed copy of this SQL that can quietly drift from what actually
+works against plain HTTPS. See `economy/qcew_county`'s own README and
+AGENTS.md for both forms in use.
+
 ## Quirks that produce silently wrong answers
 
 Each collection's own `AGENTS.md` carries its quirks (a non-WGS84

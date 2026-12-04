@@ -63,7 +63,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T16:22:04Z",
+  "updated": "2026-12-04T17:19:23Z",
   "table:row_count": 13831898,
   "table:columns": [
     {
@@ -176,12 +176,12 @@
       "href": "./styles/real-gdp-cagr.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Real GDP growth, 5-year CAGR",
-      "description": "Compound annual growth rate of real GDP, 2020-2025, diverging teal (shrinking) to maroon (growing), 6 buckets at measured quantile breaks.",
+      "description": "Compound annual growth rate of real GDP, 2020-2025, diverging teal (shrinking) to maroon (growing), anchored at 0: every teal shade is a county whose real GDP shrank, every maroon shade is a county that held steady or grew, each shaded by quantile within its own sign.",
       "roles": [
         "style"
       ],
-      "file:size": 2156,
-      "file:checksum": "1220bc2b83181be81605cabeab555cf162aca199af824732d12fb6c6b095dc7660e2"
+      "file:size": 2141,
+      "file:checksum": "12205ce9aa3b320e4c6853916d9ff7a32c663e9a498060fa5efff3ac808b9acb2b84"
     },
     "style-largest-industry": {
       "href": "./styles/largest-industry.json",
@@ -224,8 +224,8 @@
       "roles": [
         "thumbnail"
       ],
-      "file:size": 269177,
-      "file:checksum": "122069c66c2fa1f6b97fd125064b9807177230f9cef01723c6fcf6f6ba2717057fb2"
+      "file:size": 279035,
+      "file:checksum": "1220575794e964b9ac1d7d008991022140c5e1a4feb83254a32b115d1f731c2acd36"
     },
     "source-cagdp2": {
       "href": "https://apps.bea.gov/regional/zip/CAGDP2.zip",

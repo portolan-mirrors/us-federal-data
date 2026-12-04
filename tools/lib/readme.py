@@ -40,7 +40,63 @@ def schema_table(columns: list) -> str:
     return f"| Column | Type | Description |\n|---|---|---|\n{rows}\n"
 
 
+def partition_list_expr(base_url: str, year_start: int, year_end: int, filename: str) -> str:
+    """The ``read_parquet(list_transform(generate_series(...), ...), hive_partitioning = true)``
+    expression that reads every Hive ``year=YYYY`` partition of a
+    partitioned collection in one DuckDB query, over plain HTTPS.
+
+    Plain HTTPS offers no directory listing, so DuckDB cannot expand a
+    ``year=*`` glob in a URL — the literal ``*`` is a 404, not a
+    wildcard. Every partitioned collection in this catalog builds the
+    list of partition URLs explicitly instead, with ``generate_series``
+    plus ``list_transform``, and reads ``year`` back out of each path
+    with ``hive_partitioning = true``. A later partitioned collection's
+    docs call this helper (or ``partition_glob_query`` below) rather than
+    hand-typing this idiom again, so the one working form is the only
+    form that ever ships (see ``catalog/AGENTS.md``'s HTTPS-cannot-glob
+    rule).
+
+    Returns one ``FROM``-clause expression, usable standalone or inlined
+    into a larger query; see ``partition_glob_query`` for a complete,
+    ready-to-paste ``SELECT``.
+    """
+    return (
+        f"read_parquet(list_transform(generate_series({year_start}, "
+        f"{year_end}), y -> '{base_url}' || '/year=' || y || "
+        f"'/{filename}'), hive_partitioning = true)"
+    )
+
+
+def partition_glob_query(
+    base_url: str, year_start: int, year_end: int, filename: str,
+    *, select: str = "year, count(*) AS rows", group_by: str = "year ORDER BY year",
+) -> str:
+    """A complete, pretty-printed SQL ``SELECT`` over every Hive ``year=``
+    partition, for a README "read every year at once" recipe.
+
+    Built from ``partition_list_expr``, so the one-liner a collection's
+    AGENTS.md inlines into a larger query and the multi-line form its
+    README shows as a standalone recipe are never two different idioms
+    for the same thing.
+    """
+    return (
+        f"SELECT {select}\n"
+        "FROM read_parquet(\n"
+        "  list_transform(\n"
+        f"    generate_series({year_start}, {year_end}),\n"
+        f"    y -> '{base_url}' || '/year=' || y || '/{filename}'\n"
+        "  ),\n"
+        "  hive_partitioning = true\n"
+        ")\n"
+        f"GROUP BY {group_by};"
+    )
+
+
 def _size(num_bytes: int) -> str:
+    """A human size: KB under 0.1 MB (otherwise ``0.0 MB`` for a small
+    crosswalk-sized file), MB above it."""
+    if num_bytes < 100_000:
+        return f"{num_bytes / 1e3:.1f} KB"
     return f"{num_bytes / 1e6:.1f} MB"
 
 

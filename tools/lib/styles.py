@@ -7,7 +7,10 @@ expressions in a layer, so a sparse-polygon collection (tiled with
 that draws the same feature once it collapses to a point at low zoom —
 required by every style per the build plan. ``polish_styles`` then gives
 every match/step-coloured circle layer a contrast stroke, so pale and dark
-palette ends both stay visible on light and dark basemaps.
+palette ends both stay visible on light and dark basemaps. ``diverging_edges``
+builds the breaks for a diverging (shrinking/growing, negative/positive)
+ramp anchored at 0, rather than a plain quantile split that can paint a
+positive value with a "shrinking" color.
 """
 from __future__ import annotations
 
@@ -32,6 +35,49 @@ def step(field: str, base, edges: list) -> list:
     for edge, color in edges:
         expr += [edge, color]
     return expr
+
+
+def diverging_edges(
+    values, neg_colors: list, pos_colors: list, round_to: int = 1,
+) -> tuple[list, list]:
+    """Zero-anchored diverging-ramp edges for ``step()``.
+
+    A plain quantile-break diverging ramp (every edge a quantile of the
+    whole series) paints a sign on the wrong side: whichever quantile
+    bucket happens to straddle 0 gets one fixed color for its whole
+    span, so a positive (growing) value under that bucket's upper edge
+    is painted with a "shrinking" color, and vice versa. Measured on this
+    catalog's own QCEW employment-change style before this fix: 423
+    counties with positive 5-year employment growth fell in the bucket
+    colored for decline.
+
+    This pins exactly one break at 0, never a quantile, and computes the
+    other breaks independently on each side: `neg_colors` (darkest/most-
+    extreme first, closest to 0 last) over quantiles of the values below
+    0 alone, and `pos_colors` (closest to 0 first, most-extreme last)
+    over quantiles of the values at-or-above 0 alone. 0 itself lands in
+    the first `pos_colors` bucket ("zero or growing", not "shrinking").
+
+    Returns ``(edges, breaks)``: `edges` is ready for
+    ``step(field, edges[0][1], edges[1:])``, matching every other
+    quantile-break helper in this codebase; `breaks` is the plain list of
+    measured break values, for a build log or a style description.
+    """
+    neg = values[values < 0]
+    pos = values[values >= 0]
+
+    def _quantile_breaks(subset, n_colors: int) -> list:
+        if n_colors <= 1 or len(subset) == 0:
+            return []
+        qs = [(i + 1) / n_colors for i in range(n_colors - 1)]
+        return [round(float(subset.quantile(q)), round_to) for q in qs]
+
+    breaks = _quantile_breaks(neg, len(neg_colors)) + [0] + _quantile_breaks(
+        pos, len(pos_colors),
+    )
+    colors = list(neg_colors) + list(pos_colors)
+    edges = [(None, colors[0])] + list(zip(breaks, colors[1:]))
+    return edges, breaks
 
 
 def circle_layer(
