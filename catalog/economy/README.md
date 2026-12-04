@@ -2,7 +2,7 @@
 
 Part of the [US Federal Data catalog](../README.md).
 
-Mirrors county- and area-level economic statistics from two federal statistical agencies. The [Bureau of Labor Statistics Quarterly Census of Employment and Wages (QCEW)](https://www.bls.gov/cew/downloadable-data-files.htm) counts establishments, employment and wages by county and industry every quarter, with cells below a disclosure threshold suppressed rather than estimated. The [Bureau of Economic Analysis regional accounts](https://apps.bea.gov/regional/downloadzip.cfm) publish personal income, GDP and other regional measures by county, state and BEA region, revised in full on each annual release. Both join to US Census TIGER/Line county geometry on their county FIPS codes.
+Mirrors county- and area-level economic statistics from two federal statistical agencies. The [Bureau of Labor Statistics Quarterly Census of Employment and Wages (QCEW)](https://www.bls.gov/cew/downloadable-data-files.htm) counts establishments, employment and wages by county and industry every quarter, with cells below a disclosure threshold suppressed rather than estimated. The [Bureau of Economic Analysis regional accounts](https://apps.bea.gov/regional/downloadzip.htm) publish personal income, GDP and other regional measures by county, state and BEA region, revised in full on each annual release. Both join to US Census TIGER/Line county geometry on their county FIPS codes.
 
 ## Collections
 

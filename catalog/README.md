@@ -53,7 +53,7 @@ where a source ships coordinates or codes instead, and joins to Census
 boundaries. The agencies, in the order their sub-catalogs appear above:
 
 - [Bureau of Labor Statistics](https://www.bls.gov/cew/downloadable-data-files.htm) — QCEW
-- [Bureau of Economic Analysis](https://apps.bea.gov/regional/downloadzip.cfm) — regional accounts
+- [Bureau of Economic Analysis](https://apps.bea.gov/regional/downloadzip.htm) — regional accounts
 - [Energy Information Administration](https://www.eia.gov/electricity/data/eia860m/) — EIA-860M
 - [Mine Safety and Health Administration](https://www.msha.gov/data-and-reports/mine-data-retrieval-system) — mine data retrieval system
 - [Centers for Disease Control and Prevention](https://www.cdc.gov/places/index.html) — PLACES
