@@ -70,6 +70,7 @@ from lib import metadata as meta_lib
 from lib import readme as readme_lib
 from lib import stac as stac_lib
 from lib import styles as styles_lib
+from lib import tiger_join as tiger_lib
 from lib import tiles as tiles_lib
 from lib import versions as versions_lib
 from lib.fedcommon import STAGING, log, now_iso, snake
@@ -88,6 +89,15 @@ USER_AGENT = (
 
 STAGE = STAGING / "eia860m"
 COLL_DIR = stac_lib.CATALOG / SUB_CATALOG / COLLECTION_ID
+
+
+def tiger_catalog_url() -> str:
+    """The pinned us-census-tiger catalog, from tools/sources.yaml.
+
+    Documentation links to it in several places; read it from the one
+    canonical home instead of hardcoding the URL per mention.
+    """
+    return tiger_lib.tiger_base_url().rstrip("/") + "/catalog.json"
 
 MONTHS = {
     "january": 1, "february": 2, "march": 3, "april": 4, "may": 5,
@@ -594,7 +604,7 @@ def build() -> None:
 
     _thumbnail(table, COLL_DIR / "thumbnail.png")
 
-    columns = _table_columns(table)
+    columns = _table_columns(table, n_no_coords)
 
     stac_lib.write_collection(
         sub_catalog=SUB_CATALOG,
@@ -612,8 +622,23 @@ def build() -> None:
         columns=columns,
         data_path=data_path,
         data_title="EIA-860M generators, GeoParquet (points)",
+        data_description=(
+            "One row per generator, every status and every column in the "
+            "table, with point geometry in OGC:CRS84. Query it in place "
+            "over HTTP range requests with DuckDB; see AGENTS.md for "
+            "tested recipes."
+        ),
         pmtiles_path=pmtiles_path,
         pmtiles_title="EIA-860M generators, PMTiles (layer: generators)",
+        pmtiles_description=(
+            "Vector tiles of the same generators for web maps, carrying "
+            "the fifteen attributes the styles use. Rows with no "
+            "coordinates cannot be tiled and are absent here."
+        ),
+        thumbnail_description=(
+            "Continental US preview rendered from the default Technology "
+            "style, one dot per generator colored by technology."
+        ),
         styles=[
             {"file": "technology.json", "title": "Technology", "default": True,
              "description": (
@@ -632,31 +657,22 @@ def build() -> None:
              "default": False, "description": (
                  f"Retired generators colored by retirement year "
                  f"({ret_min}-{ret_max} in this release), red-to-dark for "
-                 "later retirements; a grey layer underneath for the small "
-                 "number with no recorded retirement year."
+                 "later retirements; a grey layer underneath catches any "
+                 "retired generator with no recorded retirement year."
              )},
             {"file": "generator-age.json", "title": "Generator age",
              "default": False, "description": (
                  f"Operating generators colored by commercial operation "
                  f"year ({op_min}-{op_max}), dark purple for the oldest "
                  "fleet through yellow for the newest; a grey layer "
-                 "underneath for units with no recorded operating year."
+                 "underneath catches any unit with no recorded operating "
+                 "year."
              )},
             {"file": "battery-storage.json", "title": "Battery storage",
              "default": False, "description": (
                  "Only the Batteries technology, sized by nameplate MW, "
                  "showing the buildout of grid-scale storage."
              )},
-        ],
-        extra_links=[
-            {"rel": "related",
-             "href": "https://www.eia.gov/electricity/data/eia860/",
-             "type": "text/html",
-             "title": "Form EIA-860 Annual Electric Generator Report"},
-            {"rel": "related",
-             "href": "https://www.eia.gov/electricity/data/eia923/",
-             "type": "text/html",
-             "title": "Form EIA-923 Power Plant Operations Report"},
         ],
         extra_fields={"eia860m:vintage": vintage, "eia860m:extracted": now_iso()},
     )
@@ -678,7 +694,7 @@ def build() -> None:
     log(COLLECTION_ID, "build complete")
 
 
-def _table_columns(table: pd.DataFrame) -> list:
+def _table_columns(table: pd.DataFrame, n_no_coords: int) -> list:
     descriptions = {
         "status": "Derived. Which EIA-860M status sheet this row came "
             "from: operating, planned, retired or canceled. Puerto Rico "
@@ -774,7 +790,8 @@ def _table_columns(table: pd.DataFrame) -> list:
             "modification.",
         "geometry": "Derived. Point (WKB, OGC:CRS84) built from the "
             "source's latitude and longitude columns, which are dropped. "
-            "NULL for a row with no coordinates (none in this release).",
+            f"NULL for a row with no coordinates ({n_no_coords:,} in this "
+            "release), which the PMTiles therefore omit.",
         "bbox": "Derived. GeoParquet 1.1 bounding-box covering column "
             "(xmin, ymin, xmax, ymax); for a point it repeats the "
             "coordinates.",
@@ -819,8 +836,9 @@ def _table_columns(table: pd.DataFrame) -> list:
 def _description(row_count: int, label: str, status_counts: list) -> str:
     counts = ", ".join(f"{c:,} {s}" for s, c in status_counts)
     body = (
-        f"Every US electric generator of 1 MW or more nameplate capacity "
-        f"that EIA tracks as of the {label} Preliminary Monthly Electric "
+        f"Every US electric generator at a power plant of 1 megawatt or "
+        f"greater combined nameplate capacity, as EIA tracks it in the "
+        f"{label} Preliminary Monthly Electric "
         f"Generator Inventory (Form EIA-860M, a monthly supplement to the "
         f"annual [Form EIA-860](https://www.eia.gov/electricity/data/eia860/)): "
         f"{row_count:,} generator rows ({counts}), as points with plant "
@@ -847,8 +865,9 @@ def _readme_body(
         f"| {s} | {c:,} |" for s, c in status_counts
     )
     return f"""
-Every US electric generator of 1 MW or more nameplate capacity that EIA
-tracks as of the **{label}** [Preliminary Monthly Electric Generator
+Every US electric generator at a power plant of 1 megawatt or greater
+combined nameplate capacity, as EIA tracks it in the **{label}**
+[Preliminary Monthly Electric Generator
 Inventory](https://www.eia.gov/electricity/data/eia860m/) (Form EIA-860M,
 a monthly supplement to the annual [Form
 EIA-860](https://www.eia.gov/electricity/data/eia860/) Annual Electric
@@ -883,7 +902,10 @@ nameplate capacity less than 1 MW are excluded from this report." EIA's
 own footnote also flags that this exclusion "may represent a significant
 portion of capacity for some technologies such as solar photovoltaic
 generation" — small rooftop and distributed solar below 1 MW is not in
-this collection at all.
+this collection at all. Read the 1 MW floor as a facility total, not a
+per-generator one: a plant that clears 1 MW combined reports every one of
+its generators, so plenty of individual rows carry a
+`nameplate_capacity_mw` under 1.
 
 ## Coverage
 
@@ -931,7 +953,7 @@ This is **preliminary** monthly data, explicitly not the verified annual
 record; EIA revises it without notice. Planned and canceled rows are
 proposals EIA tracks, not guarantees of what gets built. `county` is a
 name, not a FIPS code — do not string-match it to a Census county table;
-a spatial join to [us-census-tiger](https://data.source.coop/portolan-mirrors/us-census-tiger/catalog.json)
+a spatial join to [us-census-tiger]({tiger_catalog_url()})
 counties is planned for a later phase of this catalog. Facilities under 1
 MW nameplate capacity are entirely out of scope, which understates small
 and distributed solar in particular.
@@ -966,10 +988,10 @@ def _write_agents_md(
     ).fetchone()[0]
     text = f"""# Agent guide: EIA-860M generators
 
-Points, one row per generator across four combined status sheets
-({row_count:,} rows, {label} release, vintage `{vintage}`). GeoParquet
-1.1, WKB point geometry in OGC:CRS84 (longitude, latitude), a `bbox`
-covering column, Hilbert-sorted, zstd. Public domain.
+Points, one row per generator across the workbook's seven sheets,
+combined into four statuses ({row_count:,} rows, {label} release, vintage
+`{vintage}`). GeoParquet 1.1, WKB point geometry in OGC:CRS84 (longitude,
+latitude), a `bbox` covering column, Hilbert-sorted, zstd. Public domain.
 
 Data: `{data_url}`
 
@@ -999,7 +1021,7 @@ Data: `{data_url}`
   {no_source_status} operating/planned row(s) have a NULL `source_status`.
 - `county` is a name EIA reports, never a FIPS code. Do not join it to a
   Census county table by string match; a spatial join against
-  [us-census-tiger](https://data.source.coop/portolan-mirrors/us-census-tiger/catalog.json)
+  [us-census-tiger]({tiger_catalog_url()})
   is planned, not built, in this phase.
 - `nameplate_energy_capacity_mwh` and `dc_net_capacity_mw` are NULL for
   most rows because they do not apply (not a battery, not solar), not
@@ -1099,7 +1121,7 @@ tylertoo tiles eia860m_generators.parquet eia860m_generators.pmtiles --layer-nam
 - Planned, not yet built in this catalog: the annual Form EIA-860 (fuller
   plant and generator detail) and Form EIA-923 (generation and fuel use),
   both joining on `plant_id`.
-- [us-census-tiger](https://data.source.coop/portolan-mirrors/us-census-tiger/catalog.json):
+- [us-census-tiger]({tiger_catalog_url()}):
   the planned target for a future county spatial join.
 """
     (COLL_DIR / "AGENTS.md").write_text(text.strip() + "\n")

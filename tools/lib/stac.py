@@ -92,8 +92,11 @@ def write_collection(
     columns: list,
     data_path: Path,
     data_title: str,
+    data_description: str | None = None,
     pmtiles_path: Path | None = None,
     pmtiles_title: str | None = None,
+    pmtiles_description: str | None = None,
+    thumbnail_description: str | None = None,
     styles: list | None = None,
     extra_assets: dict | None = None,
     extra_links: list | None = None,
@@ -121,6 +124,7 @@ def write_collection(
     assets: dict[str, Any] = {}
     key, asset = data_asset(
         data_path, data_title, row_count=row_count,
+        description=data_description,
         primary_geometry=primary_geometry,
     )
     assets[key] = asset
@@ -132,6 +136,7 @@ def write_collection(
             "href": f"./{pmtiles_path.name}",
             "type": "application/vnd.pmtiles",
             "title": pmtiles_title,
+            **({"description": pmtiles_description} if pmtiles_description else {}),
             "roles": ["visual"],
             "file:size": pmtiles_path.stat().st_size,
             "file:checksum": checksum(pmtiles_path),
@@ -156,6 +161,8 @@ def write_collection(
             "href": "./thumbnail.png",
             "type": "image/png",
             "title": "Thumbnail rendered from the default style",
+            **({"description": thumbnail_description}
+               if thumbnail_description else {}),
             "roles": ["thumbnail"],
             "file:size": thumb.stat().st_size,
             "file:checksum": checksum(thumb),

@@ -45,7 +45,7 @@ build time; it currently raises `NotImplementedError` because the join
 itself lands in Phase 2 of the build plan
 (`economy/qcew_county`, `economy/bea_regional_accounts`). The same vintage
 is the one
-[us-census-tiger](https://data.source.coop/portolan-mirrors/us-census-tiger/catalog.json)
+[us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json)
 and
 [us-census-catalog](https://data.source.coop/portolan-mirrors/us-census-catalog/catalog.json)
 pin, so a join across all three catalogs never silently crosses a

@@ -9,7 +9,7 @@
   ],
   "id": "energy/eia860m_generators",
   "title": "EIA-860M generators",
-  "description": "Every US electric generator of 1 MW or more nameplate capacity that EIA tracks as of the October 2026 Preliminary Monthly Electric Generator Inventory (Form EIA-860M, a monthly supplement to the annual [Form EIA-860](https://www.eia.gov/electricity/data/eia860/)): 40,194 generator rows (1,750 canceled, 28,780 operating, 2,328 planned, 7,336 retired), as points with plant location, technology, energy source, nameplate capacity and status. Combines the workbook's Operating, Planned, Retired and Canceled or Postponed sheets, plus their Puerto Rico counterparts, into one table with a `status` column. Figures are EIA's preliminary estimates and are revised without notice in later months; planned units are proposals, not commitments. Read the [AGENTS.md](AGENTS.md) guide for the plant_id join key to EIA-860 and EIA-923, and for status-code and suppression quirks. Source: EIA-860M Preliminary Monthly Electric Generator Inventory (https://www.eia.gov/electricity/data/eia860m/). License: Public domain (US government work).",
+  "description": "Every US electric generator at a power plant of 1 megawatt or greater combined nameplate capacity, as EIA tracks it in the October 2026 Preliminary Monthly Electric Generator Inventory (Form EIA-860M, a monthly supplement to the annual [Form EIA-860](https://www.eia.gov/electricity/data/eia860/)): 40,194 generator rows (1,750 canceled, 28,780 operating, 2,328 planned, 7,336 retired), as points with plant location, technology, energy source, nameplate capacity and status. Combines the workbook's Operating, Planned, Retired and Canceled or Postponed sheets, plus their Puerto Rico counterparts, into one table with a `status` column. Figures are EIA's preliminary estimates and are revised without notice in later months; planned units are proposals, not commitments. Read the [AGENTS.md](AGENTS.md) guide for the plant_id join key to EIA-860 and EIA-923, and for status-code and suppression quirks. Source: EIA-860M Preliminary Monthly Electric Generator Inventory (https://www.eia.gov/electricity/data/eia860m/). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "electricity",
@@ -270,7 +270,7 @@
     {
       "name": "geometry",
       "type": "geometry",
-      "description": "Derived. Point (WKB, OGC:CRS84) built from the source's latitude and longitude columns, which are dropped. NULL for a row with no coordinates (none in this release)."
+      "description": "Derived. Point (WKB, OGC:CRS84) built from the source's latitude and longitude columns, which are dropped. NULL for a row with no coordinates (97 in this release), which the PMTiles therefore omit."
     },
     {
       "name": "bbox",
@@ -289,12 +289,14 @@
       "file:size": 1557342,
       "file:checksum": "122030c46c43aece59bd4a4bd5f7cfa2bc88454890e099451b387bab3af7189cf638",
       "table:primary_geometry": "geometry",
-      "table:row_count": 40194
+      "table:row_count": 40194,
+      "description": "One row per generator, every status and every column in the table, with point geometry in OGC:CRS84. Query it in place over HTTP range requests with DuckDB; see AGENTS.md for tested recipes."
     },
     "pmtiles": {
       "href": "./eia860m_generators.pmtiles",
       "type": "application/vnd.pmtiles",
       "title": "EIA-860M generators, PMTiles (layer: generators)",
+      "description": "Vector tiles of the same generators for web maps, carrying the fifteen attributes the styles use. Rows with no coordinates cannot be tiled and are absent here.",
       "roles": [
         "visual"
       ],
@@ -331,7 +333,7 @@
       "href": "./styles/retirements.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Retirements by year",
-      "description": "Retired generators colored by retirement year (2002-2026 in this release), red-to-dark for later retirements; a grey layer underneath for the small number with no recorded retirement year.",
+      "description": "Retired generators colored by retirement year (2002-2026 in this release), red-to-dark for later retirements; a grey layer underneath catches any retired generator with no recorded retirement year.",
       "roles": [
         "style"
       ],
@@ -342,7 +344,7 @@
       "href": "./styles/generator-age.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Generator age",
-      "description": "Operating generators colored by commercial operation year (1891-2026), dark purple for the oldest fleet through yellow for the newest; a grey layer underneath for units with no recorded operating year.",
+      "description": "Operating generators colored by commercial operation year (1891-2026), dark purple for the oldest fleet through yellow for the newest; a grey layer underneath catches any unit with no recorded operating year.",
       "roles": [
         "style"
       ],
@@ -364,6 +366,7 @@
       "href": "./thumbnail.png",
       "type": "image/png",
       "title": "Thumbnail rendered from the default style",
+      "description": "Continental US preview rendered from the default Technology style, one dot per generator colored by technology.",
       "roles": [
         "thumbnail"
       ],
@@ -377,7 +380,7 @@
       "roles": [
         "source"
       ],
-      "description": "The exact monthly workbook this collection was built from. EIA replaces this URL's content every month; the file at this URL today may no longer match what this collection mirrors. See versions.json for the fleet-snapshot history."
+      "description": "The exact monthly workbook this collection was built from. EIA replaces this URL's content every month; the file at this URL today may no longer match what this collection mirrors. See versions.json for the fleet-snapshot history. This asset and the other two EIA links carry no file:checksum on purpose: a checksum of a URL whose content rotates monthly would fail for every reader after the next release, and this catalog does not mirror the workbook itself."
     },
     "source-codes": {
       "href": "https://www.eia.gov/electricity/data/eia860m/archive/xls/energy_source_codes_prime_mover.xlsx",
@@ -395,7 +398,7 @@
       "roles": [
         "metadata"
       ],
-      "description": "The annual Form EIA-860 instructions that EIA-860M reuses: Table 2 defines the prime_mover_code values and Table 4 defines the (OP)/(SB)/(OS)/(OA)/(RE) codes embedded in the Operating sheet's Status text."
+      "description": "The annual Form EIA-860 instructions that EIA-860M reuses: Table 2 defines the prime_mover_code values and Table 4 defines the (OP)/(SB)/(OS)/(OA) codes embedded in the Operating sheet's Status text."
     }
   },
   "links": [
@@ -452,7 +455,7 @@
     },
     {
       "rel": "related",
-      "href": "https://data.source.coop/portolan-mirrors/us-census-tiger/catalog.json",
+      "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
       "type": "application/json",
       "title": "US Census TIGER/Line boundaries (future county join target)"
     },
@@ -476,18 +479,6 @@
       "pmtiles:layers": [
         "generators"
       ]
-    },
-    {
-      "rel": "related",
-      "href": "https://www.eia.gov/electricity/data/eia860/",
-      "type": "text/html",
-      "title": "Form EIA-860 Annual Electric Generator Report"
-    },
-    {
-      "rel": "related",
-      "href": "https://www.eia.gov/electricity/data/eia923/",
-      "type": "text/html",
-      "title": "Form EIA-923 Power Plant Operations Report"
     }
   ],
   "table:primary_geometry": "geometry",

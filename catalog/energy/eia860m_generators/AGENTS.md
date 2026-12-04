@@ -1,9 +1,9 @@
 # Agent guide: EIA-860M generators
 
-Points, one row per generator across four combined status sheets
-(40,194 rows, October 2026 release, vintage `2026-10`). GeoParquet
-1.1, WKB point geometry in OGC:CRS84 (longitude, latitude), a `bbox`
-covering column, Hilbert-sorted, zstd. Public domain.
+Points, one row per generator across the workbook's seven sheets,
+combined into four statuses (40,194 rows, October 2026 release, vintage
+`2026-10`). GeoParquet 1.1, WKB point geometry in OGC:CRS84 (longitude,
+latitude), a `bbox` covering column, Hilbert-sorted, zstd. Public domain.
 
 Data: `https://data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_generators/eia860m_generators.parquet`
 
@@ -33,7 +33,7 @@ Data: `https://data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_
   0 operating/planned row(s) have a NULL `source_status`.
 - `county` is a name EIA reports, never a FIPS code. Do not join it to a
   Census county table by string match; a spatial join against
-  [us-census-tiger](https://data.source.coop/portolan-mirrors/us-census-tiger/catalog.json)
+  [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json)
   is planned, not built, in this phase.
 - `nameplate_energy_capacity_mwh` and `dc_net_capacity_mw` are NULL for
   most rows because they do not apply (not a battery, not solar), not
@@ -137,5 +137,5 @@ tylertoo tiles eia860m_generators.parquet eia860m_generators.pmtiles --layer-nam
 - Planned, not yet built in this catalog: the annual Form EIA-860 (fuller
   plant and generator detail) and Form EIA-923 (generation and fuel use),
   both joining on `plant_id`.
-- [us-census-tiger](https://data.source.coop/portolan-mirrors/us-census-tiger/catalog.json):
+- [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json):
   the planned target for a future county spatial join.

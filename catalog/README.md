@@ -62,7 +62,7 @@ These apply once collections start landing; see
 - **GEOID joins.** A collection reporting county, tract, place, ZCTA or CBSA
   data carries the matching Census GEOID column (`geoid`, `county_geoid`,
   `cbsa_geoid`), so it joins directly to
-  [us-census-tiger](https://data.source.coop/portolan-mirrors/us-census-tiger/catalog.json)
+  [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json)
   boundaries and to
   [us-census-catalog](https://data.source.coop/portolan-mirrors/us-census-catalog/catalog.json)
   statistics. All three catalogs pin the same TIGER/Line vintage

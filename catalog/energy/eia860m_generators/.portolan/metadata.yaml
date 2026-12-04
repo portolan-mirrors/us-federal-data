@@ -37,7 +37,10 @@ source_assets:
       The exact monthly workbook this collection was built from. EIA
       replaces this URL's content every month; the file at this URL today
       may no longer match what this collection mirrors. See versions.json
-      for the fleet-snapshot history.
+      for the fleet-snapshot history. This asset and the other two EIA
+      links carry no file:checksum on purpose: a checksum of a URL whose
+      content rotates monthly would fail for every reader after the next
+      release, and this catalog does not mirror the workbook itself.
   - key: source-codes
     href: https://www.eia.gov/electricity/data/eia860m/archive/xls/energy_source_codes_prime_mover.xlsx
     type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
@@ -56,11 +59,11 @@ source_assets:
     description: >-
       The annual Form EIA-860 instructions that EIA-860M reuses: Table 2
       defines the prime_mover_code values and Table 4 defines the
-      (OP)/(SB)/(OS)/(OA)/(RE) codes embedded in the Operating sheet's
+      (OP)/(SB)/(OS)/(OA) codes embedded in the Operating sheet's
       Status text.
 links:
   - rel: related
-    href: https://data.source.coop/portolan-mirrors/us-census-tiger/catalog.json
+    href: https://parquetry.geomermaids.com/census/catalog/catalog.json
     type: application/json
     title: US Census TIGER/Line boundaries (future county join target)
   - rel: related

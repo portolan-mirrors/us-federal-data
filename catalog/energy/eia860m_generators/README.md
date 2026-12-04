@@ -2,8 +2,9 @@
 
 [Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_generators/collection.json) · [Source repository](https://github.com/portolan-mirrors/us-federal-data) · [Report a problem](https://github.com/portolan-mirrors/us-federal-data/issues)
 
-Every US electric generator of 1 MW or more nameplate capacity that EIA
-tracks as of the **October 2026** [Preliminary Monthly Electric Generator
+Every US electric generator at a power plant of 1 megawatt or greater
+combined nameplate capacity, as EIA tracks it in the **October 2026**
+[Preliminary Monthly Electric Generator
 Inventory](https://www.eia.gov/electricity/data/eia860m/) (Form EIA-860M,
 a monthly supplement to the annual [Form
 EIA-860](https://www.eia.gov/electricity/data/eia860/) Annual Electric
@@ -41,7 +42,10 @@ nameplate capacity less than 1 MW are excluded from this report." EIA's
 own footnote also flags that this exclusion "may represent a significant
 portion of capacity for some technologies such as solar photovoltaic
 generation" — small rooftop and distributed solar below 1 MW is not in
-this collection at all.
+this collection at all. Read the 1 MW floor as a facility total, not a
+per-generator one: a plant that clears 1 MW combined reports every one of
+its generators, so plenty of individual rows carry a
+`nameplate_capacity_mw` under 1.
 
 ## Coverage
 
@@ -89,7 +93,7 @@ This is **preliminary** monthly data, explicitly not the verified annual
 record; EIA revises it without notice. Planned and canceled rows are
 proposals EIA tracks, not guarantees of what gets built. `county` is a
 name, not a FIPS code — do not string-match it to a Census county table;
-a spatial join to [us-census-tiger](https://data.source.coop/portolan-mirrors/us-census-tiger/catalog.json)
+a spatial join to [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json)
 counties is planned for a later phase of this catalog. Facilities under 1
 MW nameplate capacity are entirely out of scope, which understates small
 and distributed solar in particular.
@@ -112,8 +116,8 @@ keys, quirks and tested queries.
 |---|---|
 | Technology (default) | Categorical circles by EIA technology (solar, wind, battery, gas, coal, nuclear, hydro and more), radius by nameplate MW. Every status is shown; see other styles to isolate one. |
 | Planned pipeline | Planned generators only, colored by technology and sized by nameplate MW, showing where new capacity is proposed. Planned units are proposals EIA tracks, not commitments. |
-| Retirements by year | Retired generators colored by retirement year (2002-2026 in this release), red-to-dark for later retirements; a grey layer underneath for the small number with no recorded retirement year. |
-| Generator age | Operating generators colored by commercial operation year (1891-2026), dark purple for the oldest fleet through yellow for the newest; a grey layer underneath for units with no recorded operating year. |
+| Retirements by year | Retired generators colored by retirement year (2002-2026 in this release), red-to-dark for later retirements; a grey layer underneath catches any retired generator with no recorded retirement year. |
+| Generator age | Operating generators colored by commercial operation year (1891-2026), dark purple for the oldest fleet through yellow for the newest; a grey layer underneath catches any unit with no recorded operating year. |
 | Battery storage | Only the Batteries technology, sized by nameplate MW, showing the buildout of grid-scale storage. |
 
 ## Source and license
