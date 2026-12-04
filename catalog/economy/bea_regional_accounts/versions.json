@@ -1,7 +1,7 @@
 [
   {
     "label": "2026-12-02",
-    "recorded": "2026-12-04T16:09:05Z",
+    "recorded": "2026-12-04T16:22:04Z",
     "note": "BEA release dated 2026-12-02, 13,831,898 rows across 5 tables",
     "files": [
       {
@@ -13,6 +13,21 @@
         "name": "bea_tiger_crosswalk.parquet",
         "size": 4345,
         "checksum": "122077019d55c5714b0ef8d05c95ce54e979ae868cc57b75eee956893c8999e53544"
+      },
+      {
+        "name": "bea_regional_accounts_county.parquet",
+        "size": 61816171,
+        "checksum": "1220b6975781f3259795d99e0eda29bd70b1e883f69eb8d51c8d125ee3a7ce662ae8"
+      },
+      {
+        "name": "bea_regional_accounts_state.parquet",
+        "size": 5714570,
+        "checksum": "122076dedd2f5e71362a25f1adab8a6f99ad05b7f57e43bc607e13a912d96c466b5c"
+      },
+      {
+        "name": "bea_regional_accounts.pmtiles",
+        "size": 2004234,
+        "checksum": "1220376b529ecd811f8cfe6276be6649e05e75c385667ee30e617e04e793d3b21ee5"
       }
     ]
   }

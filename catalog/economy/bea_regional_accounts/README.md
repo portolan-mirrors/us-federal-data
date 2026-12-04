@@ -88,17 +88,39 @@ ORDER BY value DESC
 LIMIT 10;
 ```
 
+## Joined copies and map
+
+Two "middle path" joined-copy GeoParquet files ship alongside the long
+table, both for 2025, geometry from TIGER/Line
+2026:
+
+- `bea_regional_accounts_county.parquet`: 3,170 counties
+  (per-capita personal income, GDP per capita, 5-year real GDP CAGR,
+  largest industry by GDP share, two personal-income shares). Virginia and
+  Hawaii combination-area values are repeated across their TIGER
+  component counties/cities so the map has no gap there (see AGENTS.md).
+- `bea_regional_accounts_state.parquet`: 51 states,
+  the same indicators, BEA's own state-level rollup.
+
+The county copy also drives this collection's PMTiles and its six named
+map styles (GDP per capita, per-capita personal income, real GDP 5-year
+CAGR, largest industry by GDP share, transfer-receipts share, and
+dividends/interest/rent share) — open it in the data browser (link at the
+top of this page) to switch between them.
+
 ## Suggested uses
 
 - BEA's own news release ["Gross Domestic Product by County and Personal Income by County, 2024"](https://www.bea.gov/news/2026/gross-domestic-product-county-and-personal-income-county-2024) (February 5, 2026) reports from this same county GDP series that real GDP rose in most US counties and fell in most of the rest in 2024, and that "the percent change in real GDP ranged from a 76.6 percent increase in Carter County, MT, to a 46.3 percent decline in Baca County, CO."
 - BEA's [Regional Economic Accounts](https://www.bea.gov/data/economic-accounts/regional) program page states the accounts "tell us about the geographic distribution of U.S. economic activity and growth," the standard source regional planners, researchers and journalists cite for a county or metro's GDP or per-capita income.
 
 Beyond those attested uses: mapping GDP per capita or real GDP growth by
-county (CAGDP2/CAGDP9); comparing a county's industry mix by GDP share;
-measuring reliance on federal transfer payments (CAINC30's transfer-
-receipts share); joining to [QCEW county
-employment](../qcew_county/README.md) on `geoid` and `year` once that
-collection is built, for output-per-job measures.
+county (CAGDP2/CAGDP9, or the county-joined copy above); comparing a
+county's industry mix by GDP share; measuring reliance on federal
+transfer payments (CAINC30/CAINC4's transfer-receipts share); joining to
+BLS county employment and wages (`economy/qcew_county`, planned for this
+same catalog) on `geoid` and `year`, once published, for output-per-job
+measures — a cross-collection recipe, not run here since that collection
+is still in development.
 
 ## Limitations
 
@@ -121,7 +143,10 @@ territories.
 | Asset | File | Size |
 |---|---|---|
 | Parquet | [`bea_regional_accounts.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet) | 55.0 MB |
+| PMTiles | [`bea_regional_accounts.pmtiles`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.pmtiles) | 2.0 MB |
 | Parquet | [`bea_tiger_crosswalk.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_tiger_crosswalk.parquet) | 0.0 MB |
+| GeoParquet | [`bea_regional_accounts_county.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_county.parquet) | 61.8 MB |
+| GeoParquet | [`bea_regional_accounts_state.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_state.parquet) | 5.7 MB |
 
 Row count: 13,831,898 (`table:row_count` in
 [collection.json](collection.json)).
@@ -144,6 +169,17 @@ Row count: 13,831,898 (`table:row_count` in
 
 Generated from `table:columns` in [collection.json](collection.json); see
 the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
+
+## Map styles
+
+| Style | What it shows |
+|---|---|
+| GDP per capita (default) | GDP per capita, 2025, sequential blue, 6 buckets at measured quantile breaks. Energy and finance counties are dramatic outliers (see AGENTS.md). |
+| Per-capita personal income | Per-capita personal income, 2025, sequential green, 6 buckets at measured quantile breaks. |
+| Real GDP growth, 5-year CAGR | Compound annual growth rate of real GDP, 2020-2025, diverging teal (shrinking) to maroon (growing), 6 buckets at measured quantile breaks. |
+| Largest industry by GDP share | Categorical: the CAGDP2 top-level NAICS sector with the largest share of county GDP in 2025, one color per sector. |
+| Transfer-receipts share of income | Share of 2025 personal income from government transfer receipts (Social Security, Medicare, Medicaid and more), sequential amber, 6 buckets at measured quantile breaks. |
+| Dividends, interest and rent share | Share of 2025 personal income from dividends, interest and rent, sequential purple, 6 buckets at measured quantile breaks. Highlights retirement and wealth destinations. |
 
 ## Source and license
 

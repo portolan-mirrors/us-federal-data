@@ -136,6 +136,61 @@ ORDER BY value DESC LIMIT 1;
 Result: Los Angeles, CA (06037),
 $853,186,325 thousand in total transfer receipts.
 
+Top 5 counties by GDP per capita, 2025 (from the county-joined
+copy, not the long table):
+
+```sql
+SELECT geoid, geo_name, gdp_per_capita
+FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_county.parquet')
+ORDER BY gdp_per_capita DESC LIMIT 5;
+```
+
+Result:
+
+| geoid | geo_name | GDP per capita ($) |
+|---|---|---:|
+| 48301 | Loving, TX | 211,950,346 |
+| 48311 | McMullen, TX | 3,831,509 |
+| 48173 | Glasscock, TX | 3,601,238 |
+| 48317 | Martin, TX | 2,968,369 |
+| 48461 | Upton, TX | 2,401,315 |
+
+## Joined copies, PMTiles and styles
+
+`bea_regional_accounts_county.parquet` and `bea_regional_accounts_state.parquet`
+are the "middle path" joined copies (`tools/lib/tiger_join.write_joined_copy`):
+the 2025 headline slice (see `_headline_table` in
+`tools/build_bea.py` for the exact pivot) joined to TIGER/Line
+2026 polygon geometry. Measured TIGER join report,
+this build:
+
+- County: 3,162/3,170
+  rows matched a TIGER county GEOID; 8
+  unmatched df geoid(s); 91
+  TIGER county/city feature(s) this slice never references (mostly US
+  territories BEA does not cover, and counties already folded into their
+  state total if that state reports no counties at all this year, neither
+  of which this collection claims to cover).
+- State: 51/51
+  rows matched (BEA's 5-digit state GeoFIPS is truncated to the bare
+  2-digit STATEFP before this join; see the county-joined copy's own
+  `table:columns` note on `geoid`).
+
+The county copy also backs this collection's PMTiles (layer `counties`)
+and its six named map styles: GDP per capita (sequential blue, default),
+per-capita personal income (sequential green), real GDP 5-year CAGR
+(diverging teal/maroon), largest industry by GDP share (categorical, 15
+sectors), transfer-receipts share (sequential amber) and dividends/
+interest/rent share (sequential purple). Every sequential/diverging
+style's breaks are measured quantiles of the county-joined copy's own
+column (`_measured_breaks` in `tools/build_bea.py`), recomputed every
+build; none is hand-typed. The palette is a deliberately different hue
+family from `energy/eia860m_generators`' warm energy-technology colors,
+and was checked against `economy/qcew_county`'s own `styles/` directory
+before finalizing (empty as of this build; this catalog's own
+`economy/qcew_county` builder may still choose a palette, in which case
+re-check for a clash).
+
 ## How this file was built
 
 `tools/build_bea.py` downloads the five keyless bulk zips from
@@ -150,15 +205,6 @@ by table): the full long-format reshape is small (13,831,898
 rows), so one file lets a reader filter on `table`/`geoid`/`year` via
 Parquet row-group statistics (sorted `table`, `geoid`, `line_code`, `year`
 before writing) without needing to know a partition layout up front.
-
-## Pending (Phase 2 shared dependency)
-
-PMTiles, the >=5 map styles and the TIGER-joined county/state GeoParquet
-copies are not built yet: they land once `tools/lib/tiger_join.py` is
-implemented (the sibling `economy/qcew_county` builder's shared
-dependency). This file and the data/crosswalk assets above are complete
-and will not change shape when that lands; the geometry wiring is
-additive.
 
 ## Related collections
 

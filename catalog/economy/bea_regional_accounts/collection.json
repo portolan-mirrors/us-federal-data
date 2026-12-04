@@ -4,7 +4,8 @@
   "stac_extensions": [
     "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
     "https://stac-extensions.github.io/table/v1.2.0/schema.json",
-    "https://stac-extensions.github.io/file/v2.1.0/schema.json"
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json"
   ],
   "id": "economy/bea_regional_accounts",
   "title": "BEA regional economic accounts",
@@ -62,7 +63,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T16:09:05Z",
+  "updated": "2026-12-04T16:22:04Z",
   "table:row_count": 13831898,
   "table:columns": [
     {
@@ -134,16 +135,97 @@
       "description": "One row per area, table, line and year, reshaped from BEA's wide bulk CSVs. Non-spatial: geoid joins to US Census TIGER county geometry (geo_level='county' only; state/region/nation rows do not join). See AGENTS.md for the join, the GeoFIPS crosswalk and tested queries.",
       "table:row_count": 13831898
     },
+    "pmtiles": {
+      "href": "./bea_regional_accounts.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "BEA regional accounts, county headline PMTiles (layer: counties)",
+      "description": "County headline indicators for 2025, vector-tiled from the county-joined GeoParquet, carrying the properties this collection's six map styles use.",
+      "roles": [
+        "visual"
+      ],
+      "file:size": 2004234,
+      "file:checksum": "1220376b529ecd811f8cfe6276be6649e05e75c385667ee30e617e04e793d3b21ee5",
+      "pmtiles:layers": [
+        "counties"
+      ]
+    },
+    "style-gdp-per-capita": {
+      "href": "./styles/gdp-per-capita.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "GDP per capita",
+      "description": "GDP per capita, 2025, sequential blue, 6 buckets at measured quantile breaks. Energy and finance counties are dramatic outliers (see AGENTS.md).",
+      "roles": [
+        "style",
+        "default"
+      ],
+      "file:size": 2188,
+      "file:checksum": "12207c78061564351f68dc3e4f25cd5697cc9bc3dc3417dbfb0d11b8620928c470d0"
+    },
+    "style-per-capita-income": {
+      "href": "./styles/per-capita-income.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Per-capita personal income",
+      "description": "Per-capita personal income, 2025, sequential green, 6 buckets at measured quantile breaks.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 2188,
+      "file:checksum": "1220cf57621e56a76e52e5b377b86262094ae2ecf6b95644675deff0999bb58613af"
+    },
+    "style-real-gdp-cagr": {
+      "href": "./styles/real-gdp-cagr.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Real GDP growth, 5-year CAGR",
+      "description": "Compound annual growth rate of real GDP, 2020-2025, diverging teal (shrinking) to maroon (growing), 6 buckets at measured quantile breaks.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 2156,
+      "file:checksum": "1220bc2b83181be81605cabeab555cf162aca199af824732d12fb6c6b095dc7660e2"
+    },
+    "style-largest-industry": {
+      "href": "./styles/largest-industry.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Largest industry by GDP share",
+      "description": "Categorical: the CAGDP2 top-level NAICS sector with the largest share of county GDP in 2025, one color per sector.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 3372,
+      "file:checksum": "12206f06484eb60ddb45780160cd99bdcd95f4db9a0c08a6724f59459e721ec7f109"
+    },
+    "style-transfer-receipts-share": {
+      "href": "./styles/transfer-receipts-share.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Transfer-receipts share of income",
+      "description": "Share of 2025 personal income from government transfer receipts (Social Security, Medicare, Medicaid and more), sequential amber, 6 buckets at measured quantile breaks.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 2171,
+      "file:checksum": "1220efa28365c8054cb585c6f368831e908e287c3fe5b85fd6d2548648b2a544331f"
+    },
+    "style-dividends-interest-rent-share": {
+      "href": "./styles/dividends-interest-rent-share.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Dividends, interest and rent share",
+      "description": "Share of 2025 personal income from dividends, interest and rent, sequential purple, 6 buckets at measured quantile breaks. Highlights retirement and wealth destinations.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 2191,
+      "file:checksum": "12207f57b95f76904cc8de57a805d730832d31ca339f998f26775cac7441984f26a5"
+    },
     "thumbnail": {
       "href": "./thumbnail.png",
       "type": "image/png",
       "title": "Thumbnail rendered from the default style",
-      "description": "County choropleth of per-capita personal income (CAINC1), latest year in this release.",
+      "description": "County choropleth of per-capita personal income, 2025, rendered from the TIGER-joined county copy.",
       "roles": [
         "thumbnail"
       ],
-      "file:size": 4209,
-      "file:checksum": "122057b2db9c78803d9dcef1affe380a8eb2b11d2ecca0055925c75bb4a5295199e9"
+      "file:size": 269177,
+      "file:checksum": "122069c66c2fa1f6b97fd125064b9807177230f9cef01723c6fcf6f6ba2717057fb2"
     },
     "source-cagdp2": {
       "href": "https://apps.bea.gov/regional/zip/CAGDP2.zip",
@@ -217,6 +299,196 @@
           "name": "tiger_name",
           "type": "string",
           "description": "That TIGER unit's own NAMELSAD."
+        }
+      ]
+    },
+    "county-joined": {
+      "href": "./bea_regional_accounts_county.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "County headline indicators, 2025, joined to TIGER geometry",
+      "roles": [
+        "data"
+      ],
+      "file:size": 61816171,
+      "file:checksum": "1220b6975781f3259795d99e0eda29bd70b1e883f69eb8d51c8d125ee3a7ce662ae8",
+      "description": "The 'middle path' joined copy: 2025 per-capita personal income, GDP per capita, 5-year real GDP CAGR, largest industry by GDP share, and two personal-income shares, one row per TIGER/Line 2026 county, geometry included. Virginia and Hawaii combination-area values are repeated on every TIGER county/city they cover (see the crosswalk asset); historical-only GeoFIPS codes with no 2025 data are absent. This is the source for this collection's own PMTiles and map styles.",
+      "table:primary_geometry": "geometry",
+      "table:row_count": 3170,
+      "table:columns": [
+        {
+          "name": "geoid",
+          "type": "string",
+          "description": "TIGER/Line 2026 GEOID at this asset's own level (5-digit county, or 2-digit state FIPS for the state-joined copy). Not BEA's own GeoFIPS: Virginia and Hawaii combination-area rows are expanded onto their TIGER component geoid(s) here (see the crosswalk asset); state rows use the bare STATEFP, not BEA's 5-digit state GeoFIPS."
+        },
+        {
+          "name": "geo_name",
+          "type": "string",
+          "description": "BEA's own area name for the source row this geoid's value came from."
+        },
+        {
+          "name": "population",
+          "type": "float64",
+          "description": "Population, 2025 (CAINC1 line 2)."
+        },
+        {
+          "name": "personal_income_total",
+          "type": "float64",
+          "description": "Personal income, 2025, thousands of dollars (CAINC4 line 10)."
+        },
+        {
+          "name": "per_capita_personal_income",
+          "type": "float64",
+          "description": "Per-capita personal income, 2025, dollars (CAINC1 line 3)."
+        },
+        {
+          "name": "gdp_total",
+          "type": "float64",
+          "description": "GDP, 2025, current dollars, thousands (CAGDP2 line 1, all industry total)."
+        },
+        {
+          "name": "gdp_per_capita",
+          "type": "float64",
+          "description": "Derived. gdp_total * 1000 / population, 2025."
+        },
+        {
+          "name": "real_gdp_2025",
+          "type": "float64",
+          "description": "Real GDP, 2025, chained 2017 dollars, thousands (CAGDP9 line 1)."
+        },
+        {
+          "name": "real_gdp_2020",
+          "type": "float64",
+          "description": "Real GDP, 2020, chained 2017 dollars, thousands (CAGDP9 line 1); the CAGR base year."
+        },
+        {
+          "name": "real_gdp_cagr_5yr",
+          "type": "float64",
+          "description": "Derived. (real_gdp_2025/real_gdp_2020)^(1/5) - 1. NULL where either year is NULL or non-positive."
+        },
+        {
+          "name": "dividends_interest_rent_share",
+          "type": "float64",
+          "description": "Derived. CAINC4 line 46 (dividends, interest and rent) divided by personal_income_total."
+        },
+        {
+          "name": "transfer_receipts_share",
+          "type": "float64",
+          "description": "Derived. CAINC4 line 47 (personal current transfer receipts) divided by personal_income_total."
+        },
+        {
+          "name": "largest_industry_code",
+          "type": "string",
+          "description": "Derived. The CAGDP2 line_code among the 15 top-level NAICS sectors (see AGENTS.md) with the highest 2025 GDP for this geoid. NULL where every sector is NULL (suppressed or not reported)."
+        },
+        {
+          "name": "largest_industry",
+          "type": "string",
+          "description": "Derived. largest_industry_code decoded against CAGDP2's own definition.xml."
+        },
+        {
+          "name": "geometry",
+          "type": "geometry",
+          "description": "Derived. TIGER/Line 2026 polygon geometry (OGC:CRS84), joined on geoid via tools/lib/tiger_join."
+        },
+        {
+          "name": "bbox",
+          "type": "struct",
+          "description": "Derived. GeoParquet 1.1 bounding-box covering column."
+        }
+      ]
+    },
+    "state-joined": {
+      "href": "./bea_regional_accounts_state.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "State headline indicators, 2025, joined to TIGER geometry",
+      "roles": [
+        "data"
+      ],
+      "file:size": 5714570,
+      "file:checksum": "122076dedd2f5e71362a25f1adab8a6f99ad05b7f57e43bc607e13a912d96c466b5c",
+      "description": "The same headline indicators as the county-joined copy, rolled up at the state level BEA itself reports (not summed from counties), geometry included.",
+      "table:primary_geometry": "geometry",
+      "table:row_count": 51,
+      "table:columns": [
+        {
+          "name": "geoid",
+          "type": "string",
+          "description": "TIGER/Line 2026 GEOID at this asset's own level (5-digit county, or 2-digit state FIPS for the state-joined copy). Not BEA's own GeoFIPS: Virginia and Hawaii combination-area rows are expanded onto their TIGER component geoid(s) here (see the crosswalk asset); state rows use the bare STATEFP, not BEA's 5-digit state GeoFIPS."
+        },
+        {
+          "name": "geo_name",
+          "type": "string",
+          "description": "BEA's own area name for the source row this geoid's value came from."
+        },
+        {
+          "name": "population",
+          "type": "float64",
+          "description": "Population, 2025 (CAINC1 line 2)."
+        },
+        {
+          "name": "personal_income_total",
+          "type": "float64",
+          "description": "Personal income, 2025, thousands of dollars (CAINC4 line 10)."
+        },
+        {
+          "name": "per_capita_personal_income",
+          "type": "float64",
+          "description": "Per-capita personal income, 2025, dollars (CAINC1 line 3)."
+        },
+        {
+          "name": "gdp_total",
+          "type": "float64",
+          "description": "GDP, 2025, current dollars, thousands (CAGDP2 line 1, all industry total)."
+        },
+        {
+          "name": "gdp_per_capita",
+          "type": "float64",
+          "description": "Derived. gdp_total * 1000 / population, 2025."
+        },
+        {
+          "name": "real_gdp_2025",
+          "type": "float64",
+          "description": "Real GDP, 2025, chained 2017 dollars, thousands (CAGDP9 line 1)."
+        },
+        {
+          "name": "real_gdp_2020",
+          "type": "float64",
+          "description": "Real GDP, 2020, chained 2017 dollars, thousands (CAGDP9 line 1); the CAGR base year."
+        },
+        {
+          "name": "real_gdp_cagr_5yr",
+          "type": "float64",
+          "description": "Derived. (real_gdp_2025/real_gdp_2020)^(1/5) - 1. NULL where either year is NULL or non-positive."
+        },
+        {
+          "name": "dividends_interest_rent_share",
+          "type": "float64",
+          "description": "Derived. CAINC4 line 46 (dividends, interest and rent) divided by personal_income_total."
+        },
+        {
+          "name": "transfer_receipts_share",
+          "type": "float64",
+          "description": "Derived. CAINC4 line 47 (personal current transfer receipts) divided by personal_income_total."
+        },
+        {
+          "name": "largest_industry_code",
+          "type": "string",
+          "description": "Derived. The CAGDP2 line_code among the 15 top-level NAICS sectors (see AGENTS.md) with the highest 2025 GDP for this geoid. NULL where every sector is NULL (suppressed or not reported)."
+        },
+        {
+          "name": "largest_industry",
+          "type": "string",
+          "description": "Derived. largest_industry_code decoded against CAGDP2's own definition.xml."
+        },
+        {
+          "name": "geometry",
+          "type": "geometry",
+          "description": "Derived. TIGER/Line 2026 polygon geometry (OGC:CRS84), joined on geoid via tools/lib/tiger_join."
+        },
+        {
+          "name": "bbox",
+          "type": "struct",
+          "description": "Derived. GeoParquet 1.1 bounding-box covering column."
         }
       ]
     }
@@ -302,16 +574,169 @@
       "href": "https://www.bea.gov/news/schedule",
       "type": "text/html",
       "title": "BEA release schedule"
+    },
+    {
+      "rel": "pmtiles",
+      "href": "./bea_regional_accounts.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "BEA regional accounts, county headline PMTiles (layer: counties)",
+      "pmtiles:layers": [
+        "counties"
+      ]
     }
   ],
   "bea:vintage": "2026-12",
   "bea:release_date": "2026-12-02",
-  "bea:extracted": "2026-12-04T16:09:05Z",
+  "bea:extracted": "2026-12-04T16:22:04Z",
   "bea:footer_notes": {
     "CAGDP2": "Last updated: December 2, 2026-- new statistics for 2025; revised statistics for 2013-2024.",
     "CAGDP9": "Last updated: December 2, 2026-- new statistics for 2025; revised statistics for 2013-2024.",
     "CAINC1": "Last updated: December 2, 2026-- new statistics for 2025; revised statistics for 2009-2024.",
     "CAINC4": "Last updated: December 2, 2026-- new statistics for 2025; revised statistics for 2009-2024.",
     "CAINC30": "Last updated: December 2, 2026-- new statistics for 2025; revised statistics for 2009-2024."
+  },
+  "bea:headline_year": 2025,
+  "bea:tiger_join": {
+    "county": {
+      "tiger_vintage": 2026,
+      "level": "county",
+      "df_rows": 3170,
+      "tiger_rows": 3235,
+      "matched": 3162,
+      "unmatched_df": {
+        "count": 8,
+        "examples": [
+          "09001",
+          "09003",
+          "09005",
+          "09007",
+          "09009",
+          "09011",
+          "09013",
+          "09015"
+        ]
+      },
+      "unmatched_tiger": {
+        "count": 91,
+        "examples": [
+          [
+            "60050",
+            "Western District"
+          ],
+          [
+            "60010",
+            "Eastern District"
+          ],
+          [
+            "60030",
+            "Rose Island"
+          ],
+          [
+            "60020",
+            "Manu'a District"
+          ],
+          [
+            "60040",
+            "Swains Island"
+          ],
+          [
+            "78020",
+            "St. John Island"
+          ],
+          [
+            "78030",
+            "St. Thomas Island"
+          ],
+          [
+            "72049",
+            "Culebra Municipio"
+          ],
+          [
+            "72037",
+            "Ceiba Municipio"
+          ],
+          [
+            "72147",
+            "Vieques Municipio"
+          ],
+          [
+            "78010",
+            "St. Croix Island"
+          ],
+          [
+            "72095",
+            "Maunabo Municipio"
+          ],
+          [
+            "72015",
+            "Arroyo Municipio"
+          ],
+          [
+            "72057",
+            "Guayama Municipio"
+          ],
+          [
+            "72123",
+            "Salinas Municipio"
+          ],
+          [
+            "72133",
+            "Santa Isabel Municipio"
+          ],
+          [
+            "72075",
+            "Juana Díaz Municipio"
+          ],
+          [
+            "72055",
+            "Guánica Municipio"
+          ],
+          [
+            "72059",
+            "Guayanilla Municipio"
+          ],
+          [
+            "72111",
+            "Peñuelas Municipio"
+          ]
+        ]
+      }
+    },
+    "state": {
+      "tiger_vintage": 2026,
+      "level": "state",
+      "df_rows": 51,
+      "tiger_rows": 56,
+      "matched": 51,
+      "unmatched_df": {
+        "count": 0,
+        "examples": []
+      },
+      "unmatched_tiger": {
+        "count": 5,
+        "examples": [
+          [
+            "60",
+            "American Samoa"
+          ],
+          [
+            "78",
+            "United States Virgin Islands"
+          ],
+          [
+            "72",
+            "Puerto Rico"
+          ],
+          [
+            "66",
+            "Guam"
+          ],
+          [
+            "69",
+            "Commonwealth of the Northern Mariana Islands"
+          ]
+        ]
+      }
+    }
   }
 }

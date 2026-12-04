@@ -1,0 +1,106 @@
+{
+  "version": 8,
+  "name": "Dividends, interest and rent share",
+  "metadata": {
+    "portolan:collection": "economy/bea_regional_accounts"
+  },
+  "sources": {
+    "counties": {
+      "type": "vector",
+      "url": "pmtiles://../bea_regional_accounts.pmtiles",
+      "attribution": "U.S. Bureau of Economic Analysis (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "counties",
+      "type": "fill",
+      "source": "counties",
+      "source-layer": "counties",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "dividends_interest_rent_share"
+          ],
+          "#f8f4fb",
+          0.124,
+          "#dcd0e8",
+          0.1485,
+          "#bba3d6",
+          0.1698,
+          "#9873bf",
+          0.1968,
+          "#7449a3",
+          0.2546,
+          "#512a7d"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      }
+    },
+    {
+      "id": "counties-pt",
+      "type": "circle",
+      "source": "counties",
+      "source-layer": "counties",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "dividends_interest_rent_share"
+          ],
+          "#f8f4fb",
+          0.124,
+          "#dcd0e8",
+          0.1485,
+          "#bba3d6",
+          0.1698,
+          "#9873bf",
+          0.1968,
+          "#7449a3",
+          0.2546,
+          "#512a7d"
+        ],
+        "circle-radius": 3,
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "dividends_interest_rent_share"
+          ],
+          "rgba(20,20,20,0.6)",
+          0.124,
+          "rgba(20,20,20,0.6)",
+          0.1485,
+          "rgba(20,20,20,0.6)",
+          0.1698,
+          "rgba(20,20,20,0.6)",
+          0.1968,
+          "rgba(255,255,255,0.85)",
+          0.2546,
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}

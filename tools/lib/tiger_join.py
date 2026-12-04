@@ -190,9 +190,17 @@ def join_geoid(df, geoid_column: str, level: str):
       collection's AGENTS.md can cite this report verbatim.
     """
     import geopandas as gpd
+    import pyarrow.parquet as pq
 
     geo_path = cached_geometry_path(level)
-    tiger = gpd.read_parquet(geo_path, columns=["GEOID", "NAME", "NAMELSAD", "geometry"])
+    # Not every TIGER layer carries NAMELSAD (the state layer, for one,
+    # has only NAME): read what exists rather than hardcoding a column
+    # list no layer is guaranteed to match.
+    available = set(pq.ParquetFile(geo_path).schema_arrow.names)
+    name_col = "NAMELSAD" if "NAMELSAD" in available else "NAME"
+    tiger = gpd.read_parquet(geo_path, columns=["GEOID", name_col, "geometry"])
+    if name_col != "NAMELSAD":
+        tiger = tiger.rename(columns={name_col: "NAMELSAD"})
     tiger = tiger.rename(columns={"GEOID": "_tiger_geoid"})
 
     left_geoids = set(df[geoid_column].dropna().unique())
@@ -234,23 +242,57 @@ def join_geoid(df, geoid_column: str, level: str):
     return joined, report
 
 
+def _gpio_sort(unsorted: Path, out: Path) -> str:
+    """Like ``lib.tiles.gpio_sort``, with an explicit ``--write-memory``.
+
+    gpio's own default memory limit is "container-aware": it reads
+    ``psutil.virtual_memory().total`` when no cgroup caps it. Measured on
+    this catalog's own dev machine (plain macOS, no cgroup, 18 GB
+    physical RAM): under real concurrent memory pressure from an
+    unrelated process, gpio's *stats* pass after the Hilbert write (not
+    the write itself) twice raised DuckDB `OutOfMemoryException` against
+    a self-reported 244 MiB limit, while the identical command with an
+    explicit ``--write-memory 4GB`` succeeded immediately, repeatedly,
+    under the same pressure. A small joined-copy GeoParquet (a few
+    thousand county or state rows) never needs anywhere near 4 GB, so
+    this is cheap insurance, not a tuning choice; `lib.tiles.gpio_sort`
+    itself is left alone since this is specific to the auto-detection
+    path, not a general sort bug.
+    """
+    import subprocess
+
+    from .fedcommon import BIN, run
+
+    run([
+        BIN / "gpio", "sort", "hilbert", "--add-bbox",
+        "--geoparquet-version", "1.1", "--compression", "zstd",
+        "--row-group-size", "16384", "--write-memory", "4GB", "--overwrite",
+        unsorted, out,
+    ])
+    check = subprocess.run(
+        [str(BIN / "gpio"), "check", "all", str(out)],
+        capture_output=True, text=True,
+    )
+    return " | ".join(
+        line.strip() for line in check.stdout.splitlines() if line.strip()
+    )[:600]
+
+
 def write_joined_copy(df, geoid_column: str, level: str, out_path: Path):
     """Join `df` to `level` geometry and write the Hilbert-sorted GeoParquet
     joined copy at `out_path` (the plan's "middle path" asset).
 
-    Thin wrapper around ``join_geoid`` plus ``lib.tiles.gpio_sort``: the
-    returned GeoDataFrame is also exactly the geometry input a caller feeds
-    to ``lib.tiles.tylertoo`` for PMTiles, with whatever curated property
+    Thin wrapper around ``join_geoid`` plus a Hilbert sort: the returned
+    GeoDataFrame is also exactly the geometry input a caller feeds to
+    ``lib.tiles.tylertoo`` for PMTiles, with whatever curated property
     set that caller's style docs need (this function does not narrow
     columns itself, so the caller keeps control of which properties ship).
     Returns ``(report, gpio_check_summary)``.
     """
-    from .tiles import gpio_sort
-
     joined, report = join_geoid(df, geoid_column, level)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     unsorted = out_path.with_suffix(".unsorted.parquet")
     joined.to_parquet(unsorted)
-    check = gpio_sort(unsorted, out_path)
+    check = _gpio_sort(unsorted, out_path)
     unsorted.unlink(missing_ok=True)
     return report, check

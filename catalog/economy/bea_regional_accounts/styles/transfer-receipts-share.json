@@ -1,0 +1,106 @@
+{
+  "version": 8,
+  "name": "Transfer-receipts share of income",
+  "metadata": {
+    "portolan:collection": "economy/bea_regional_accounts"
+  },
+  "sources": {
+    "counties": {
+      "type": "vector",
+      "url": "pmtiles://../bea_regional_accounts.pmtiles",
+      "attribution": "U.S. Bureau of Economic Analysis (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "counties",
+      "type": "fill",
+      "source": "counties",
+      "source-layer": "counties",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "transfer_receipts_share"
+          ],
+          "#fff7ec",
+          0.1644,
+          "#fee8c8",
+          0.2252,
+          "#fdd49e",
+          0.2742,
+          "#fdbb84",
+          0.3176,
+          "#e6730c",
+          0.3894,
+          "#993404"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      }
+    },
+    {
+      "id": "counties-pt",
+      "type": "circle",
+      "source": "counties",
+      "source-layer": "counties",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "transfer_receipts_share"
+          ],
+          "#fff7ec",
+          0.1644,
+          "#fee8c8",
+          0.2252,
+          "#fdd49e",
+          0.2742,
+          "#fdbb84",
+          0.3176,
+          "#e6730c",
+          0.3894,
+          "#993404"
+        ],
+        "circle-radius": 3,
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "transfer_receipts_share"
+          ],
+          "rgba(20,20,20,0.6)",
+          0.1644,
+          "rgba(20,20,20,0.6)",
+          0.2252,
+          "rgba(20,20,20,0.6)",
+          0.2742,
+          "rgba(20,20,20,0.6)",
+          0.3176,
+          "rgba(20,20,20,0.6)",
+          0.3894,
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}

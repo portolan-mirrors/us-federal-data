@@ -1,0 +1,106 @@
+{
+  "version": 8,
+  "name": "GDP per capita",
+  "metadata": {
+    "portolan:collection": "economy/bea_regional_accounts"
+  },
+  "sources": {
+    "counties": {
+      "type": "vector",
+      "url": "pmtiles://../bea_regional_accounts.pmtiles",
+      "attribution": "U.S. Bureau of Economic Analysis (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "counties",
+      "type": "fill",
+      "source": "counties",
+      "source-layer": "counties",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "gdp_per_capita"
+          ],
+          "#eef3fb",
+          32439.0253,
+          "#c6dbef",
+          45408.7258,
+          "#9ecae1",
+          57245.7641,
+          "#6baed6",
+          72802.5306,
+          "#3182bd",
+          105749.2521,
+          "#08519c"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      }
+    },
+    {
+      "id": "counties-pt",
+      "type": "circle",
+      "source": "counties",
+      "source-layer": "counties",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "gdp_per_capita"
+          ],
+          "#eef3fb",
+          32439.0253,
+          "#c6dbef",
+          45408.7258,
+          "#9ecae1",
+          57245.7641,
+          "#6baed6",
+          72802.5306,
+          "#3182bd",
+          105749.2521,
+          "#08519c"
+        ],
+        "circle-radius": 3,
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "gdp_per_capita"
+          ],
+          "rgba(20,20,20,0.6)",
+          32439.0253,
+          "rgba(20,20,20,0.6)",
+          45408.7258,
+          "rgba(20,20,20,0.6)",
+          57245.7641,
+          "rgba(20,20,20,0.6)",
+          72802.5306,
+          "rgba(20,20,20,0.6)",
+          105749.2521,
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}

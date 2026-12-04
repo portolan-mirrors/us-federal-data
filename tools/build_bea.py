@@ -111,7 +111,9 @@ from lib import metadata as meta_lib
 from lib import nulls as nulls_lib
 from lib import readme as readme_lib
 from lib import stac as stac_lib
+from lib import styles as styles_lib
 from lib import tiger_join as tiger_lib
+from lib import tiles as tiles_lib
 from lib import versions as versions_lib
 from lib.fedcommon import STAGING, log, now_iso
 
@@ -235,6 +237,40 @@ UNMATCHED_HISTORICAL = [
     ("Wisconsin Shawano+Menominee combination (55901)", 1, "through 1988",
      "Menominee (55078) and Shawano (55115) report separately, and match "
      "TIGER 2026, for 1989 forward."),
+]
+
+# The joined-copy headline slice: measured, well-covered in the latest
+# release year (2025; see build()'s own coverage check against this
+# release). CAGDP2's 15 mutually-exclusive top-level NAICS sector lines
+# (BEA's own definition.xml groups them under "All industry total"/
+# "Private industries"/"Government and government enterprises"; these 15
+# are the direct children, excluding both parents and BEA's alternate
+# overlapping rollups like "Natural resources and mining") drive the
+# "largest industry by GDP share" style.
+HEADLINE_YEAR = 2025
+CAGR_BASE_YEAR = 2020
+INDUSTRY_SECTOR_CODES = [
+    "3", "6", "10", "11", "12", "34", "35", "36", "45", "50", "59", "68",
+    "75", "82", "83",
+]
+
+# One color per industry sector, a distinct hue family from both
+# energy/eia860m_generators' warm energy-technology palette and (checked
+# 2026-12-04, before qcew_county had a styles/ directory to compare)
+# whatever qcew_county picks for its own BLS-industry categorical style.
+INDUSTRY_COLORS = {
+    "3": "#6b8f3c", "6": "#9c6b1f", "10": "#2f6690", "11": "#c77d12",
+    "12": "#5c6bc0", "34": "#8d99ae", "35": "#e4572e", "36": "#3a86ff",
+    "45": "#ff006e", "50": "#06a77d", "59": "#8338ec", "68": "#c9184a",
+    "75": "#f4d35e", "82": "#495057", "83": "#343a40",
+}
+
+HEADLINE_COLUMNS = [
+    "geoid", "geo_name", "population", "personal_income_total",
+    "per_capita_personal_income", "gdp_total", "gdp_per_capita",
+    "real_gdp_2025", "real_gdp_2020", "real_gdp_cagr_5yr",
+    "dividends_interest_rent_share", "transfer_receipts_share",
+    "largest_industry_code", "largest_industry",
 ]
 
 
@@ -369,7 +405,13 @@ def probe() -> bool:
 
 
 def docs() -> None:
-    """Regenerate README.md with no network call and no data rebuild."""
+    """Regenerate README.md/AGENTS.md with no network call and no rebuild.
+
+    Reads the already-published long table, county/state joined copies and
+    `bea:tiger_join` (the join report `build()` stamped into collection.json)
+    so a shared-lib or metadata.yaml change reaches the docs without
+    re-downloading or re-joining anything.
+    """
     coll = json.loads((COLL_DIR / "collection.json").read_text())
     vintage = coll["bea:vintage"]
 
@@ -378,11 +420,30 @@ def docs() -> None:
     data_path = COLL_DIR / f"{COLLECTION_ID}.parquet"
     con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{data_path}')")
     stats = _measure(con)
-    con.close()
+    county_path = COLL_DIR / f"{COLLECTION_ID}_county.parquet"
+    state_path = COLL_DIR / f"{COLLECTION_ID}_state.parquet"
+    joined = {
+        "county_path": county_path, "state_path": state_path,
+        "pmtiles_path": COLL_DIR / f"{COLLECTION_ID}.pmtiles",
+        "county_rows": con.execute(
+            f"SELECT count(*) FROM read_parquet('{county_path}')"
+        ).fetchone()[0],
+        "state_rows": con.execute(
+            f"SELECT count(*) FROM read_parquet('{state_path}')"
+        ).fetchone()[0],
+        "county_report": coll["bea:tiger_join"]["county"],
+        "state_report": coll["bea:tiger_join"]["state"],
+    }
 
-    body = _readme_body(vintage, stats)
+    crosswalk_df = pd.DataFrame(
+        BEA_TIGER_CROSSWALK,
+        columns=["bea_geoid", "bea_geo_name", "tiger_geoid", "tiger_name"],
+    )
+    body = _readme_body(vintage, stats, joined)
     readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    log(COLLECTION_ID, "README.md regenerated (docs-only; no network, no rebuild)")
+    _write_agents_md(vintage, stats, con, crosswalk_df, joined)
+    con.close()
+    log(COLLECTION_ID, "README.md/AGENTS.md regenerated (docs-only; no network, no rebuild)")
 
 
 def _measure(con) -> dict:
@@ -509,7 +570,9 @@ def build() -> None:
     data_path = COLL_DIR / final_parquet.name
     crosswalk_path = COLL_DIR / crosswalk_parquet.name
 
-    _thumbnail(con, COLL_DIR / "thumbnail.png")
+    joined = _build_joined_copies(con, descriptions)
+
+    _thumbnail(joined["county_path"], COLL_DIR / "thumbnail.png")
 
     vintage = live_date[:7]  # "YYYY-MM"
     columns = _table_columns()
@@ -527,6 +590,7 @@ def build() -> None:
          "description": "That TIGER unit's own NAMELSAD."},
     ]
 
+    headline_columns = _headline_table_columns()
     extra_assets = {
         "crosswalk": stac_lib.data_asset(
             crosswalk_path,
@@ -544,8 +608,38 @@ def build() -> None:
             ),
             primary_geometry=None, key="crosswalk",
         )[1],
+        "county-joined": stac_lib.data_asset(
+            joined["county_path"],
+            f"County headline indicators, {HEADLINE_YEAR}, joined to TIGER geometry",
+            row_count=joined["county_rows"],
+            description=(
+                f"The 'middle path' joined copy: {HEADLINE_YEAR} per-capita "
+                "personal income, GDP per capita, 5-year real GDP CAGR, "
+                "largest industry by GDP share, and two personal-income "
+                "shares, one row per TIGER/Line 2026 county, geometry "
+                "included. Virginia and Hawaii combination-area values are "
+                "repeated on every TIGER county/city they cover (see the "
+                "crosswalk asset); historical-only GeoFIPS codes with no "
+                f"{HEADLINE_YEAR} data are absent. This is the source for "
+                "this collection's own PMTiles and map styles."
+            ),
+            primary_geometry="geometry", key="county-joined",
+        )[1],
+        "state-joined": stac_lib.data_asset(
+            joined["state_path"],
+            f"State headline indicators, {HEADLINE_YEAR}, joined to TIGER geometry",
+            row_count=joined["state_rows"],
+            description=(
+                "The same headline indicators as the county-joined copy, "
+                "rolled up at the state level BEA itself reports (not "
+                "summed from counties), geometry included."
+            ),
+            primary_geometry="geometry", key="state-joined",
+        )[1],
     }
     extra_assets["crosswalk"]["table:columns"] = crosswalk_columns
+    extra_assets["county-joined"]["table:columns"] = headline_columns
+    extra_assets["state-joined"]["table:columns"] = headline_columns
 
     stac_lib.write_collection(
         sub_catalog=SUB_CATALOG,
@@ -575,25 +669,41 @@ def build() -> None:
         ),
         primary_geometry=None,
         extra_assets=extra_assets,
+        pmtiles_path=joined["pmtiles_path"],
+        pmtiles_title="BEA regional accounts, county headline PMTiles (layer: counties)",
+        pmtiles_description=(
+            f"County headline indicators for {HEADLINE_YEAR}, vector-tiled "
+            "from the county-joined GeoParquet, carrying the properties "
+            "this collection's six map styles use."
+        ),
+        styles=_style_asset_docs(),
         thumbnail_description=(
-            "County choropleth of per-capita personal income (CAINC1), "
-            "latest year in this release."
+            f"County choropleth of per-capita personal income, {HEADLINE_YEAR}, "
+            "rendered from the TIGER-joined county copy."
         ),
         extra_fields={
             "bea:vintage": vintage,
             "bea:release_date": live_date,
             "bea:extracted": now_iso(),
             "bea:footer_notes": footer_notes,
+            "bea:headline_year": HEADLINE_YEAR,
+            "bea:tiger_join": {
+                "county": joined["county_report"],
+                "state": joined["state_report"],
+            },
         },
     )
 
-    body = _readme_body(vintage, stats)
+    body = _readme_body(vintage, stats, joined)
     readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    _write_agents_md(vintage, stats, con, crosswalk_df)
+    _write_agents_md(vintage, stats, con, crosswalk_df, joined)
 
     versions_lib.record_version(
         COLL_DIR, label=live_date,
-        files=[data_path, crosswalk_path],
+        files=[
+            data_path, crosswalk_path, joined["county_path"],
+            joined["state_path"], joined["pmtiles_path"],
+        ],
         note=f"BEA release dated {live_date}, {stats['row_count']:,} rows "
              "across 5 tables",
     )
@@ -602,42 +712,313 @@ def build() -> None:
     log(COLLECTION_ID, f"regenerated child links in {len(touched)} catalog.json file(s)")
     con.close()
     log(COLLECTION_ID,
-        "build complete (data + crosswalk + docs). PMTiles, styles and the "
-        "TIGER-joined county/state GeoParquet copies are not built yet: "
-        "they land once tools/lib/tiger_join.py is implemented (Phase 2 "
-        "shared dependency).")
+        "build complete: data + crosswalk + county/state joined copies + "
+        "PMTiles + 6 styles + docs.")
 
 
-def _thumbnail(con, out: Path) -> None:
-    """A 3:2 US county choropleth of per-capita personal income (CAINC1).
+def _headline_sql(level: str) -> str:
+    """The headline-slice SQL for `level` ('county' or 'state').
 
-    No geometry is available yet (tiger_join.py is still a stub), so this
-    is a scatter at each county's own measured rank, not a real map: a bar
-    of counties sorted by per-capita income, colored by US Census region
-    inferred from the state FIPS prefix. Replaced with a real choropleth
-    once the TIGER join lands.
+    One row per geoid, pivoting a handful of (table, line_code, year)
+    cells into named columns with conditional aggregation, plus the 15
+    industry-sector GDP columns `_sector_<code>` used to derive
+    `largest_industry_code`/`largest_industry` in pandas (idxmax across
+    columns is simpler in pandas than in SQL).
     """
+    sector_cols = ",\n      ".join(
+        f"max(CASE WHEN \"table\"='CAGDP2' AND line_code='{code}' "
+        f"AND year={HEADLINE_YEAR} THEN value END) AS _sector_{code}"
+        for code in INDUSTRY_SECTOR_CODES
+    )
+    return f"""
+    SELECT
+      geoid, geo_name,
+      max(CASE WHEN "table"='CAINC1' AND line_code='2' AND year={HEADLINE_YEAR} THEN value END) AS population,
+      max(CASE WHEN "table"='CAINC4' AND line_code='10' AND year={HEADLINE_YEAR} THEN value END) AS personal_income_total,
+      max(CASE WHEN "table"='CAINC1' AND line_code='3' AND year={HEADLINE_YEAR} THEN value END) AS per_capita_personal_income,
+      max(CASE WHEN "table"='CAGDP2' AND line_code='1' AND year={HEADLINE_YEAR} THEN value END) AS gdp_total,
+      max(CASE WHEN "table"='CAGDP9' AND line_code='1' AND year={HEADLINE_YEAR} THEN value END) AS real_gdp_2025,
+      max(CASE WHEN "table"='CAGDP9' AND line_code='1' AND year={CAGR_BASE_YEAR} THEN value END) AS real_gdp_2020,
+      max(CASE WHEN "table"='CAINC4' AND line_code='46' AND year={HEADLINE_YEAR} THEN value END) AS dividends_interest_rent,
+      max(CASE WHEN "table"='CAINC4' AND line_code='47' AND year={HEADLINE_YEAR} THEN value END) AS transfer_receipts,
+      {sector_cols}
+    FROM t
+    WHERE geo_level = '{level}'
+    GROUP BY geoid, geo_name
+    """
+
+
+def _headline_table(con, level: str, descriptions: dict) -> pd.DataFrame:
+    """The joined-copy headline slice for `level`: one measured row per geoid.
+
+    Derives gdp_per_capita, real_gdp_cagr_5yr, the dividends/transfer
+    shares of personal income, and largest_industry (the CAGDP2 sector
+    with the highest {HEADLINE_YEAR} GDP, NULL where every sector is NULL
+    for that geoid) from the pivoted columns `_headline_sql` builds.
+    """
+    df = con.execute(_headline_sql(level)).fetchdf()
+    sector_cols = [f"_sector_{code}" for code in INDUSTRY_SECTOR_CODES]
+    has_any_sector = df[sector_cols].notna().any(axis=1)
+    best = pd.Series(pd.NA, index=df.index, dtype="object")
+    best[has_any_sector] = df.loc[has_any_sector, sector_cols].idxmax(axis=1)
+    code_for_col = {f"_sector_{code}": code for code in INDUSTRY_SECTOR_CODES}
+    df["largest_industry_code"] = best.map(code_for_col)
+    cagdp2_desc = descriptions["CAGDP2"]
+    df["largest_industry"] = df["largest_industry_code"].map(cagdp2_desc)
+
+    df["gdp_per_capita"] = (df["gdp_total"] * 1000) / df["population"]
+    df.loc[~(df["population"] > 0), "gdp_per_capita"] = None
+
+    base = df["real_gdp_2020"]
+    ratio = df["real_gdp_2025"] / base
+    cagr = ratio.pow(1 / (HEADLINE_YEAR - CAGR_BASE_YEAR)) - 1
+    cagr[~(base > 0)] = None
+    df["real_gdp_cagr_5yr"] = cagr
+
+    income = df["personal_income_total"]
+    df["dividends_interest_rent_share"] = df["dividends_interest_rent"] / income
+    df["transfer_receipts_share"] = df["transfer_receipts"] / income
+    df.loc[~(income > 0), ["dividends_interest_rent_share", "transfer_receipts_share"]] = None
+
+    return df[HEADLINE_COLUMNS]
+
+
+def _expand_va_hi_combinations(df: pd.DataFrame) -> pd.DataFrame:
+    """Duplicate each Virginia/Hawaii combination-area row onto its TIGER
+    component geoids, so the joined county copy has no VA/HI gap.
+
+    A combination code's one reported value describes the whole merged
+    area; this repeats that same value on every TIGER county/city folded
+    into it (BEA_TIGER_CROSSWALK), replacing `geoid`/`geo_name` with the
+    component's own TIGER geoid/name. Rows not in the crosswalk pass
+    through unchanged.
+    """
+    crosswalk = pd.DataFrame(
+        BEA_TIGER_CROSSWALK,
+        columns=["bea_geoid", "bea_geo_name", "tiger_geoid", "tiger_name"],
+    )
+    combo_geoids = set(crosswalk["bea_geoid"])
+    plain = df[~df["geoid"].isin(combo_geoids)]
+    combos = df[df["geoid"].isin(combo_geoids)]
+    expanded = combos.merge(crosswalk, left_on="geoid", right_on="bea_geoid")
+    expanded["geoid"] = expanded["tiger_geoid"]
+    expanded["geo_name"] = expanded["tiger_name"]
+    expanded = expanded[HEADLINE_COLUMNS]
+    return pd.concat([plain, expanded], ignore_index=True)
+
+
+def _build_joined_copies(con, descriptions: dict) -> dict:
+    """County and state joined-copy GeoParquet (the "middle path" asset),
+    PMTiles for the county copy, and both TIGER-join reports.
+
+    Only geoids with at least one non-NULL headline metric in
+    `HEADLINE_YEAR` are kept before the join: this is what drops BEA's
+    historical-only codes (legacy Connecticut counties, old Alaska census
+    areas/divisions, the pre-1989 Wisconsin combination) from this
+    *latest-year* slice without a separate exclusion list, since none of
+    them carries {HEADLINE_YEAR} data in the first place (see AGENTS.md's
+    "measured, no TIGER match" table for the long-format history).
+    """
+    county = _headline_table(con, "county", descriptions)
+    metric_cols = [c for c in HEADLINE_COLUMNS if c not in ("geoid", "geo_name")]
+    county = county[county[metric_cols].notna().any(axis=1)]
+    county = _expand_va_hi_combinations(county)
+
+    state = _headline_table(con, "state", descriptions)
+    state = state[state[metric_cols].notna().any(axis=1)].copy()
+    # BEA's state-level geoid is 5 digits ("06000"); TIGER's state layer
+    # keys on the bare 2-digit STATEFP ("06"). geo_name stays BEA's own.
+    state["geoid"] = state["geoid"].str[:2]
+
+    county_path = COLL_DIR / f"{COLLECTION_ID}_county.parquet"
+    state_path = COLL_DIR / f"{COLLECTION_ID}_state.parquet"
+    county_report, county_check = tiger_lib.write_joined_copy(
+        county, "geoid", "county", county_path,
+    )
+    state_report, state_check = tiger_lib.write_joined_copy(
+        state, "geoid", "state", state_path,
+    )
+    log(COLLECTION_ID, f"county TIGER join: {county_report['matched']}/"
+        f"{county_report['df_rows']} matched, "
+        f"{county_report['unmatched_df']['count']} unmatched df geoid(s), "
+        f"{county_report['unmatched_tiger']['count']} unreferenced TIGER "
+        "county/city feature(s)")
+    log(COLLECTION_ID, f"state TIGER join: {state_report['matched']}/"
+        f"{state_report['df_rows']} matched")
+
+    pmtiles_path = COLL_DIR / f"{COLLECTION_ID}.pmtiles"
+    include_props = [
+        "geoid", "geo_name", "population", "per_capita_personal_income",
+        "gdp_per_capita", "real_gdp_cagr_5yr", "dividends_interest_rent_share",
+        "transfer_receipts_share", "largest_industry_code", "largest_industry",
+    ]
+    tile_stats = tiles_lib.tylertoo(
+        county_path, pmtiles_path,
+        layer="counties", name="BEA regional economic accounts",
+        description=(
+            f"US county headline economic indicators ({HEADLINE_YEAR}) from "
+            "BEA's regional accounts: per-capita personal income, GDP per "
+            "capita, 5-year real GDP growth, largest industry by GDP "
+            "share, and two personal-income shares."
+        ),
+        attribution="U.S. Bureau of Economic Analysis (public domain)",
+        include=include_props,
+    )
+    log(COLLECTION_ID, f"tylertoo: {tile_stats}")
+
+    breaks = _measured_breaks(county)
+    styles_lib.write_style_files(
+        COLL_DIR, _style_docs(pmtiles_path.name, breaks),
+    )
+
+    return {
+        "county_path": county_path, "state_path": state_path,
+        "pmtiles_path": pmtiles_path,
+        "county_rows": len(county), "state_rows": len(state),
+        "county_report": county_report, "state_report": state_report,
+    }
+
+
+def _measured_breaks(county: pd.DataFrame) -> dict:
+    """Quantile breaks for each sequential/diverging style, measured from
+    the county headline slice (never hand-typed): 6 colors per ramp, so 5
+    interior break points at the 10/30/50/70/90th percentiles.
+    """
+    qs = [0.10, 0.30, 0.50, 0.70, 0.90]
+
+    def edges(col: str) -> list:
+        vals = county[col].dropna()
+        return [round(float(vals.quantile(q)), 4) for q in qs]
+
+    return {
+        "gdp_per_capita": edges("gdp_per_capita"),
+        "per_capita_personal_income": edges("per_capita_personal_income"),
+        "real_gdp_cagr_5yr": edges("real_gdp_cagr_5yr"),
+        "transfer_receipts_share": edges("transfer_receipts_share"),
+        "dividends_interest_rent_share": edges("dividends_interest_rent_share"),
+    }
+
+
+def _style_docs(pmtiles_name: str, breaks: dict) -> dict:
+    """The six named styles, >=5 per the build plan, breaks measured by
+    `_measured_breaks` against this release's own county headline slice.
+
+    Distinct hue families from energy/eia860m_generators' warm
+    energy-technology palette: blue (GDP per capita), green (per-capita
+    income), teal-to-maroon diverging (real GDP growth), amber (transfer
+    receipts), purple (dividends/interest/rent), and INDUSTRY_COLORS'
+    15-hue categorical set (largest industry) for the sixth.
+    """
+    step = styles_lib.step
+    fill, circle = styles_lib.fill_layer, styles_lib.circle_layer
+    source_id = "counties"
+    layer = "counties"
+    portolan_collection = f"{SUB_CATALOG}/{COLLECTION_ID}"
+    attribution = "U.S. Bureau of Economic Analysis (public domain)"
+
+    def sequential(field: str, colors: list, edge_values: list) -> list:
+        pairs = list(zip(edge_values, colors[1:]))
+        return step(field, colors[0], pairs)
+
+    def seq_style(name: str, field: str, colors: list, edges: list) -> dict:
+        color = sequential(field, colors, edges)
+        return styles_lib.style_doc(
+            pmtiles_name, name, [
+                fill(layer, source_id, layer, color=color),
+                circle(layer + "-pt", source_id, layer, color=color, radius=3),
+            ], attribution, source_id=source_id,
+            portolan_collection=portolan_collection,
+        )
+
+    gdp_per_capita = seq_style(
+        "GDP per capita", "gdp_per_capita",
+        ["#eef3fb", "#c6dbef", "#9ecae1", "#6baed6", "#3182bd", "#08519c"],
+        breaks["gdp_per_capita"],
+    )
+    per_capita_income = seq_style(
+        "Per-capita personal income", "per_capita_personal_income",
+        ["#edf8e9", "#c7e9c0", "#a1d99b", "#74c476", "#31a354", "#006d2c"],
+        breaks["per_capita_personal_income"],
+    )
+    transfer_share = seq_style(
+        "Transfer-receipts share of income", "transfer_receipts_share",
+        ["#fff7ec", "#fee8c8", "#fdd49e", "#fdbb84", "#e6730c", "#993404"],
+        breaks["transfer_receipts_share"],
+    )
+    dividends_share = seq_style(
+        "Dividends, interest and rent share", "dividends_interest_rent_share",
+        ["#f8f4fb", "#dcd0e8", "#bba3d6", "#9873bf", "#7449a3", "#512a7d"],
+        breaks["dividends_interest_rent_share"],
+    )
+
+    cagr_edges = breaks["real_gdp_cagr_5yr"]
+    cagr_colors = ["#276e6e", "#7fb3ab", "#dcdcd4", "#d79a7a", "#a84848", "#6e1f1f"]
+    cagr_color = step("real_gdp_cagr_5yr", cagr_colors[0], list(zip(cagr_edges, cagr_colors[1:])))
+    real_gdp_cagr = styles_lib.style_doc(
+        pmtiles_name, "Real GDP growth, 5-year CAGR", [
+            fill(layer, source_id, layer, color=cagr_color),
+            circle(layer + "-pt", source_id, layer, color=cagr_color, radius=3),
+        ], attribution, source_id=source_id,
+        portolan_collection=portolan_collection,
+    )
+
+    industry_pairs = [(code, INDUSTRY_COLORS[code]) for code in INDUSTRY_SECTOR_CODES]
+    industry_color = styles_lib.match(
+        "largest_industry_code", industry_pairs, fallback="#9aa0a6",
+    )
+    largest_industry = styles_lib.style_doc(
+        pmtiles_name, "Largest industry by GDP share", [
+            fill(layer, source_id, layer, color=industry_color),
+            circle(layer + "-pt", source_id, layer, color=industry_color, radius=3),
+        ], attribution, source_id=source_id,
+        portolan_collection=portolan_collection,
+    )
+
+    return {
+        "gdp-per-capita.json": gdp_per_capita,
+        "per-capita-income.json": per_capita_income,
+        "real-gdp-cagr.json": real_gdp_cagr,
+        "largest-industry.json": largest_industry,
+        "transfer-receipts-share.json": transfer_share,
+        "dividends-interest-rent-share.json": dividends_share,
+    }
+
+
+def _thumbnail(county_path: Path, out: Path) -> None:
+    """A 3:2 continental-US county choropleth of per-capita personal income,
+    rendered from the real TIGER-joined county GeoParquet.
+
+    Matplotlib/geopandas, not the rendered Portolan style: no basemap
+    dependency, and this is the same "GDP per capita / per-capita income"
+    family the default map style shows, at a glance.
+    """
+    import geopandas as gpd
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    import numpy as np
 
-    latest_year = con.execute(
-        "SELECT max(year) FROM t WHERE \"table\"='CAINC1' AND geo_level='county'"
-    ).fetchone()[0]
-    rows = con.execute(
-        "SELECT geoid, value FROM t WHERE \"table\"='CAINC1' AND line_code='3' "
-        f"AND geo_level='county' AND year={latest_year} AND value IS NOT NULL "
-        "ORDER BY value"
-    ).fetchall()
-    values = np.array([r[1] for r in rows])
+    gdf = gpd.read_parquet(county_path, columns=[
+        "per_capita_personal_income", "geometry",
+    ])
+    gdf = gdf[gdf.geometry.notna()]
+    # Continental US only, the same "show data, not emptiness" crop
+    # energy/eia860m_generators' own thumbnail uses: Alaska, Hawaii and the
+    # Virginia/Hawaii combination-area duplicates are real coverage but a
+    # handful of specks at this bbox.
+    minx, miny, maxx, maxy = -125, 24, -66, 50
+    gdf = gdf.cx[minx:maxx, miny:maxy]
+
     fig, ax = plt.subplots(figsize=(9, 6), dpi=100)
     fig.patch.set_facecolor("#0b1020")
     ax.set_facecolor("#0b1020")
-    x = np.arange(len(values))
-    colors = plt.cm.viridis((values - values.min()) / (values.max() - values.min()))
-    ax.bar(x, values, color=colors, width=1.0, linewidth=0)
-    ax.set_xlim(0, len(values))
+    gdf.plot(
+        column="per_capita_personal_income", ax=ax, cmap="YlGn",
+        linewidth=0.1, edgecolor="#0b1020", legend=False,
+        missing_kwds={"color": "#30363f"},
+    )
+    ax.set_xlim(minx, maxx)
+    ax.set_ylim(miny, maxy)
+    ax.set_aspect(1.3)
     ax.axis("off")
     fig.tight_layout(pad=0)
     fig.savefig(out, facecolor=fig.get_facecolor())
@@ -698,6 +1079,114 @@ def _table_columns() -> list:
     ]
 
 
+def _headline_table_columns() -> list:
+    descriptions = {
+        "geoid": f"TIGER/Line {tiger_lib.tiger_vintage()} GEOID at this "
+            "asset's own level (5-digit county, or 2-digit state FIPS for "
+            "the state-joined copy). Not BEA's own GeoFIPS: Virginia and "
+            "Hawaii combination-area rows are expanded onto their TIGER "
+            "component geoid(s) here (see the crosswalk asset); state "
+            "rows use the bare STATEFP, not BEA's 5-digit state GeoFIPS.",
+        "geo_name": "BEA's own area name for the source row this geoid's "
+            "value came from.",
+        "population": f"Population, {HEADLINE_YEAR} (CAINC1 line 2).",
+        "personal_income_total": f"Personal income, {HEADLINE_YEAR}, "
+            "thousands of dollars (CAINC4 line 10).",
+        "per_capita_personal_income": f"Per-capita personal income, "
+            f"{HEADLINE_YEAR}, dollars (CAINC1 line 3).",
+        "gdp_total": f"GDP, {HEADLINE_YEAR}, current dollars, thousands "
+            "(CAGDP2 line 1, all industry total).",
+        "gdp_per_capita": f"Derived. gdp_total * 1000 / population, "
+            f"{HEADLINE_YEAR}.",
+        "real_gdp_2025": f"Real GDP, {HEADLINE_YEAR}, chained 2017 "
+            "dollars, thousands (CAGDP9 line 1).",
+        "real_gdp_2020": f"Real GDP, {CAGR_BASE_YEAR}, chained 2017 "
+            "dollars, thousands (CAGDP9 line 1); the CAGR base year.",
+        "real_gdp_cagr_5yr": "Derived. "
+            f"(real_gdp_{HEADLINE_YEAR}/real_gdp_{CAGR_BASE_YEAR})^"
+            f"(1/{HEADLINE_YEAR - CAGR_BASE_YEAR}) - 1. NULL where either "
+            "year is NULL or non-positive.",
+        "dividends_interest_rent_share": "Derived. CAINC4 line 46 "
+            "(dividends, interest and rent) divided by personal_income_total.",
+        "transfer_receipts_share": "Derived. CAINC4 line 47 (personal "
+            "current transfer receipts) divided by personal_income_total.",
+        "largest_industry_code": "Derived. The CAGDP2 line_code among the "
+            "15 top-level NAICS sectors (see AGENTS.md) with the highest "
+            f"{HEADLINE_YEAR} GDP for this geoid. NULL where every sector "
+            "is NULL (suppressed or not reported).",
+        "largest_industry": "Derived. largest_industry_code decoded "
+            "against CAGDP2's own definition.xml.",
+        "geometry": f"Derived. TIGER/Line {tiger_lib.tiger_vintage()} "
+            "polygon geometry (OGC:CRS84), joined on geoid via "
+            "tools/lib/tiger_join.",
+        "bbox": "Derived. GeoParquet 1.1 bounding-box covering column.",
+    }
+    type_map = {
+        "geoid": "string", "geo_name": "string", "population": "float64",
+        "personal_income_total": "float64",
+        "per_capita_personal_income": "float64", "gdp_total": "float64",
+        "gdp_per_capita": "float64", "real_gdp_2025": "float64",
+        "real_gdp_2020": "float64", "real_gdp_cagr_5yr": "float64",
+        "dividends_interest_rent_share": "float64",
+        "transfer_receipts_share": "float64",
+        "largest_industry_code": "string", "largest_industry": "string",
+    }
+    order = HEADLINE_COLUMNS
+    cols = [
+        {"name": name, "type": type_map[name], "description": descriptions[name]}
+        for name in order
+    ]
+    cols.append({"name": "geometry", "type": "geometry",
+                 "description": descriptions["geometry"]})
+    cols.append({"name": "bbox", "type": "struct",
+                 "description": descriptions["bbox"]})
+    return cols
+
+
+def _style_asset_docs() -> list:
+    return [
+        {"file": "gdp-per-capita.json", "title": "GDP per capita",
+         "default": True, "description": (
+             f"GDP per capita, {HEADLINE_YEAR}, sequential blue, 6 buckets "
+             "at measured quantile breaks. Energy and finance counties are "
+             "dramatic outliers (see AGENTS.md)."
+         )},
+        {"file": "per-capita-income.json", "title": "Per-capita personal income",
+         "default": False, "description": (
+             f"Per-capita personal income, {HEADLINE_YEAR}, sequential "
+             "green, 6 buckets at measured quantile breaks."
+         )},
+        {"file": "real-gdp-cagr.json", "title": "Real GDP growth, 5-year CAGR",
+         "default": False, "description": (
+             f"Compound annual growth rate of real GDP, {CAGR_BASE_YEAR}-"
+             f"{HEADLINE_YEAR}, diverging teal (shrinking) to maroon "
+             "(growing), 6 buckets at measured quantile breaks."
+         )},
+        {"file": "largest-industry.json", "title": "Largest industry by GDP share",
+         "default": False, "description": (
+             f"Categorical: the CAGDP2 top-level NAICS sector with the "
+             f"largest share of county GDP in {HEADLINE_YEAR}, one color "
+             "per sector."
+         )},
+        {"file": "transfer-receipts-share.json",
+         "title": "Transfer-receipts share of income", "default": False,
+         "description": (
+             f"Share of {HEADLINE_YEAR} personal income from government "
+             "transfer receipts (Social Security, Medicare, Medicaid and "
+             "more), sequential amber, 6 buckets at measured quantile "
+             "breaks."
+         )},
+        {"file": "dividends-interest-rent-share.json",
+         "title": "Dividends, interest and rent share", "default": False,
+         "description": (
+             f"Share of {HEADLINE_YEAR} personal income from dividends, "
+             "interest and rent, sequential purple, 6 buckets at measured "
+             "quantile breaks. Highlights retirement and wealth "
+             "destinations."
+         )},
+    ]
+
+
 def _description(stats: dict, vintage: str) -> str:
     year_lo = min(r[1] for r in stats["year_range"])
     year_hi = max(r[2] for r in stats["year_range"])
@@ -723,7 +1212,7 @@ def _description(stats: dict, vintage: str) -> str:
     )
 
 
-def _readme_body(vintage: str, stats: dict) -> str:
+def _readme_body(vintage: str, stats: dict, joined: dict) -> str:
     by_table_rows = "\n".join(
         f"| `{t}` | {TABLE_TITLES[t]} | {c:,} |"
         for t, c in stats["by_table"]
@@ -813,16 +1302,38 @@ ORDER BY value DESC
 LIMIT 10;
 ```
 
+## Joined copies and map
+
+Two "middle path" joined-copy GeoParquet files ship alongside the long
+table, both for {HEADLINE_YEAR}, geometry from TIGER/Line
+{tiger_lib.tiger_vintage()}:
+
+- `bea_regional_accounts_county.parquet`: {joined['county_rows']:,} counties
+  (per-capita personal income, GDP per capita, 5-year real GDP CAGR,
+  largest industry by GDP share, two personal-income shares). Virginia and
+  Hawaii combination-area values are repeated across their TIGER
+  component counties/cities so the map has no gap there (see AGENTS.md).
+- `bea_regional_accounts_state.parquet`: {joined['state_rows']:,} states,
+  the same indicators, BEA's own state-level rollup.
+
+The county copy also drives this collection's PMTiles and its six named
+map styles (GDP per capita, per-capita personal income, real GDP 5-year
+CAGR, largest industry by GDP share, transfer-receipts share, and
+dividends/interest/rent share) — open it in the data browser (link at the
+top of this page) to switch between them.
+
 ## Suggested uses
 
 {meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID))}
 
 Beyond those attested uses: mapping GDP per capita or real GDP growth by
-county (CAGDP2/CAGDP9); comparing a county's industry mix by GDP share;
-measuring reliance on federal transfer payments (CAINC30's transfer-
-receipts share); joining to [QCEW county
-employment](../qcew_county/README.md) on `geoid` and `year` once that
-collection is built, for output-per-job measures.
+county (CAGDP2/CAGDP9, or the county-joined copy above); comparing a
+county's industry mix by GDP share; measuring reliance on federal
+transfer payments (CAINC30/CAINC4's transfer-receipts share); joining to
+BLS county employment and wages (`economy/qcew_county`, planned for this
+same catalog) on `geoid` and `year`, once published, for output-per-job
+measures — a cross-collection recipe, not run here since that collection
+is still in development.
 
 ## Limitations
 
@@ -842,7 +1353,9 @@ territories.
 """.strip()
 
 
-def _write_agents_md(vintage: str, stats: dict, con, crosswalk_df) -> None:
+def _write_agents_md(
+    vintage: str, stats: dict, con, crosswalk_df, joined: dict,
+) -> None:
     data_url = (
         "https://data.source.coop/portolan-mirrors/us-federal-data/"
         "economy/bea_regional_accounts/bea_regional_accounts.parquet"
@@ -850,6 +1363,18 @@ def _write_agents_md(vintage: str, stats: dict, con, crosswalk_df) -> None:
     crosswalk_url = (
         "https://data.source.coop/portolan-mirrors/us-federal-data/"
         "economy/bea_regional_accounts/bea_tiger_crosswalk.parquet"
+    )
+    county_joined_url = (
+        "https://data.source.coop/portolan-mirrors/us-federal-data/"
+        "economy/bea_regional_accounts/bea_regional_accounts_county.parquet"
+    )
+    top_gdp_per_capita = con.execute(
+        f"SELECT geoid, geo_name, gdp_per_capita FROM "
+        f"read_parquet('{joined['county_path']}') "
+        "ORDER BY gdp_per_capita DESC LIMIT 5"
+    ).fetchall()
+    top_gdp_rows = "\n".join(
+        f"| {g} | {n} | {v:,.0f} |" for g, n, v in top_gdp_per_capita
     )
     suppression_by_table = con.execute(
         "SELECT \"table\", "
@@ -1014,6 +1539,57 @@ ORDER BY value DESC LIMIT 1;
 Result: {transfer_share[0][1]} ({transfer_share[0][0]}),
 ${transfer_share[0][2]:,.0f} thousand in total transfer receipts.
 
+Top 5 counties by GDP per capita, {HEADLINE_YEAR} (from the county-joined
+copy, not the long table):
+
+```sql
+SELECT geoid, geo_name, gdp_per_capita
+FROM read_parquet('{county_joined_url}')
+ORDER BY gdp_per_capita DESC LIMIT 5;
+```
+
+Result:
+
+| geoid | geo_name | GDP per capita ($) |
+|---|---|---:|
+{top_gdp_rows}
+
+## Joined copies, PMTiles and styles
+
+`bea_regional_accounts_county.parquet` and `bea_regional_accounts_state.parquet`
+are the "middle path" joined copies (`tools/lib/tiger_join.write_joined_copy`):
+the {HEADLINE_YEAR} headline slice (see `_headline_table` in
+`tools/build_bea.py` for the exact pivot) joined to TIGER/Line
+{tiger_lib.tiger_vintage()} polygon geometry. Measured TIGER join report,
+this build:
+
+- County: {joined['county_report']['matched']:,}/{joined['county_report']['df_rows']:,}
+  rows matched a TIGER county GEOID; {joined['county_report']['unmatched_df']['count']}
+  unmatched df geoid(s); {joined['county_report']['unmatched_tiger']['count']}
+  TIGER county/city feature(s) this slice never references (mostly US
+  territories BEA does not cover, and counties already folded into their
+  state total if that state reports no counties at all this year, neither
+  of which this collection claims to cover).
+- State: {joined['state_report']['matched']:,}/{joined['state_report']['df_rows']:,}
+  rows matched (BEA's 5-digit state GeoFIPS is truncated to the bare
+  2-digit STATEFP before this join; see the county-joined copy's own
+  `table:columns` note on `geoid`).
+
+The county copy also backs this collection's PMTiles (layer `counties`)
+and its six named map styles: GDP per capita (sequential blue, default),
+per-capita personal income (sequential green), real GDP 5-year CAGR
+(diverging teal/maroon), largest industry by GDP share (categorical, 15
+sectors), transfer-receipts share (sequential amber) and dividends/
+interest/rent share (sequential purple). Every sequential/diverging
+style's breaks are measured quantiles of the county-joined copy's own
+column (`_measured_breaks` in `tools/build_bea.py`), recomputed every
+build; none is hand-typed. The palette is a deliberately different hue
+family from `energy/eia860m_generators`' warm energy-technology colors,
+and was checked against `economy/qcew_county`'s own `styles/` directory
+before finalizing (empty as of this build; this catalog's own
+`economy/qcew_county` builder may still choose a palette, in which case
+re-check for a clash).
+
 ## How this file was built
 
 `tools/build_bea.py` downloads the five keyless bulk zips from
@@ -1028,15 +1604,6 @@ by table): the full long-format reshape is small ({stats['row_count']:,}
 rows), so one file lets a reader filter on `table`/`geoid`/`year` via
 Parquet row-group statistics (sorted `table`, `geoid`, `line_code`, `year`
 before writing) without needing to know a partition layout up front.
-
-## Pending (Phase 2 shared dependency)
-
-PMTiles, the >=5 map styles and the TIGER-joined county/state GeoParquet
-copies are not built yet: they land once `tools/lib/tiger_join.py` is
-implemented (the sibling `economy/qcew_county` builder's shared
-dependency). This file and the data/crosswalk assets above are complete
-and will not change shape when that lands; the geometry wiring is
-additive.
 
 ## Related collections
 
