@@ -1,6 +1,6 @@
 # PLACES county
 
-[Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/health/places_county/collection.json) · [View on Source Cooperative](https://source.coop/portolan-mirrors/us-federal-data) · [Source repository](https://github.com/portolan-mirrors/us-federal-data) · [Report a problem](https://github.com/portolan-mirrors/us-federal-data/issues)
+[Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/health/places_county/collection.json) · [Source repository](https://github.com/portolan-mirrors/us-federal-data) · [Report a problem](https://github.com/portolan-mirrors/us-federal-data/issues) · [Hosting repository](https://source.coop/portolan-mirrors/us-federal-data)
 
 CDC's [PLACES: Local Data for Better Health](https://www.cdc.gov/places/),
 2025 release, county level: **3,143 rows**, 40 model-based

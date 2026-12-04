@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""regenerate_links produces exactly the committed child links.
+"""regenerate_links produces exactly the committed links, on every object.
 
 ``tools/lib/stac.py``'s ``regenerate_links`` is the only place a
-``rel:child`` link is ever written: every catalog.json's child links come
-from scanning its own directory, never from a hand edit. This gate proves
-that claim by running the regenerator into a throwaway copy of ``catalog/``
-and diffing every file it touched against what is actually committed. A
-mismatch here means someone hand-edited a child link, or added a
+``rel:child`` link or a navigation-contract link (``alternate``, ``vcs``,
+``issues``, ``about``) is ever written: every catalog.json's child links
+come from scanning its own directory, and every catalog.json/collection.json
+carries the four-link navigation contract, never from a hand edit. This
+gate proves that claim by running the regenerator into a throwaway copy of
+``catalog/`` and diffing every file it touched against what is actually
+committed. A mismatch here means someone hand-edited a link, or added a
 sub-catalog/collection directory without running the regenerator.
 
-No network, no data bytes: this reads only the catalog.json files.
+It also checks the four-link contract explicitly (not only via the diff) so
+a future object kind this test has not seen yet still gets caught.
+
+No network, no data bytes: this reads only the catalog.json/collection.json
+files.
 
 Run: python3 tests/test_catalog_links.py
 """
@@ -45,11 +51,34 @@ with tempfile.TemporaryDirectory() as tmp:
             continue
         if path.read_text() != original.read_text():
             errors.append(
-                f"{rel}: committed child links are stale; "
+                f"{rel}: committed links are stale; "
                 "regenerate and commit the result"
             )
+
+# The four-link navigation contract, checked directly against the committed
+# tree: every catalog.json and collection.json must carry alternate/vcs/
+# issues/about, each text/html. portolan-bootstrap's catalog-navigation
+# reference.
+import json  # noqa: E402
+
+REQUIRED_NAV_RELS = {"alternate", "vcs", "issues", "about"}
+
+for json_path in sorted([*committed.rglob("catalog.json"), *committed.rglob("collection.json")]):
+    doc = json.loads(json_path.read_text())
+    if doc.get("type") not in {"Catalog", "Collection"}:
+        continue
+    rel_path = json_path.relative_to(committed)
+    by_rel = {link.get("rel"): link for link in doc.get("links", [])}
+    missing = REQUIRED_NAV_RELS - by_rel.keys()
+    if missing:
+        errors.append(f"{rel_path}: missing navigation-contract link(s): {sorted(missing)}")
+        continue
+    for rel in REQUIRED_NAV_RELS:
+        if by_rel[rel].get("type") != "text/html":
+            errors.append(f"{rel_path}: rel:{rel} link's type is not text/html")
 
 if errors:
     print("\n".join(f"error  {e}" for e in errors))
     raise SystemExit(1)
-print(f"OK: {len(touched)} catalog.json file(s) match their regenerated links")
+print(f"OK: {len(touched)} catalog.json/collection.json file(s) match their "
+      "regenerated links and carry the navigation contract")

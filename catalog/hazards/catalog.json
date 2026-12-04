@@ -37,6 +37,30 @@
       "title": "Hazards icon"
     },
     {
+      "rel": "alternate",
+      "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/hazards/catalog.json",
+      "type": "text/html",
+      "title": "Open in data browser"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "type": "text/html",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "type": "text/html",
+      "title": "Issue tracker"
+    },
+    {
+      "rel": "about",
+      "href": "https://source.coop/portolan-mirrors/us-federal-data",
+      "type": "text/html",
+      "title": "View on Source Cooperative"
+    },
+    {
       "rel": "child",
       "href": "./fema_disaster_declarations/collection.json",
       "type": "application/json",

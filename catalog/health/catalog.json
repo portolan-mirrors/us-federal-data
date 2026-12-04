@@ -37,6 +37,30 @@
       "title": "Health icon"
     },
     {
+      "rel": "alternate",
+      "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/health/catalog.json",
+      "type": "text/html",
+      "title": "Open in data browser"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "type": "text/html",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "type": "text/html",
+      "title": "Issue tracker"
+    },
+    {
+      "rel": "about",
+      "href": "https://source.coop/portolan-mirrors/us-federal-data",
+      "type": "text/html",
+      "title": "View on Source Cooperative"
+    },
+    {
       "rel": "child",
       "href": "./places_county/collection.json",
       "type": "application/json",

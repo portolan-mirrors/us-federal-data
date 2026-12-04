@@ -26,15 +26,24 @@ from .fedcommon import (
     CATALOG,
     FILE_EXT,
     HOST_PROVIDER,
+    HOSTING_PAGE,
     PARTITION_EXT,
     PORTOLAN_SCHEMA,
     PUBLIC_BASE,
+    REPO,
+    ROOT,
     ROOT_TITLE,
     TABLE_EXT,
     WEB_MAP_LINKS_EXT,
     checksum,
     now_iso,
 )
+
+# rel values the navigation contract owns on every catalog, sub-catalog and
+# collection (portolan-bootstrap's catalog-navigation reference). Any link
+# with one of these rels is replaced wholesale on each regeneration; nothing
+# else in a links list is ever touched by nav_contract_links/ensure_nav_links.
+NAV_CONTRACT_RELS = ("alternate", "vcs", "issues", "about")
 
 
 def coll_path(sub_catalog: str, collection_id: str) -> str:
@@ -52,6 +61,54 @@ def json_url(rel: str) -> str:
 
 def browser_url(rel: str) -> str:
     return BROWSER + json_url(rel).removeprefix("https://")
+
+
+def nav_contract_links(rel_json_path: str) -> list[dict]:
+    """The four navigation-contract links every catalog, sub-catalog and
+    collection carries, built from this object's own published JSON path
+    (for example ``"catalog.json"``, ``"defense/catalog.json"``, or
+    ``"defense/mirta_installations/collection.json"``).
+
+    See portolan-bootstrap's catalog-navigation reference: this object in
+    the data browser (``alternate``), the repository that maintains this
+    metadata (``vcs``), that repository's issue tracker (``issues``), and
+    the page readers visit for this hosted catalog (``about``). Order
+    matches the contract's README link line (browser, source repository,
+    report a problem, hosting page).
+    """
+    return [
+        {"rel": "alternate", "href": browser_url(rel_json_path),
+         "type": "text/html", "title": "Open in data browser"},
+        {"rel": "vcs", "href": REPO, "type": "text/html",
+         "title": "Source repository"},
+        {"rel": "issues", "href": f"{REPO}/issues", "type": "text/html",
+         "title": "Issue tracker"},
+        {"rel": "about", "href": HOSTING_PAGE, "type": "text/html",
+         "title": "View on Source Cooperative"},
+    ]
+
+
+def ensure_nav_links(links: list, rel_json_path: str) -> list:
+    """`links` with the navigation-contract group (``NAV_CONTRACT_RELS``)
+    replaced by fresh entries from ``nav_contract_links``, at the position
+    of the first contract link already present, or at the end when none
+    is. Every other link is kept exactly as written and in its original
+    order, so a structural link, another HTML alternate, or an
+    author-added ``related``/``via`` link survives regeneration
+    untouched.
+    """
+    kept = []
+    insert_at = None
+    for link in links:
+        if link.get("rel") in NAV_CONTRACT_RELS:
+            if insert_at is None:
+                insert_at = len(kept)
+            continue
+        kept.append(link)
+    if insert_at is None:
+        insert_at = len(kept)
+    contract = nav_contract_links(rel_json_path)
+    return kept[:insert_at] + contract + kept[insert_at:]
 
 
 def measured_geometry_type(parquet_path: Path) -> str | None:
@@ -124,33 +181,40 @@ def _measured_row_fields(sub_catalog: str, collection_id: str) -> tuple[str, int
 def catalog_table_row(sub_catalog: str, collection_id: str) -> str:
     """One markdown row for a sub-catalog-level collections table, linking
     to ``<collection_id>/README.md`` (the collection is a direct child of
-    the catalog holding this table).
+    the catalog holding this table), plus a separate Browser column
+    linking to the collection's own data-browser page (the
+    catalog-navigation contract's "link each child to its browser page",
+    kept apart from the documentation link per the contract's "keep
+    useful documentation links in a separate column").
 
-    Columns: collection id, geometry, feature count, one-line description —
-    per portolan-spec documentation.md's "collections table (title, feature
-    count, geometry, one-line description)". See ``_measured_row_fields``
-    for how each column is measured; this row is generated from committed
-    files, never hand-typed into a README, so a catalog table cannot drift
-    from what is actually built.
+    Columns: collection id, geometry, feature count, one-line description,
+    browser link — per portolan-spec documentation.md's "collections table
+    (title, feature count, geometry, one-line description)" plus the
+    navigation contract. See ``_measured_row_fields`` for how each
+    measured column is built; this row is generated from committed files,
+    never hand-typed into a README, so a catalog table cannot drift from
+    what is actually built.
     """
     geometry, row_count, one_liner = _measured_row_fields(sub_catalog, collection_id)
+    browser = browser_url(f"{coll_path(sub_catalog, collection_id)}/collection.json")
     return (
         f"| [`{collection_id}`]({collection_id}/README.md) | {geometry} | "
-        f"{row_count:,} | {one_liner} |"
+        f"{row_count:,} | {one_liner} | [Open]({browser}) |"
     )
 
 
 def root_table_row(sub_catalog: str, collection_id: str) -> str:
     """One markdown row for the *root* catalog's collections table, linking
     to ``<sub_catalog>/<collection_id>/README.md`` (the collection is two
-    levels below the root catalog holding this table). Same columns and
-    the same measured fields as ``catalog_table_row``.
+    levels below the root catalog holding this table). Same columns,
+    measured fields and Browser link as ``catalog_table_row``.
     """
     geometry, row_count, one_liner = _measured_row_fields(sub_catalog, collection_id)
     cid = f"{sub_catalog}/{collection_id}"
+    browser = browser_url(f"{coll_path(sub_catalog, collection_id)}/collection.json")
     return (
         f"| [`{cid}`]({cid}/README.md) | {geometry} | "
-        f"{row_count:,} | {one_liner} |"
+        f"{row_count:,} | {one_liner} | [Open]({browser}) |"
     )
 
 
@@ -178,6 +242,99 @@ def data_asset(
     if row_count is not None:
         asset["table:row_count"] = row_count
     return key, asset
+
+
+def source_asset_links(meta: dict) -> tuple[dict, list]:
+    """``(assets, links)`` built from a collection's own
+    ``.portolan/metadata.yaml``: ``source_assets`` (files this catalog
+    actually fetched and still holds the bytes of) and ``source_links``
+    (documentation pages, program pages and live API/service endpoints a
+    ``file:size``/``file:checksum`` would misrepresent, per rashid's
+    PTL-AST-003 reasoning -- core.md, Assets).
+
+    A ``source_assets`` entry gets real, measured ``file:size`` and
+    ``file:checksum`` only when it names ``local_path`` (the cached bytes
+    this catalog fetched it as, relative to the repository root); an
+    entry with no ``local_path`` carries neither field, the same as
+    before this function existed, rather than inventing one. A
+    ``source_links`` entry becomes a plain STAC link (default
+    ``rel: "related"``, since ``rel: "via"`` is already the collection's
+    one original-source link and a link carries no file metadata at all,
+    so no rashid PTL-AST-003 finding is possible for it.
+
+    Shared by ``write_collection`` (a full rebuild) and
+    ``refresh_source_assets`` (a metadata-only patch, run when the split
+    between the two lists changes but the data has not), so both produce
+    the identical shape from the same metadata.yaml.
+    """
+    assets: dict[str, Any] = {}
+    for src in meta.get("source_assets", []):
+        asset: dict[str, Any] = {
+            "href": src["href"],
+            "type": src["type"],
+            "title": src["title"],
+            "roles": src.get("roles", ["source"]),
+        }
+        if src.get("description"):
+            asset["description"] = src["description"]
+        if src.get("local_path"):
+            local = ROOT / src["local_path"]
+            asset["file:size"] = local.stat().st_size
+            asset["file:checksum"] = checksum(local)
+        assets[src["key"]] = asset
+
+    links = []
+    for src in meta.get("source_links", []):
+        link: dict[str, Any] = {
+            "rel": src.get("rel", "related"),
+            "href": src["href"],
+            "type": src["type"],
+            "title": src["title"],
+        }
+        if src.get("description"):
+            link["description"] = src["description"]
+        links.append(link)
+    return assets, links
+
+
+def refresh_source_assets(sub_catalog: str, collection_id: str) -> bool:
+    """Rewrite one collection's ``source-*`` assets and source links from
+    its committed ``.portolan/metadata.yaml``, without a full rebuild.
+
+    Used when a collection's raw data has not changed but the split
+    between its ``source_assets`` and ``source_links`` has (see
+    ``source_asset_links``): removes every existing asset whose key
+    starts with ``"source-"``, rebuilds that set plus any ``source_links``
+    from metadata.yaml, and drops any existing link sharing an href with
+    one just (re)written before appending the fresh ones, so running this
+    twice is a no-op. Every other field -- ``data``, ``pmtiles``,
+    styles, ``table:*``, ``extent``, ``updated`` -- is left untouched.
+    Returns whether the file changed.
+    """
+    from . import metadata as meta_lib
+
+    meta = meta_lib.load_metadata(sub_catalog, collection_id)
+    coll_dir = CATALOG / coll_path(sub_catalog, collection_id)
+    cjson = coll_dir / "collection.json"
+    before = cjson.read_text()
+    doc = json.loads(before)
+
+    doc["assets"] = {
+        key: asset for key, asset in doc["assets"].items()
+        if not key.startswith("source-")
+    }
+    new_assets, new_links = source_asset_links(meta)
+    doc["assets"].update(new_assets)
+    new_hrefs = {link["href"] for link in new_links}
+    doc["links"] = [
+        link for link in doc["links"] if link.get("href") not in new_hrefs
+    ] + new_links
+
+    after = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+    if after == before:
+        return False
+    cjson.write_text(after)
+    return True
 
 
 def write_collection(
@@ -279,14 +436,8 @@ def write_collection(
             "file:checksum": checksum(thumb),
         }
 
-    for src in meta.get("source_assets", []):
-        assets[src["key"]] = {
-            "href": src["href"],
-            "type": src["type"],
-            "title": src["title"],
-            "roles": src.get("roles", ["source"]),
-            **({"description": src["description"]} if src.get("description") else {}),
-        }
+    source_assets, source_links = source_asset_links(meta)
+    assets.update(source_assets)
     if extra_assets:
         assets.update(extra_assets)
 
@@ -302,12 +453,9 @@ def write_collection(
          "title": f"{meta['source_name']} (original source)"},
         {"rel": "license", "href": meta["license_url"], "type": "text/html",
          "title": meta["license_title"]},
-        {"rel": "vcs", "href": "https://github.com/portolan-mirrors/us-federal-data",
-         "type": "text/html", "title": "Source repository"},
-        {"rel": "issues",
-         "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
-         "type": "text/html", "title": "Issue tracker"},
+        *nav_contract_links(f"{cpath}/collection.json"),
     ]
+    links.extend(source_links)
     for extra in meta.get("links", []):
         links.append(extra)
     if pmtiles_path is not None:
@@ -410,18 +558,29 @@ def regenerate_links(catalog_root: Path = CATALOG) -> list:
     ``tests/test_catalog_links.py`` does on every CI run) produces
     byte-identical output. A builder that wants the timestamp refreshed on
     a real rebuild sets ``doc["updated"]`` itself before calling this.
+
+    Also ensures the four-link navigation contract
+    (``NAV_CONTRACT_RELS``) on every catalog.json AND every
+    collection.json under `catalog_root` -- the contract applies to all
+    three object kinds, not only catalogs, so this is the one place a
+    full catalog build (or CI) can regenerate it everywhere at once. The
+    nav-link group is placed right before a catalog's child links (or,
+    for a collection, where ``vcs``/``issues`` already sat), so the
+    position is stable across re-runs.
     """
     touched = []
     for catalog_json in sorted(catalog_root.rglob("catalog.json")):
         doc = json.loads(catalog_json.read_text())
         if doc.get("type") != "Catalog":
             continue
+        rel_path = catalog_json.relative_to(catalog_root).as_posix()
         children = [
             _link_for(catalog_json, child)
             for child in _child_docs(catalog_json.parent)
         ]
-        kept = [link for link in doc.get("links", []) if link.get("rel") != "child"]
-        new_links = kept + children
+        non_child = [link for link in doc.get("links", []) if link.get("rel") != "child"]
+        non_child = ensure_nav_links(non_child, rel_path)
+        new_links = non_child + children
         changed = new_links != doc.get("links", [])
         if changed:
             doc["links"] = new_links
@@ -433,6 +592,19 @@ def regenerate_links(catalog_root: Path = CATALOG) -> list:
                 json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
             )
         touched.append(catalog_json)
+
+    for collection_json in sorted(catalog_root.rglob("collection.json")):
+        doc = json.loads(collection_json.read_text())
+        if doc.get("type") != "Collection":
+            continue
+        rel_path = collection_json.relative_to(catalog_root).as_posix()
+        new_links = ensure_nav_links(doc.get("links", []), rel_path)
+        if new_links != doc.get("links", []):
+            doc["links"] = new_links
+            collection_json.write_text(
+                json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+            )
+        touched.append(collection_json)
     return touched
 
 
@@ -448,8 +620,8 @@ GENERATED_TABLE_END = "<!-- generated:collections-table:end -->"
 # pair duplicates. A README that reviewers once found missing its header
 # (transport, economy, hazards, public-lands, at different times) and one
 # that still had it hand-typed above the markers now render identically.
-TABLE_HEADER = "| Collection | Geometry | Rows | Description |"
-TABLE_SEPARATOR = "|---|---|---:|---|"
+TABLE_HEADER = "| Collection | Geometry | Rows | Description | Browser |"
+TABLE_SEPARATOR = "|---|---|---:|---|---|"
 
 
 def _replace_between_markers(text: str, rows: list) -> str | None:

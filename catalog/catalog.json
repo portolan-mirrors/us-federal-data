@@ -31,6 +31,12 @@
       "title": "Catalog agent guide"
     },
     {
+      "rel": "alternate",
+      "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/catalog.json",
+      "type": "text/html",
+      "title": "Open in data browser"
+    },
+    {
       "rel": "vcs",
       "href": "https://github.com/portolan-mirrors/us-federal-data",
       "type": "text/html",
@@ -41,6 +47,12 @@
       "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
       "type": "text/html",
       "title": "Issue tracker"
+    },
+    {
+      "rel": "about",
+      "href": "https://source.coop/portolan-mirrors/us-federal-data",
+      "type": "text/html",
+      "title": "View on Source Cooperative"
     },
     {
       "rel": "related",

@@ -14,15 +14,84 @@ from .fedcommon import CATALOG, HOSTING_PAGE, PUBLIC_BASE, REPO
 from .metadata import load_metadata
 from .stac import browser_url, coll_path
 
+# Markers for the generated nav line this module writes near the title of
+# every catalog, sub-catalog and repository-level README — the
+# catalog-navigation contract's "Open in data browser · Source repository ·
+# Report a problem · Hosting repository" line. A README with no marker pair
+# is left alone by regenerate_nav_lines (nothing to do there yet).
+GENERATED_NAV_START = "<!-- generated:nav:start -->"
+GENERATED_NAV_END = "<!-- generated:nav:end -->"
 
-def nav_markdown(cpath: str) -> str:
-    rel = f"{cpath}/collection.json"
+
+def nav_markdown(rel_json_path: str) -> str:
+    """The catalog-navigation contract's README link line for the object
+    whose own published JSON lives at `rel_json_path` (for example
+    ``"catalog.json"``, ``"defense/catalog.json"`` or
+    ``"defense/mirta_installations/collection.json"``). Order matches the
+    contract: browser, source repository, report a problem, hosting page.
+    """
     return (
-        f"[Open in data browser]({browser_url(rel)}) · "
-        f"[View on Source Cooperative]({HOSTING_PAGE}) · "
+        f"[Open in data browser]({browser_url(rel_json_path)}) · "
         f"[Source repository]({REPO}) · "
-        f"[Report a problem]({REPO}/issues)"
+        f"[Report a problem]({REPO}/issues) · "
+        f"[Hosting repository]({HOSTING_PAGE})"
     )
+
+
+def _replace_between_markers(text: str, start: str, end: str, body: str) -> str | None:
+    """`text` with the line(s) between `start`/`end` replaced by `body`.
+    ``None`` if `text` carries no marker pair."""
+    if start not in text or end not in text:
+        return None
+    before, rest = text.split(start, 1)
+    _, after = rest.split(end, 1)
+    return f"{before}{start}\n{body}\n{end}{after}"
+
+
+def regenerate_nav_lines(catalog_root: Path = CATALOG) -> list:
+    """Rewrite the generated nav line between
+    ``<!-- generated:nav:start/end -->`` markers in ``catalog/README.md``
+    and every sub-catalog ``README.md``, from each object's own published
+    JSON path (``nav_markdown``).
+
+    A collection's own nav line is written by ``write_readme`` itself
+    (inline, not behind markers, since the whole README is regenerated
+    from scratch there); this only covers the catalog and sub-catalog
+    READMEs, which are hand-authored apart from this one generated line.
+    Returns every README.md that carries the marker pair, whether or not
+    its content changed, the same convention ``regenerate_catalog_docs``
+    uses for its table markers.
+    """
+    touched = []
+
+    root_readme = catalog_root / "README.md"
+    if root_readme.is_file():
+        text = root_readme.read_text()
+        new_text = _replace_between_markers(
+            text, GENERATED_NAV_START, GENERATED_NAV_END, nav_markdown("catalog.json")
+        )
+        if new_text is not None:
+            touched.append(root_readme)
+            if new_text != text:
+                root_readme.write_text(new_text)
+
+    for sub_catalog_json in sorted(catalog_root.glob("*/catalog.json")):
+        sub_dir = sub_catalog_json.parent
+        sub_readme = sub_dir / "README.md"
+        if not sub_readme.is_file():
+            continue
+        text = sub_readme.read_text()
+        new_text = _replace_between_markers(
+            text, GENERATED_NAV_START, GENERATED_NAV_END,
+            nav_markdown(f"{sub_dir.name}/catalog.json"),
+        )
+        if new_text is None:
+            continue
+        touched.append(sub_readme)
+        if new_text != text:
+            sub_readme.write_text(new_text)
+
+    return touched
 
 
 def schema_table(columns: list) -> str:
@@ -147,7 +216,8 @@ def write_readme(sub_catalog: str, collection_id: str, body_markdown: str) -> No
     )
 
     sources_rows = "\n".join(
-        f"- [{s['title']}]({s['href']})" for s in meta.get("source_assets", [])
+        f"- [{s['title']}]({s['href']})"
+        for s in [*meta.get("source_assets", []), *meta.get("source_links", [])]
     )
 
     producers = ", ".join(
@@ -157,7 +227,7 @@ def write_readme(sub_catalog: str, collection_id: str, body_markdown: str) -> No
 
     text = f"""# {coll['title']}
 
-{nav_markdown(cpath)}
+{nav_markdown(f"{cpath}/collection.json")}
 
 {body_markdown.strip()}
 
