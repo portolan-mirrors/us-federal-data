@@ -1,36 +1,54 @@
-# Portolan Catalog Template
+# us-federal-data
 
-A starting point for a [Portolan](https://www.portolan-sdi.org/) catalog whose
-metadata lives in git. Click **Use this template**, work through
-[SETUP.md](SETUP.md), and you have a repository whose CI validates every change
-before it publishes.
+A [Portolan](https://www.portolan-sdi.org/) catalog mirroring statistical
+and geospatial datasets published by US federal agencies, as cloud-native
+GeoParquet and PMTiles on Source Cooperative. Built from
+[portolan-catalog-template](https://github.com/portolan-sdi/portolan-catalog-template);
+see [SETUP.md history](https://github.com/portolan-mirrors/us-federal-data/commits/main/SETUP.md)
+for how this repository was bootstrapped. Scope and the build plan are
+tracked at [portolan-sdi/portolan-data#91](https://github.com/portolan-sdi/portolan-data/issues/91).
 
-**`catalog/` is the published catalog.** Everything in it is published.
-Everything outside it never is. That boundary is the whole publish contract,
-and `tools/publish.py` has no flag or config key that widens it.
+**The published catalog is [catalog/](catalog/README.md)**, served at
+`https://data.source.coop/portolan-mirrors/us-federal-data/catalog.json`.
+Everything in `catalog/` is published 1:1 to that bucket prefix; nothing
+outside it ever is. See [catalog/AGENTS.md](catalog/AGENTS.md) for how an
+agent should read the published catalog, and this file for how the
+repository that builds it is organized.
 
-## Three kinds of file
-
-| Kind | Where | Example |
-|---|---|---|
-| Tracked and published | inside `catalog/` | STAC JSON, `README.md`, `AGENTS.md`, thumbnails, logos |
-| Tracked, never published | outside `catalog/` | `tools/`, `tests/`, `docs/`, this README, `catalog.publish.yaml` |
-| Neither | gitignored | GeoParquet, COGs, PMTiles, credentials |
-
-The data lives in object storage next to the published metadata. The
-repository references it by URL and never stores it.
-
-## Layout
+## Repository layout
 
 | Path | What it is |
 |---|---|
-| `catalog/` | The published tree, synced 1:1 to object storage |
+| `catalog/` | The published tree — see [catalog/README.md](catalog/README.md) |
 | `catalog.publish.yaml` | Where it publishes, and under what public URL |
-| `tools/publish.py` | The sync. Dry run by default |
-| `tools/upload_data.py` | The data upload. Dry run by default |
+| `tools/lib/` | Shared builder library: paths, provenance, tiling, styles, suppression handling, the catalog-tree link scan |
+| `tools/sources.yaml` | Per-source refresh cadence, probe type and tier; the pinned TIGER vintage |
+| `tools/build_<source>.py` | One builder per dataset, each exposing `probe()` and `build()` — none exists yet |
+| `tools/refresh.py` | The phase CLI `.github/workflows/refresh.yml` drives: probe, build, publish, git-commit |
+| `tools/publish.py`, `tools/upload_data.py` | The sync to object storage; dry run by default |
+| `staging/` | Per-source scratch and downloads, one directory per source, gitignored |
 | `tests/` | The gates CI runs on every pull request |
 | `docs/conformance.md` | Any validator finding this catalog accepts, and why |
-| `SETUP.md` | The checklist. Delete it when you are done |
+
+## How a build works
+
+Each dataset builder under `tools/build_<source>.py` will expose `probe()`
+(cheap: has the upstream changed since the last build?) and `build()`
+(download to `staging/<source>/`, convert, tile, write
+`catalog/<sub_catalog>/<collection_id>/`). No builder exists yet; Phase 1 of
+the build plan writes the first one, `energy/eia860m_generators`.
+`tools/lib/` holds everything a builder should not re-implement: paths and
+identity (`fedcommon.py`), the tylertoo wrapper and tiling defaults
+(`tiles.py`), suppression-to-NULL handling (`nulls.py`), the pinned TIGER
+join (`tiger_join.py`, a stub until Phase 2), `collection.json` writing and
+the child-link scan (`stac.py`), metadata loading and README rendering
+(`metadata.py`, `readme.py`), the `versions/` archive (`versions.py`), and
+MapLibre style helpers (`styles.py`).
+
+A collection's authored facts — producer, license, attribution, source
+page — live once, in its own `.portolan/metadata.yaml`; `README.md`,
+`AGENTS.md`'s descriptive sections and the STAC `description` are rendered
+from it, never typed twice.
 
 ## Publish
 
@@ -39,24 +57,12 @@ python3 tools/publish.py            # dry run: what would change
 python3 tools/publish.py --confirm  # upload; needs AWS credentials
 ```
 
-It never deletes. Removing a file from `catalog/` does not unpublish it, so
-delete the object yourself if that is what you meant.
-
-## Upload the data
-
-The data is too large for git, so it lives outside `catalog/`.
-`tools/upload_data.py` carries it to the same bucket prefix. Set `data_dir` in
-`catalog.publish.yaml` to the directory that holds it.
-
-```bash
-python3 tools/upload_data.py            # dry run: what would change
-python3 tools/upload_data.py --confirm  # upload; needs AWS credentials
-```
-
-Both scripts share one set of rules. `upload_data.py` imports the sentinel
-guard, the content types, the change detection, and the upload pool from
-`publish.py`. It changes one thing, the directory it walks. Only the suffixes
-in its allow-list upload, so staged scratch files stay out of the bucket.
+It never deletes. `.github/workflows/publish.yml` runs this on every merge
+to `main` that touches `catalog/`, and `.github/workflows/refresh.yml` runs
+the same scripts on a schedule, for the "scheduled" tier in
+`tools/sources.yaml`. Both authenticate through Source Cooperative's OIDC
+exchange into the AWS profile `catalog.publish.yaml` already names; no
+stored key.
 
 ## Test
 
@@ -64,29 +70,14 @@ in its allow-list upload, so staged scratch files stay out of the bucket.
 python3 tests/run_all.py
 ```
 
-| Gate | What it checks |
-|---|---|
-| `test_setup.py` | Template placeholders are all edited, or all untouched |
-| `test_links.py` | Every relative link and asset href resolves |
-| `test_publish.py` | Nothing outside `catalog/` can be uploaded |
-| `test_upload_data.py` | Only staged files with an allowed suffix upload |
-| `test_stac_valid.py` | Valid STAC 1.1.0, via `stac-check` |
-| `test_conformance.py` | Portolan conformance, via `rashid` |
-
-The two validator gates skip when their tools are absent, so a clean checkout
-runs with no setup. CI installs both and enforces them.
-
-## What this template does not decide
-
-How a published catalog points back at the repository that maintains it. Three
-encodings are in use across real catalogs and none is standardized, so this
-template ships none of them rather than freezing one in by default. The
-tradeoffs are in
-[portolan-spec#145](https://github.com/portolan-sdi/portolan-spec/issues/145)
-and in the
-[git-backed catalogs guidance](https://github.com/portolan-sdi/portolan-spec/blob/main/specs/best-practices/git-backed-catalogs.md).
+See [catalog/AGENTS.md](catalog/AGENTS.md) for the conformance and
+STAC-validity gates this runs, and
+[portolan-sdi/portolan-data#91](https://github.com/portolan-sdi/portolan-data/issues/91)
+and this repository's [issues](https://github.com/portolan-mirrors/us-federal-data/issues)
+for build status.
 
 ## License
 
-Apache-2.0, covering the tooling in this repository. The data you catalog
-carries its own license, which belongs in `catalog/README.md`.
+Apache-2.0, covering the tooling in this repository. Each collection's data
+carries its own license, stated in its `collection.json` and README once it
+is built.

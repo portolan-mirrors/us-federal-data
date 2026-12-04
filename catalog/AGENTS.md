@@ -1,37 +1,81 @@
-# AGENTS.md — Example Catalog
+# AGENTS.md — US Federal Data
 
 Guidance for AI agents and automated clients working with this catalog.
 
-**One rule survives every edit to this file.** Every claim here is either quoted
-from a source or measured from the data. If you cannot point at where a fact
-came from, it does not belong in this file. An agent acting on an invented join
-key or an invented column name produces a confident wrong answer, and nothing
-downstream catches it.
+**One rule survives every edit to this file.** Every claim here is either
+quoted from a source or measured from the data. If you cannot point at
+where a fact came from, it does not belong in this file. An agent acting on
+an invented join key or an invented column name produces a confident wrong
+answer, and nothing downstream catches it.
 
 ## What this catalog holds
 
-TODO(setup): the collections, and what each one covers. Name the public root
-URL so a client that arrived here by another route can orient itself.
+US federal statistical and geospatial data, mirrored as GeoParquet and
+PMTiles, organized into eight themed sub-catalogs: `economy/`, `energy/`
+(titled "Energy and minerals"), `health/`, `hazards/`, `education/`,
+`public-lands/`, `transport/` and `defense/`. The public root is
+`https://data.source.coop/portolan-mirrors/us-federal-data/catalog.json`
+(`catalog.publish.yaml`'s `public_base`).
 
-## How to read it
-
-TODO(setup): one worked query per format you publish, each one run against the
-published files before it was written down.
+**Collections arrive in phases; most of this catalog is not built yet.**
+As of this writing every sub-catalog carries the `catalog.json`, `README.md`
+and `AGENTS.md` for its theme, and zero collections. Each sub-catalog's own
+README states which collections are planned for it and that none is built.
+Check a sub-catalog's `links` for `rel:child` entries before assuming a
+collection exists: an empty sub-catalog has none.
 
 ## Join keys
 
-TODO(setup): the columns that join collections to each other, and their types.
-State which side is unique. If no two collections join, say that instead.
+Once a GEOID-keyed collection lands, it carries one of these columns, per
+the plan's design and `tools/lib/tiger_join.py`:
+
+- `geoid` — joins one-to-one to a Census TIGER/Line feature at that
+  collection's own geography (county, tract, place or ZCTA).
+- `county_geoid` — joins many-to-one to a county, for a collection reported
+  at a finer geography or as an event (a disaster declaration, a mine).
+- `cbsa_geoid` — joins many-to-one to a Core-Based Statistical Area, for a
+  collection reported at the metro level (BEA's metro series).
+
+Every GEOID join in this catalog uses one pinned TIGER/Line vintage, read
+from `tiger_vintage` in `tools/sources.yaml` (this repository), not
+hand-typed per collection. `tools/lib/tiger_join.py` reads that value at
+build time; it currently raises `NotImplementedError` because the join
+itself lands in Phase 2 of the build plan
+(`economy/qcew_county`, `economy/bea_regional_accounts`). The same vintage
+is the one
+[us-census-tiger](https://data.source.coop/portolan-mirrors/us-census-tiger/catalog.json)
+and
+[us-census-catalog](https://data.source.coop/portolan-mirrors/us-census-catalog/catalog.json)
+pin, so a join across all three catalogs never silently crosses a
+boundary-vintage line. A collection's own `AGENTS.md`, once it exists,
+states which side of its join is unique and the unmatched-row count,
+measured against the published files.
+
+## Suppression: NULL, never 0
+
+Several sources here (BLS QCEW disclosure rules, PLACES' small-sample
+rules) withhold a value below a threshold instead of reporting it. This
+catalog replaces every such withheld value with NULL and adds a sibling
+`<column>_suppressed` column giving the withholding reason, via
+`tools/lib/nulls.py`'s `suppress_to_null`. A literal `0` in a
+suppression-eligible column is always a real measured zero: the same
+module's `assert_no_zero_filled` runs during every build to make sure a
+source's own zero-filled placeholder never survives as an unflagged zero.
+A query that `GROUP BY`s or averages a column without checking its
+`_suppressed` sibling for NULLs is reading right past this catalog's one
+load-bearing convention.
 
 ## Quirks that produce silently wrong answers
 
-TODO(setup): the traps. A projection that is not WGS84, so lengths come out in
-feet. A column whose name differs from the one the source documentation uses. A
-category field with inconsistent casing. A geometry column that GDAL names
-`geometry_bbox` where the query you copied says `bbox`. These are the entries
-that earn this file, so write them as you find them.
+None recorded yet: no collection is built, so there is nothing to have
+found a quirk in. Each collection's own `AGENTS.md` carries its quirks (a
+non-WGS84 projection, a renamed column, inconsistent casing) once it is
+built; this file stays about conventions that hold across the whole
+catalog.
 
 ## Structure
 
-Assets and structural links resolve relative to the object that carries them.
-Catalogs here carry no `self` link, so a client tracks its own location.
+Assets and structural links resolve relative to the object that carries
+them. Only the root `catalog.json` carries a `self` link; a sub-catalog or
+collection's location is tracked by whoever is reading it, not hardcoded,
+so the catalog can be mirrored or moved without rewriting every file.

@@ -1,32 +1,93 @@
-# Example Catalog
+# US Federal Data
 
-TODO(setup): replace this file. It is the front door to the published catalog,
-the page people land on at the public base URL. It is not the same document as
-the README in the repository root, which is never published.
+Cloud-native mirrors of statistical and geospatial datasets published by US
+federal agencies, organized into eight themed sub-catalogs and keyed to
+Census GEOIDs so collections join to each other and to Census statistics.
+Every collection is converted to [GeoParquet](https://geoparquet.org/) and,
+where it has geometry worth a map, [PMTiles](https://docs.protomaps.com/pmtiles/),
+with documentation and at least five named map styles. See
+[AGENTS.md](AGENTS.md) for how an automated client should read this
+catalog, including the join keys and the suppression convention below.
 
-## What is here
+## Sub-catalogs
 
-TODO(setup): the datasets, in one paragraph. Say what each collection covers,
-the area and the time range, and what a reader can do with it.
+| Sub-catalog | Agencies | Planned collections | Status |
+|---|---|---|---|
+| [Economy](economy/README.md) | Bureau of Labor Statistics, Bureau of Economic Analysis | `qcew_county`, `bea_regional_accounts` | planned |
+| [Energy and minerals](energy/README.md) | Energy Information Administration, Mine Safety and Health Administration | `eia860m_generators`, `msha_mines` | planned |
+| [Health](health/README.md) | Centers for Disease Control and Prevention | `places_county`, `places_tract`, `places_place`, `places_zcta` | planned |
+| [Hazards](hazards/README.md) | Federal Emergency Management Agency | `fema_disaster_declarations` | planned |
+| [Education](education/README.md) | National Center for Education Statistics | `ipeds_institutions` | planned |
+| [Public lands](public-lands/README.md) | National Park Service | `nps_parks` | planned |
+| [Transport](transport/README.md) | FAA, US Army Corps of Engineers, Bureau of Transportation Statistics / ORNL | `faa_airports`, `usace_ports`, `faf5_zones`, `faf5_flows`, `faf5_network` | planned |
+| [Defense](defense/README.md) | Department of Defense (DISDI) | `mirta_installations`, `mirta_ranges` | planned |
 
-## License
+No collection is published yet. This README, the sub-catalog pages and the
+root [catalog.json](catalog.json) are live now so the catalog's shape is
+reviewable before the first collection lands; the build plan tracks status
+at [portolan-sdi/portolan-data#91](https://github.com/portolan-sdi/portolan-data/issues/91).
 
-TODO(setup): the SPDX identifier, or `other` with a link to the terms. Say who
-holds the rights and what a reuser has to attribute.
+## Where the data comes from
 
-## Provenance
+Every collection in this catalog is a republished mirror of data a US
+federal agency already publishes openly. This catalog does not collect,
+survey or measure anything itself; it converts formats, builds geometry
+where a source ships coordinates or codes instead, and joins to Census
+boundaries. The agencies, in the order their sub-catalogs appear above:
 
-TODO(setup): where the data came from. Say whether this catalog is the official
-publication from the producing organization, or a mirror of someone else's data.
-If it is a mirror, link the upstream and say how often it syncs.
+- [Bureau of Labor Statistics](https://www.bls.gov/cew/downloadable-data-files.htm) — QCEW
+- [Bureau of Economic Analysis](https://apps.bea.gov/regional/downloadzip.cfm) — regional accounts
+- [Energy Information Administration](https://www.eia.gov/electricity/data/eia860m/) — EIA-860M
+- [Mine Safety and Health Administration](https://www.msha.gov/data-and-reports/mine-data-retrieval-system) — mine data retrieval system
+- [Centers for Disease Control and Prevention](https://www.cdc.gov/places/index.html) — PLACES
+- [Federal Emergency Management Agency](https://www.fema.gov/about/openfema/data-sets) — OpenFEMA
+- [National Center for Education Statistics](https://nces.ed.gov/ipeds/use-the-data) — IPEDS
+- [National Park Service](https://irma.nps.gov/DataStore/) — IRMA data store
+- [Federal Aviation Administration](https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/) — NASR, and [passenger boarding statistics](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats)
+- [US Army Corps of Engineers](https://www.navigationdatacenter.us/) — Navigation Data Center
+- [Bureau of Transportation Statistics](https://geodata.bts.gov/) and [Oak Ridge National Laboratory](https://faf.ornl.gov/faf5/) — Freight Analysis Framework 5
+- [Department of Defense, DISDI program](https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html) — MIRTA
 
-## Access
+None of these agencies endorses this mirror. Each collection, once built,
+carries a `rel:via` link to its own source page and states its license and
+attribution in its `collection.json` and README.
 
-TODO(setup): one query someone can run without downloading anything, against a
-real published file. Run it before you paste it.
+## Conventions
 
-```sql
--- Example shape. Replace the URL and the columns with your own.
-INSTALL spatial; LOAD spatial; INSTALL httpfs; LOAD httpfs;
-SELECT count(*) FROM 'https://example.invalid/prefix/collection/data.parquet';
-```
+These apply once collections start landing; see
+[AGENTS.md](AGENTS.md) for the full, sourced version.
+
+- **GEOID joins.** A collection reporting county, tract, place, ZCTA or CBSA
+  data carries the matching Census GEOID column (`geoid`, `county_geoid`,
+  `cbsa_geoid`), so it joins directly to
+  [us-census-tiger](https://data.source.coop/portolan-mirrors/us-census-tiger/catalog.json)
+  boundaries and to
+  [us-census-catalog](https://data.source.coop/portolan-mirrors/us-census-catalog/catalog.json)
+  statistics. All three catalogs pin the same TIGER/Line vintage
+  (`tools/sources.yaml` in this repository), so a join never silently
+  crosses a boundary-vintage line.
+- **NULL means withheld, never 0.** A source that suppresses a value below
+  a disclosure threshold gets NULL in this catalog, plus a sibling
+  `<column>_suppressed` column giving the reason. A literal 0 in a
+  suppression-eligible column is always a real measured zero.
+- **PMTiles everywhere there is geometry.** Every collection with geometry
+  ships a PMTiles archive alongside its GeoParquet, built with
+  [tylertoo](https://github.com/geoparquet-io/tylertoo), and at least five
+  named MapLibre styles.
+- **County/state joined copies.** A GEOID-keyed collection (QCEW, BEA,
+  PLACES county, the FEMA county rollup) also ships a county- or
+  state-level GeoParquet with TIGER geometry pre-joined, so a reader who
+  only wants a map does not have to join it themselves. Finer geographies
+  (tract, ZCTA, place) stay tables plus PMTiles, joined on request.
+
+## Quick start
+
+No collection is published yet, so there is nothing to query. The first
+one, `energy/eia860m_generators`, is Phase 1 of the build plan; once it
+lands, this section becomes a runnable DuckDB query against the published
+GeoParquet.
+
+## For agents
+
+Read [AGENTS.md](AGENTS.md) before querying this catalog or any collection
+in it. Every claim there is quoted from a source or measured from the data.
