@@ -1,0 +1,106 @@
+{
+  "version": 8,
+  "name": "Declarations since 2000 (including COVID-19)",
+  "metadata": {
+    "portolan:collection": "hazards/fema_disaster_declarations"
+  },
+  "sources": {
+    "counties": {
+      "type": "vector",
+      "url": "pmtiles://../fema_disaster_declarations.pmtiles",
+      "attribution": "Federal Emergency Management Agency (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "counties",
+      "type": "fill",
+      "source": "counties",
+      "source-layer": "counties",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "declarations_since_2000"
+          ],
+          "#fff3e0",
+          7.0,
+          "#ffd8a8",
+          11.0,
+          "#ffab66",
+          15.0,
+          "#f57c20",
+          18.0,
+          "#c2410c",
+          24.0,
+          "#7f1d1d"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      }
+    },
+    {
+      "id": "counties-pt",
+      "type": "circle",
+      "source": "counties",
+      "source-layer": "counties",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "declarations_since_2000"
+          ],
+          "#fff3e0",
+          7.0,
+          "#ffd8a8",
+          11.0,
+          "#ffab66",
+          15.0,
+          "#f57c20",
+          18.0,
+          "#c2410c",
+          24.0,
+          "#7f1d1d"
+        ],
+        "circle-radius": 3,
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "declarations_since_2000"
+          ],
+          "rgba(20,20,20,0.6)",
+          7.0,
+          "rgba(20,20,20,0.6)",
+          11.0,
+          "rgba(20,20,20,0.6)",
+          15.0,
+          "rgba(20,20,20,0.6)",
+          18.0,
+          "rgba(255,255,255,0.85)",
+          24.0,
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}

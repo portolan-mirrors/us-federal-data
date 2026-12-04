@@ -1,0 +1,166 @@
+{
+  "version": 8,
+  "name": "Most frequent hazard (excluding COVID-19)",
+  "metadata": {
+    "portolan:collection": "hazards/fema_disaster_declarations"
+  },
+  "sources": {
+    "counties": {
+      "type": "vector",
+      "url": "pmtiles://../fema_disaster_declarations.pmtiles",
+      "attribution": "Federal Emergency Management Agency (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "counties",
+      "type": "fill",
+      "source": "counties",
+      "source-layer": "counties",
+      "paint": {
+        "fill-color": [
+          "match",
+          [
+            "get",
+            "most_frequent_incident_type_excl_biological"
+          ],
+          "Severe Storm",
+          "#6b7280",
+          "Hurricane",
+          "#7c3aed",
+          "Flood",
+          "#2563eb",
+          "Biological",
+          "#059669",
+          "Fire",
+          "#ea580c",
+          "Snowstorm",
+          "#93c5fd",
+          "Severe Ice Storm",
+          "#38bdf8",
+          "Tornado",
+          "#0d9488",
+          "Winter Storm",
+          "#60a5fa",
+          "Drought",
+          "#ca8a04",
+          "Typhoon",
+          "#be185d",
+          "Tropical Storm",
+          "#c4b5fd",
+          "Earthquake",
+          "#78350f",
+          "Coastal Storm",
+          "#0891b2",
+          "Mud/Landslide",
+          "#92400e",
+          "#9aa0a6"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      }
+    },
+    {
+      "id": "counties-pt",
+      "type": "circle",
+      "source": "counties",
+      "source-layer": "counties",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "most_frequent_incident_type_excl_biological"
+          ],
+          "Severe Storm",
+          "#6b7280",
+          "Hurricane",
+          "#7c3aed",
+          "Flood",
+          "#2563eb",
+          "Biological",
+          "#059669",
+          "Fire",
+          "#ea580c",
+          "Snowstorm",
+          "#93c5fd",
+          "Severe Ice Storm",
+          "#38bdf8",
+          "Tornado",
+          "#0d9488",
+          "Winter Storm",
+          "#60a5fa",
+          "Drought",
+          "#ca8a04",
+          "Typhoon",
+          "#be185d",
+          "Tropical Storm",
+          "#c4b5fd",
+          "Earthquake",
+          "#78350f",
+          "Coastal Storm",
+          "#0891b2",
+          "Mud/Landslide",
+          "#92400e",
+          "#9aa0a6"
+        ],
+        "circle-radius": 3,
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "most_frequent_incident_type_excl_biological"
+          ],
+          "Severe Storm",
+          "rgba(255,255,255,0.85)",
+          "Hurricane",
+          "rgba(255,255,255,0.85)",
+          "Flood",
+          "rgba(255,255,255,0.85)",
+          "Biological",
+          "rgba(20,20,20,0.6)",
+          "Fire",
+          "rgba(20,20,20,0.6)",
+          "Snowstorm",
+          "rgba(20,20,20,0.6)",
+          "Severe Ice Storm",
+          "rgba(20,20,20,0.6)",
+          "Tornado",
+          "rgba(20,20,20,0.6)",
+          "Winter Storm",
+          "rgba(20,20,20,0.6)",
+          "Drought",
+          "rgba(20,20,20,0.6)",
+          "Typhoon",
+          "rgba(255,255,255,0.85)",
+          "Tropical Storm",
+          "rgba(20,20,20,0.6)",
+          "Earthquake",
+          "rgba(255,255,255,0.85)",
+          "Coastal Storm",
+          "rgba(20,20,20,0.6)",
+          "Mud/Landslide",
+          "rgba(255,255,255,0.85)",
+          "rgba(20,20,20,0.6)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}
