@@ -31,12 +31,6 @@
       "title": "Health agent guide"
     },
     {
-      "rel": "preview",
-      "href": "./icon.svg",
-      "type": "image/svg+xml",
-      "title": "Health icon"
-    },
-    {
       "rel": "alternate",
       "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/health/catalog.json",
       "type": "text/html",
@@ -59,6 +53,12 @@
       "href": "https://source.coop/portolan-mirrors/us-federal-data",
       "type": "text/html",
       "title": "View on Source Cooperative"
+    },
+    {
+      "rel": "icon",
+      "href": "../_assets/icons/lucide-heart-pulse.svg",
+      "type": "image/svg+xml",
+      "title": "Health icon"
     },
     {
       "rel": "child",

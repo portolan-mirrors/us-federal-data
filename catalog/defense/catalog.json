@@ -31,12 +31,6 @@
       "title": "Defense agent guide"
     },
     {
-      "rel": "preview",
-      "href": "./icon.svg",
-      "type": "image/svg+xml",
-      "title": "Defense icon"
-    },
-    {
       "rel": "alternate",
       "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/defense/catalog.json",
       "type": "text/html",
@@ -59,6 +53,12 @@
       "href": "https://source.coop/portolan-mirrors/us-federal-data",
       "type": "text/html",
       "title": "View on Source Cooperative"
+    },
+    {
+      "rel": "icon",
+      "href": "../_assets/icons/lucide-shield.svg",
+      "type": "image/svg+xml",
+      "title": "Defense icon"
     },
     {
       "rel": "child",

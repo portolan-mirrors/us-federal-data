@@ -31,12 +31,6 @@
       "title": "Energy and minerals agent guide"
     },
     {
-      "rel": "preview",
-      "href": "./icon.svg",
-      "type": "image/svg+xml",
-      "title": "Energy and minerals icon"
-    },
-    {
       "rel": "alternate",
       "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/energy/catalog.json",
       "type": "text/html",
@@ -59,6 +53,12 @@
       "href": "https://source.coop/portolan-mirrors/us-federal-data",
       "type": "text/html",
       "title": "View on Source Cooperative"
+    },
+    {
+      "rel": "icon",
+      "href": "../_assets/icons/lucide-zap.svg",
+      "type": "image/svg+xml",
+      "title": "Energy and minerals icon"
     },
     {
       "rel": "child",

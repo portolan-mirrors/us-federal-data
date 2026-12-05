@@ -31,12 +31,6 @@
       "title": "Education agent guide"
     },
     {
-      "rel": "preview",
-      "href": "./icon.svg",
-      "type": "image/svg+xml",
-      "title": "Education icon"
-    },
-    {
       "rel": "alternate",
       "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/education/catalog.json",
       "type": "text/html",
@@ -59,6 +53,12 @@
       "href": "https://source.coop/portolan-mirrors/us-federal-data",
       "type": "text/html",
       "title": "View on Source Cooperative"
+    },
+    {
+      "rel": "icon",
+      "href": "../_assets/icons/lucide-graduation-cap.svg",
+      "type": "image/svg+xml",
+      "title": "Education icon"
     },
     {
       "rel": "child",
