@@ -523,19 +523,19 @@
     },
     {
       "rel": "related",
-      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/catalog.json",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/collection.json",
       "type": "application/json",
       "title": "transport/faf5_zones (the origin/destination zone geometry)"
     },
     {
       "rel": "related",
-      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/catalog.json",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/collection.json",
       "type": "application/json",
       "title": "transport/faf5_network (FAF5 highway network with assigned truck flows)"
     },
     {
       "rel": "related",
-      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/catalog.json",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/collection.json",
       "type": "application/json",
       "title": "economy/qcew_county (county industry employment, joinable via faf5_zones' county crosswalk)"
     },

@@ -418,13 +418,13 @@
     },
     {
       "rel": "related",
-      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/catalog.json",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/collection.json",
       "type": "application/json",
       "title": "transport/faf5_zones (the FAF5 zone geometry the network's FAFZONE attribute references)"
     },
     {
       "rel": "related",
-      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/catalog.json",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/collection.json",
       "type": "application/json",
       "title": "transport/faf5_flows (the zone-to-zone commodity/mode flow table the network assignment is derived from)"
     },

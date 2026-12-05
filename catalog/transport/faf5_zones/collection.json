@@ -172,7 +172,7 @@
       "href": "./styles/growth-2050.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Growth to 2050",
-      "description": "Sequential fill by percent growth in outbound freight value, 2024→2050 -- plum (least growth) to teal (most), on this release's own measured quantiles. Every zone grows by 2050 in this release (measured: no zone's value declines), so this is a sequential ramp, not a zero-anchored diverging one.",
+      "description": "Sequential fill by percent growth in outbound freight value, 2024\u21922050 -- plum (least growth) to teal (most), on this release's own measured quantiles. Every zone grows by 2050 in this release (measured: no zone's value declines), so this is a sequential ramp, not a zero-anchored diverging one.",
       "roles": [
         "style"
       ],
@@ -356,13 +356,13 @@
     },
     {
       "rel": "related",
-      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/catalog.json",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/collection.json",
       "type": "application/json",
       "title": "transport/faf5_flows (the zone-to-zone flow table these zones key)"
     },
     {
       "rel": "related",
-      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/catalog.json",
+      "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/collection.json",
       "type": "application/json",
       "title": "transport/faf5_network (FAF5 highway network with assigned truck flows)"
     },
@@ -423,7 +423,7 @@
       "72005 Aguadilla Municipio",
       "72007 Aguas Buenas Municipio",
       "72009 Aibonito Municipio",
-      "72011 Añasco Municipio",
+      "72011 A\u00f1asco Municipio",
       "72013 Arecibo Municipio",
       "72015 Arroyo Municipio",
       "72017 Barceloneta Municipio",
