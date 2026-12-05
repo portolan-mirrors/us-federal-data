@@ -2,8 +2,18 @@
   "type": "Catalog",
   "stac_version": "1.1.0",
   "stac_extensions": [
-    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json"
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/storage/v2.0.0/schema.json"
   ],
+  "storage:schemes": {
+    "source-coop": {
+      "type": "custom-s3",
+      "platform": "https://data.source.coop",
+      "bucket": "portolan-mirrors",
+      "region": "us-west-2",
+      "description": "Source Cooperative's S3-compatible gateway (path-style, anonymous read); see https://docs.source.coop."
+    }
+  },
   "id": "us-federal-data",
   "title": "US Federal Data",
   "description": "Cloud-native mirrors of statistical and geospatial datasets published by US federal agencies — the Bureau of Labor Statistics, Bureau of Economic Analysis, Energy Information Administration, Centers for Disease Control and Prevention, FEMA, the National Center for Education Statistics, the Mine Safety and Health Administration, the National Park Service, the FAA, the US Army Corps of Engineers, the Department of Defense, and FHWA/BTS — organized in themed sub-catalogs and keyed to Census GEOIDs so collections join to each other and to Census statistics. Data is served as GeoParquet and PMTiles from Source Cooperative.",
