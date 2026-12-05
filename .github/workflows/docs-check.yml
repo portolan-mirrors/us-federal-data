@@ -1,0 +1,136 @@
+name: Docs check
+
+# Runs the live doc-query and claim-check gates (tests/test_doc_sql.py,
+# tests/test_claims.py) against the real published PUBLIC_BASE URLs, per
+# the git-backed-catalog skill's "Test the documented queries and claims":
+# on a weekly schedule, right after Publish or Refresh finishes, and on
+# demand. DOC_SQL_LIVE=1 makes each gate run its extracted SQL unchanged
+# against the published bucket instead of rewriting it to a local path, so
+# this workflow needs no AWS credentials: every read is a public HTTPS GET.
+#
+# A failing scheduled run opens or updates one tracking issue (the "report"
+# job below), per the skill's "If a scheduled check fails, open an issue or
+# update the existing one, then close it when the checks pass."
+
+on:
+  schedule:
+    - cron: "53 9 * * 1"
+  workflow_run:
+    workflows: ["Publish", "Refresh"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # A workflow_run event fires for Publish/Refresh whether they passed or
+    # failed; only chase the live doc/claim gates after a successful one —
+    # a failed publish or refresh already has its own signal.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+
+      - name: Install the gates
+        run: python -m pip install duckdb
+
+      - name: Live doc-query and claim checks
+        env:
+          DOC_SQL_LIVE: "1"
+        run: |
+          python3 tests/test_doc_sql.py
+          python3 tests/test_claims.py
+
+  # issues:write lives only here, on the job that opens or updates the
+  # tracking issue — the check job above never gets write access.
+  report:
+    needs: check
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TITLE: "Scheduled live doc-query/claim check failed against the published catalog"
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Find an existing open issue
+        id: find
+        run: |
+          number=$(gh issue list --repo "${{ github.repository }}" --state open \
+            --search "\"$TITLE\" in:title" --json number --jq '.[0].number // ""')
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Comment on the existing issue
+        if: steps.find.outputs.number != ''
+        run: |
+          gh issue comment "${{ steps.find.outputs.number }}" --repo "${{ github.repository }}" \
+            --body "Failed again: $RUN_URL"
+
+      - name: Open a new issue
+        if: steps.find.outputs.number == ''
+        run: |
+          cat > body.md <<EOF
+          ### What happened?
+
+          The scheduled live doc-query/claim check failed. It runs every
+          documented SQL recipe and every claim-check query in
+          \`catalog/**/README.md\`/\`AGENTS.md\` against the published
+          catalog at the real \`PUBLIC_BASE\` URLs
+          (\`DOC_SQL_LIVE=1 python3 tests/test_doc_sql.py\` and
+          \`tests/test_claims.py\`). One or more queries errored, returned
+          zero rows, or returned a row that falsifies a claim. See the
+          failed run: $RUN_URL
+
+          ### Why it matters
+
+          A failure here means a documented recipe or a load-bearing data
+          claim no longer matches what readers actually get from the
+          published bucket — the exact gap this check exists to catch
+          before a reader hits it first.
+
+          ### Priority
+
+          P1: Fix next. A common workflow fails with no workaround, or a check checks nothing.
+
+          ### How to reproduce
+
+          Pull the default branch, then run:
+
+              DOC_SQL_LIVE=1 python3 tests/test_doc_sql.py
+              DOC_SQL_LIVE=1 python3 tests/test_claims.py
+
+          Read the run log at $RUN_URL for which block or claim failed and why.
+
+          ### Implementation notes
+
+          A gateway 503 retries automatically; a failure that survives the
+          retries is either a real doc/claim mismatch or genuinely stale
+          published data. Check whether the collection's docs or its
+          published bytes changed most recently, then fix the doc or
+          re-publish, per the git-backed-catalog skill's "Investigate
+          documentation check failures."
+
+          ### How to confirm the fix
+
+          Re-run this workflow (workflow_dispatch) or re-run the two
+          commands above locally; both should exit 0. Close this issue
+          once they do.
+
+          ### Version
+
+          $(git rev-parse HEAD)
+          EOF
+          gh issue create --repo "${{ github.repository }}" --title "$TITLE" \
+            --label bug --body-file body.md
