@@ -184,7 +184,7 @@ territories.
 | Parquet | [`bea_regional_accounts.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet) | 55.0 MB |
 | PMTiles | [`bea_regional_accounts.pmtiles`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.pmtiles) | 2.0 MB |
 | Parquet | [`bea_tiger_crosswalk.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_tiger_crosswalk.parquet) | 4.3 KB |
-| GeoParquet | [`bea_regional_accounts_county.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_county.parquet) | 60.1 MB |
+| GeoParquet | [`bea_regional_accounts_county.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_county.parquet) | 43.9 MB |
 | GeoParquet | [`bea_regional_accounts_state.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_state.parquet) | 6.4 MB |
 
 Row count: 13,831,898 (`table:row_count` in

@@ -165,7 +165,7 @@ and state-total-only rows are out of scope for this county collection
 |---|---|---|
 | Parquet | [`qcew_county.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=2025/qcew_county.parquet) | 2.7 MB |
 | PMTiles | [`qcew_county.pmtiles`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/qcew_county.pmtiles) | 1.7 MB |
-| GeoParquet | [`qcew_county_county_joined.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/qcew_county_county_joined.parquet) | 46.1 MB |
+| GeoParquet | [`qcew_county_county_joined.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/qcew_county_county_joined.parquet) | 44.7 MB |
 | GeoParquet | [`qcew_county_state_joined.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/qcew_county_state_joined.parquet) | 6.6 MB |
 
 Row count: 1,281,324 (`table:row_count` in

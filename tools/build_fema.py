@@ -983,7 +983,7 @@ def build() -> None:
             "hazards", "hurricanes", "floods", "wildfires", "COVID-19",
             "Stafford Act",
         ],
-        bbox=[-179.148909, -14.548699, 179.77847, 71.441059],
+        bbox=stac_lib.measured_bbox_union(rollup_path, pmtiles_path),
         temporal=(
             f"{stats['date_min'].isoformat()}T00:00:00Z",
             f"{stats['date_max'].isoformat()}T23:59:59Z",

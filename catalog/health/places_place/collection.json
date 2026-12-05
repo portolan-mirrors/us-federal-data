@@ -49,10 +49,10 @@
     "spatial": {
       "bbox": [
         [
-          -176.598067,
-          19.041504,
-          174.107149,
-          71.253861
+          -176.696692,
+          19.018485,
+          174.156022,
+          71.340186
         ]
       ]
     },
@@ -1010,8 +1010,8 @@
       "roles": [
         "data"
       ],
-      "file:size": 2008066,
-      "file:checksum": "122045e968a9ee2b701aef6fc15f508bbae19831557e4d8e8820d31b89c829d34d89",
+      "file:size": 1997822,
+      "file:checksum": "1220ce88178cbd4002c91325501f1bff024b3496a1d82b28aec42e4d74fef08be8b5",
       "description": "The same headline measures as the PMTiles (diabetes, frequent mental distress, limited health care access, food insecurity, and the diabetes confidence-interval width), one row per area, with the source's own representative point as real point geometry. This is the GeoParquet reference for this collection's PMTiles. The full 40-measure table stays geometry-free, at places_place.parquet.",
       "table:primary_geometry": "geometry",
       "table:row_count": 29923

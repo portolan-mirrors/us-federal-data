@@ -140,7 +140,7 @@ estimate, not a higher or lower prevalence.
 |---|---|---|
 | Parquet | [`places_county.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county.parquet) | 1.1 MB |
 | PMTiles | [`places_county.pmtiles`](https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county.pmtiles) | 1.1 MB |
-| GeoParquet | [`places_county_joined.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county_joined.parquet) | 45.2 MB |
+| GeoParquet | [`places_county_joined.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county_joined.parquet) | 43.7 MB |
 
 Row count: 3,143 (`table:row_count` in
 [collection.json](collection.json)).

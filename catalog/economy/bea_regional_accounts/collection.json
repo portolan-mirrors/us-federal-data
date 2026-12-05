@@ -47,10 +47,10 @@
     "spatial": {
       "bbox": [
         [
-          -179.148909,
-          17.831509,
-          -66.885444,
-          71.365162
+          -179.231086,
+          18.86546,
+          179.859681,
+          71.439786
         ]
       ]
     },
@@ -268,8 +268,8 @@
       "roles": [
         "data"
       ],
-      "file:size": 60081751,
-      "file:checksum": "12208539dd34520339db772736e61f1157c11f7b18d2e348a7e3ed385d76cfbd80d1",
+      "file:size": 43884928,
+      "file:checksum": "12209b8ddf707f8e5822c259eb67b46687567f7227d0c2cb7179ebc75028327e187a",
       "description": "The 'middle path' joined copy: 2025 per-capita personal income, GDP per capita, 5-year real GDP CAGR, largest industry by GDP share, and two personal-income shares, one row per TIGER/Line 2026 county, geometry included. Virginia and Hawaii combination-area values are repeated on every TIGER county/city they cover (see the crosswalk asset); historical-only GeoFIPS codes with no 2025 data are absent. This is the source for this collection's own PMTiles and map styles.",
       "table:primary_geometry": "geometry",
       "table:row_count": 3152,

@@ -155,8 +155,8 @@
       "roles": [
         "data"
       ],
-      "file:size": 34458153,
-      "file:checksum": "1220491a38db4fcbf30119fe46dbcb3dc85954c0d92e6e6e9b10c38ff3c6efeba720",
+      "file:size": 33436891,
+      "file:checksum": "12204b8e160a688cad664a60fa217da9deba6d29aeb1dd9dd1e0b8949ba76a2f97c4",
       "description": "One row per polygon (area_id), 437 rows across 429 unit codes (8 codes cover 2 rows each). See AGENTS.md for the unit_code join key and every quirk.",
       "table:primary_geometry": "geometry",
       "table:row_count": 437
@@ -293,8 +293,8 @@
       "roles": [
         "data"
       ],
-      "file:size": 34463671,
-      "file:checksum": "122090446e88ac7252ad06553dcc7d6999ac7af46a3eb5ace1bc28327a838178ebb4",
+      "file:size": 33441749,
+      "file:checksum": "122052caa890d5655b5ff59b287884f2ad5c880bff7ffb8410f0f37987ed01f3f232",
       "description": "The 'joined copy' the issue asked for: every boundary polygon plus its unit's 2025 recreation visits, 10-year visit change and peak visitation month. This is what this collection's PMTiles and every map style are built from.",
       "table:primary_geometry": "geometry",
       "table:row_count": 437,

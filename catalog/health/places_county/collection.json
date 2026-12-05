@@ -49,10 +49,10 @@
     "spatial": {
       "bbox": [
         [
-          -164.03392,
-          19.601235,
-          -67.629363,
-          69.313562
+          -179.231086,
+          18.86546,
+          179.859681,
+          71.439786
         ]
       ]
     },
@@ -1010,8 +1010,8 @@
       "roles": [
         "data"
       ],
-      "file:size": 45239060,
-      "file:checksum": "12203647641c8580dd09142366c8465d9434d28d6a4aebd77a7d6931c38f86682b92",
+      "file:size": 43707215,
+      "file:checksum": "122087950caeb814f7764ebba3b233df814dd6abada9fa18a30c7f743927822800c9",
       "description": "Diabetes, frequent-mental-distress, uninsured-18-64 and food-insecurity prevalence plus the diabetes confidence-interval width, one row per TIGER county, geometry included. The source for this collection's PMTiles and five map styles.",
       "table:primary_geometry": "geometry",
       "table:row_count": 3143

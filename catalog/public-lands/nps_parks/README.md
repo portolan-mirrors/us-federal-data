@@ -101,10 +101,10 @@ AGENTS.md's crosswalk).
 
 | Asset | File | Size |
 |---|---|---|
-| GeoParquet | [`nps_parks.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks.parquet) | 34.5 MB |
+| GeoParquet | [`nps_parks.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks.parquet) | 33.4 MB |
 | PMTiles | [`nps_parks_latest.pmtiles`](https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks_latest.pmtiles) | 0.7 MB |
 | Parquet | [`nps_parks_visits.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks_visits.parquet) | 0.8 MB |
-| GeoParquet | [`nps_parks_latest.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks_latest.parquet) | 34.5 MB |
+| GeoParquet | [`nps_parks_latest.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks_latest.parquet) | 33.4 MB |
 | Parquet | [`nps_parks_county_crosswalk.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks_county_crosswalk.parquet) | 23.9 KB |
 
 Row count: 437 (`table:row_count` in

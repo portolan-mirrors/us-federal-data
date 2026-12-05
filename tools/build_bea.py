@@ -704,7 +704,9 @@ def build() -> None:
             "regional accounts", "economic output", "per capita income",
             "transfer receipts", "gross domestic product",
         ],
-        bbox=[-179.148909, 17.831509, -66.885444, 71.365162],
+        bbox=stac_lib.measured_bbox_union(
+            joined["county_path"], joined["state_path"], joined["pmtiles_path"],
+        ),
         temporal=(
             f"{min(r[1] for r in stats['year_range'])}-01-01T00:00:00Z",
             f"{max(r[2] for r in stats['year_range'])}-12-31T23:59:59Z",

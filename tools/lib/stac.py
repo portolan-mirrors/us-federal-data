@@ -132,6 +132,60 @@ def measured_geometry_type(parquet_path: Path) -> str | None:
     return ", ".join(sorted({t.lower() for t in types})) or None
 
 
+def measured_bbox(path: Path) -> list[float] | None:
+    """The bbox a Portolan validator reads for one spatial asset at `path`.
+
+    A ``.parquet`` file: the ``bbox`` statistic GeoParquet's own ``geo`` key
+    records for the primary geometry column, read the same way rashid's
+    PTL-DAT-005 check does (never recomputed from the geometries
+    themselves, so this matches what a rebuild must agree with exactly). A
+    ``.pmtiles`` file: the v3 header's own ``min_lon``/``min_lat``/
+    ``max_lon``/``max_lat`` fields (int32, 1e7 scale), the same four bytes
+    rashid's own PMTiles check reads. Returns ``None`` for a non-spatial
+    Parquet table or any other file type.
+    """
+    import pyarrow.parquet as pq
+
+    if path.suffix == ".pmtiles":
+        import struct
+
+        with path.open("rb") as handle:
+            header = handle.read(127)
+        if len(header) < 127 or header[:7] != b"PMTiles":
+            return None
+        min_lon, min_lat, max_lon, max_lat = struct.unpack_from("<iiii", header, 102)
+        return [min_lon / 1e7, min_lat / 1e7, max_lon / 1e7, max_lat / 1e7]
+
+    meta = pq.ParquetFile(path).schema_arrow.metadata or {}
+    raw = meta.get(b"geo")
+    if not raw:
+        return None
+    geo = json.loads(raw)
+    primary = geo.get("primary_column", "geometry")
+    bbox = geo.get("columns", {}).get(primary, {}).get("bbox")
+    return [float(v) for v in bbox] if bbox else None
+
+
+def measured_bbox_union(*paths: Path) -> list[float]:
+    """The plain min/max union of ``measured_bbox`` over every path that has
+    one, matching rashid's PTL-DAT-005 "collection declared bbox vs. asset
+    union" check exactly: west/south take the min, east/north the max,
+    across every file, with no antimeridian-aware wraparound logic (rashid's
+    ``rashid.data.spatial.bbox_union`` does none either). A collection's
+    ``write_collection(bbox=...)`` must be built from this, over every
+    geometry-bearing or PMTiles asset it is about to ship, or a rebuild can
+    declare a narrower extent than one of its own wider joined-copy or
+    PMTiles assets actually reaches.
+    """
+    boxes = [box for box in (measured_bbox(p) for p in paths) if box]
+    if not boxes:
+        raise ValueError(f"no spatial asset among {list(paths)}")
+    return [
+        min(b[0] for b in boxes), min(b[1] for b in boxes),
+        max(b[2] for b in boxes), max(b[3] for b in boxes),
+    ]
+
+
 def _measured_row_fields(sub_catalog: str, collection_id: str) -> tuple[str, int, str]:
     """``(geometry, row_count, one_liner)`` for a collections-table row,
     measured straight from the collection's own committed ``collection.json``

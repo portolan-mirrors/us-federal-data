@@ -178,7 +178,7 @@ raw declarations table, not the map, for a complete Connecticut count.
 | Parquet | [`fema_disaster_declarations.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/hazards/fema_disaster_declarations/fema_disaster_declarations.parquet) | 3.9 MB |
 | PMTiles | [`fema_disaster_declarations.pmtiles`](https://data.source.coop/portolan-mirrors/us-federal-data/hazards/fema_disaster_declarations/fema_disaster_declarations.pmtiles) | 1.1 MB |
 | Parquet | [`fema_tiger_crosswalk.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/hazards/fema_disaster_declarations/fema_tiger_crosswalk.parquet) | 6.1 KB |
-| GeoParquet | [`fema_disaster_declarations_county_rollup.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/hazards/fema_disaster_declarations/fema_disaster_declarations_county_rollup.parquet) | 61.0 MB |
+| GeoParquet | [`fema_disaster_declarations_county_rollup.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/hazards/fema_disaster_declarations/fema_disaster_declarations_county_rollup.parquet) | 44.5 MB |
 
 Row count: 70,699 (`table:row_count` in
 [collection.json](collection.json)).

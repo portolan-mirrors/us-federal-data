@@ -141,7 +141,7 @@ estimate, not a higher or lower prevalence.
 |---|---|---|
 | Parquet | [`places_tract.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/health/places_tract/places_tract.parquet) | 14.3 MB |
 | PMTiles | [`places_tract.pmtiles`](https://data.source.coop/portolan-mirrors/us-federal-data/health/places_tract/places_tract.pmtiles) | 58.7 MB |
-| GeoParquet | [`places_tract_points.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/health/places_tract/places_tract_points.parquet) | 4.8 MB |
+| GeoParquet | [`places_tract_points.parquet`](https://data.source.coop/portolan-mirrors/us-federal-data/health/places_tract/places_tract_points.parquet) | 4.9 MB |
 
 Row count: 83,522 (`table:row_count` in
 [collection.json](collection.json)).

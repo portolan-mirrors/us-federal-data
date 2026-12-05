@@ -1193,6 +1193,8 @@ def _build_one(collection_id: str, measures_meta: dict) -> None:
             ),
         )[1]
 
+    spatial_asset_path = joined_path if collection_id == "places_county" else points_path
+
     tiling = build_tiles_and_styles(collection_id, joined_path, joined_gdf, cfg["has_adjusted"])
     pmtiles_path = tiling["pmtiles_path"]
 
@@ -1203,11 +1205,13 @@ def _build_one(collection_id: str, measures_meta: dict) -> None:
     )
     log(collection_id, f"thumbnail rendered from {default_spec['file']}")
 
-    bbox_series = df[["point_lon", "point_lat"]].dropna()
-    bbox = [
-        float(bbox_series["point_lon"].min()), float(bbox_series["point_lat"].min()),
-        float(bbox_series["point_lon"].max()), float(bbox_series["point_lat"].max()),
-    ]
+    # The declared bbox must reach as far as this collection's widest shipped
+    # spatial asset, not just the source's own representative points: the
+    # PMTiles (and, for places_county, the joined copy) carry real TIGER
+    # polygon geometry, which can extend past the point extent (an Alaska or
+    # Guam polygon crossing the antimeridian, say). See
+    # lib.stac.measured_bbox_union.
+    bbox = stac_lib.measured_bbox_union(spatial_asset_path, pmtiles_path)
 
     columns = _table_columns(collection_id, measures_meta)
     extra_assets_keyed = dict(extra_assets)

@@ -48,10 +48,10 @@
     "spatial": {
       "bbox": [
         [
-          -179.148909,
-          -14.548699,
-          179.77847,
-          71.441059
+          -179.231086,
+          -14.601813,
+          179.859681,
+          71.439786
         ]
       ]
     },
@@ -384,8 +384,8 @@
       "roles": [
         "data"
       ],
-      "file:size": 60975778,
-      "file:checksum": "12203c9228806bbecdcd23c6ac33b02955c071e181eb78e2fbf3c7acc3b5ece60f18",
+      "file:size": 44481384,
+      "file:checksum": "1220ed3c56750e5ffd751af3b0ab034e0a784b754378c113f7eea38fcb084e7a1629",
       "description": "The derived county rollup (the plan's 'middle path' joined copy): declarations since 2000, last-12-months count, years since last declaration and most frequent hazard, each measured with and without the 2020 biological (COVID-19) declarations, one row per TIGER/Line county, geometry included. Statewide declarations are fanned out to every county in that state; tribal-area declarations are excluded (counted in fema:tribal_excluded_rows); deduplicated by disaster number and resolved county geoid. This is the source for this collection's PMTiles and map styles.",
       "table:primary_geometry": "geometry",
       "table:row_count": 3277,

@@ -426,8 +426,8 @@
       "roles": [
         "data"
       ],
-      "file:size": 46064382,
-      "file:checksum": "12204629a0b60338f30189f3dacdfa93013a249f197c5b7e094f9b6d5704fb82bd5c",
+      "file:size": 44694237,
+      "file:checksum": "122079f5b8c8562c8641046e2b2b980e8ce6d269a3f16ca24718b81524f3e1a97a9e",
       "description": "County totals for the latest year, pre-joined to TIGER county/Planning Region geometry, plus the derived columns the map styles use (public_share_pct, dominant_sector_code, emp_5yr_pct_change, sector_suppressed_pct).",
       "table:primary_geometry": "geometry",
       "table:row_count": 3224
