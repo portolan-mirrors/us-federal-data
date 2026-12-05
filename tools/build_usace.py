@@ -1154,6 +1154,7 @@ LIMIT 10;
 
 Arithmetic identity check (should return zero rows):
 
+<!-- empty-ok -->
 ```sql
 SELECT port_name
 FROM read_parquet('{data_url}')
@@ -1177,6 +1178,7 @@ ORDER BY km;
 Ports with no `county_geoid` this vintage ({stats['no_county']} row(s); see
 Quirks for why a miss happens):
 
+<!-- empty-ok -->
 ```sql
 SELECT port_name, state, port_type
 FROM read_parquet('{data_url}')

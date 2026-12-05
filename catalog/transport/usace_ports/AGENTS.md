@@ -132,6 +132,7 @@ LIMIT 10;
 
 Arithmetic identity check (should return zero rows):
 
+<!-- empty-ok -->
 ```sql
 SELECT port_name
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/usace_ports.parquet')
@@ -155,6 +156,7 @@ ORDER BY km;
 Ports with no `county_geoid` this vintage (0 row(s); see
 Quirks for why a miss happens):
 
+<!-- empty-ok -->
 ```sql
 SELECT port_name, state, port_type
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/usace_ports.parquet')
