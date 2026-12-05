@@ -1428,7 +1428,23 @@ tribal or village area that simply has no standard county FIPS. This
 collection tells them apart with a derived `area_scope` column
 ('county', 'statewide' or 'tribal') rather than trusting `000` alone, and
 the county rollup fans a statewide row out to every county in that state
-while excluding tribal rows entirely (counted, not guessed at). See
+while excluding tribal rows entirely (counted, not guessed at).
+{readme_lib.claim_check(
+    "fema-county-000-split",
+    f"SELECT fips_county_code, area_scope, designated_area, count(*) FROM "
+    f"read_parquet('{data_url}') WHERE (fips_county_code = '000' AND "
+    "area_scope NOT IN ('statewide', 'tribal')) OR (fips_county_code != "
+    "'000' AND area_scope IN ('statewide', 'tribal')) GROUP BY 1, 2, 3 "
+    "LIMIT 10;",
+)}
+{readme_lib.claim_check(
+    "fema-county-geoid-null-for-noncounty",
+    f"SELECT disaster_number, designated_area, area_scope, county_geoid "
+    f"FROM read_parquet('{data_url}') WHERE (area_scope != 'county' AND "
+    "county_geoid IS NOT NULL) OR (area_scope = 'county' AND county_geoid "
+    "IS NULL) LIMIT 10;",
+)}
+See
 AGENTS.md for the full reasoning.
 
 ## Quick Start

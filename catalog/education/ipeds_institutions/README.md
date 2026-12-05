@@ -18,6 +18,9 @@ file's own dictionary marks **"Final/revised release"**, not the newer
 "Provisional release" year, so they lag the directory's own vintage by
 one to two collection years; see [AGENTS.md](AGENTS.md) for exactly which
 file-year each column comes from and why.
+<!-- claim-check: ipeds-row-count
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/ipeds_institutions/ipeds_institutions.parquet') HAVING n != 6072;
+-->
 
 ## What a row is
 
@@ -47,6 +50,9 @@ first-time, full-time degree-seeking cohort that year reports none) and
 3,654 also have a computed `grad_rate_150pct`; the remaining
 52 report a cohort but no completers
 figure, which leaves the rate NULL (see AGENTS.md).
+<!-- claim-check: ipeds-grad-rate-null-not-zero
+SELECT unitid, grad_cohort_completers_150pct, grad_rate_150pct FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/ipeds_institutions/ipeds_institutions.parquet') WHERE grad_cohort_completers_150pct IS NULL AND grad_rate_150pct IS NOT NULL LIMIT 10;
+-->
 78 institutions are marked closed, combined or
 out-of-scope partway through this directory's own collection cycle — see
 AGENTS.md's quirk note on this before filtering on `is_active_cycle`.

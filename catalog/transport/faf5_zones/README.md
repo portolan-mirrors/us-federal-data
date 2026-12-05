@@ -59,6 +59,12 @@ FAF5 zone polygon excludes, diluting the coverage percentage without
 changing which zone is correct -- confirmed, since all 17 are official
 rows that also agree with the spatial method. The 18th is the one
 Connecticut spatial-fallback row below 90%.
+<!-- claim-check: faf5-zones-crosswalk-matched
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/faf5_zones_county_crosswalk.parquet') HAVING n != 3144;
+-->
+<!-- claim-check: faf5-zones-crosswalk-source-split
+SELECT crosswalk_source, count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/faf5_zones_county_crosswalk.parquet') GROUP BY crosswalk_source HAVING (crosswalk_source = 'official' AND n != 3135) OR (crosswalk_source = 'spatial-fallback' AND n != 9);
+-->
 
 ## Foreign zones
 

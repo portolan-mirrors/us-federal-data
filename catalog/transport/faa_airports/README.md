@@ -33,6 +33,9 @@ Service (non-primary), Reliever and General Aviation -- carries NULL
 here, never a made-up category. **1** airport(s) have
 all-cargo statistics but no current-year enplanement row: their
 `enplanements` is NULL, not 0, per issue #97's own documented quirk.
+<!-- claim-check: faa-no-enplanement-count
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports.parquet') WHERE enplanements IS NULL HAVING n != 1;
+-->
 
 ## Coverage
 
@@ -42,6 +45,9 @@ PMTiles). The spatial extent measured from the data is
 [-176.6425, -14.3317, 166.6367, 71.2849] (lon/lat),
 reaching past the continental bbox into Alaska, Hawaii, Puerto Rico and
 other US territories.
+<!-- claim-check: faa-no-coords-count
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports.parquet') WHERE geometry IS NULL HAVING n != 0;
+-->
 
 ## Quick Start
 

@@ -58,6 +58,9 @@ geometry. See AGENTS.md for BEA's combined-geography GeoFIPS codes (a
 Virginia independent-city crosswalk, Hawaii's Kalawao+Maui fold,
 Connecticut's switch to planning regions) and which ones TIGER 2026
 matches.
+<!-- claim-check: bea-county-geoid-count
+SELECT count(DISTINCT geoid) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet') WHERE geo_level = 'county' HAVING n != 3149;
+-->
 
 ## Suppression
 
@@ -65,6 +68,9 @@ matches.
 value cells (7.7%) are NULL because BEA withheld or did
 not report them (`value_suppressed_reason` holds why); a literal 0 is
 always a real measured zero. See AGENTS.md for the rate by table.
+<!-- claim-check: bea-zero-never-suppressed
+SELECT geoid, "table", line_code, year FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet') WHERE value = 0 AND value_suppressed_reason IS NOT NULL LIMIT 10;
+-->
 
 ## Quick Start
 

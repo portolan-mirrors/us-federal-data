@@ -1170,6 +1170,17 @@ def _readme_body(
     hub_counts: list, bbox: tuple,
 ) -> str:
     hub_rows = "\n".join(f"| {h or 'non-primary'} | {c:,} |" for h, c in hub_counts)
+    data_url = f"{stac_lib.coll_url(SUB_CATALOG, COLLECTION_ID)}/{COLLECTION_ID}.parquet"
+    no_enplan_check = readme_lib.claim_check(
+        "faa-no-enplanement-count",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') WHERE "
+        f"enplanements IS NULL HAVING n != {n_no_enplan};",
+    )
+    no_coords_check = readme_lib.claim_check(
+        "faa-no-coords-count",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') WHERE "
+        f"geometry IS NULL HAVING n != {n_no_coords};",
+    )
     return f"""
 US airports with FAA Calendar Year {year} passenger boarding
 (enplanement) and all-cargo landed-weight statistics, from the
@@ -1198,6 +1209,7 @@ Service (non-primary), Reliever and General Aviation -- carries NULL
 here, never a made-up category. **{n_no_enplan}** airport(s) have
 all-cargo statistics but no current-year enplanement row: their
 `enplanements` is NULL, not 0, per issue #97's own documented quirk.
+{no_enplan_check}
 
 ## Coverage
 
@@ -1207,6 +1219,7 @@ PMTiles). The spatial extent measured from the data is
 [{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (lon/lat),
 reaching past the continental bbox into Alaska, Hawaii, Puerto Rico and
 other US territories.
+{no_coords_check}
 
 ## Quick Start
 

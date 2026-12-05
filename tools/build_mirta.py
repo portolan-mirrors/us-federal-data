@@ -1149,6 +1149,19 @@ def _readme_body_installations(
     joint_count: int, bbox: tuple, county_matched: int,
 ) -> str:
     rows = "\n".join(f"| {name or code} | {c:,} |" for name, code, c in component_counts)
+    data_url = (
+        "https://data.source.coop/portolan-mirrors/us-federal-data/"
+        "defense/mirta_installations/mirta_installations.parquet"
+    )
+    county_matched_check = readme_lib.claim_check(
+        "mirta-installations-county-matched",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') WHERE "
+        f"county_geoid IS NOT NULL HAVING n != {county_matched};",
+    )
+    row_count_check = readme_lib.claim_check(
+        "mirta-installations-row-count",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') HAVING n != {row_count};",
+    )
     return f"""
 DoD installation point locations from the **FY{fy_vintage}** [Military
 Installations, Ranges and Training Areas
@@ -1159,6 +1172,8 @@ component, operational status, joint-base/FIRRMA flags, and a
 `county_geoid` from a spatial join to
 [us-census-tiger]({tiger_catalog_url()}) counties
 ({county_matched:,} of {row_count:,} points matched).
+{county_matched_check}
+{row_count_check}
 
 The [AGENTS.md](AGENTS.md) guide carries the measured join to
 [`defense/mirta_ranges`](../mirta_ranges/README.md) (there is no shared ID
@@ -1257,6 +1272,19 @@ def _readme_body_ranges(
     top_rows = "\n".join(f"| {name} | {area:,.0f} |" for name, area in top_ranges)
     area_min, area_median, area_max = area_stats
     area_min_text = "under 0.001 km²" if area_min < 0.001 else f"{area_min:.4f} km2"
+    data_url = (
+        "https://data.source.coop/portolan-mirrors/us-federal-data/"
+        "defense/mirta_ranges/mirta_ranges.parquet"
+    )
+    row_count_check = readme_lib.claim_check(
+        "mirta-ranges-row-count",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') HAVING n != {row_count};",
+    )
+    area_bounds_check = readme_lib.claim_check(
+        "mirta-ranges-area-bounds",
+        f"SELECT site_name, area_km2 FROM read_parquet('{data_url}') WHERE "
+        f"area_km2 <= 0 OR area_km2 < {area_min} OR area_km2 > {area_max} LIMIT 10;",
+    )
     return f"""
 DoD installation, range and training-area boundaries from the
 **FY{fy_vintage}** [Military Installations, Ranges and Training Areas
@@ -1288,6 +1316,8 @@ five largest boundaries by measured area:
 | Site | Area (km2) |
 |---|---:|
 {top_rows}
+{row_count_check}
+{area_bounds_check}
 
 ## Coverage
 

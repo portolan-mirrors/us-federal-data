@@ -12,6 +12,9 @@ decadal forecasts to **2050**: **34,728,018 rows**
 total, Hive-partitioned by `year`. Read the [AGENTS.md](AGENTS.md) guide
 for the partition-list idiom (plain HTTPS cannot glob a `year=*` path)
 and this collection's zone-code and units quirks.
+<!-- claim-check: faf5-flows-row-count
+WITH t AS (SELECT count(*) AS n FROM read_parquet(list_transform([2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2030, 2035, 2040, 2045, 2050], y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows' || '/year=' || y || '/faf5_flows.parquet'), hive_partitioning = true)) SELECT n FROM t WHERE n != 34728018;
+-->
 
 ## What a row is
 

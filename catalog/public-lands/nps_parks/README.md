@@ -25,6 +25,9 @@ units x 623 counties, by real polygon
 overlap with TIGER — see AGENTS.md for why this is a crosswalk and not a
 `county_geoid` column). The [AGENTS.md](AGENTS.md) guide carries the join
 keys, every quirk below in full and tested recipes.
+<!-- claim-check: nps-feature-count
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks.parquet') HAVING n != 437;
+-->
 
 ## What a row is
 
@@ -46,6 +49,9 @@ table and the county crosswalk, many-to-one from this grain.
   only trails and rivers): `ALKA`, `AMME`, `BICR`, `BLRV`, `BLSC`, `CAJO`, `CAMO`, `CEBE`, `CIBS`, `COGA`
   .... Kept in the boundary
   table; NULL in every visits-derived column of the joined copy.
+<!-- claim-check: nps-no-boundary-units-absent
+SELECT unit_code FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks.parquet') WHERE unit_code IN ('JOFK', 'KLSE', 'MAMC', 'NAVC', 'NCPC', 'NCPE', 'OKCI', 'PRPA') LIMIT 10;
+-->
 
 None of this release's reprojected rings cross +/-180 degrees longitude (checked, not assumed).
 

@@ -11,6 +11,12 @@ component, operational status, joint-base/FIRRMA flags, and a
 `county_geoid` from a spatial join to
 [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) counties
 (737 of 737 points matched).
+<!-- claim-check: mirta-installations-county-matched
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_installations/mirta_installations.parquet') WHERE county_geoid IS NOT NULL HAVING n != 737;
+-->
+<!-- claim-check: mirta-installations-row-count
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_installations/mirta_installations.parquet') HAVING n != 737;
+-->
 
 The [AGENTS.md](AGENTS.md) guide carries the measured join to
 [`defense/mirta_ranges`](../mirta_ranges/README.md) (there is no shared ID

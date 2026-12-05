@@ -47,6 +47,12 @@ five largest boundaries by measured area:
 | Fort Wainwright | 6,439 |
 | Naval Air Weapons Station China Lake | 4,621 |
 | Fort Bliss | 4,521 |
+<!-- claim-check: mirta-ranges-row-count
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_ranges/mirta_ranges.parquet') HAVING n != 825;
+-->
+<!-- claim-check: mirta-ranges-area-bounds
+SELECT site_name, area_km2 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_ranges/mirta_ranges.parquet') WHERE area_km2 <= 0 OR area_km2 < 3.1374701213515767e-06 OR area_km2 > 11699.669571755801 LIMIT 10;
+-->
 
 ## Coverage
 

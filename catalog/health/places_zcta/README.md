@@ -14,6 +14,9 @@ Census and American Community Survey data -- **modeled estimates, not a
 direct local survey**. Carries crude prevalence only for every measure; CDC does not compute an age-adjusted figure at this geography. Read the [AGENTS.md](AGENTS.md) guide
 for the geoid join, the measure-id decode table, the Kentucky/
 Pennsylvania gap and tested queries.
+<!-- claim-check: places-row-count
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta.parquet') HAVING n != 32520;
+-->
 
 ## Measures
 
@@ -65,7 +68,10 @@ Socrata column metadata:
 
 ## Kentucky and Pennsylvania
 
-Measured: 753 Kentucky and 1,787 Pennsylvania row(s) in this release. This dataset carries no state column; KY/PA rows above are matched by ZCTA numeric range (Kentucky 400-427, Pennsylvania 150-196), an approximation -- a boundary ZCTA can belong to a neighboring state and still fall in that range. 2,537 of those 2,540 in-range rows are NULL for `access2_crudeprev` (not every one: 3 boundary ZCTA(s) carry a real estimate), and -- the stronger, more useful fact -- all 2,537 of this measure's NULL rows nationwide fall inside the KY/PA ranges (0 outside them): the approximation has zero false negatives for this measure, even though it is not exact on which in-range rows are NULL. The five measures built from 2022 BRFSS are retained: `colon_screen`, `dental`, `mammouse`, `sleep`, `teethlost`. See CDC's own
+Measured: 753 Kentucky and 1,787 Pennsylvania row(s) in this release. This dataset carries no state column; KY/PA rows above are matched by ZCTA numeric range (Kentucky 400-427, Pennsylvania 150-196), an approximation -- a boundary ZCTA can belong to a neighboring state and still fall in that range. 2,537 of those 2,540 in-range rows are NULL for `access2_crudeprev` (not every one: 3 boundary ZCTA(s) carry a real estimate), and -- the stronger, more useful fact -- all 2,537 of this measure's NULL rows nationwide fall inside the KY/PA ranges (0 outside them): the approximation has zero false negatives for this measure, even though it is not exact on which in-range rows are NULL. The five measures built from 2022 BRFSS are retained: `colon_screen`, `dental`, `mammouse`, `sleep`, `teethlost`.
+<!-- claim-check: places-ky-pa-null-in-range
+SELECT geoid FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta.parquet') WHERE access2_crudeprev IS NULL AND NOT (CAST(substr(geoid, 1, 3) AS INTEGER) BETWEEN 400 AND 427 OR CAST(substr(geoid, 1, 3) AS INTEGER) BETWEEN 150 AND 196) LIMIT 10;
+--> See CDC's own
 [current release notes](https://www.cdc.gov/places/current-release-notes/index.html).
 
 ## Quick Start

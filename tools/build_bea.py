@@ -1283,6 +1283,10 @@ def _description(stats: dict, vintage: str) -> str:
 
 
 def _readme_body(vintage: str, stats: dict, joined: dict) -> str:
+    data_url = (
+        "https://data.source.coop/portolan-mirrors/us-federal-data/"
+        "economy/bea_regional_accounts/bea_regional_accounts.parquet"
+    )
     by_table_rows = "\n".join(
         f"| `{t}` | {TABLE_TITLES[t]} | {c:,} |"
         for t, c in stats["by_table"]
@@ -1292,6 +1296,18 @@ def _readme_body(vintage: str, stats: dict, joined: dict) -> str:
     )
     level_rows = "\n".join(
         f"| {lvl} | {c:,} |" for lvl, c in stats["by_level"]
+    )
+    geoid_count_check = readme_lib.claim_check(
+        "bea-county-geoid-count",
+        f"SELECT count(DISTINCT geoid) AS n FROM read_parquet('{data_url}') "
+        f"WHERE geo_level = 'county' HAVING n != {stats['n_county_geoids']};",
+    )
+    table_col = '"table"'
+    zero_check = readme_lib.claim_check(
+        "bea-zero-never-suppressed",
+        f"SELECT geoid, {table_col}, line_code, year FROM "
+        f"read_parquet('{data_url}') WHERE value = 0 AND "
+        "value_suppressed_reason IS NOT NULL LIMIT 10;",
     )
     suppression_rate = (
         100 * stats["n_suppressed"] / (stats["n_suppressed"] + stats["n_present"])
@@ -1342,6 +1358,7 @@ geometry. See AGENTS.md for BEA's combined-geography GeoFIPS codes (a
 Virginia independent-city crosswalk, Hawaii's Kalawao+Maui fold,
 Connecticut's switch to planning regions) and which ones TIGER 2026
 matches.
+{geoid_count_check}
 
 ## Suppression
 
@@ -1349,6 +1366,7 @@ matches.
 value cells ({suppression_rate:.1f}%) are NULL because BEA withheld or did
 not report them (`value_suppressed_reason` holds why); a literal 0 is
 always a real measured zero. See AGENTS.md for the rate by table.
+{zero_check}
 
 ## Quick Start
 

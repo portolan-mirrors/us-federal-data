@@ -21,6 +21,9 @@ EIA-923](https://www.eia.gov/electricity/data/eia923/) carries generation
 and fuel use; both join to this collection on `plant_id`. Read the
 [AGENTS.md](AGENTS.md) guide for those join keys and for the quirks of
 the status and code columns.
+<!-- claim-check: eia860m-row-count
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_generators/eia860m_generators.parquet') HAVING n != 40194;
+-->
 
 ## What a row is
 
@@ -55,6 +58,9 @@ extent measured from the data is
 [-171.7124, 17.9471, -65.2796, 71.2920] (lon/lat),
 which reaches past the continental bbox into Alaska, Hawaii, Puerto Rico
 and other US territories EIA-860M covers.
+<!-- claim-check: eia860m-no-coords-count
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_generators/eia860m_generators.parquet') WHERE geometry IS NULL HAVING n != 97;
+-->
 
 ## Quick Start
 

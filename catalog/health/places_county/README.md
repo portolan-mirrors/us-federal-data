@@ -14,6 +14,9 @@ Census and American Community Survey data -- **modeled estimates, not a
 direct local survey**. Carries both crude and age-adjusted prevalence for every measure. Read the [AGENTS.md](AGENTS.md) guide
 for the geoid join, the measure-id decode table, the Kentucky/
 Pennsylvania gap and tested queries.
+<!-- claim-check: places-row-count
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county.parquet') HAVING n != 3143;
+-->
 
 ## Measures
 
@@ -65,7 +68,10 @@ Socrata column metadata:
 
 ## Kentucky and Pennsylvania
 
-Measured: 120 Kentucky and 67 Pennsylvania row(s) in this release. 35 of the 40 measures are NULL on every one of those rows (for example `access2_crudeprev`, confirmed NULL on 100% of them). The five measures built from 2022 BRFSS are retained: `colon_screen`, `dental`, `mammouse`, `sleep`, `teethlost`. See CDC's own
+Measured: 120 Kentucky and 67 Pennsylvania row(s) in this release. 35 of the 40 measures are NULL on every one of those rows (for example `access2_crudeprev`, confirmed NULL on 100% of them). The five measures built from 2022 BRFSS are retained: `colon_screen`, `dental`, `mammouse`, `sleep`, `teethlost`.
+<!-- claim-check: places-ky-pa-null-not-zero
+SELECT geoid, state_abbr FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county.parquet') WHERE state_abbr IN ('KY', 'PA') AND access2_crudeprev IS NOT NULL LIMIT 10;
+--> See CDC's own
 [current release notes](https://www.cdc.gov/places/current-release-notes/index.html).
 
 ## Quick Start

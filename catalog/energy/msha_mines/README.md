@@ -80,6 +80,12 @@ state cross-check found implausible — see AGENTS.md); all stay in the
 GeoParquet with NULL geometry, excluded from the PMTiles. The spatial
 extent measured from the data is
 [-166.5614, 17.7147, -64.7836, 71.2906] (lon/lat).
+<!-- claim-check: msha-no-geom-count
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/energy/msha_mines/msha_mines.parquet') WHERE geometry IS NULL HAVING n != 46109;
+-->
+<!-- claim-check: msha-no-impossible-coordinate
+SELECT mine_id, ST_X(geometry) AS lon, ST_Y(geometry) AS lat FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/energy/msha_mines/msha_mines.parquet') WHERE geometry IS NOT NULL AND (ST_X(geometry) < -180 OR ST_X(geometry) > 180 OR ST_Y(geometry) < -90 OR ST_Y(geometry) > 90) LIMIT 10;
+-->
 
 ## Quick Start
 

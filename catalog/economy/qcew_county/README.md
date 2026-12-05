@@ -14,6 +14,9 @@ sample. This collection carries annual averages for
 Planning Region), by NAICS Sector (2-digit industry detail; see
 [AGENTS.md](AGENTS.md) for the exact scope) and by ownership
 (federal/state/local government or private): **1,281,324 rows**.
+<!-- claim-check: qcew-row-count
+WITH t AS (SELECT count(*) AS n FROM read_parquet(list_transform(generate_series(2015, 2025), y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county' || '/year=' || y || '/qcew_county.parquet'), hive_partitioning = true)) SELECT n FROM t WHERE n != 1281324;
+-->
 Read the [AGENTS.md](AGENTS.md) guide for the partition access pattern, the
 suppression columns, and the Connecticut county/Planning-Region
 crosswalk quirk.
@@ -46,6 +49,9 @@ necessary to protect the identity of employers"
 ([overview](https://www.bls.gov/cew/overview.htm)). This catalog carries
 a withheld cell as NULL plus a reason column, never as BLS's own
 zero-filled placeholder.
+<!-- claim-check: qcew-suppressed-never-zero
+SELECT geoid, year, agglvl_code, own_code, industry_code FROM read_parquet(list_transform(generate_series(2015, 2025), y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county' || '/year=' || y || '/qcew_county.parquet'), hive_partitioning = true) WHERE value_suppressed IS NOT NULL AND (employment IS NOT NULL OR total_wages IS NOT NULL OR avg_weekly_wage IS NOT NULL OR avg_annual_pay IS NOT NULL) LIMIT 10;
+-->
 
 ## Quick Start
 

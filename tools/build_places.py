@@ -702,11 +702,35 @@ def _render_measure_table(measures_meta: dict) -> str:
     return "\n".join(lines)
 
 
-def _render_ky_pa(gap: dict) -> str:
+def _ky_pa_claim_check(data_url: str, gap: dict, missing: list, example_measure: str) -> str:
+    """The inverting query for `_render_ky_pa`'s "confirmed NULL on 100%
+    of them" (or, for the ZCTA approximation, "zero false negatives")
+    claim: a row returns only if the measure this catalog documents as
+    fully NULL for Kentucky/Pennsylvania is not."""
+    col = f"{example_measure}_crudeprev"
+    if gap["approx"]:
+        sql = (
+            f"SELECT geoid FROM read_parquet('{data_url}') WHERE {col} IS "
+            "NULL AND NOT (CAST(substr(geoid, 1, 3) AS INTEGER) BETWEEN "
+            "400 AND 427 OR CAST(substr(geoid, 1, 3) AS INTEGER) BETWEEN "
+            "150 AND 196) LIMIT 10;"
+        )
+        label = "places-ky-pa-null-in-range"
+    else:
+        sql = (
+            f"SELECT geoid, state_abbr FROM read_parquet('{data_url}') "
+            f"WHERE state_abbr IN ('KY', 'PA') AND {col} IS NOT NULL LIMIT 10;"
+        )
+        label = "places-ky-pa-null-not-zero"
+    return readme_lib.claim_check(label, sql)
+
+
+def _render_ky_pa(gap: dict, data_url: str) -> str:
     missing = [m for m, v in gap["measures"].items() if not v["retained"]
                and v["ky_null"] > 0 and v["pa_null"] > 0]
     retained = [m for m, v in gap["measures"].items() if v["retained"]]
     example = gap["measures"][missing[0]]
+    claim_check = _ky_pa_claim_check(data_url, gap, missing, missing[0])
     if gap["approx"]:
         approx_note = (
             " This dataset carries no state column; KY/PA rows above are "
@@ -737,7 +761,8 @@ def _render_ky_pa(gap: dict) -> str:
         f"Measured: {gap['ky_rows']:,} Kentucky and {gap['pa_rows']:,} "
         f"Pennsylvania row(s) in this release.{approx_note} "
         f"{measure_detail} The five measures built from "
-        f"2022 BRFSS are retained: {', '.join(f'`{m}`' for m in retained)}."
+        f"2022 BRFSS are retained: {', '.join(f'`{m}`' for m in retained)}.\n"
+        f"{claim_check}"
     )
 
 
@@ -783,6 +808,11 @@ def _readme_body(collection_id: str, row_count: int, gap: dict,
                   joined_section: str) -> str:
     cfg = GEOS[collection_id]
     base = f"https://data.source.coop/portolan-mirrors/us-federal-data/{SUB_CATALOG}/{collection_id}"
+    data_url = f"{base}/{collection_id}.parquet"
+    row_count_check = readme_lib.claim_check(
+        "places-row-count",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') HAVING n != {row_count};",
+    )
     geo_word = {
         "places_county": "county", "places_tract": "census tract",
         "places_place": "place", "places_zcta": "ZCTA",
@@ -816,6 +846,7 @@ Census and American Community Survey data -- **modeled estimates, not a
 direct local survey**. {adj_line} Read the [AGENTS.md](AGENTS.md) guide
 for the geoid join, the measure-id decode table, the Kentucky/
 Pennsylvania gap and tested queries.
+{row_count_check}
 
 ## Measures
 
@@ -826,7 +857,7 @@ Socrata column metadata:
 
 ## Kentucky and Pennsylvania
 
-{_render_ky_pa(gap)} See CDC's own
+{_render_ky_pa(gap, data_url)} See CDC's own
 [current release notes](https://www.cdc.gov/places/current-release-notes/index.html).
 
 ## Quick Start
@@ -1007,7 +1038,7 @@ cast.
 
 ## Kentucky and Pennsylvania (measured)
 
-{_render_ky_pa(gap)}
+{_render_ky_pa(gap, data_url)}
 {join_section}{tile_section}
 ## Recipes (all run against this release's output)
 

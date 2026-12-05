@@ -24,6 +24,7 @@ TESTS = [
     "test_docs_generated.py",
     "test_no_data_numbers.py",
     "test_doc_sql.py",
+    "test_claims.py",
 ]
 
 failed = []

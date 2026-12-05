@@ -917,6 +917,19 @@ def _readme_body(
     counts_rows = "\n".join(
         f"| {s} | {c:,} |" for s, c in status_counts
     )
+    data_url = (
+        "https://data.source.coop/portolan-mirrors/us-federal-data/"
+        "energy/eia860m_generators/eia860m_generators.parquet"
+    )
+    row_count_check = readme_lib.claim_check(
+        "eia860m-row-count",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') HAVING n != {row_count};",
+    )
+    no_coords_check = readme_lib.claim_check(
+        "eia860m-no-coords-count",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') WHERE "
+        f"geometry IS NULL HAVING n != {n_no_coords};",
+    )
     return f"""
 Every US electric generator at a power plant of 1 megawatt or greater
 combined nameplate capacity, as EIA tracks it in the **{label}**
@@ -937,6 +950,7 @@ EIA-923](https://www.eia.gov/electricity/data/eia923/) carries generation
 and fuel use; both join to this collection on `plant_id`. Read the
 [AGENTS.md](AGENTS.md) guide for those join keys and for the quirks of
 the status and code columns.
+{row_count_check}
 
 ## What a row is
 
@@ -968,6 +982,7 @@ extent measured from the data is
 [{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (lon/lat),
 which reaches past the continental bbox into Alaska, Hawaii, Puerto Rico
 and other US territories EIA-860M covers.
+{no_coords_check}
 
 ## Quick Start
 

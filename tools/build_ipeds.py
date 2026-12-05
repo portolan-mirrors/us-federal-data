@@ -1185,6 +1185,14 @@ def _county_diff_readme_sentence(county_diff: dict) -> str:
 
 
 def _readme_body(row_count: int, s: dict) -> str:
+    data_url = (
+        "https://data.source.coop/portolan-mirrors/us-federal-data/"
+        f"{SUB_CATALOG}/{COLLECTION_ID}/{COLLECTION_ID}.parquet"
+    )
+    row_count_check = readme_lib.claim_check(
+        "ipeds-row-count",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') HAVING n != {row_count};",
+    )
     sector_rows = "\n".join(f"| {c or '(unknown)'} | {n:,} |" for c, n in s["sector_counts"])
     tier_rows = "\n".join(f"| {t} | {n:,} |" for t, n in s["tier_counts"])
     top_enroll_rows = "\n".join(
@@ -1208,6 +1216,7 @@ file's own dictionary marks **"Final/revised release"**, not the newer
 "Provisional release" year, so they lag the directory's own vintage by
 one to two collection years; see [AGENTS.md](AGENTS.md) for exactly which
 file-year each column comes from and why.
+{row_count_check}
 
 ## What a row is
 
@@ -1233,6 +1242,12 @@ first-time, full-time degree-seeking cohort that year reports none) and
 {s['n_gr']:,} also have a computed `grad_rate_150pct`; the remaining
 {s['n_grad_cohort'] - s['n_gr']:,} report a cohort but no completers
 figure, which leaves the rate NULL (see AGENTS.md).
+{readme_lib.claim_check(
+    "ipeds-grad-rate-null-not-zero",
+    f"SELECT unitid, grad_cohort_completers_150pct, grad_rate_150pct FROM "
+    f"read_parquet('{data_url}') WHERE grad_cohort_completers_150pct IS "
+    "NULL AND grad_rate_150pct IS NOT NULL LIMIT 10;",
+)}
 {s['n_closed']:,} institutions are marked closed, combined or
 out-of-scope partway through this directory's own collection cycle — see
 AGENTS.md's quirk note on this before filtering on `is_active_cycle`.

@@ -926,6 +926,23 @@ def _zones_readme_body(row_count: int, latest_year: int, crosswalk_report: dict,
         f"| {geoid} | {name} | {zone} | {pct}% |"
         for geoid, name, zone, pct in crosswalk_report["low_confidence_examples"]
     )
+    crosswalk_url = (
+        "https://data.source.coop/portolan-mirrors/us-federal-data/"
+        "transport/faf5_zones/faf5_zones_county_crosswalk.parquet"
+    )
+    crosswalk_matched_check = readme_lib.claim_check(
+        "faf5-zones-crosswalk-matched",
+        f"SELECT count(*) AS n FROM read_parquet('{crosswalk_url}') "
+        f"HAVING n != {crosswalk_report['matched']};",
+    )
+    crosswalk_source_check = readme_lib.claim_check(
+        "faf5-zones-crosswalk-source-split",
+        "SELECT crosswalk_source, count(*) AS n FROM "
+        f"read_parquet('{crosswalk_url}') GROUP BY crosswalk_source "
+        f"HAVING (crosswalk_source = 'official' AND n != {crosswalk_report['official_count']}) "
+        "OR (crosswalk_source = 'spatial-fallback' AND n != "
+        f"{crosswalk_report['spatial_fallback_count']});",
+    )
     return f"""
 The {row_count} domestic zones of the FHWA/BTS [Freight Analysis
 Framework, version 5](https://faf.ornl.gov/faf5/) (FAF5): metro
@@ -975,6 +992,8 @@ FAF5 zone polygon excludes, diluting the coverage percentage without
 changing which zone is correct -- confirmed, since all 17 are official
 rows that also agree with the spatial method. The 18th is the one
 Connecticut spatial-fallback row below 90%.
+{crosswalk_matched_check}
+{crosswalk_source_check}
 
 ## Foreign zones
 
@@ -1672,6 +1691,12 @@ def _flows_readme_body(total_rows: int, partitions: list, n_top_flows: int, n_pi
     part_rows = "\n".join(f"| {p['year']} | {p['row_count']:,} |" for p in partitions)
     base_url = f"{PUBLIC_BASE}/{SUB_CATALOG}/{FLOWS_ID}"
     glob_query = _faf5_partition_glob_query(base_url, ALL_YEARS, f"{FLOWS_ID}.parquet")
+    row_count_check = readme_lib.claim_check(
+        "faf5-flows-row-count",
+        f"WITH t AS (SELECT count(*) AS n FROM "
+        f"{_faf5_partition_list_expr(base_url, ALL_YEARS, f'{FLOWS_ID}.parquet')})"
+        f" SELECT n FROM t WHERE n != {total_rows};",
+    )
     return f"""
 FHWA/BTS's [Freight Analysis Framework, version 5](https://faf.ornl.gov/faf5/)
 (FAF5) regional database: zone-to-zone freight tons, value and ton-miles
@@ -1683,6 +1708,7 @@ decadal forecasts to **{LATEST_FORECAST_YEAR}**: **{total_rows:,} rows**
 total, Hive-partitioned by `year`. Read the [AGENTS.md](AGENTS.md) guide
 for the partition-list idiom (plain HTTPS cannot glob a `year=*` path)
 and this collection's zone-code and units quirks.
+{row_count_check}
 
 ## What a row is
 
@@ -2305,8 +2331,19 @@ def _network_description(row_count: int, n_with_tonnage: int, top_corridors: lis
 
 def _network_readme_body(row_count: int, n_with_tonnage: int, bbox: list, top_corridors: list) -> str:
     base_url = f"{PUBLIC_BASE}/{SUB_CATALOG}/{NETWORK_ID}"
+    data_url = f"{base_url}/{NETWORK_ID}.parquet"
     top_rows = "\n".join(
         f"| {name} | {state} | {tons:,.0f} |" for name, state, tons in top_corridors
+    )
+    row_count_check = readme_lib.claim_check(
+        "faf5-network-row-count",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') HAVING n != {row_count};",
+    )
+    tonnage_check = readme_lib.claim_check(
+        "faf5-network-with-tonnage-count",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') WHERE "
+        "tot_tons_2017 IS NOT NULL OR tot_tons_2022 IS NOT NULL OR "
+        f"tot_tons_2050 IS NOT NULL HAVING n != {n_with_tonnage};",
     )
     return f"""
 The FAF5 highway network from FHWA/BTS's [Freight Analysis Framework,
@@ -2321,6 +2358,8 @@ assigned truck tonnage/trips value for at least one of the three model
 years this builder joined on (2017, 2022, 2050). Read the
 [AGENTS.md](AGENTS.md) guide for the `link_id` join key, the
 NULL-vs-zero convention, and this collection's commodity-detail scope.
+{row_count_check}
+{tonnage_check}
 
 ## Heaviest 2022 truck-tonnage links (measured)
 

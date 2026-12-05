@@ -94,6 +94,20 @@ def regenerate_nav_lines(catalog_root: Path = CATALOG) -> list:
     return touched
 
 
+def claim_check(label: str, sql: str) -> str:
+    """An HTML-comment claim-check block for a doc's body markdown.
+
+    `label` names the claim in kebab-case; `sql` is a query that returns
+    rows only when the claim beside it is false (an inverting query, per
+    the git-backed-catalog skill's "Test the documented queries and
+    claims"). Put the call right after the claim's sentence in a
+    builder's body-markdown string, never in the rendered README/AGENTS
+    by hand, so a later ``--docs-only`` rerun keeps the check. Extracted
+    and run, in both local and live mode, by ``tests/test_claims.py``.
+    """
+    return f"<!-- claim-check: {label}\n{sql.strip()}\n-->"
+
+
 def schema_table(columns: list) -> str:
     """A markdown column table (name, type, description) from `table:columns`.
 

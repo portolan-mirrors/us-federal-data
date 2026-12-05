@@ -69,6 +69,9 @@ cast.
 ## Kentucky and Pennsylvania (measured)
 
 Measured: 120 Kentucky and 67 Pennsylvania row(s) in this release. 35 of the 40 measures are NULL on every one of those rows (for example `access2_crudeprev`, confirmed NULL on 100% of them). The five measures built from 2022 BRFSS are retained: `colon_screen`, `dental`, `mammouse`, `sleep`, `teethlost`.
+<!-- claim-check: places-ky-pa-null-not-zero
+SELECT geoid, state_abbr FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county.parquet') WHERE state_abbr IN ('KY', 'PA') AND access2_crudeprev IS NOT NULL LIMIT 10;
+-->
 
 ## Measured TIGER join
 

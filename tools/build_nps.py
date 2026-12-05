@@ -996,6 +996,21 @@ def _readme_body(stats: dict) -> str:
     no_boundary_list = ", ".join(f"`{c}`" for c in stats["no_boundary"])
     no_visits_preview = ", ".join(f"`{c}`" for c in stats["no_visits"][:10])
     split_list = ", ".join(f"`{c}`" for c in stats["split_units"])
+    boundary_url = f"{stac_lib.coll_url(SUB_CATALOG, COLLECTION_ID)}/nps_parks.parquet"
+    feature_count_check = readme_lib.claim_check(
+        "nps-feature-count",
+        f"SELECT count(*) AS n FROM read_parquet('{boundary_url}') "
+        f"HAVING n != {stats['n_features']};",
+    )
+    no_boundary_codes = ", ".join(f"'{c}'" for c in stats["no_boundary"])
+    no_boundary_check = (
+        readme_lib.claim_check(
+            "nps-no-boundary-units-absent",
+            f"SELECT unit_code FROM read_parquet('{boundary_url}') WHERE "
+            f"unit_code IN ({no_boundary_codes}) LIMIT 10;",
+        )
+        if no_boundary_codes else ""
+    )
     anti_note = (
         "None of this release's reprojected rings cross +/-180 degrees "
         "longitude (checked, not assumed)."
@@ -1027,6 +1042,7 @@ units x {stats['n_crosswalk_counties']} counties, by real polygon
 overlap with TIGER — see AGENTS.md for why this is a crosswalk and not a
 `county_geoid` column). The [AGENTS.md](AGENTS.md) guide carries the join
 keys, every quirk below in full and tested recipes.
+{feature_count_check}
 
 ## What a row is
 
@@ -1048,6 +1064,7 @@ table and the county crosswalk, many-to-one from this grain.
   only trails and rivers): {no_visits_preview}
   {'...' if len(stats['no_visits']) > 10 else ''}. Kept in the boundary
   table; NULL in every visits-derived column of the joined copy.
+{no_boundary_check}
 
 {anti_note}
 
