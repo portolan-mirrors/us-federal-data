@@ -192,9 +192,11 @@ def merge_phase() -> int:
     collections tables in catalog/README.md and the sub-catalog READMEs)
     against a tree that held only its own rebuild. Extracting the tars one
     after another leaves whichever came last, so this regenerates those
-    files once more over the combined tree. It then writes the files git
-    should commit (everything changed, minus gitignored data) to
-    metadata.tar for the git-commit job.
+    files once more over the combined tree. No builder rolls a rebuilt
+    collection's ``updated`` up into its parent catalogs, so this does
+    that too (``tests/test_catalog_links.py`` fails otherwise). It then
+    writes the files git should commit (everything changed, minus
+    gitignored data) to metadata.tar for the git-commit job.
     """
     tars = sorted(HANDOFF.glob("built-*.tar"))
     if not tars:
@@ -206,6 +208,7 @@ def merge_phase() -> int:
     from lib import stac as stac_lib
 
     stac_lib.regenerate_links()
+    stac_lib.rollup_updated()
     stac_lib.regenerate_catalog_docs()
 
     committable = changed_catalog_files(include_ignored=False)
