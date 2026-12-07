@@ -37,8 +37,7 @@ repository that builds it is organized.
 Each dataset builder under `tools/build_<source>.py` exposes `probe()`
 (cheap: has the upstream changed since the last build?) and `build()`
 (download to `staging/<source>/`, convert, tile, write
-`catalog/<sub_catalog>/<collection_id>/`). Install
-`tools/requirements-refresh.txt` into a virtualenv before you run one.
+`catalog/<sub_catalog>/<collection_id>/`).
 `tools/lib/` holds everything a builder should not re-implement: paths and
 identity (`fedcommon.py`), the tylertoo wrapper and tiling defaults
 (`tiles.py`), suppression-to-NULL handling (`nulls.py`), the pinned TIGER
@@ -46,6 +45,13 @@ join (`tiger_join.py`, a stub until Phase 2), `collection.json` writing and
 the child-link scan (`stac.py`), metadata loading and README rendering
 (`metadata.py`, `readme.py`), the `versions/` archive (`versions.py`), and
 MapLibre style helpers (`styles.py`).
+
+To run a builder by hand, install its packages first:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r tools/requirements-refresh.txt
+```
 
 A collection's authored facts — producer, license, attribution, source
 page — live once, in its own `.portolan/metadata.yaml`; `README.md`,
