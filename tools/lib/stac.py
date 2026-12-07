@@ -34,6 +34,7 @@ from .fedcommon import (
     ROOT,
     ROOT_TITLE,
     TABLE_EXT,
+    USER_AGENT,
     WEB_MAP_LINKS_EXT,
     checksum,
     now_iso,
@@ -111,6 +112,31 @@ def ensure_nav_links(links: list, rel_json_path: str) -> list:
     return kept[:insert_at] + contract + kept[insert_at:]
 
 
+def _parquet_schema_metadata(parquet_path: Path) -> dict:
+    """The Parquet schema key-value metadata of `parquet_path`.
+
+    Data files are gitignored, so a fresh checkout (the refresh.yml build
+    job) holds only the one collection it just built. Every other
+    collection's file exists only in the bucket. When a path under
+    ``catalog/`` is not on disk, this reads the footer of the published
+    copy at the same path under ``PUBLIC_BASE`` with HTTP range requests,
+    without downloading the file. A missing published copy raises
+    ``FileNotFoundError``, the same as a missing local file.
+    """
+    import pyarrow.parquet as pq
+
+    if parquet_path.is_file():
+        return pq.ParquetFile(parquet_path).schema_arrow.metadata or {}
+    try:
+        rel = parquet_path.resolve().relative_to(CATALOG)
+    except ValueError:
+        raise FileNotFoundError(parquet_path) from None
+    import fsspec
+
+    with fsspec.open(f"{PUBLIC_BASE}/{rel.as_posix()}", "rb") as handle:
+        return pq.ParquetFile(handle).schema_arrow.metadata or {}
+
+
 def measured_geometry_type(parquet_path: Path) -> str | None:
     """The geometry type(s) measured from `parquet_path`'s own GeoParquet
     "geo" metadata, lowercased (for example "point", "multipolygon").
@@ -119,10 +145,11 @@ def measured_geometry_type(parquet_path: Path) -> str | None:
     sub-catalog table's "Geometry" column cannot claim a shape the data
     does not actually have. Returns ``None`` for a non-spatial table (no
     "geo" key in the Parquet schema metadata).
-    """
-    import pyarrow.parquet as pq
 
-    meta = pq.ParquetFile(parquet_path).schema_arrow.metadata or {}
+    A path under ``catalog/`` that is not on disk is read from its
+    published copy instead (``_parquet_schema_metadata``).
+    """
+    meta = _parquet_schema_metadata(parquet_path)
     raw = meta.get(b"geo")
     if not raw:
         return None
@@ -220,10 +247,12 @@ def _measured_row_fields(sub_catalog: str, collection_id: str) -> tuple[str, int
             if "table:primary_geometry" not in asset:
                 continue
             path = coll_dir / href.removeprefix("./")
-            if path.is_file():
+            try:
                 joined_geom = measured_geometry_type(path)
-                if joined_geom:
-                    break
+            except FileNotFoundError:
+                continue
+            if joined_geom:
+                break
         geometry = f"none ({joined_geom} in a joined copy)" if joined_geom else "none"
     meta = meta_lib.load_metadata(sub_catalog, collection_id)
     one_liner = meta.get("tagline") or (
@@ -298,6 +327,26 @@ def data_asset(
     return key, asset
 
 
+def _fetch_source_asset(href: str, local: Path) -> None:
+    """Download a source asset's `href` to its missing ``local_path``.
+
+    ``staging/`` is gitignored, so a fresh checkout (the refresh.yml
+    build job) holds only the files a builder downloads itself. A source
+    asset the builder only cites, such as a PDF of field definitions, is
+    fetched here so its ``file:size`` and ``file:checksum`` describe the
+    bytes the href serves today.
+    """
+    from urllib.request import Request, urlopen
+
+    local.parent.mkdir(parents=True, exist_ok=True)
+    tmp = local.with_name(local.name + ".part")
+    req = Request(href, headers={"User-Agent": USER_AGENT})
+    with urlopen(req, timeout=300) as resp, tmp.open("wb") as out:  # noqa: S310
+        while chunk := resp.read(1 << 20):
+            out.write(chunk)
+    tmp.replace(local)
+
+
 def source_asset_links(meta: dict) -> tuple[dict, list]:
     """``(assets, links)`` built from a collection's own
     ``.portolan/metadata.yaml``: ``source_assets`` (files this catalog
@@ -333,6 +382,8 @@ def source_asset_links(meta: dict) -> tuple[dict, list]:
             asset["description"] = src["description"]
         if src.get("local_path"):
             local = ROOT / src["local_path"]
+            if not local.is_file():
+                _fetch_source_asset(src["href"], local)
             asset["file:size"] = local.stat().st_size
             asset["file:checksum"] = checksum(local)
         assets[src["key"]] = asset

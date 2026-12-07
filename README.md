@@ -23,8 +23,9 @@ repository that builds it is organized.
 | `catalog.publish.yaml` | Where it publishes, and under what public URL |
 | `tools/lib/` | Shared builder library: paths, provenance, tiling, styles, suppression handling, the catalog-tree link scan |
 | `tools/sources.yaml` | Per-source refresh cadence, probe type and tier; the pinned TIGER vintage |
-| `tools/build_<source>.py` | One builder per dataset, each exposing `probe()` and `build()` — none exists yet |
-| `tools/refresh.py` | The phase CLI `.github/workflows/refresh.yml` drives: probe, build, publish, git-commit |
+| `tools/build_<source>.py` | One builder per dataset, each exposing `probe()` and `build()` |
+| `tools/refresh.py` | The phase CLI `.github/workflows/refresh.yml` drives: probe, build, pack, merge, publish, git-commit |
+| `tools/requirements-refresh.txt` | The pinned packages the builders and `refresh.py` need |
 | `tools/publish.py`, `tools/upload_data.py` | The sync to object storage; dry run by default |
 | `staging/` | Per-source scratch and downloads, one directory per source, gitignored |
 | `tests/` | The gates CI runs on every pull request |
@@ -33,11 +34,11 @@ repository that builds it is organized.
 
 ## How a build works
 
-Each dataset builder under `tools/build_<source>.py` will expose `probe()`
+Each dataset builder under `tools/build_<source>.py` exposes `probe()`
 (cheap: has the upstream changed since the last build?) and `build()`
 (download to `staging/<source>/`, convert, tile, write
-`catalog/<sub_catalog>/<collection_id>/`). No builder exists yet; Phase 1 of
-the build plan writes the first one, `energy/eia860m_generators`.
+`catalog/<sub_catalog>/<collection_id>/`). Install
+`tools/requirements-refresh.txt` into a virtualenv before you run one.
 `tools/lib/` holds everything a builder should not re-implement: paths and
 identity (`fedcommon.py`), the tylertoo wrapper and tiling defaults
 (`tiles.py`), suppression-to-NULL handling (`nulls.py`), the pinned TIGER

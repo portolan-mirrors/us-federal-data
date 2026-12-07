@@ -31,6 +31,12 @@ BIN = Path(sys.executable).parent
 REPO = "https://github.com/portolan-mirrors/us-federal-data"
 PUBLIC_BASE = "https://data.source.coop/portolan-mirrors/us-federal-data"
 HOSTING_PAGE = "https://source.coop/portolan-mirrors/us-federal-data"
+# The User-Agent every builder sends upstream. Some federal hosts refuse
+# urllib's default one.
+USER_AGENT = (
+    "portolan-mirrors-us-federal-data "
+    "(+https://github.com/portolan-mirrors/us-federal-data)"
+)
 # Same bucket as catalog.publish.yaml's write_prefix. A partition:glob must
 # be an s3://, gs:// or az:// URL a client can list (DuckDB does not expand
 # an https glob), so this is the base a Hive-partitioned collection's own
