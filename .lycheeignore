@@ -1,0 +1,46 @@
+# URLs the weekly link check cannot test. One regular expression per line.
+#
+# Every host here serves real pages to a reader and refuses the check.
+# Checked on 2026-12-08 for each URL the weekly run reported: a plain curl
+# request from a workstation, then the Internet Archive for the hosts that
+# refuse curl too. An ignore hides later link rot on that host, so check
+# these by hand when a collection's sources change.
+
+# CDC answers 403 to the GitHub-hosted runner. The same URLs answer 200 to
+# curl from a workstation.
+^https://www\.cdc\.gov/
+
+# FEMA answers 403 to the GitHub-hosted runner, and to curl for some pages.
+# The Internet Archive holds a 200 copy of each reported page.
+^https://www\.fema\.gov/
+
+# BLS answers 403 to every automated client. The Internet Archive holds a
+# 200 copy of each reported page from November or December 2026.
+^https://www\.bls\.gov/
+
+# BTS answers 403 to every automated client. The FAF5 collections record
+# the same block against their own builder.
+^https://www\.bts\.gov/
+
+# The USACE Institute for Water Resources answers 403 to every automated
+# client.
+^https://www\.iwr\.usace\.army\.mil/
+
+# Oak Ridge National Laboratory resets the connection from the
+# GitHub-hosted runner. The same URLs answer 200 to curl from a workstation.
+^https://faf\.ornl\.gov/
+
+# The DoD site uses a certificate chain that the runner does not trust.
+# The same URLs answer 200 to curl on macOS.
+^https://www\.acq\.osd\.mil/
+
+# These answer 403, time out, or fail the HTTP/2 handshake on the
+# GitHub-hosted runner. Each answers 200 to curl from a workstation.
+^https://doi\.org/10\.21949/1520847$
+^https://collegescorecard\.ed\.gov/
+^https://fred\.stlouisfed\.org/
+^https://www\.navigationdatacenter\.us/
+
+# College Navigator times out for automated clients. The Internet Archive
+# holds a 200 copy from 2026-12-04.
+^https://nces\.ed\.gov/collegenavigator/
