@@ -585,8 +585,8 @@
       "roles": [
         "thumbnail"
       ],
-      "file:size": 595612,
-      "file:checksum": "1220289f387a45d6c2eb47ae0c522d1f565d1c8c395f0aaf894bd9e39cc8cc8b555b"
+      "file:size": 590419,
+      "file:checksum": "1220dcdf4f47a8d966e031b5d00a11fe3b84260b05f75edce41a21b502512bc5582f"
     },
     "points": {
       "href": "./places_zcta_points.parquet",

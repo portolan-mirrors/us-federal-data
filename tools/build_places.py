@@ -1200,9 +1200,14 @@ def _build_one(collection_id: str, measures_meta: dict) -> None:
     pmtiles_path = tiling["pmtiles_path"]
 
     default_spec = next(s for s in _style_asset_specs() if s["default"])
-    thumb_source = joined_path if collection_id != "places_county" else joined_path
+    # A place polygon is smaller than one pixel at this scale. The point
+    # asset draws one readable marker for each place.
+    by_point = collection_id == "places_place"
     thumb_lib.render_thumbnail(
-        coll_dir / "styles" / default_spec["file"], thumb_source, coll_dir / "thumbnail.png",
+        coll_dir / "styles" / default_spec["file"],
+        points_path if by_point else joined_path,
+        coll_dir / "thumbnail.png",
+        point_size=5 if by_point else None,
     )
     log(collection_id, f"thumbnail rendered from {default_spec['file']}")
 
@@ -1243,7 +1248,11 @@ def _build_one(collection_id: str, measures_meta: dict) -> None:
             "Vector tiles of the headline measures joined to TIGER "
             "geometry, carrying the properties the five named styles use."
         ),
-        thumbnail_description="Choropleth of diabetes prevalence, the default style.",
+        thumbnail_description=(
+            "Diabetes prevalence in the default style's colors, one point for each place."
+            if collection_id == "places_place"
+            else "Choropleth of diabetes prevalence, the default style."
+        ),
         styles=_style_asset_specs(),
         extra_assets=extra_assets_keyed,
         primary_geometry=None,

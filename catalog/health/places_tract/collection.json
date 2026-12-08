@@ -605,8 +605,8 @@
       "roles": [
         "thumbnail"
       ],
-      "file:size": 458382,
-      "file:checksum": "1220f541238cf45eaa672ddf44b77c94d9c0dcd998e0d95554d95dcc6760916f07f4"
+      "file:size": 452465,
+      "file:checksum": "12207c780c6d659b62c993516245fa212430b7967cf74d6649135686a5d3bf827c28"
     },
     "points": {
       "href": "./places_tract_points.parquet",

@@ -72,7 +72,8 @@ def _color_rule(style_doc: dict):
             pairs = list(zip(color[3::2], color[4::2]))
 
             def color_for(value, base=base, pairs=pairs):
-                if value is None:
+                # pandas hands a missing value over as NaN, not None.
+                if value is None or value != value:
                     return None
                 chosen = base
                 for edge, c in pairs:
@@ -88,7 +89,8 @@ def _color_rule(style_doc: dict):
             mapping = dict(zip(body[0::2], body[1::2]))
 
             def color_for(value, mapping=mapping, fallback=fallback):
-                if value is None:
+                # pandas hands a missing value over as NaN, not None.
+                if value is None or value != value:
                     return None
                 return mapping.get(value, fallback)
 
@@ -130,6 +132,7 @@ def render_thumbnail(
     out_path: Path,
     *,
     conus: bool = True,
+    point_size: float | None = None,
     figsize: tuple = (9, 6),
     dpi: int = 100,
     background: str = "#0b1020",
@@ -145,7 +148,9 @@ def render_thumbnail(
     continental US bbox before plotting (Alaska/Hawaii/territory rows
     stay in the data, just outside the crop), the same "show data, not
     emptiness" choice every hand-written thumbnail in this catalog made
-    before this helper existed.
+    before this helper existed. `point_size` draws point data as markers
+    of that area (matplotlib ``s``), for a dense point layer whose
+    default marker would merge into one blot.
     """
     import geopandas as gpd
     import matplotlib
@@ -203,6 +208,11 @@ def render_thumbnail(
                 centroids.x, centroids.y, color=colors[tiny],
                 s=circle_radius ** 2, linewidths=0,
             )
+    elif point_size and len(gdf) > 0 and gdf.geometry.iloc[0].geom_type == "Point":
+        ax.scatter(
+            gdf.geometry.x, gdf.geometry.y, color=colors,
+            s=point_size, linewidths=0,
+        )
     else:
         gdf.plot(ax=ax, color=colors, linewidth=0.1, edgecolor=background)
     if conus:

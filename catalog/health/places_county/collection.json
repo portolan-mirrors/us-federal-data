@@ -1000,8 +1000,8 @@
       "roles": [
         "thumbnail"
       ],
-      "file:size": 257733,
-      "file:checksum": "1220c4c259f388bb6a150566c9a298d388447ec61df970a2ebf860474ce9990db1e8"
+      "file:size": 255374,
+      "file:checksum": "12204a1775acb6ab2c402edb27f4f60140696b90b0764ff3515a266aa1cb33fd6663"
     },
     "joined": {
       "href": "./places_county_joined.parquet",

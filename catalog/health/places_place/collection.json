@@ -996,12 +996,12 @@
       "href": "./thumbnail.png",
       "type": "image/png",
       "title": "Thumbnail rendered from the default style",
-      "description": "Choropleth of diabetes prevalence, the default style.",
+      "description": "Diabetes prevalence in the default style's colors, one point for each place.",
       "roles": [
         "thumbnail"
       ],
-      "file:size": 201681,
-      "file:checksum": "1220f14e01bbd78ea3c784bfe1e77dc6426f87841d26c0d1e3fb8d08a7801f3af6ca"
+      "file:size": 448972,
+      "file:checksum": "12206e9837e90e48b17188a77c103ec43f6f596483f3164a12961dec0d8ecdced834"
     },
     "points": {
       "href": "./places_place_points.parquet",
