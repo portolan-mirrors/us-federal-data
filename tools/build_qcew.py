@@ -990,7 +990,6 @@ def build() -> None:
     state_report, state_check = tiger_lib.write_joined_copy(state_cols, "geoid", "state", state_path)
     log(COLLECTION_ID, f"state TIGER join: {state_report}")
     log(COLLECTION_ID, f"write (state joined copy): {state_check}")
-    state_joined = gpd.read_parquet(state_path)
 
     import duckdb
     con = duckdb.connect()
