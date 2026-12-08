@@ -134,3 +134,27 @@ jobs:
           EOF
           gh issue create --repo "${{ github.repository }}" --title "$TITLE" \
             --label bug --body-file body.md
+
+  # Closes the tracking issue when the check passes again, so an open
+  # issue always means a failing check. A skipped check closes nothing.
+  resolve:
+    needs: check
+    if: needs.check.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      TITLE: "Scheduled live doc-query/claim check failed against the published catalog"
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Close the tracking issue
+        run: |
+          number=$(gh issue list --repo "$REPO" --state open \
+            --search "\"$TITLE\" in:title" --json number --jq '.[0].number // ""')
+          if [ -n "$number" ]; then
+            gh issue close "$number" --repo "$REPO" \
+              --comment "The check passes again: $RUN_URL"
+          fi
