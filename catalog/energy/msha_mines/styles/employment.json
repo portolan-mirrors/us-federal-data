@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Employment",
   "metadata": {
-    "portolan:collection": "energy/msha_mines"
+    "portolan:collection": "energy/msha_mines",
+    "description": "Mines with a reported 2026 Q3 employee count, circle radius scaled to that count."
   },
   "sources": {
     "mines": {

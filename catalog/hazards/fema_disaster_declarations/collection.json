@@ -259,8 +259,8 @@
         "style",
         "default"
       ],
-      "file:size": 2315,
-      "file:checksum": "1220020bd76e03dc14005926744c5193798c33979bdfd64a2592f875a08c709c5a42"
+      "file:size": 2554,
+      "file:checksum": "122002774614c4111509e8d0013fc48a7b5d28afce2b452098dc83a1380a45bc3787"
     },
     "style-declarations-since-2000-incl-biological": {
       "href": "./styles/declarations-since-2000-incl-biological.json",
@@ -270,8 +270,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2270,
-      "file:checksum": "1220458326bbcbe1edf4afbdb80d11317911f6c5d027a7e9fdd230f58e24e5000e5a"
+      "file:size": 2638,
+      "file:checksum": "12209b96809723fb9766128736405f9a2542de69bcb0d6b7e98db7f7f8fb0176bcdd"
     },
     "style-most-frequent-hazard": {
       "href": "./styles/most-frequent-hazard.json",
@@ -281,8 +281,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 3461,
-      "file:checksum": "122037dc9f66ba2274eb5713190aac238f367c9b0dd5a86f6c47d5fd3d718d428203"
+      "file:size": 3867,
+      "file:checksum": "12207a63cfa818f594e3eccb37ab2f863e3bedd18033f5c522946bf9738207ee2c16"
     },
     "style-years-since-last-declaration": {
       "href": "./styles/years-since-last-declaration.json",
@@ -292,8 +292,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2341,
-      "file:checksum": "12209fa618dc83d036fafb2795b988d131e1261d39cc59534fc19b0b3b0f6f3d1d14"
+      "file:size": 2550,
+      "file:checksum": "122023a0bd5ed29bd433b6ee6d160ba4784988b9e490e07a461b4144356f754c0c4c"
     },
     "style-recent-declarations-12mo": {
       "href": "./styles/recent-declarations-12mo.json",
@@ -303,8 +303,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2072,
-      "file:checksum": "12200df642eae2b82481f24206292d2e5436ac35969944eda05b0f5a0bcb3a7c4355"
+      "file:size": 2399,
+      "file:checksum": "12209857050e19b9d8a31133562f5833f7b2ef51ad6b52b4c7ee18f868ea078f5c54"
     },
     "style-hurricanes-only": {
       "href": "./styles/hurricanes-only.json",
@@ -314,8 +314,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2099,
-      "file:checksum": "12206cb81f6bc78748e70baea39fd812b62d85b9166b3872b46a08c6dc17cdda5da4"
+      "file:size": 2427,
+      "file:checksum": "122004504667663e761cc9e55334ba2ba1e4ab412e85350a6e600710e7c854d38b0f"
     },
     "thumbnail": {
       "href": "./thumbnail.png",

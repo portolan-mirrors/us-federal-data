@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Recreation visits per km2",
   "metadata": {
-    "portolan:collection": "public-lands/nps_parks"
+    "portolan:collection": "public-lands/nps_parks",
+    "description": "2025 recreation visits divided by boundary area, sequential green, 6 buckets at measured quantile breaks; grey where a unit has no visitation data for 2025."
   },
   "sources": {
     "parks": {

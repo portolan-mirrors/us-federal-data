@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Passenger vs cargo mix",
   "metadata": {
-    "portolan:collection": "transport/faa_airports"
+    "portolan:collection": "transport/faa_airports",
+    "description": "Cargo airports only, colored by landed weight per enplanement -- a rough freight-intensity measure that separates passenger-dominant airports from freight-dominant ones."
   },
   "sources": {
     "airports": {

@@ -370,8 +370,8 @@
         "style",
         "default"
       ],
-      "file:size": 1796,
-      "file:checksum": "12208ea3cf4af684624d733597dc187f07ef4ad8f2651d3b107f062af2045594d382"
+      "file:size": 1933,
+      "file:checksum": "12201aaca23615bf92764dd483feb63e18459822fb5700fd94f21cb1a137f17c7280"
     },
     "style-research-universities": {
       "href": "./styles/research-universities.json",
@@ -381,8 +381,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 1993,
-      "file:checksum": "12202d135f002ca4ff74ce6d1e658006cc1d571776396089ba6f3753353a2ef89f1b"
+      "file:size": 2156,
+      "file:checksum": "1220af2320cc89130767e943d3b847c00d91739c05cb3179febbb3ba0c59d5a9c33c"
     },
     "style-enrollment": {
       "href": "./styles/enrollment.json",
@@ -392,8 +392,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 927,
-      "file:checksum": "1220961b0f5ef87e2a547d03fdbfee0da68145ba1b2130e7c5aaf9a6a0fcdc5a4a66"
+      "file:size": 1026,
+      "file:checksum": "122003d5a02047ae3fc0ed5ef052b4d558d49bf382e1273a3844f38ff8fcd143c2c1"
     },
     "style-graduation-rate": {
       "href": "./styles/graduation-rate.json",
@@ -403,8 +403,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2242,
-      "file:checksum": "1220365d73070baa3681fbe52ca554e2ff6556ef15d512aa3d04c55001e6a924aa00"
+      "file:size": 2484,
+      "file:checksum": "122058302d5f692890430c5d0ce85200acc6c20363ec24c3d3aefbc43c358255eb06"
     },
     "style-enrollment-change": {
       "href": "./styles/enrollment-change.json",
@@ -414,8 +414,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2371,
-      "file:checksum": "1220d529adf6571e8d74884aecca5acbef010a92f0406cd5f1bc69276e0bfd0fc313"
+      "file:size": 2563,
+      "file:checksum": "1220658ed0797bb94b98f3d3ac4d0f33c354dd36bd9b6ba103c1a21e9fc2dd43bddf"
     },
     "thumbnail": {
       "href": "./thumbnail.png",

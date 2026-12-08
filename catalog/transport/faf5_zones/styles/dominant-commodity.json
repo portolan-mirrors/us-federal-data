@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Dominant outbound commodity",
   "metadata": {
-    "portolan:collection": "transport/faf5_zones"
+    "portolan:collection": "transport/faf5_zones",
+    "description": "Categorical fill by each zone's highest-value outbound SCTG2 commodity in 2024."
   },
   "sources": {
     "zones": {

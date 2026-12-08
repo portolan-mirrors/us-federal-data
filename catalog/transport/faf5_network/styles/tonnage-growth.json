@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Truck tonnage growth 2017-2050",
   "metadata": {
-    "portolan:collection": "transport/faf5_network"
+    "portolan:collection": "transport/faf5_network",
+    "description": "Diverging line color (plum/magenta shrinking, teal growing, zero-anchored) by the change in assigned truck tonnage from 2017 to the 2050 forecast, width by the size of that change."
   },
   "sources": {
     "network": {

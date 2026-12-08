@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Graduation rate (150% of normal time)",
   "metadata": {
-    "portolan:collection": "education/ipeds_institutions"
+    "portolan:collection": "education/ipeds_institutions",
+    "description": "Sequential ramp over the 150%-of-normal-time graduation rate (6-year rate for bachelor's cohorts, 3-year rate for associate's/certificate cohorts); a grey layer underneath catches an institution with no cohort reported."
   },
   "sources": {
     "institutions": {

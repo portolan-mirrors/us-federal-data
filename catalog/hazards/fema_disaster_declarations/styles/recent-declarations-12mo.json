@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Declared in the last 12 months (excluding COVID-19)",
   "metadata": {
-    "portolan:collection": "hazards/fema_disaster_declarations"
+    "portolan:collection": "hazards/fema_disaster_declarations",
+    "description": "Count of distinct non-biological declarations in the 12 months before this release's own latest record, sequential orange-red, 4 buckets (most counties have 0-2 recent declarations, so several quantiles collapse to the same break and are dropped rather than shipped as duplicate, MapLibre-invalid stops)."
   },
   "sources": {
     "counties": {

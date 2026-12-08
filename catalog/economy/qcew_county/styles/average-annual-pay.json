@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Average annual pay",
   "metadata": {
-    "portolan:collection": "economy/qcew_county"
+    "portolan:collection": "economy/qcew_county",
+    "description": "Sequential pink-to-purple fill by average annual pay per worker, latest year, all industries, all ownership."
   },
   "sources": {
     "counties": {

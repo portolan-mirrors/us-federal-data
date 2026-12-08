@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Great Lakes & inland highlight",
   "metadata": {
-    "portolan:collection": "transport/usace_ports"
+    "portolan:collection": "transport/usace_ports",
+    "description": "Great Lakes and inland river ports highlighted in color, coastal ports dimmed to grey, isolating the non-coastal waterway network."
   },
   "sources": {
     "ports": {

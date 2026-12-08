@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Growth vs prior year",
   "metadata": {
-    "portolan:collection": "transport/faa_airports"
+    "portolan:collection": "transport/faa_airports",
+    "description": "Zero-anchored diverging ramp of the enplanement percent change versus the prior calendar year; red for decline, blue for growth, break exactly at 0 percent change."
   },
   "sources": {
     "airports": {

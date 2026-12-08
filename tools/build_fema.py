@@ -1500,7 +1500,6 @@ and [`economy/qcew_county`](../../economy/qcew_county/README.md) both share
 `county_geoid`/`geoid`. **Run this yourself** against the published
 URLs; it is not pre-computed here.
 
-<!-- not-runnable -->
 ```sql
 WITH hazards AS (
   SELECT county_geoid, declarations_since_2000_excl_biological

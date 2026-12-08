@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Battery storage",
   "metadata": {
-    "portolan:collection": "energy/eia860m_generators"
+    "portolan:collection": "energy/eia860m_generators",
+    "description": "Only the Batteries technology, sized by nameplate MW, showing the buildout of grid-scale storage."
   },
   "sources": {
     "generators": {

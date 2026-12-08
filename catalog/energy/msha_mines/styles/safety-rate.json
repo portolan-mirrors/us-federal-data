@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Safety (violation rate)",
   "metadata": {
-    "portolan:collection": "energy/msha_mines"
+    "portolan:collection": "energy/msha_mines",
+    "description": "Mines with a computable rate: violations per 200,000 hours worked (OSHA's incidence-rate convention) over the trailing 3 calendar years (2024-2026), sequential ramp from measured quantile breaks."
   },
   "sources": {
     "mines": {

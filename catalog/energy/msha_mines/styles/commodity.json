@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Commodity (active)",
   "metadata": {
-    "portolan:collection": "energy/msha_mines"
+    "portolan:collection": "energy/msha_mines",
+    "description": "Active mines only, categorical by commodity group (coal, metal, nonmetal, stone/sand/gravel), derived from MSHA's own PRIMARY_CANVASS industry-group text."
   },
   "sources": {
     "mines": {

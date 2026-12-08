@@ -20,7 +20,6 @@ On object storage (`s3://`, `gs://`, `az://`), `partition:glob` expands
 directly, no list needed. Anonymous access to this catalog's own bucket
 needs the Source Cooperative gateway's endpoint, not AWS's default one:
 
-<!-- not-runnable -->
 ```sql
 SET s3_endpoint = 'data.source.coop';
 SET s3_url_style = 'path';

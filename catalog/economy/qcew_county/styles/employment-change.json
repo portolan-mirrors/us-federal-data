@@ -2,7 +2,8 @@
   "version": 8,
   "name": "5-year employment change",
   "metadata": {
-    "portolan:collection": "economy/qcew_county"
+    "portolan:collection": "economy/qcew_county",
+    "description": "Diverging red-to-blue fill by the percent change in total covered employment over the trailing 5 years, anchored at 0: every red shade is a county that shrank, every blue shade is a county that held steady or grew, each shaded by quantile within its own sign."
   },
   "sources": {
     "counties": {

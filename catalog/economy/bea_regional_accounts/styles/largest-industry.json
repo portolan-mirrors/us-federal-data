@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Largest industry by GDP share",
   "metadata": {
-    "portolan:collection": "economy/bea_regional_accounts"
+    "portolan:collection": "economy/bea_regional_accounts",
+    "description": "Categorical: the CAGDP2 top-level NAICS sector with the largest share of county GDP in 2025, one color per sector."
   },
   "sources": {
     "counties": {

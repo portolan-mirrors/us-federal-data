@@ -216,8 +216,8 @@
         "style",
         "default"
       ],
-      "file:size": 1205,
-      "file:checksum": "122010c054d1b1e66326e578cb41e5e8a920aa79b59af226570e26a1ecc830aaffd7"
+      "file:size": 1388,
+      "file:checksum": "12202d59a3b8f766aeb82dbf716da3f0e5c02f3ee7df2a74e9b5ac8f1fdc4d554285"
     },
     "style-pipeline-crude": {
       "href": "./styles/pipeline-crude.json",
@@ -227,8 +227,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 819,
-      "file:checksum": "12205ed2241dea91210d0ff14d45613ca02be7da24bbc10f9ca7bfb8db761bbc13b7"
+      "file:size": 936,
+      "file:checksum": "12207a267964298b68629b3da06528d76e90ebbea768c7125a25f6ce53293a31b3bf"
     },
     "thumbnail": {
       "href": "./thumbnail.png",

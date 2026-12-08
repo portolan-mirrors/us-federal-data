@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Large ranges",
   "metadata": {
-    "portolan:collection": "defense/mirta_ranges"
+    "portolan:collection": "defense/mirta_ranges",
+    "description": "Area-classed fill from pale khaki (small sites) to dark olive, breaks measured from this release's own area_km2 quantiles -- the choropleth that shows the vast Western test and training ranges against hundreds of small sites."
   },
   "sources": {
     "mirta": {

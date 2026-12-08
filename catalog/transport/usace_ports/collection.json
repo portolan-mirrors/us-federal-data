@@ -189,8 +189,8 @@
         "style",
         "default"
       ],
-      "file:size": 1709,
-      "file:checksum": "12206ba6fe6eceaca4d23251f7803ecffd04d4459f736b954266062670b569c300d8"
+      "file:size": 1802,
+      "file:checksum": "1220a52fee3d27a262f4c57ebf4ce745a4c7dea6e4c5870267b65836c715f575119e"
     },
     "style-foreign-domestic-share": {
       "href": "./styles/foreign-domestic-share.json",
@@ -200,8 +200,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 1324,
-      "file:checksum": "122025abb7ffc62e04d06d35a014b66ba0891c679962f2489512baff6398af49bc09"
+      "file:size": 1459,
+      "file:checksum": "1220f670ba76bdb53f013c02004fd909aca91a7a8cc3f36e32d2679959995a9d1729"
     },
     "style-import-export-balance": {
       "href": "./styles/import-export-balance.json",
@@ -211,8 +211,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2166,
-      "file:checksum": "12208e2979cbeba8516c2bf318986175eb619bab726e918db5686081da814ae68a49"
+      "file:size": 2343,
+      "file:checksum": "1220dc1c675485a376effd5b7817ccdceec55d6062524798620657bcde8ea47eb632"
     },
     "style-port-type": {
       "href": "./styles/port-type.json",
@@ -222,8 +222,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 1557,
-      "file:checksum": "12203017123e83f618026aecc3381875056cd991bc9b73332562003934ce93c908bc"
+      "file:size": 1637,
+      "file:checksum": "12202d34dca2cd1dfcca86c4ec664ef2c05f86224621fdfaef4291108186f2c92b56"
     },
     "style-great-lakes-inland": {
       "href": "./styles/great-lakes-inland.json",
@@ -233,8 +233,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 1928,
-      "file:checksum": "12206bef7eb6e9f1201f76e3fea71b95f966726cd92e77ef3e5c1deff7839b07b7a9"
+      "file:size": 2081,
+      "file:checksum": "1220e3cce11544d4780fa8845b55be8c8e5cb0553423c2e9510fb8dea8b9fd784078"
     },
     "thumbnail": {
       "href": "./thumbnail.png",
@@ -244,8 +244,8 @@
       "roles": [
         "thumbnail"
       ],
-      "file:size": 26391,
-      "file:checksum": "1220ccddab7e37f9b3c8e13159e9245c5448a12059e05e47623464a88bebc37ed797"
+      "file:size": 34565,
+      "file:checksum": "1220a01409dda67524071493dd4ba4918f6e4b579b91c6d486c8427dc8555df17892"
     }
   },
   "links": [

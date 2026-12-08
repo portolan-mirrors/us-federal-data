@@ -4,7 +4,7 @@ Points, one row per DoD installation site MIRTA's "DoD Sites - Point"
 layer carries (737 rows, FY2024 release). GeoParquet
 1.1, WKB point geometry in OGC:CRS84, a `bbox` covering column,
 Hilbert-sorted, zstd. Public domain (US government work); see
-[metadata.yaml](.portolan/metadata.yaml) for the separate CC BY 4.0 fact
+[metadata.yaml](https://github.com/portolan-mirrors/us-federal-data/blob/main/catalog/defense/mirta_installations/.portolan/metadata.yaml) for the separate CC BY 4.0 fact
 about a different, decommissioned Esri-hosted copy of this dataset.
 
 Data: `https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_installations/mirta_installations.parquet`

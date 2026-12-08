@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Per-capita personal income",
   "metadata": {
-    "portolan:collection": "economy/bea_regional_accounts"
+    "portolan:collection": "economy/bea_regional_accounts",
+    "description": "Per-capita personal income, 2025, sequential green, 6 buckets at measured quantile breaks."
   },
   "sources": {
     "counties": {

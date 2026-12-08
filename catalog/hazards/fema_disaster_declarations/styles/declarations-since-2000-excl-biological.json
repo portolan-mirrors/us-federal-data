@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Declarations since 2000 (excluding COVID-19)",
   "metadata": {
-    "portolan:collection": "hazards/fema_disaster_declarations"
+    "portolan:collection": "hazards/fema_disaster_declarations",
+    "description": "Count of distinct disaster declarations per county since 2000, excluding the 2020 biological (COVID-19) declarations that hit nearly every county at once. Sequential orange-red, 6 buckets at measured quantile breaks."
   },
   "sources": {
     "counties": {

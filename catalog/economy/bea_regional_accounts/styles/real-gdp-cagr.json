@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Real GDP growth, 5-year CAGR",
   "metadata": {
-    "portolan:collection": "economy/bea_regional_accounts"
+    "portolan:collection": "economy/bea_regional_accounts",
+    "description": "Compound annual growth rate of real GDP, 2020-2025, diverging teal (shrinking) to maroon (growing), anchored at 0: every teal shade is a county whose real GDP shrank, every maroon shade is a county that held steady or grew, each shaded by quantile within its own sign."
   },
   "sources": {
     "counties": {

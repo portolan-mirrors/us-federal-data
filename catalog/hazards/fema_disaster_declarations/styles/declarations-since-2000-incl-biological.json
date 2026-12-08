@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Declarations since 2000 (including COVID-19)",
   "metadata": {
-    "portolan:collection": "hazards/fema_disaster_declarations"
+    "portolan:collection": "hazards/fema_disaster_declarations",
+    "description": "The same count, including COVID-19. Compare against the excl-COVID-19 default style: 3,231 of 3,277 counties (98.6%) jump by exactly 2 declarations (mean +1.97), because the 2020 biological declaration landed as both a DR and an EM number almost everywhere -- the distortion this pair is built to make visible, not an interesting hazard pattern."
   },
   "sources": {
     "counties": {

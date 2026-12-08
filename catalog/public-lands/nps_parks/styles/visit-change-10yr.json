@@ -2,7 +2,8 @@
   "version": 8,
   "name": "10-year visit change",
   "metadata": {
-    "portolan:collection": "public-lands/nps_parks"
+    "portolan:collection": "public-lands/nps_parks",
+    "description": "Percent change in recreation visits, 2015-2025, diverging brown (shrinking) to green (growing), zero-anchored: every brown shade lost visits, every green shade held steady or grew; grey where either year has no data or the baseline year is 0."
   },
   "sources": {
     "parks": {

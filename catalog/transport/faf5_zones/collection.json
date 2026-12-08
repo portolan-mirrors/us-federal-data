@@ -165,19 +165,19 @@
         "style",
         "default"
       ],
-      "file:size": 841,
-      "file:checksum": "122063c93d052829ec8fbcdeeb65fd82fd17f2976d20c702deb67966bb3f1e20ff8b"
+      "file:size": 1039,
+      "file:checksum": "12204ea7ca866b778f5aa0fb51d56ee605da920ca4b953a90dff45045179b3fc18f1"
     },
     "style-growth-2050": {
       "href": "./styles/growth-2050.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Growth to 2050",
-      "description": "Sequential fill by percent growth in outbound freight value, 2024\u21922050 -- plum (least growth) to teal (most), on this release's own measured quantiles. Every zone grows by 2050 in this release (measured: no zone's value declines), so this is a sequential ramp, not a zero-anchored diverging one.",
+      "description": "Sequential fill by percent growth in outbound freight value, 2024→2050 -- plum (least growth) to teal (most), on this release's own measured quantiles. Every zone grows by 2050 in this release (measured: no zone's value declines), so this is a sequential ramp, not a zero-anchored diverging one.",
       "roles": [
         "style"
       ],
-      "file:size": 814,
-      "file:checksum": "1220bc8dbdab947e83193e87d7c1bd17ba028ada47738079e4890a66834b94e53fc7"
+      "file:size": 1134,
+      "file:checksum": "12202c42197aa1595199ac19f3ac888734af443a4b15bc5a58acd31e50645011147e"
     },
     "style-dominant-commodity": {
       "href": "./styles/dominant-commodity.json",
@@ -187,8 +187,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 1398,
-      "file:checksum": "1220613c10343547224da79278ac9c7f564e7220b053068f52218bb47dd36e4e09e2"
+      "file:size": 1500,
+      "file:checksum": "1220ca3bf1ba4b7dc2a683b33bb4c3e1e8b4c8644ec740dddd02dbf0e66e3ec2fa41"
     },
     "thumbnail": {
       "href": "./thumbnail.png",
@@ -423,7 +423,7 @@
       "72005 Aguadilla Municipio",
       "72007 Aguas Buenas Municipio",
       "72009 Aibonito Municipio",
-      "72011 A\u00f1asco Municipio",
+      "72011 Añasco Municipio",
       "72013 Arecibo Municipio",
       "72015 Arroyo Municipio",
       "72017 Barceloneta Municipio",

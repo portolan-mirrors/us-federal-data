@@ -425,8 +425,8 @@
         "style",
         "default"
       ],
-      "file:size": 1820,
-      "file:checksum": "12208690f8dba867b34ae3ce3aa21aa85e7e1d7e6bc99fe96d080d9772df9fcaa246"
+      "file:size": 2087,
+      "file:checksum": "12208ce6170f2bc90130aa87e94809552bebad4abac6138a3039d91ec4f08c13ec66"
     },
     "style-commodity": {
       "href": "./styles/commodity.json",
@@ -436,8 +436,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 1614,
-      "file:checksum": "1220b8b3025ff49a1858cfbae16fdc36fd7367ea8b821fab169c24e3ce71788d9e80"
+      "file:size": 1791,
+      "file:checksum": "12205bc2cbc363c9077e30f302265716f436e343f6e913f1722d3822953cc59751be"
     },
     "style-employment": {
       "href": "./styles/employment.json",
@@ -447,8 +447,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 908,
-      "file:checksum": "12204c0a5bc7249404e655e0580cbcc36c1fd5c2e858e6071fd000d148bccf0c0c83"
+      "file:size": 1012,
+      "file:checksum": "1220c1dffe941c6a9adb51b82c7264b41b21480b0baae1ee70b9d59182f3a1180865"
     },
     "style-coal-production": {
       "href": "./styles/coal-production.json",
@@ -458,8 +458,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 919,
-      "file:checksum": "12205541a1df34f49495e448748619b84d8b1c306c306d32d58d7d0f00d373538643"
+      "file:size": 1100,
+      "file:checksum": "122069f78cfee07304383fce554f1c460e376033e42b3c30c2c1d3e045786850d751"
     },
     "style-safety-rate": {
       "href": "./styles/safety-rate.json",
@@ -469,8 +469,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 1652,
-      "file:checksum": "12208f703824a720750e32365c998ae3cbe051a091f17bbe995d3c85440ea165ce9c"
+      "file:size": 1870,
+      "file:checksum": "122066579f65c0571d131dbb8ba67091f2560b66f0ca890614d710681e81f7257d5d"
     },
     "thumbnail": {
       "href": "./thumbnail.png",

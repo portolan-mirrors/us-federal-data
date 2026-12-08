@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Total tonnage",
   "metadata": {
-    "portolan:collection": "transport/usace_ports"
+    "portolan:collection": "transport/usace_ports",
+    "description": "Circles sized by total tonnage; the largest Gulf Coast ports dominate."
   },
   "sources": {
     "ports": {

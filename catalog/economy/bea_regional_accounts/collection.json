@@ -158,8 +158,8 @@
         "style",
         "default"
       ],
-      "file:size": 2286,
-      "file:checksum": "1220b533e63889436fc0e49e94061fa0e8abb70528b974f9be1dc13d562b318c293a"
+      "file:size": 2453,
+      "file:checksum": "1220aa8cd3876187a41b85526e123b7498437bd70f4a0499da6681da0ebcf7efed2f"
     },
     "style-per-capita-income": {
       "href": "./styles/per-capita-income.json",
@@ -169,8 +169,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2292,
-      "file:checksum": "12206bd8778fe8736fc755d2dbe96aab484dc68f5e99fd3077f399e6dfe67ef9c015"
+      "file:size": 2405,
+      "file:checksum": "1220309c8b3218e25d1244503a55f4e0c101ba6fb66ee9ca87e80fefe56a387585e7"
     },
     "style-real-gdp-cagr": {
       "href": "./styles/real-gdp-cagr.json",
@@ -180,8 +180,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2245,
-      "file:checksum": "1220155a2d9021ee7392b16c0e6f617db476e828c9a70ce1e8384e9f1f4a99bf995e"
+      "file:size": 2536,
+      "file:checksum": "1220b97cf1f018ae4de233e21806e6ce2aeda91df0151285f173583394ef86125238"
     },
     "style-largest-industry": {
       "href": "./styles/largest-industry.json",
@@ -191,8 +191,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 3476,
-      "file:checksum": "1220000728b24075f19ed072fabcdfb84edddabdf185b3c68550b8e09183f301e400"
+      "file:size": 3613,
+      "file:checksum": "1220ee98d9ccbac9a3dd0cabc139ad446f92e1035a478278366a9b68b81367d1e809"
     },
     "style-transfer-receipts-share": {
       "href": "./styles/transfer-receipts-share.json",
@@ -202,8 +202,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2275,
-      "file:checksum": "1220138c4e40720e678772361c95cdbaa8bfca3ca6e012a23aba88dbe0afc4f6e262"
+      "file:size": 2466,
+      "file:checksum": "12207bb37e3fd5ce3760d1474f632930c37d1f6094e74803d9e2357747d03371bf9f"
     },
     "style-dividends-interest-rent-share": {
       "href": "./styles/dividends-interest-rent-share.json",
@@ -213,8 +213,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2295,
-      "file:checksum": "12206ebc5a82407330b2a695594f17caa40b285efb78e66ee105ea4948168e693f13"
+      "file:size": 2487,
+      "file:checksum": "12202935492620625273ed74c2e6e0e705fadb178bc7b1176417278a95eb51b6a92c"
     },
     "thumbnail": {
       "href": "./thumbnail.png",

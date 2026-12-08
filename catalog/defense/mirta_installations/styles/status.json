@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Operational status",
   "metadata": {
-    "portolan:collection": "defense/mirta_installations"
+    "portolan:collection": "defense/mirta_installations",
+    "description": "Categorical circles by MIRTA's own operational-status code (active, semi-active, caretaker, closed, and the small set of other codes this release carries)."
   },
   "sources": {
     "mirta": {
@@ -32,12 +33,6 @@
           "#c9bd8f",
           "excs",
           "#b06a3a",
-          "envh",
-          "#9c6b3a",
-          "tba",
-          "#7a8f8a",
-          "disp",
-          "#8a7f6a",
           "clsd",
           "#5a5a52",
           "#9a9a90"
@@ -56,12 +51,6 @@
           "care",
           "rgba(20,20,20,0.6)",
           "excs",
-          "rgba(20,20,20,0.6)",
-          "envh",
-          "rgba(255,255,255,0.85)",
-          "tba",
-          "rgba(20,20,20,0.6)",
-          "disp",
           "rgba(20,20,20,0.6)",
           "clsd",
           "rgba(255,255,255,0.85)",

@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Planned pipeline",
   "metadata": {
-    "portolan:collection": "energy/eia860m_generators"
+    "portolan:collection": "energy/eia860m_generators",
+    "description": "Planned generators only, colored by technology and sized by nameplate MW, showing where new capacity is proposed. Planned units are proposals EIA tracks, not commitments."
   },
   "sources": {
     "generators": {

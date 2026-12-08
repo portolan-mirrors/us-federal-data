@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Component",
   "metadata": {
-    "portolan:collection": "defense/mirta_installations"
+    "portolan:collection": "defense/mirta_installations",
+    "description": "Categorical circles by DoD service reporting component (Army, Navy, Air Force, Marine Corps, Army/Air National Guard, the Reserve components, and Washington Headquarters Service)."
   },
   "sources": {
     "mirta": {

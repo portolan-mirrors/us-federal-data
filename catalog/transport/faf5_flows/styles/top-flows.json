@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Top flows by mode",
   "metadata": {
-    "portolan:collection": "transport/faf5_flows"
+    "portolan:collection": "transport/faf5_flows",
+    "description": "The top 500 domestic zone-to-zone flows by value (2024), drawn as lines between zone internal points, colored by each pair's dominant mode and widened by value."
   },
   "sources": {
     "top_flows": {

@@ -4,7 +4,7 @@ Polygons, one row per DoD installation/range/training-area boundary
 MIRTA's "DoD Sites - Boundary" layer carries (825 rows,
 FY2024 release). GeoParquet 1.1, WKB (Multi)Polygon geometry in
 OGC:CRS84, a `bbox` covering column, Hilbert-sorted, zstd. Public domain
-(US government work); see [metadata.yaml](.portolan/metadata.yaml) for
+(US government work); see [metadata.yaml](https://github.com/portolan-mirrors/us-federal-data/blob/main/catalog/defense/mirta_ranges/.portolan/metadata.yaml) for
 the separate CC BY 4.0 fact about a different, decommissioned
 Esri-hosted copy of this dataset.
 
@@ -140,18 +140,22 @@ ORDER BY area_km2 DESC;
 
 Result: 15 joint-base boundary row(s).
 
-Cross-collection recipe: ranges overlapping counties, run locally against
-a local TIGER county extract (not published as a pre-joined table in this
-catalog -- see "No county_geoid" above):
+Cross-collection recipe: ranges overlapping counties, joined to the 2026
+TIGER county file that
+[us-census-tiger](https://parquetry.geomermaids.com/census/catalog/tiger-2026-substategeo/county/collection.json)
+publishes. This catalog publishes no pre-joined table; see "No
+county_geoid" above. The county file declares NAD83 (EPSG:4269) and this
+collection declares OGC:CRS84, and DuckDB refuses to compare the two.
+`ST_SetCRS` relabels the county geometry without moving a coordinate, so
+the join treats the two datums as equal:
 
-<!-- not-runnable -->
 ```sql
 INSTALL spatial; LOAD spatial;
-SELECT r.site_name, c.geoid AS county_geoid, c.namelsad
+SELECT r.site_name, c.GEOID AS county_geoid, c.NAMELSAD AS county
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_ranges/mirta_ranges.parquet') r
-JOIN read_parquet('path/to/tiger/county.parquet') c
-  ON ST_Intersects(r.geometry, c.geometry)
-ORDER BY r.site_name;
+JOIN read_parquet('https://parquetry.geomermaids.com/census/tiger/2026/substategeo/county.parquet') c
+  ON ST_Intersects(r.geometry, ST_SetCRS(c.geometry, 'OGC:CRS84'))
+ORDER BY r.site_name, county_geoid;
 ```
 
 ## How this file was built

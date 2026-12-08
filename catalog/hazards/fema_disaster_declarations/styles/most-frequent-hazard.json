@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Most frequent hazard (excluding COVID-19)",
   "metadata": {
-    "portolan:collection": "hazards/fema_disaster_declarations"
+    "portolan:collection": "hazards/fema_disaster_declarations",
+    "description": "Categorical: the incident type with the most distinct declarations per county, excluding biological declarations. One color per hazard type that actually occurs: 12 of 15 defined hazard colors are measured as some county's top type in this release (biological can never appear here by construction); unused colors are left out of the style rather than shipped as dead legend entries."
   },
   "sources": {
     "counties": {

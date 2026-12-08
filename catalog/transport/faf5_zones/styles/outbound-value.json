@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Outbound freight value",
   "metadata": {
-    "portolan:collection": "transport/faf5_zones"
+    "portolan:collection": "transport/faf5_zones",
+    "description": "Sequential plum/magenta fill by total outbound freight value (2024, every mode and commodity, domestic plus import/export legs that begin their domestic portion in this zone)."
   },
   "sources": {
     "zones": {

@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Cargo",
   "metadata": {
-    "portolan:collection": "transport/faa_airports"
+    "portolan:collection": "transport/faa_airports",
+    "description": "Only airports with all-cargo statistics, circles sized by landed weight in pounds. The largest circles are Anchorage, Louisville/Muhammad Ali International and Memphis, measured in this release's own top 3."
   },
   "sources": {
     "airports": {

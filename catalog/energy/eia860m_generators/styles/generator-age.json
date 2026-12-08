@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Generator age",
   "metadata": {
-    "portolan:collection": "energy/eia860m_generators"
+    "portolan:collection": "energy/eia860m_generators",
+    "description": "Operating generators colored by commercial operation year (1891-2026), dark purple for the oldest fleet through yellow for the newest; a grey layer underneath catches any unit with no recorded operating year."
   },
   "sources": {
     "generators": {

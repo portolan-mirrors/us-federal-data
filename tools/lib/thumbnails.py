@@ -126,6 +126,24 @@ def _circle_radius(style_doc: dict) -> float | None:
     return None
 
 
+def _radius_rule(style_doc: dict):
+    """``(field, stops)`` from the first circle layer whose
+    ``circle-radius`` is a linear ``interpolate`` on one field, or
+    ``None``. `stops` is ``[(value, radius), ...]`` in the style's order.
+    """
+    for layer in style_doc.get("layers", []):
+        if layer.get("type") != "circle":
+            continue
+        radius = layer.get("paint", {}).get("circle-radius")
+        if (
+            isinstance(radius, list) and len(radius) > 4
+            and radius[0] == "interpolate" and radius[1] == ["linear"]
+            and isinstance(radius[2], list) and radius[2][0] == "get"
+        ):
+            return radius[2][1], list(zip(radius[3::2], radius[4::2]))
+    return None
+
+
 def render_thumbnail(
     style_path: Path,
     data_path: Path,
@@ -133,6 +151,7 @@ def render_thumbnail(
     *,
     conus: bool = True,
     point_size: float | None = None,
+    sized_points: bool = False,
     figsize: tuple = (9, 6),
     dpi: int = 100,
     background: str = "#0b1020",
@@ -150,7 +169,9 @@ def render_thumbnail(
     emptiness" choice every hand-written thumbnail in this catalog made
     before this helper existed. `point_size` draws point data as markers
     of that area (matplotlib ``s``), for a dense point layer whose
-    default marker would merge into one blot.
+    default marker would merge into one blot. `sized_points` sizes each
+    point by the style's own ``circle-radius`` rule and gives it a pale
+    outline, for a sparse point layer whose style shows a quantity by size.
     """
     import geopandas as gpd
     import matplotlib
@@ -208,6 +229,26 @@ def render_thumbnail(
                 centroids.x, centroids.y, color=colors[tiny],
                 s=circle_radius ** 2, linewidths=0,
             )
+    elif (
+        sized_points and len(gdf) > 0
+        and gdf.geometry.iloc[0].geom_type == "Point"
+        and _radius_rule(style_doc)
+    ):
+        import numpy as np
+
+        size_field, stops = _radius_rule(style_doc)
+        import pandas as pd
+
+        values = pd.read_parquet(data_path, columns=[size_field])[size_field]
+        values = values.loc[gdf.index].astype(float).fillna(stops[0][0])
+        radius = np.interp(values, [v for v, _ in stops], [r for _, r in stops])
+        # Draw the large markers first. A small port then stays visible.
+        order = np.argsort(-radius)
+        ax.scatter(
+            gdf.geometry.x.to_numpy()[order], gdf.geometry.y.to_numpy()[order],
+            color=colors.to_numpy()[order], s=(radius[order] * 0.9) ** 2,
+            edgecolors="#e6eef5", linewidths=0.5,
+        )
     elif point_size and len(gdf) > 0 and gdf.geometry.iloc[0].geom_type == "Point":
         ax.scatter(
             gdf.geometry.x, gdf.geometry.y, color=colors,

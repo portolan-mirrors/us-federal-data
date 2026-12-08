@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Truck tonnage (2022)",
   "metadata": {
-    "portolan:collection": "transport/faf5_network"
+    "portolan:collection": "transport/faf5_network",
+    "description": "Sequential plum/magenta line color and width by FHWA's assigned total truck tonnage, 2022; a thin grey line underneath catches every link with no assigned truck volume at all."
   },
   "sources": {
     "network": {

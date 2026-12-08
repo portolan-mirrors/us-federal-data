@@ -167,6 +167,16 @@ STATUS_COLORS = [
 STATUS_FALLBACK = "#9a9a90"
 
 
+def _status_pairs(present_codes) -> list:
+    """The STATUS_COLORS pairs for the codes that this release carries.
+
+    A legend lists each label of a `match` expression. A label for a code
+    with no row shows readers a class that the map never paints.
+    """
+    present = set(present_codes)
+    return [(code, color) for code, color in STATUS_COLORS if code in present]
+
+
 # --- Fetching ---------------------------------------------------------
 def _fetch(url: str) -> bytes:
     """GET `url`, verifying certificates throughout.
@@ -388,7 +398,7 @@ def tiger_catalog_url() -> str:
 
 
 # --- Styles ---------------------------------------------------------------
-def _style_docs_installations(pmtiles_name: str) -> dict:
+def _style_docs_installations(pmtiles_name: str, status_codes) -> dict:
     match = styles_lib.match
     circle = styles_lib.circle_layer
     source_id = "mirta"
@@ -399,7 +409,10 @@ def _style_docs_installations(pmtiles_name: str) -> dict:
     component_color = match(
         "component_code", COMPONENT_COLORS, fallback=COMPONENT_FALLBACK,
     )
-    status_color = match("operational_status_code", STATUS_COLORS, fallback=STATUS_FALLBACK)
+    status_color = match(
+        "operational_status_code", _status_pairs(status_codes),
+        fallback=STATUS_FALLBACK,
+    )
 
     component = styles_lib.style_doc(
         pmtiles_name, "Component", [
@@ -467,7 +480,7 @@ def _style_docs_installations(pmtiles_name: str) -> dict:
     }
 
 
-def _style_docs_ranges(pmtiles_name: str, area_edges: list) -> dict:
+def _style_docs_ranges(pmtiles_name: str, area_edges: list, status_codes) -> dict:
     match, step = styles_lib.match, styles_lib.step
     fill = styles_lib.fill_layer
     circle = styles_lib.circle_layer
@@ -496,7 +509,10 @@ def _style_docs_ranges(pmtiles_name: str, area_edges: list) -> dict:
         ], attribution, source_id=source_id, portolan_collection=portolan_collection,
     )
 
-    status_color = match("operational_status_code", STATUS_COLORS, fallback=STATUS_FALLBACK)
+    status_color = match(
+        "operational_status_code", _status_pairs(status_codes),
+        fallback=STATUS_FALLBACK,
+    )
     status = styles_lib.style_doc(
         pmtiles_name, "Status", [
             fill("ranges-status", source_id, layer, color=status_color),
@@ -678,7 +694,9 @@ def build() -> None:
     log(INSTALLATIONS_ID, f"tylertoo: {pts_tile_stats}")
 
     styles_lib.write_style_files(
-        INSTALL_DIR, _style_docs_installations(pts_pmtiles.name),
+        INSTALL_DIR, _style_docs_installations(
+            pts_pmtiles.name, [r[0] for r in install_status_counts],
+        ),
     )
     default_install_style = INSTALL_DIR / "styles" / "component.json"
     thumb_lib.render_thumbnail(
@@ -834,7 +852,9 @@ def build() -> None:
     log(RANGES_ID, f"tylertoo: {poly_tile_stats}")
 
     styles_lib.write_style_files(
-        RANGES_DIR, _style_docs_ranges(poly_pmtiles.name, area_edges),
+        RANGES_DIR, _style_docs_ranges(
+            poly_pmtiles.name, area_edges, [r[0] for r in ranges_status_counts],
+        ),
     )
     default_ranges_style = RANGES_DIR / "styles" / "component.json"
     thumb_lib.render_thumbnail(
@@ -1438,7 +1458,7 @@ Points, one row per DoD installation site MIRTA's "DoD Sites - Point"
 layer carries ({row_count:,} rows, FY{fy_vintage} release). GeoParquet
 1.1, WKB point geometry in OGC:CRS84, a `bbox` covering column,
 Hilbert-sorted, zstd. Public domain (US government work); see
-[metadata.yaml](.portolan/metadata.yaml) for the separate CC BY 4.0 fact
+[metadata.yaml](https://github.com/portolan-mirrors/us-federal-data/blob/main/catalog/defense/mirta_installations/.portolan/metadata.yaml) for the separate CC BY 4.0 fact
 about a different, decommissioned Esri-hosted copy of this dataset.
 
 Data: `{data_url}`
@@ -1587,7 +1607,7 @@ Polygons, one row per DoD installation/range/training-area boundary
 MIRTA's "DoD Sites - Boundary" layer carries ({row_count:,} rows,
 FY{fy_vintage} release). GeoParquet 1.1, WKB (Multi)Polygon geometry in
 OGC:CRS84, a `bbox` covering column, Hilbert-sorted, zstd. Public domain
-(US government work); see [metadata.yaml](.portolan/metadata.yaml) for
+(US government work); see [metadata.yaml](https://github.com/portolan-mirrors/us-federal-data/blob/main/catalog/defense/mirta_ranges/.portolan/metadata.yaml) for
 the separate CC BY 4.0 fact about a different, decommissioned
 Esri-hosted copy of this dataset.
 
@@ -1678,18 +1698,22 @@ ORDER BY area_km2 DESC;
 
 Result: {joint_count:,} joint-base boundary row(s).
 
-Cross-collection recipe: ranges overlapping counties, run locally against
-a local TIGER county extract (not published as a pre-joined table in this
-catalog -- see "No county_geoid" above):
+Cross-collection recipe: ranges overlapping counties, joined to the 2026
+TIGER county file that
+[us-census-tiger](https://parquetry.geomermaids.com/census/catalog/tiger-2026-substategeo/county/collection.json)
+publishes. This catalog publishes no pre-joined table; see "No
+county_geoid" above. The county file declares NAD83 (EPSG:4269) and this
+collection declares OGC:CRS84, and DuckDB refuses to compare the two.
+`ST_SetCRS` relabels the county geometry without moving a coordinate, so
+the join treats the two datums as equal:
 
-<!-- not-runnable -->
 ```sql
 INSTALL spatial; LOAD spatial;
-SELECT r.site_name, c.geoid AS county_geoid, c.namelsad
+SELECT r.site_name, c.GEOID AS county_geoid, c.NAMELSAD AS county
 FROM read_parquet('{data_url}') r
-JOIN read_parquet('path/to/tiger/county.parquet') c
-  ON ST_Intersects(r.geometry, c.geometry)
-ORDER BY r.site_name;
+JOIN read_parquet('https://parquetry.geomermaids.com/census/tiger/2026/substategeo/county.parquet') c
+  ON ST_Intersects(r.geometry, ST_SetCRS(c.geometry, 'OGC:CRS84'))
+ORDER BY r.site_name, county_geoid;
 ```
 
 ## How this file was built

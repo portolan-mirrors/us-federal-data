@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Status",
   "metadata": {
-    "portolan:collection": "energy/msha_mines"
+    "portolan:collection": "energy/msha_mines",
+    "description": "Every mine, categorical by current status (active, intermittent, abandoned, abandoned and sealed, temporarily idled, nonproducing, new mine). Abandoned mines show the full extent of historic US mining regions, not just today's active footprint."
   },
   "sources": {
     "mines": {

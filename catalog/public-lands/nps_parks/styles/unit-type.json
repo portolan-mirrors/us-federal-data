@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Unit type",
   "metadata": {
-    "portolan:collection": "public-lands/nps_parks"
+    "portolan:collection": "public-lands/nps_parks",
+    "description": "Categorical by NPS's own unit-type designation (national park, monument, historic site and more; 22 measured in this release), green/teal/olive hues."
   },
   "sources": {
     "parks": {

@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Joint bases",
   "metadata": {
-    "portolan:collection": "defense/mirta_installations"
+    "portolan:collection": "defense/mirta_installations",
+    "description": "Installations MIRTA flags as part of a joint base (established under the 2005 Base Realignment and Closure process, effective 2010-10-01) highlighted in dark olive and enlarged; every other installation in pale khaki."
   },
   "sources": {
     "mirta": {

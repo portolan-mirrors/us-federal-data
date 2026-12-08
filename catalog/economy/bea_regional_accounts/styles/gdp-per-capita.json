@@ -2,7 +2,8 @@
   "version": 8,
   "name": "GDP per capita",
   "metadata": {
-    "portolan:collection": "economy/bea_regional_accounts"
+    "portolan:collection": "economy/bea_regional_accounts",
+    "description": "GDP per capita, 2025, sequential blue, 6 buckets at measured quantile breaks. Energy and finance counties are dramatic outliers (see AGENTS.md)."
   },
   "sources": {
     "counties": {

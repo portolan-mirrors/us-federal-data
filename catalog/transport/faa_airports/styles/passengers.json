@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Passengers",
   "metadata": {
-    "portolan:collection": "transport/faa_airports"
+    "portolan:collection": "transport/faa_airports",
+    "description": "Circles sized by CY enplanements, colored by hub class (large/medium/small/nonhub); non-primary airports in grey."
   },
   "sources": {
     "airports": {

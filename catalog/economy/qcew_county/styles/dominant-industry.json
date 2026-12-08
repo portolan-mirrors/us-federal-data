@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Dominant industry",
   "metadata": {
-    "portolan:collection": "economy/qcew_county"
+    "portolan:collection": "economy/qcew_county",
+    "description": "Categorical fill by each county's highest-location-quotient NAICS sector (employment at least 50 jobs), giving an 'economic character' map of the country."
   },
   "sources": {
     "counties": {

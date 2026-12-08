@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Public-sector employment share",
   "metadata": {
-    "portolan:collection": "economy/qcew_county"
+    "portolan:collection": "economy/qcew_county",
+    "description": "Sequential purple fill by federal+state+local government employment as a share of total covered employment."
   },
   "sources": {
     "counties": {

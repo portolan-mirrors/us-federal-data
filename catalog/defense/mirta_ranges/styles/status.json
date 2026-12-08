@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Status",
   "metadata": {
-    "portolan:collection": "defense/mirta_ranges"
+    "portolan:collection": "defense/mirta_ranges",
+    "description": "Categorical fill by MIRTA's own operational-status code, with a matching circle layer for collapsed sites."
   },
   "sources": {
     "mirta": {
@@ -32,12 +33,6 @@
           "#c9bd8f",
           "excs",
           "#b06a3a",
-          "envh",
-          "#9c6b3a",
-          "tba",
-          "#7a8f8a",
-          "disp",
-          "#8a7f6a",
           "clsd",
           "#5a5a52",
           "#9a9a90"
@@ -66,12 +61,6 @@
           "#c9bd8f",
           "excs",
           "#b06a3a",
-          "envh",
-          "#9c6b3a",
-          "tba",
-          "#7a8f8a",
-          "disp",
-          "#8a7f6a",
           "clsd",
           "#5a5a52",
           "#9a9a90"
@@ -90,12 +79,6 @@
           "care",
           "rgba(20,20,20,0.6)",
           "excs",
-          "rgba(20,20,20,0.6)",
-          "envh",
-          "rgba(255,255,255,0.85)",
-          "tba",
-          "rgba(20,20,20,0.6)",
-          "disp",
           "rgba(20,20,20,0.6)",
           "clsd",
           "rgba(255,255,255,0.85)",

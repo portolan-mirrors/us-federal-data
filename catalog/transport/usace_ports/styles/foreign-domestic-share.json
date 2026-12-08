@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Foreign vs domestic",
   "metadata": {
-    "portolan:collection": "transport/usace_ports"
+    "portolan:collection": "transport/usace_ports",
+    "description": "Colored by foreign share of total tonnage, separating export/import gateways from domestic river and lake ports."
   },
   "sources": {
     "ports": {

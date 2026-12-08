@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Coal production",
   "metadata": {
-    "portolan:collection": "energy/msha_mines"
+    "portolan:collection": "energy/msha_mines",
+    "description": "Coal mines with reported 2025 production, circle radius scaled to tons produced that year — the Powder River Basin's giant surface mines dominate the scale."
   },
   "sources": {
     "mines": {

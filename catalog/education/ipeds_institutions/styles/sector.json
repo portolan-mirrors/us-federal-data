@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Sector",
   "metadata": {
-    "portolan:collection": "education/ipeds_institutions"
+    "portolan:collection": "education/ipeds_institutions",
+    "description": "Categorical circles by control (public, private not-for-profit, private for-profit), sized by 12-month enrollment."
   },
   "sources": {
     "institutions": {

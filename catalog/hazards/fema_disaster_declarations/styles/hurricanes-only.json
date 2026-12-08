@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Hurricane declarations",
   "metadata": {
-    "portolan:collection": "hazards/fema_disaster_declarations"
+    "portolan:collection": "hazards/fema_disaster_declarations",
+    "description": "Count of distinct Hurricane-type declarations per county, sequential orange-red, 5 buckets at measured quantile breaks (a collapsed quantile is dropped, not shipped as a duplicate stop). Picked over a floods-only style for its sharper coastal-band spatial story; see AGENTS.md for the measured comparison."
   },
   "sources": {
     "counties": {

@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Dividends, interest and rent share",
   "metadata": {
-    "portolan:collection": "economy/bea_regional_accounts"
+    "portolan:collection": "economy/bea_regional_accounts",
+    "description": "Share of 2025 personal income from dividends, interest and rent, sequential purple, 6 buckets at measured quantile breaks. Highlights retirement and wealth destinations."
   },
   "sources": {
     "counties": {

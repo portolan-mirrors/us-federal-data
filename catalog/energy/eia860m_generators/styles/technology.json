@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Technology",
   "metadata": {
-    "portolan:collection": "energy/eia860m_generators"
+    "portolan:collection": "energy/eia860m_generators",
+    "description": "Categorical circles by EIA technology (solar, wind, battery, gas, coal, nuclear, hydro and more), radius by nameplate MW. Every status is shown; see other styles to isolate one."
   },
   "sources": {
     "generators": {

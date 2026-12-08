@@ -223,10 +223,26 @@ def write_style_files(coll_dir: Path, styles: dict) -> None:
         )
 
 
+def describe_style(path: Path, description: str) -> bool:
+    """Write `description` into the style file's ``metadata.description``.
+
+    A reader who opens the style file alone then sees what the style
+    shows. Returns True when the file changed.
+    """
+    doc = json.loads(path.read_text())
+    metadata = doc.setdefault("metadata", {})
+    if not description or metadata.get("description") == description:
+        return False
+    metadata["description"] = description
+    path.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+    return True
+
+
 def style_asset(
     coll_dir: Path, filename: str, title: str, default: bool, description: str
 ) -> dict:
     path = coll_dir / "styles" / filename
+    describe_style(path, description)
     return {
         "href": f"./styles/{filename}",
         "type": STYLE_TYPE,

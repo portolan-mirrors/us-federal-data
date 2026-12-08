@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Years since last declaration (excluding COVID-19)",
   "metadata": {
-    "portolan:collection": "hazards/fema_disaster_declarations"
+    "portolan:collection": "hazards/fema_disaster_declarations",
+    "description": "Years since each county's most recent non-biological declaration, sequential orange-red reversed: counties hit most recently are the hottest color. 6 buckets at measured quantile breaks."
   },
   "sources": {
     "counties": {

@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Growth to 2050",
   "metadata": {
-    "portolan:collection": "transport/faf5_zones"
+    "portolan:collection": "transport/faf5_zones",
+    "description": "Sequential fill by percent growth in outbound freight value, 2024→2050 -- plum (least growth) to teal (most), on this release's own measured quantiles. Every zone grows by 2050 in this release (measured: no zone's value declines), so this is a sequential ramp, not a zero-anchored diverging one."
   },
   "sources": {
     "zones": {

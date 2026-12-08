@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Suppressed cell coverage",
   "metadata": {
-    "portolan:collection": "economy/qcew_county"
+    "portolan:collection": "economy/qcew_county",
+    "description": "Sequential red fill by the share of this county's county-by-sector-by-ownership cells BLS withheld, so a reader does not mistake a data gap for a real zero."
   },
   "sources": {
     "counties": {

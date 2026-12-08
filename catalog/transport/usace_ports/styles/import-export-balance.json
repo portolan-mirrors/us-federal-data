@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Import vs export balance",
   "metadata": {
-    "portolan:collection": "transport/usace_ports"
+    "portolan:collection": "transport/usace_ports",
+    "description": "A zero-anchored diverging ramp on (exports minus imports) / foreign tonnage: blue where a port exports more than it imports, orange where it imports more."
   },
   "sources": {
     "ports": {

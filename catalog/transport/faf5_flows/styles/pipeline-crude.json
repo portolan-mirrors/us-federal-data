@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Crude petroleum by pipeline",
   "metadata": {
-    "portolan:collection": "transport/faf5_flows"
+    "portolan:collection": "transport/faf5_flows",
+    "description": "Every domestic crude-petroleum (SCTG2 16) pipeline flow (2024), not limited to a top-N cutoff."
   },
   "sources": {
     "pipeline_crude": {

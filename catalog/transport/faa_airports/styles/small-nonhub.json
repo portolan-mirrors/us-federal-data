@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Small and nonhub airports",
   "metadata": {
-    "portolan:collection": "transport/faa_airports"
+    "portolan:collection": "transport/faa_airports",
+    "description": "Highlights small-hub and nonhub primary airports plus non-primary commercial service airports; large and medium hubs fade to a muted grey."
   },
   "sources": {
     "airports": {

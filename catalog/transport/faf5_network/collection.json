@@ -330,8 +330,8 @@
         "style",
         "default"
       ],
-      "file:size": 1494,
-      "file:checksum": "1220bd35f2e2a33ff0175686c13562f974e61975edda45a5e91860dcc24e3226d54b"
+      "file:size": 1692,
+      "file:checksum": "12200849905386926d9c45e96d1ec1df5de95e8676b9bb342f5ce14e63c3b5b86045"
     },
     "style-tonnage-growth": {
       "href": "./styles/tonnage-growth.json",
@@ -341,8 +341,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 1449,
-      "file:checksum": "12202c2feb49bc5e53d6868864743b558155355f20a4a64a7051bb8c6626a31e0c47"
+      "file:size": 1652,
+      "file:checksum": "1220b9b54124856ba5710e93836a435e8fb73d4d819e6cb9340b737391de29934c2f"
     },
     "thumbnail": {
       "href": "./thumbnail.png",

@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Peak visitation month",
   "metadata": {
-    "portolan:collection": "public-lands/nps_parks"
+    "portolan:collection": "public-lands/nps_parks",
+    "description": "Categorical: the calendar month with the most recreation visits over the trailing 10 years, one color per month, cycling through the same green family. Grey (34 units, measured) where a unit has NO visitation row at all in that window, not a reported zero: 31 never have a visitation row in this release, and 3 (for example BRCR, NACA, TUPE) have historical rows that stopped before the window."
   },
   "sources": {
     "parks": {

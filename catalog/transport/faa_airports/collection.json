@@ -258,8 +258,8 @@
         "style",
         "default"
       ],
-      "file:size": 1703,
-      "file:checksum": "1220dbdacbe0cfaa293718058fcc4506c7b1f1a277caaa2881cc63354cf85117ccd6"
+      "file:size": 1839,
+      "file:checksum": "1220fffd59c21f62748b17a51a216749f99c8baf0a1ce7b066db5d562051722d97d9"
     },
     "style-cargo": {
       "href": "./styles/cargo.json",
@@ -269,8 +269,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 922,
-      "file:checksum": "1220c63b1397776223175c2647c81f772442ad9ea1ba129035e37a2e98ed4ca343a2"
+      "file:size": 1151,
+      "file:checksum": "122086d4766fa6040447dd6011985a6e2fe85689c8c64c70d73e964369dc08e60fe0"
     },
     "style-growth": {
       "href": "./styles/growth.json",
@@ -280,8 +280,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2144,
-      "file:checksum": "122074e276510579143935cdd616fc3a2c90c49d2823b13897ef4711e987338450d5"
+      "file:size": 2330,
+      "file:checksum": "1220a4c6cfa33ec26ea12986ed97927686462ba91e7c6179f237ab7ca5075a0332e0"
     },
     "style-passenger-vs-cargo": {
       "href": "./styles/passenger-vs-cargo.json",
@@ -291,8 +291,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 1330,
-      "file:checksum": "1220418fe9f9d7094ee5242961461e0b040d836f2a0bb0545b2bc82c76648b808cc8"
+      "file:size": 1522,
+      "file:checksum": "122002d249cfb865c040d12ae2c876df4c1dbd46e7c40693409d5a8c81a69409423c"
     },
     "style-small-nonhub": {
       "href": "./styles/small-nonhub.json",
@@ -302,8 +302,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2257,
-      "file:checksum": "1220eef94acb9d8cb1c579f9dd68d3613437938235111eb1a9cc66286b43ee8bd58d"
+      "file:size": 2418,
+      "file:checksum": "12202c732596555d7a14d6040a9de34eebd0bc84ed71d7556aa4f8d5b2e9e648e424"
     },
     "thumbnail": {
       "href": "./thumbnail.png",

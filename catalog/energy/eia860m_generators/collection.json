@@ -315,8 +315,8 @@
         "style",
         "default"
       ],
-      "file:size": 3129,
-      "file:checksum": "1220480b2f6182df927b7b391e7ac629d7f60c2884dc8fe2dcc785f19d8c9a92113c"
+      "file:size": 3329,
+      "file:checksum": "1220d18cf1027a625697addde5e724dcb2adb97a0d577c0f159d216fdc2d38caf71f"
     },
     "style-planned-pipeline": {
       "href": "./styles/planned-pipeline.json",
@@ -326,8 +326,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 3244,
-      "file:checksum": "1220221da0c2e3fd4ba5896f5c9ebf68512c983ddfc7a6d1024e965fd1dfc239ff3b"
+      "file:size": 3437,
+      "file:checksum": "1220ed7b2b5d103d0be89fa1e200588da43ca73ef95293001793e02b4d5c97e0aea3"
     },
     "style-retirements": {
       "href": "./styles/retirements.json",
@@ -337,8 +337,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2466,
-      "file:checksum": "12204797b2b280a898b2a7a0a2a92c47dda0df4d56af61d87c94d4eb2c4172c5b7c2"
+      "file:size": 2686,
+      "file:checksum": "122084554323a6764552912a7c2d968ff4480d31d7e27dc3ace9440a9c3e966a1be6"
     },
     "style-generator-age": {
       "href": "./styles/generator-age.json",
@@ -348,8 +348,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2370,
-      "file:checksum": "1220f0b8904d627e588547b8c5245cea4eb4265b6c4ca6cc6551a6d7f01221c9f33d"
+      "file:size": 2601,
+      "file:checksum": "12201c778927c14abebb24ecc6cfc3b1fadc7d05d7d6935cdc103981033a679e4a1b"
     },
     "style-battery-storage": {
       "href": "./styles/battery-storage.json",
@@ -359,8 +359,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 925,
-      "file:checksum": "122082623d16f9d77252f4f005e1332ef70deeadbd354a1fce772ea0fb27c06d3fb1"
+      "file:size": 1045,
+      "file:checksum": "1220c60ab4593177d3b32b6d9f4bc823b9127e6bb195b75912c9ca00d0eb8154a173"
     },
     "thumbnail": {
       "href": "./thumbnail.png",

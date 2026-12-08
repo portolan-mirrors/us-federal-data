@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Unit area (log scale)",
   "metadata": {
-    "portolan:collection": "public-lands/nps_parks"
+    "portolan:collection": "public-lands/nps_parks",
+    "description": "Sequential green, 6 buckets at measured quantile breaks of log10(area_km2) — a linear scale would show almost every unit as the smallest bucket next to Wrangell-St Elias. The PMTiles carry a tiling-only `area_km2_log10` property (log10 of the GeoParquet's own area_km2, not a separately published column) for this one style's paint expression."
   },
   "sources": {
     "parks": {

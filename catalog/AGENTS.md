@@ -95,7 +95,7 @@ SELECT year, count(*) AS rows
 FROM read_parquet(
   list_transform(
     generate_series(2015, 2025),
-    lambda y: 'https://.../collection/year=' || y || '/collection.parquet'
+    lambda y: 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=' || y || '/qcew_county.parquet'
   ),
   hive_partitioning = true
 )

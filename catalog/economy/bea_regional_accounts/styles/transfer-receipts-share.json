@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Transfer-receipts share of income",
   "metadata": {
-    "portolan:collection": "economy/bea_regional_accounts"
+    "portolan:collection": "economy/bea_regional_accounts",
+    "description": "Share of 2025 personal income from government transfer receipts (Social Security, Medicare, Medicaid and more), sequential amber, 6 buckets at measured quantile breaks."
   },
   "sources": {
     "counties": {

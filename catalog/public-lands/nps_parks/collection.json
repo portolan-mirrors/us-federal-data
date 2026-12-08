@@ -184,8 +184,8 @@
         "style",
         "default"
       ],
-      "file:size": 5469,
-      "file:checksum": "12207ce446b7f8e51b4e58073ce5917f33516a9c7b3762d5333660955c87eb993f8f"
+      "file:size": 5641,
+      "file:checksum": "1220d2cbddd89687f5f94a137b8d2f03edfdf3e5f229ff0cd8196903f20c89a9b6da"
     },
     "style-visits-per-km2": {
       "href": "./styles/visits-per-km2.json",
@@ -195,8 +195,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 3278,
-      "file:checksum": "1220e136db3b1a34f252083a6330ffd03a3b5025bea3c48f66bd6cd9601de5b9bbe0"
+      "file:size": 3457,
+      "file:checksum": "122074297721e7f18baf7632681719e99080e096847b9daccfa3acbd2c3d4a5d6723"
     },
     "style-visit-change-10yr": {
       "href": "./styles/visit-change-10yr.json",
@@ -206,8 +206,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 3247,
-      "file:checksum": "1220afee126543dae817320c93c9739b2c207cab3a519a650a5a3ae622dddde36c93"
+      "file:size": 3512,
+      "file:checksum": "12201288c14b83dd37d95ee0a84aaccce9f3d83b0aca7e4c17e4ea0fa06190aa2728"
     },
     "style-seasonality": {
       "href": "./styles/seasonality.json",
@@ -217,8 +217,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 3210,
-      "file:checksum": "12208fc2c69be5d7dbd175cd2834d79ce8f5f2f2318c27fc0d63e24596ce5988132e"
+      "file:size": 3627,
+      "file:checksum": "1220ee194be067481da0d8e88f8ff0b59b90bbd8abc17fc7582cf3fb400d6d773664"
     },
     "style-area": {
       "href": "./styles/area.json",
@@ -228,8 +228,8 @@
       "roles": [
         "style"
       ],
-      "file:size": 2216,
-      "file:checksum": "12200b3dd9d17d5eee269eb94a5a08fc8842a92d34cbd3bb0830a5fbc755682067af"
+      "file:size": 2584,
+      "file:checksum": "1220d54b5a6d05ff4ab6d6ee119a64a514569548463fa10f6674f4b8bb3bbbc347ae"
     },
     "thumbnail": {
       "href": "./thumbnail.png",

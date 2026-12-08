@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Retirements by year",
   "metadata": {
-    "portolan:collection": "energy/eia860m_generators"
+    "portolan:collection": "energy/eia860m_generators",
+    "description": "Retired generators colored by retirement year (2002-2026 in this release), red-to-dark for later retirements; a grey layer underneath catches any retired generator with no recorded retirement year."
   },
   "sources": {
     "generators": {

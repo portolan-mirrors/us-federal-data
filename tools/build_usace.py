@@ -363,7 +363,7 @@ def styles_only() -> None:
     styles_lib.write_style_files(COLL_DIR, _style_docs(pmtiles_path.name, stats))
     styles_lib.polish_styles(COLL_DIR)
     thumb_lib.render_default_thumbnail(
-        COLL_DIR, data_path, COLL_DIR / "thumbnail.png",
+        COLL_DIR, data_path, COLL_DIR / "thumbnail.png", sized_points=True,
     )
     log(COLLECTION_ID, f"styles rebuilt for vintage {vintage} (no rebuild, no network)")
 
@@ -541,7 +541,7 @@ def build() -> None:
 
     thumb_lib.render_thumbnail(
         COLL_DIR / "styles" / "total-tonnage.json", data_path,
-        COLL_DIR / "thumbnail.png",
+        COLL_DIR / "thumbnail.png", sized_points=True,
     )
 
     columns = _table_columns()
