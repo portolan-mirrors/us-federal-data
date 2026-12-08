@@ -6,7 +6,7 @@
   ],
   "id": "us-federal-public-lands",
   "title": "Public lands",
-  "description": "Mirrors National Park Service data served through [NPS IRMA, the Integrated Resource Management Applications data store](https://irma.nps.gov/DataStore/): park unit boundaries from the NPS Land Resources Division's boundary and tract data service, paired with monthly recreation-visit counts from NPS Visitor Use Statistics (IRMA Stats). The one collection, `nps_parks`, pairs polygon boundaries with a visits table asset and a joined copy carrying each unit's latest-year visits. NPS boundaries are administrative, not a record of land ownership, a caveat the collection's own `AGENTS.md` repeats, quoting NPS's own service description.",
+  "description": "Mirrors National Park Service boundaries and visit counts. Unit boundaries come from the [NPS Land Resources Division boundary and tract data service](https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer). Monthly recreation-visit counts come from NPS Visitor Use Statistics ([IRMA Stats](https://irma.nps.gov/Stats/)). `nps_parks` holds boundary polygons, a visits table, a copy of the polygons with each unit's latest-year visits and a unit-to-county crosswalk. Some units have visits and no boundary, and some have a boundary and no visits. The collection's `AGENTS.md` counts both, gives the `unit_code` join key and quotes the NPS statement that a boundary is not a record of land ownership.",
   "links": [
     {
       "rel": "root",

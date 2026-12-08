@@ -9,7 +9,7 @@
   ],
   "id": "transport/faf5_zones",
   "title": "FAF5 zones",
-  "description": "The 132 domestic zones of the FHWA/BTS [Freight Analysis Framework, version 5](https://faf.ornl.gov/faf5/) (FAF5): metro Commodity Flow Survey areas and state remainders, carried over unchanged from the 2017 CFS geography. A `county_geoid` crosswalk (3135 counties from publisher-authored tables, 9 Connecticut planning regions from a spatial fallback; 3144/3235 TIGER counties matched overall) and a geometry-free foreign-zone reference table (8 codes FAF5 uses for import/export origins and destinations) ship as additional assets. A flows-joined copy carries outbound freight value/tons (2024), a 2050 growth forecast and each zone's dominant outbound commodity, the columns the three named map styles use. Read the [AGENTS.md](AGENTS.md) guide for the crosswalk's measured coverage and the territories it does not reach. Source: FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Regions (https://faf.ornl.gov/faf5/). License: Public domain (US government work).",
+  "description": "The 132 domestic zones of the [Freight Analysis Framework, version 5](https://faf.ornl.gov/faf5/) (FAF5), as polygons. Three more assets ship with them. A county crosswalk gives a zone for 3,144 of 3,235 TIGER/Line counties (3,135 rows from two published tables and 9 rows from a spatial fallback). A table names the 8 foreign zone codes, with no geometry. A flows-joined copy of the polygons adds outbound value and tons for 2024, outbound value for 2050 and the dominant commodity, which the map styles use. The [agent guide](AGENTS.md) has the join keys and the quirks. Source: FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Regions (https://www.arcgis.com/home/item.html?id=539fdab88ee74e38b28959494965ace2). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "freight",
@@ -23,7 +23,7 @@
   "providers": [
     {
       "name": "Bureau of Transportation Statistics",
-      "description": "Statistical agency of the US Department of Transportation. Publishes FAF5's zone geometry through the National Transportation Atlas Database (NTAD), with the Federal Highway Administration as a partner agency and Oak Ridge National Laboratory as the technical developer.",
+      "description": "Statistical agency of the US Department of Transportation. Publishes the FAF5 Regions layer in the National Transportation Atlas Database (NTAD).",
       "roles": [
         "producer",
         "licensor"
@@ -32,7 +32,7 @@
     },
     {
       "name": "Oak Ridge National Laboratory",
-      "description": "Developed FAF5 for BTS and FHWA, hosts the regional database download and the FAF5 Data Tabulation Tool.",
+      "description": "Hosts the FAF5 program page, the regional database download and the code tables.",
       "roles": [
         "producer"
       ],
@@ -75,52 +75,52 @@
     {
       "name": "faf_zone",
       "type": "string",
-      "description": "3-digit FAF5 domestic zone code (011-560). Primary key."
+      "description": "FAF5 domestic zone code, 3 characters (011 to 560). Primary key."
     },
     {
       "name": "faf_zone_name",
       "type": "string",
-      "description": "Official FAF5 long name, decoded from ORNL's FAF5_metadata.xlsx."
+      "description": "Long description of the zone from the \"FAF Zone (Domestic)\" sheet of FAF5_metadata.xlsx."
     },
     {
       "name": "faf_zone_name_short",
       "type": "string",
-      "description": "Official FAF5 short name, same source."
+      "description": "Short description from the same sheet."
     },
     {
       "name": "cfs_area_name",
       "type": "string",
-      "description": "The 2017 Commodity Flow Survey area name NTAD's own service carries (informational; faf_zone_name is the decoded official name)."
+      "description": "NTAD `CFS17_NAME`. It equals faf_zone_name for 117 of 132 zones."
     },
     {
       "name": "sample_county_geoid",
       "type": "string",
-      "description": "One representative TIGER county GEOID NTAD's own service carries per zone -- not a full membership list. See the crosswalk asset for every county in this zone."
+      "description": "NTAD `GEOID`. It is one value for each zone, not the list of counties in the zone. The crosswalk asset has a county with this GEOID in this zone for 129 of 132 zones and no row with this GEOID for 3."
     },
     {
       "name": "land_area_sqm",
       "type": "int64",
-      "description": "Land area, square meters, as NTAD publishes it (its own ALAND field)."
+      "description": "NTAD `ALAND`, square meters. It is not the land area of the zone: land_area_sqm + water_area_sqm is less than half of the polygon area for 123 of 132 zones."
     },
     {
       "name": "water_area_sqm",
       "type": "int64",
-      "description": "Water area, square meters (AWATER)."
+      "description": "NTAD `AWATER`, square meters. The caution on land_area_sqm applies."
     },
     {
       "name": "intptlat",
       "type": "double",
-      "description": "Zone internal point latitude, as NTAD publishes it. Used by faf5_flows' top-flows line assets as the zone's representative point."
+      "description": "NTAD `INTPTLAT`, decimal degrees. The point (intptlon, intptlat) is inside the zone polygon for 132 of 132 zones. The faf5_flows line assets use it as a line end."
     },
     {
       "name": "intptlon",
       "type": "double",
-      "description": "Zone internal point longitude."
+      "description": "NTAD `INTPTLON`, decimal degrees."
     },
     {
       "name": "geometry",
       "type": "geometry",
-      "description": "Zone polygon, OGC:CRS84, as published by NTAD's live feature service."
+      "description": "Zone polygon, OGC:CRS84, from the NTAD feature service."
     },
     {
       "name": "bbox",
@@ -138,7 +138,7 @@
       ],
       "file:size": 16810777,
       "file:checksum": "122042b739753e6fccb8ec334ee53fb0769491fbcd2f3799518285d39613307c7005",
-      "description": "The 132 domestic zones alone: id, official name and area. No flow-derived columns; see the data-flows-joined asset for the columns the map styles use.",
+      "description": "The 132 domestic zones: code, names and the NTAD attribute columns. The flow columns are on the data-flows-joined asset.",
       "table:primary_geometry": "geometry",
       "table:row_count": 132
     },
@@ -146,7 +146,7 @@
       "href": "./faf5_zones.pmtiles",
       "type": "application/vnd.pmtiles",
       "title": "FAF5 zones (flows-joined), PMTiles (layer: zones)",
-      "description": "Vector tiles of the zones-flows-joined copy, carrying the outbound value/tons, 2050 growth and dominant-commodity properties the three named styles use.",
+      "description": "Vector tiles of the data-flows-joined asset. The three map styles read their properties from these tiles.",
       "roles": [
         "visual"
       ],
@@ -160,7 +160,7 @@
       "href": "./styles/outbound-value.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Outbound freight value",
-      "description": "Sequential plum/magenta fill by total outbound freight value (2024, every mode and commodity, domestic plus import/export legs that begin their domestic portion in this zone).",
+      "description": "Fill from pale pink to dark magenta by `outbound_value_latest` (2024), in five classes with breaks at the 20th, 40th, 60th and 80th percentiles.",
       "roles": [
         "style",
         "default"
@@ -172,7 +172,7 @@
       "href": "./styles/growth-2050.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Growth to 2050",
-      "description": "Sequential fill by percent growth in outbound freight value, 2024→2050 -- plum (least growth) to teal (most), on this release's own measured quantiles. Every zone grows by 2050 in this release (measured: no zone's value declines), so this is a sequential ramp, not a zero-anchored diverging one.",
+      "description": "Fill from plum to teal by `growth_pct_2050`, the percent change in outbound value from 2024 to 2050, in five classes with breaks at the 20th, 40th, 60th and 80th percentiles. The values run from +0.5 to +145.1. No zone has a negative value.",
       "roles": [
         "style"
       ],
@@ -183,7 +183,7 @@
       "href": "./styles/dominant-commodity.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Dominant outbound commodity",
-      "description": "Categorical fill by each zone's highest-value outbound SCTG2 commodity in 2024.",
+      "description": "One color for each `dominant_commodity_code`, the SCTG2 commodity with the largest outbound value in 2024.",
       "roles": [
         "style"
       ],
@@ -194,104 +194,191 @@
       "href": "./thumbnail.png",
       "type": "image/png",
       "title": "Thumbnail rendered from the default style",
-      "description": "US zones shaded by outbound freight value, the default style.",
+      "description": "The zones in the default style, outbound freight value.",
       "roles": [
         "thumbnail"
       ],
       "file:size": 93170,
       "file:checksum": "1220fbdbe45ea37179f6b1851cdc41f298911ba44b4bbc601982a25e378f9a2f6cb1"
     },
+    "source-metadata-workbook": {
+      "href": "https://faf.ornl.gov/faf5/data/FAF5_metadata.xlsx",
+      "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "title": "FAF5_metadata.xlsx (domestic and foreign zone code lists)",
+      "roles": [
+        "metadata"
+      ],
+      "description": "The workbook with the \"FAF Zone (Domestic)\" and \"FAF Zone (Foreign)\" sheets. The builder reads the zone names from it.",
+      "file:size": 28768,
+      "file:checksum": "1220f48e2cc5be9e305a5c4dabe1de6f15632d85744e1c318e172c8989bfd601c119"
+    },
     "foreign-zones": {
       "href": "./faf5_foreign_zones.parquet",
       "type": "application/vnd.apache.parquet",
-      "title": "FAF5 foreign zone reference (no geometry)",
+      "title": "FAF5 foreign zone codes (no geometry)",
       "roles": [
         "data"
       ],
       "file:size": 1887,
       "file:checksum": "1220b1756a1f56a9fc7ea16c25b14c625ee20715c3b7f495decec2b453241719e227",
-      "description": "The 8 foreign region codes (801-808) FAF5 assigns import/export flows to or from. ORNL/FHWA publish no polygon for these; see README Limitations.",
+      "description": "The 8 foreign zone codes in faf5_flows `fr_orig` and `fr_dest`: 801 Canada, 802 Mexico, 803 Rest of Americas, 804 Europe, 805 Africa, 806 SW & Central Asia, 807 Eastern Asia, 808 SE Asia & Oceania.",
       "table:row_count": 8,
       "table:columns": [
         {
           "name": "faf_zone",
           "type": "string",
-          "description": "3-digit FAF5 foreign zone code (801-808)."
+          "description": "FAF5 foreign zone code, 3 characters."
         },
         {
           "name": "faf_zone_name",
           "type": "string",
-          "description": "Official FAF5 foreign zone name."
+          "description": "Description from the \"FAF Zone (Foreign)\" sheet of FAF5_metadata.xlsx."
         }
       ]
     },
     "crosswalk": {
       "href": "./faf5_zones_county_crosswalk.parquet",
       "type": "application/vnd.apache.parquet",
-      "title": "County-to-zone crosswalk (official, spatial fallback for Connecticut)",
+      "title": "County-to-zone crosswalk",
       "roles": [
         "data"
       ],
       "file:size": 49505,
       "file:checksum": "12204a7bafa2bbfdc24968cfcba0b9f14f6163c82d242188d029a461a272dcb85402",
-      "description": "One row per TIGER/Line county, giving the FAF5 zone it belongs to. Composed from two publisher-authored tables (Census's county-to-CFS-area list and ORNL's own CFS-area-to-FAF5-zone-id key) for every county that table covers; falls back to a spatial largest-overlap derivation, kept in `coverage_pct`, only for Connecticut's 9 planning regions, which post-date that table. See AGENTS.md.",
+      "description": "One row for each TIGER/Line county that has a zone: 3,135 rows from two published tables and 9 rows from a spatial fallback. The README section \"Zone-to-county crosswalk\" gives the method.",
       "table:row_count": 3144,
       "table:columns": [
         {
           "name": "county_geoid",
           "type": "string",
-          "description": "5-digit TIGER/Line county GEOID."
+          "description": "TIGER/Line county GEOID, 5 characters. One row for each value."
         },
         {
           "name": "county_name",
           "type": "string",
-          "description": "TIGER/Line county NAMELSAD."
+          "description": "TIGER/Line `NAMELSAD`."
         },
         {
           "name": "faf_zone",
           "type": "string",
-          "description": "The FAF5 domestic zone this county belongs to, per `crosswalk_source`."
+          "description": "The zone of this county. Joins to `faf_zone` on the zone assets."
         },
         {
           "name": "faf_zone_name",
           "type": "string",
-          "description": "That zone's official long name."
+          "description": "Long description of that zone."
         },
         {
           "name": "crosswalk_source",
           "type": "string",
-          "description": "Derived. \"official\" (composed from Census's and ORNL's own published tables) or \"spatial-fallback\" (Connecticut's 9 planning regions only; see AGENTS.md)."
+          "description": "Derived. \"official\": the zone comes from the two published tables. \"spatial-fallback\": the zone is the polygon that covers most of the county. The README section \"Zone-to-county crosswalk\" gives the method."
         },
         {
           "name": "coverage_pct",
           "type": "double",
-          "description": "Derived. The winning zone's share of the county's own area by spatial overlap, 0-100 -- always computed, used as the zone for `spatial-fallback` rows and as a validation cross-check for `official` rows."
+          "description": "Derived. Percent of the county area inside the zone polygon that covers most of the county, from EPSG:6933 areas, one decimal."
         }
       ]
     },
     "data-flows-joined": {
       "href": "./faf5_zones_flows_joined.parquet",
       "type": "application/vnd.apache.parquet",
-      "title": "FAF5 zones joined to outbound-flow aggregates (GeoParquet)",
+      "title": "FAF5 zones with outbound flow totals (GeoParquet)",
       "roles": [
         "data"
       ],
       "file:size": 16815937,
       "file:checksum": "1220ddc9ca8c4a8ef841a5bb5fff934911ea1c97db0c93ce40b1e3d457affc49544a",
-      "description": "The same 132 zones with outbound freight value/tons (2024), the 2050 forecast and derived growth percent, and the dominant outbound commodity -- the source this collection's PMTiles and map styles are built from.",
+      "description": "The same 132 polygons with six derived columns: outbound value and tons for 2024, outbound value for 2050, percent growth and the dominant commodity. The PMTiles and the map styles come from this file.",
       "table:primary_geometry": "geometry",
-      "table:row_count": 132
-    },
-    "source-metadata-workbook": {
-      "href": "https://faf.ornl.gov/faf5/data/FAF5_metadata.xlsx",
-      "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "title": "FAF5_metadata.xlsx (official domestic/foreign zone code lists)",
-      "roles": [
-        "metadata"
-      ],
-      "description": "ORNL's own workbook giving the \"FAF Zone (Domestic)\" and \"FAF Zone (Foreign)\" code -> name lookups this collection decodes at build time, plus the SCTG2, Mode, Trade Type and Distance Band tables faf5_flows uses.",
-      "file:size": 28768,
-      "file:checksum": "1220f48e2cc5be9e305a5c4dabe1de6f15632d85744e1c318e172c8989bfd601c119"
+      "table:row_count": 132,
+      "table:columns": [
+        {
+          "name": "faf_zone",
+          "type": "string",
+          "description": "FAF5 domestic zone code, 3 characters (011 to 560). Primary key."
+        },
+        {
+          "name": "faf_zone_name",
+          "type": "string",
+          "description": "Long description of the zone from the \"FAF Zone (Domestic)\" sheet of FAF5_metadata.xlsx."
+        },
+        {
+          "name": "faf_zone_name_short",
+          "type": "string",
+          "description": "Short description from the same sheet."
+        },
+        {
+          "name": "cfs_area_name",
+          "type": "string",
+          "description": "NTAD `CFS17_NAME`. It equals faf_zone_name for 117 of 132 zones."
+        },
+        {
+          "name": "sample_county_geoid",
+          "type": "string",
+          "description": "NTAD `GEOID`. It is one value for each zone, not the list of counties in the zone. The crosswalk asset has a county with this GEOID in this zone for 129 of 132 zones and no row with this GEOID for 3."
+        },
+        {
+          "name": "land_area_sqm",
+          "type": "int64",
+          "description": "NTAD `ALAND`, square meters. It is not the land area of the zone: land_area_sqm + water_area_sqm is less than half of the polygon area for 123 of 132 zones."
+        },
+        {
+          "name": "water_area_sqm",
+          "type": "int64",
+          "description": "NTAD `AWATER`, square meters. The caution on land_area_sqm applies."
+        },
+        {
+          "name": "intptlat",
+          "type": "double",
+          "description": "NTAD `INTPTLAT`, decimal degrees. The point (intptlon, intptlat) is inside the zone polygon for 132 of 132 zones. The faf5_flows line assets use it as a line end."
+        },
+        {
+          "name": "intptlon",
+          "type": "double",
+          "description": "NTAD `INTPTLON`, decimal degrees."
+        },
+        {
+          "name": "geometry",
+          "type": "geometry",
+          "description": "Zone polygon, OGC:CRS84, from the NTAD feature service."
+        },
+        {
+          "name": "outbound_value_latest",
+          "type": "double",
+          "description": "Derived. Sum of `value` for 2024 over all faf5_flows rows with `dms_orig` equal to this zone: domestic, import and export rows together. Million 2017-constant dollars."
+        },
+        {
+          "name": "outbound_tons_latest",
+          "type": "double",
+          "description": "Derived. Sum of `tons` for 2024 over the same rows. Thousand tons."
+        },
+        {
+          "name": "outbound_value_2050",
+          "type": "double",
+          "description": "Derived. Sum of `value` for 2050 over the same rows. Million 2017-constant dollars."
+        },
+        {
+          "name": "dominant_commodity_code",
+          "type": "string",
+          "description": "Derived. The `sctg2` code with the largest 2024 `value` sum in those rows."
+        },
+        {
+          "name": "dominant_commodity_name",
+          "type": "string",
+          "description": "Derived. The `sctg2_description` of that code."
+        },
+        {
+          "name": "growth_pct_2050",
+          "type": "double",
+          "description": "Derived. Percent change from outbound_value_latest to outbound_value_2050, one decimal."
+        },
+        {
+          "name": "bbox",
+          "type": "struct",
+          "description": "Derived. GeoParquet 1.1 bounding-box covering column."
+        }
+      ]
     }
   },
   "links": [
@@ -320,7 +407,7 @@
     },
     {
       "rel": "via",
-      "href": "https://faf.ornl.gov/faf5/",
+      "href": "https://www.arcgis.com/home/item.html?id=539fdab88ee74e38b28959494965ace2",
       "type": "text/html",
       "title": "FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Regions (original source)"
     },
@@ -356,27 +443,40 @@
     },
     {
       "rel": "related",
+      "href": "https://faf.ornl.gov/faf5/",
+      "type": "text/html",
+      "title": "FAF5 program page (Oak Ridge National Laboratory)",
+      "description": "The program page. It links the regional database, the code tables and the version history."
+    },
+    {
+      "rel": "related",
+      "href": "https://www.bts.gov/sites/bts.dot.gov/files/2021-02/FAF5-User-Guide.pdf",
+      "type": "application/pdf",
+      "title": "FAF5 User Guide (PDF)"
+    },
+    {
+      "rel": "related",
       "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/collection.json",
       "type": "application/json",
-      "title": "transport/faf5_flows (the zone-to-zone flow table these zones key)"
+      "title": "transport/faf5_flows (the flow table that uses these zone codes)"
     },
     {
       "rel": "related",
       "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/collection.json",
       "type": "application/json",
-      "title": "transport/faf5_network (FAF5 highway network with assigned truck flows)"
+      "title": "transport/faf5_network (the FAF5 highway network with assigned truck tonnage)"
     },
     {
       "rel": "related",
       "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
       "type": "application/json",
-      "title": "US Census TIGER/Line boundaries (crosswalk target; counties)"
+      "title": "US Census TIGER/Line boundaries (the county layer of the crosswalk)"
     },
     {
       "rel": "related",
       "href": "https://www.bts.gov/faf/county",
       "type": "text/html",
-      "title": "BTS's own FAF5 Experimental County-Level Estimates (an official zone<->county product this builder could not fetch; see AGENTS.md)"
+      "title": "BTS FAF5 Experimental County-Level Estimates"
     },
     {
       "rel": "pmtiles",
@@ -386,20 +486,6 @@
       "pmtiles:layers": [
         "zones"
       ]
-    },
-    {
-      "rel": "related",
-      "href": "https://www.arcgis.com/home/item.html?id=539fdab88ee74e38b28959494965ace2",
-      "type": "text/html",
-      "title": "NTAD Freight Analysis Framework (FAF5) Regions (ArcGIS Feature Service item page)",
-      "description": "The live ArcGIS Online feature service this collection's 132 domestic zone polygons were queried from. A link, not an asset: an item page, not a downloadable file this catalog holds a cached copy of."
-    },
-    {
-      "rel": "related",
-      "href": "https://www.bts.gov/sites/bts.dot.gov/files/2021-02/FAF5-User-Guide.pdf",
-      "type": "application/pdf",
-      "title": "FAF5 User Guide",
-      "description": "BTS's narrative guide to the FAF5 program and its data products. A link, not an asset: this catalog holds no cached copy to checksum honestly."
     }
   ],
   "table:primary_geometry": "geometry",
@@ -497,7 +583,15 @@
         82.3
       ]
     ],
-    "zones_used": 132
+    "zones_used": 132,
+    "unmatched_by_state": {
+      "60": 5,
+      "66": 1,
+      "69": 4,
+      "72": 78,
+      "78": 3
+    },
+    "alaska_default_count": 2
   },
   "faf5:latest_year": 2024
 }

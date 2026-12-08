@@ -9,7 +9,7 @@
   ],
   "id": "transport/usace_ports",
   "title": "USACE Principal Ports",
-  "description": "The 150 largest US ports by total tonnage (NTAD 2024 edition, tonnage as of CY 2022), as USACE's Waterborne Commerce Statistics Center ranks them: 'the determination for the published Principal Ports is based upon the total tonnage for the port for the particular year' (USACE's own definition). Each port carries total, domestic, foreign, import and export tonnage in short tons, a port_type (coastal/inland/great_lakes) and a derived state. The three largest by total tonnage this vintage: Houston Port Authority, TX (TX), South Louisiana, LA, Port of (LA), Corpus Christi, TX (TX). Points are port-area centroids, not building footprints; read the [AGENTS.md](AGENTS.md) guide for that quirk, the short-tons unit, and why this collection ships only the latest vintage rather than a by-port-by-year table. Source: BTS National Transportation Atlas Database (NTAD): Principal Ports (USACE Waterborne Commerce Statistics Center) (https://doi.org/10.21949/1522248). License: Public domain (US government work).",
+  "description": "US Principal Ports, NTAD 2024 edition: 150 ports that the US Army Corps of Engineers (USACE) ranks by total tonnage, with total, domestic, foreign, import and export tonnage in short tons, a port type and a derived state. The edition metadata states \"Data as of CY 2022.\" The three ports with the most tonnage: Houston Port Authority, TX; South Louisiana, LA, Port of; Corpus Christi, TX. Each port is one point. Read [AGENTS.md](AGENTS.md) for the units, the keys and the other editions in the archive. Source: BTS National Transportation Atlas Database (NTAD): Principal Ports (https://doi.org/10.21949/1522248). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "ports",
@@ -27,7 +27,7 @@
   "providers": [
     {
       "name": "United States Army Corps of Engineers (USACE)",
-      "description": "Produces the Principal Ports series through its Navigation and Civil Works Decision Support Center / Waterborne Commerce Statistics Center (WCSC), ranking US ports by total tonnage and reporting domestic, foreign, import and export tons for the top 150.",
+      "description": "Compiles the Principal Ports dataset. The edition metadata holds the text \"Acknowledgment of the U.S. Army Corps of Engineers (USACE)/Navigation and Civil Works Decision Support/Waterborne Commerce Statistics Center\".",
       "roles": [
         "producer",
         "licensor"
@@ -36,7 +36,7 @@
     },
     {
       "name": "Bureau of Transportation Statistics (BTS), National Transportation Atlas Database (NTAD)",
-      "description": "Distributes USACE's Principal Ports series as a hosted feature service and archives nine annual vintages since 2013 (2013-2016, 2018, 2019, 2022-2024; 2017, 2020 and 2021 are absent from the archive itself) through the National Transportation Library's ROSA P repository.",
+      "description": "Distributes the Principal Ports dataset in NTAD. The archive of the NTAD editions is in the ROSA P repository of the National Transportation Library.",
       "roles": [
         "licensor"
       ],
@@ -52,7 +52,7 @@
       "url": "https://github.com/portolan-mirrors/us-federal-data"
     }
   ],
-  "attribution": "U.S. Department of Defense (DOD), United States Army Corps of Engineers (USACE); U.S. Department of Transportation, Bureau of Transportation Statistics (BTS) National Transportation Atlas Database (NTAD) [distributor]",
+  "attribution": "U.S. Army Corps of Engineers (USACE), Navigation and Civil Works Decision Support, Waterborne Commerce Statistics Center; Bureau of Transportation Statistics (BTS), National Transportation Atlas Database (NTAD) [distributor]",
   "extent": {
     "spatial": {
       "bbox": [
@@ -79,77 +79,77 @@
     {
       "name": "port_code",
       "type": "string",
-      "description": "USACE-assigned port code identifier, as the source reports it. Not a stable cross-year key: the format itself differs by vintage (see AGENTS.md)."
+      "description": "Source `PORT` column (\"USACE assigned port code identifier\"), stored as text. All values in this edition have digits only. The form of the code is not the same in all editions of the archive (see AGENTS.md)."
     },
     {
       "name": "port_name",
       "type": "string",
-      "description": "Port name, as deemed by legislation or by municipality (USACE's own definition)."
+      "description": "Source `PORT_NAME` column. The data dictionary states \"Port name as deemed by legistlation or by municipality.\" (spelling as in the source)."
     },
     {
       "name": "port_type",
       "type": "string",
-      "description": "Derived. 'coastal', 'inland' or 'great_lakes', decoded from the source's TYPE code (C/I/L). USACE's own data dictionary labels L as 'Lake'; this catalog uses 'great_lakes' since every L-coded port in this release sits on the Great Lakes/St. Lawrence Seaway system."
+      "description": "Derived. `coastal`, `inland` or `great_lakes`, from the source `TYPE` codes C (\"Coastal\"), I (\"Inland\") and L (\"Lake\"). This catalog writes `great_lakes` for L."
     },
     {
       "name": "state",
       "type": "string",
-      "description": "Derived. Two-letter USPS state/territory code, parsed from port_name (the source carries no separate state column). NULL where no code could be parsed. A port whose name embeds more than one state (for example 'New York, NY & NJ') keeps only the first; see AGENTS.md."
+      "description": "Derived. The first two-letter USPS code in `port_name`. This edition has no state column. NULL where the name has no code (0 row(s))."
     },
     {
       "name": "rank",
-      "type": "int32",
-      "description": "Numerical rank (1-150) by total tonnage for this vintage, as the source reports it (USACE's own data dictionary definition)."
+      "type": "int64",
+      "description": "Source `RANK` column (\"Numerical rank denoting the top 150 ports in total tonnage\"). Values 1 to 150, each one time."
     },
     {
       "name": "total_tons",
       "type": "int64",
-      "description": "Total commodity tonnage (short tons). total_tons = domestic_tons + foreign_tons, measured exactly for every row in this vintage."
+      "description": "Source `TOTAL` column (\"Commodity tonnage total.\"), in short tons. Equal to domestic_tons + foreign_tons in all rows of this edition."
     },
     {
       "name": "foreign_tons",
       "type": "int64",
-      "description": "Foreign commodity tonnage (short tons). foreign_tons = import_tons + export_tons, measured exactly for every row in this vintage."
+      "description": "Source `FOREIGN_` column (\"Commodity tonnage foreign\"), in short tons. Equal to import_tons + export_tons in all rows of this edition."
     },
     {
       "name": "domestic_tons",
       "type": "int64",
-      "description": "Domestic commodity tonnage (short tons)."
+      "description": "Source `DOMESTIC` column (\"Commodity tonnage domestic.\"), in short tons."
     },
     {
       "name": "import_tons",
       "type": "int64",
-      "description": "Import commodity tonnage (short tons)."
+      "description": "Source `IMPORTS` column (\"Commodity tonnage imports to port.\"), in short tons."
     },
     {
       "name": "export_tons",
       "type": "int64",
-      "description": "Export commodity tonnage (short tons)."
+      "description": "Source `EXPORTS` column (\"Commodity tonnage exports from port\"), in short tons."
     },
     {
       "name": "net_export_share",
       "type": "float64",
-      "description": "Derived. (export_tons - import_tons) / foreign_tons: a zero-anchored net-export share of this port's foreign trade, positive where exports exceed imports. NULL where foreign_tons is 0 (no foreign trade to take a share of, not a withheld value). Drives the 'Import vs export balance' style."
+      "description": "Derived. (export_tons - import_tons) / foreign_tons. Positive where `export_tons` is larger than `import_tons`. See the import and export quirk in AGENTS.md. NULL where foreign_tons is 0 (47 row(s))."
     },
     {
       "name": "county_geoid",
       "type": "string",
-      "description": "Derived. Census county GEOID, from a point-in-polygon spatial join against US Census TIGER counties (tools/lib/tiger_join.py's spatial_join). NULL where this port's point falls outside every county polygon, which happens for a port point that plots over open water (see the geometry column and AGENTS.md); not a withheld value."
+      "description": "Derived. Census county GEOID from a point-in-polygon join to US Census TIGER/Line counties. NULL where the point is in no county polygon (0 row(s))."
     },
     {
       "name": "state_geoid",
       "type": "string",
-      "description": "Derived. Two-digit Census state FIPS code, the first two characters of county_geoid. NULL under the same condition as county_geoid."
+      "description": "Derived. The first two characters of `county_geoid`."
     },
     {
       "name": "geometry",
       "type": "geometry",
-      "description": "Point (WKB, OGC:CRS84), reprojected from the source's own Web Mercator (EPSG:3857). USACE defines ports by port limits or Corps projects and these points are port-area centroids, not building or dock footprints: some points (river and harbor ports especially) fall over open water. This catalog does not move or 'fix' them."
+      "description": "Point (WKB, OGC:CRS84). The source gives one point for each port. The builder reprojects the point if the source uses a different coordinate system."
     },
     {
       "name": "bbox",
       "type": "struct",
-      "description": "Derived. GeoParquet 1.1 bounding-box covering column (xmin, ymin, xmax, ymax); for a point it repeats the coordinates."
+      "description": "Derived. GeoParquet 1.1 bounding-box covering column (xmin, ymin, xmax, ymax). For a point, it repeats the coordinates."
     }
   ],
   "assets": {
@@ -162,7 +162,7 @@
       ],
       "file:size": 15761,
       "file:checksum": "12202d1c05b801f6cbff2a31851a5cc04753c43dc9d3a002b78e658736f8fc7b5f97",
-      "description": "One row per principal port (the top 150 US ports by total tonnage), with point geometry in OGC:CRS84. Query it in place over HTTP range requests with DuckDB; see AGENTS.md for tested recipes.",
+      "description": "One row for each port, with a point in OGC:CRS84. AGENTS.md has tested DuckDB queries.",
       "table:primary_geometry": "geometry",
       "table:row_count": 150
     },
@@ -170,7 +170,7 @@
       "href": "./usace_ports.pmtiles",
       "type": "application/vnd.pmtiles",
       "title": "USACE Principal Ports, PMTiles (layer: ports)",
-      "description": "Vector tiles of the same 150 ports for web maps, carrying every attribute the styles use.",
+      "description": "Vector tiles of the same ports for web maps, with the attributes that the styles use.",
       "roles": [
         "visual"
       ],
@@ -184,7 +184,7 @@
       "href": "./styles/total-tonnage.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Total tonnage",
-      "description": "Circles sized by total tonnage; the largest Gulf Coast ports dominate.",
+      "description": "Circle size and color show total tonnage.",
       "roles": [
         "style",
         "default"
@@ -196,7 +196,7 @@
       "href": "./styles/foreign-domestic-share.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Foreign vs domestic",
-      "description": "Colored by foreign share of total tonnage, separating export/import gateways from domestic river and lake ports.",
+      "description": "Color shows the foreign share of total tonnage.",
       "roles": [
         "style"
       ],
@@ -207,7 +207,7 @@
       "href": "./styles/import-export-balance.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Import vs export balance",
-      "description": "A zero-anchored diverging ramp on (exports minus imports) / foreign tonnage: blue where a port exports more than it imports, orange where it imports more.",
+      "description": "Diverging ramp of `net_export_share` with the break at 0: blue where `export_tons` is larger than `import_tons`, orange where `import_tons` is larger. Ports with no foreign tonnage are grey.",
       "roles": [
         "style"
       ],
@@ -218,7 +218,7 @@
       "href": "./styles/port-type.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Port type",
-      "description": "Categorical by port_type: coastal, inland or great_lakes.",
+      "description": "One color for each `port_type`.",
       "roles": [
         "style"
       ],
@@ -229,7 +229,7 @@
       "href": "./styles/great-lakes-inland.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Great Lakes & inland highlight",
-      "description": "Great Lakes and inland river ports highlighted in color, coastal ports dimmed to grey, isolating the non-coastal waterway network.",
+      "description": "`great_lakes` and `inland` ports are in color. `coastal` ports are grey.",
       "roles": [
         "style"
       ],
@@ -240,7 +240,7 @@
       "href": "./thumbnail.png",
       "type": "image/png",
       "title": "Thumbnail rendered from the default style",
-      "description": "Continental US preview rendered from the default Total tonnage style, circles sized by total tons.",
+      "description": "Preview of the contiguous United States in the default Total tonnage style.",
       "roles": [
         "thumbnail"
       ],
@@ -276,7 +276,7 @@
       "rel": "via",
       "href": "https://doi.org/10.21949/1522248",
       "type": "text/html",
-      "title": "BTS National Transportation Atlas Database (NTAD): Principal Ports (USACE Waterborne Commerce Statistics Center) (original source)"
+      "title": "BTS National Transportation Atlas Database (NTAD): Principal Ports (original source)"
     },
     {
       "rel": "license",
@@ -310,21 +310,29 @@
     },
     {
       "rel": "related",
-      "href": "https://github.com/portolan-sdi/portolan-data/issues/62",
+      "href": "https://doi.org/10.21949/1520847",
       "type": "text/html",
-      "title": "World Port Index (NGA Pub. 150) — proposed Portolan dataset, not yet built (issue #62)"
+      "title": "Principal Ports 2013-Present (ROSA P archive of the NTAD editions)",
+      "description": "The archive that the builder downloads. It holds one zip file for each NTAD edition. This collection publishes the newest edition. AGENTS.md lists the editions. The package of the newest edition holds the metadata file (`Principal_Ports.xml`) and the data dictionary (`Principal_Ports.xlsx`)."
     },
     {
       "rel": "related",
-      "href": "https://msi.nga.mil/Publications/WPI",
+      "href": "https://geo.dot.gov/server/rest/services/hosted/principal_ports_view/FeatureServer/0",
+      "type": "application/json",
+      "title": "NTAD Principal Ports feature service (geo.dot.gov)",
+      "description": "The BTS feature service for Principal Ports. This collection does not read it. The data of this collection comes from the ROSA P archive."
+    },
+    {
+      "rel": "related",
+      "href": "https://github.com/portolan-sdi/portolan-data/issues/62",
       "type": "text/html",
-      "title": "World Port Index (NGA Pub. 150): thousands of ports worldwide with facility attributes, no US tonnage"
+      "title": "Dataset request in portolan-data: World Port Index (NGA Pub. 150)"
     },
     {
       "rel": "related",
       "href": "https://www.bts.gov/content/tonnage-top-50-us-water-ports-ranked-total-tons",
       "type": "text/html",
-      "title": "BTS: Tonnage of Top 50 U.S. Water Ports Ranked by Total Tons"
+      "title": "BTS: Tonnage of Top 50 U.S. Water Ports, Ranked by Total Tons"
     },
     {
       "rel": "pmtiles",
@@ -334,25 +342,83 @@
       "pmtiles:layers": [
         "ports"
       ]
-    },
-    {
-      "rel": "related",
-      "href": "https://doi.org/10.21949/1520847",
-      "type": "text/html",
-      "title": "Principal Ports 2013-Present (ROSA P archive, nine annual vintages: 2013-2016, 2018, 2019, 2022-2024)",
-      "description": "The National Transportation Library's own archive of every Principal Ports vintage BTS has published (nine annual vintages: 2013, 2014, 2015, 2016, 2018, 2019, 2022, 2023, 2024 -- 2017, 2020 and 2021 are absent from the archive itself, not dropped by this catalog; direct download: https://ntlrepository.blob.core.windows.net/lib/81000/81000/81040/Principal_Ports_NTAD2013_Present.zip). This collection mirrors only the most recent vintage in that archive; see AGENTS.md for why a combined by-port-by-year table was not built from the other eight. The archive also bundles USACE's own attribute dictionary (ATTRLABL/ATTRDEF/EDOMV table, `Principal_Ports.xlsx`) inside the 2024-vintage package, defining every tonnage column's unit (\"short tons\"), the TYPE code list (C=Coastal, I=Inland, L=Lake), and RANK (\"numerical rank denoting the top 150 ports in total tonnage\"); there is no standalone download for the dictionary, it ships only inside this zip."
-    },
-    {
-      "rel": "related",
-      "href": "https://geo.dot.gov/server/rest/services/hosted/principal_ports_view/FeatureServer/0",
-      "type": "application/json",
-      "title": "NTAD Principal Ports live feature service (geo.dot.gov, layer 0, \"principal_ports\")",
-      "description": "The live ArcGIS feature service BTS hosts for the current-year Principal Ports view (service item 482f352bd7d74dbf83bab4925765f242). The service's top-level definition (`FeatureServer?f=json`) resolves and lists this one layer. Layer 0's own schema request (`FeatureServer/0?f=json`, with no filter at all) was returning HTTP 500 \"The connection attempt failed\" on 2026-12-04 (six attempts, roughly 20 seconds apart); a later re-probe the same day returned HTTP 200 with a normal schema response. This collection's data still comes from the ROSA P archive asset above, the channel that was working when this collection was first built; a future rebuild could reconsider the live service now that it answers. Note also that this live view's own geometryType is reported as polygon (port limits), not the point centroids this collection and the ROSA P archive both carry."
     }
   ],
   "table:primary_geometry": "geometry",
   "usace:ntad_edition": "2024",
   "usace:data_year": "2022",
   "usace:data_year_entity_attribute": "2021",
-  "usace:extracted": "2026-12-04T19:12:31Z"
+  "usace:extracted": "2026-12-04T19:12:31Z",
+  "usace:archive_editions": [
+    {
+      "edition": "2013",
+      "file": "NTAD2013_SHP_Final_Major_Ports_2013.zip",
+      "rows": 150,
+      "port_code_example": "C505",
+      "names_in_latest": 50
+    },
+    {
+      "edition": "2014",
+      "file": "NTAD2014_SHP_Final_Major_Ports_2014.zip",
+      "rows": 150,
+      "port_code_example": "C0505",
+      "names_in_latest": 50
+    },
+    {
+      "edition": "2015",
+      "file": "NTAD2015_SHP_Final_Major_Ports_2015.zip",
+      "rows": 150,
+      "port_code_example": "C0505",
+      "names_in_latest": 49
+    },
+    {
+      "edition": "2017",
+      "file": "NTAD2017_SHP_Final_Major_Ports_2016_10_13.zip",
+      "rows": 150,
+      "port_code_example": "C0505",
+      "names_in_latest": 51
+    },
+    {
+      "edition": "2018",
+      "file": "NTAD2018_SHP_Final_Major_Ports_2018_10_24.zip",
+      "rows": 150,
+      "port_code_example": "C505",
+      "names_in_latest": 50
+    },
+    {
+      "edition": "2019",
+      "file": "NTAD2019_GDB_Final_Major_Ports_2019_12_17.gdb.zip",
+      "rows": 150,
+      "port_code_example": "C505",
+      "names_in_latest": 50
+    },
+    {
+      "edition": "2022",
+      "file": "NTAD2022_GDB_Final_Principal_Ports_2022_08_09.gdb.zip",
+      "rows": 150,
+      "port_code_example": "505.0",
+      "names_in_latest": 127
+    },
+    {
+      "edition": "2023",
+      "file": "NTAD2023_GDB_Final_Principal_Ports_2023_01_18.zip",
+      "rows": 150,
+      "port_code_example": "505.0",
+      "names_in_latest": 127
+    },
+    {
+      "edition": "2024",
+      "file": "NTAD2024_GDB_Final_Principal_Ports_2024_10_29.zip",
+      "rows": 150,
+      "port_code_example": "505",
+      "names_in_latest": 150
+    }
+  ],
+  "usace:import_export_check": {
+    "edition": "2024",
+    "compared_edition": "2023",
+    "shared_names": 127,
+    "comparable": 94,
+    "opposite_sign": 86
+  }
 }

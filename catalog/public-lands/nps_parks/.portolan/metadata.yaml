@@ -1,49 +1,49 @@
 # Authored facts for public-lands/nps_parks. Never hand-type a measured
 # number (row count, extent, vintage count) here: tools/build_nps.py
 # injects those into collection.json, README.md and AGENTS.md at build time.
-source_name: NPS Land Resources Division boundaries and NPS Visitor Use Statistics
-source_page: https://irma.nps.gov/Stats/
+# `via` names the source of the primary asset, the boundary polygons. The
+# visits source has its own entries in source_links.
+source_name: NPS Land Resources Division Boundary and Tract Data Service
+source_page: https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer
 tagline: >-
-  Every National Park Service unit's legislated boundary, paired with its
-  monthly recreation-visit history back to 1979.
+  National Park Service unit boundaries from the Land Resources Division,
+  with monthly recreation visits from NPS Visitor Use Statistics.
 suggested_uses:
   - >-
     NPS's own [visitation numbers
     page](https://www.nps.gov/aboutus/visitation-numbers.htm) states
     "The National Park Service's Social Science Program coordinates the
     collection of visitor use statistics for more than 400 national
-    parks throughout the year" -- the same IRMA Stats series mirrored
-    here, and the source of record for the agency's own visitation
-    reporting.
+    parks throughout the year".
   - >-
-    NPS's [Visitor Spending Effects
-    reports](https://www.nps.gov/subjects/socialscience/vse.htm) (produced
-    with the National Park Service Social Science Program) use this same
-    recreation-visits series as the demand input to their local economic
-    impact estimates.
+    NPS's own [visitor statistics
+    FAQ](https://www.nps.gov/subjects/socialscience/statistics-faq.htm)
+    states "Visitor use data are also a primary input to estimating the
+    economic benefits of nearby federal lands and waters to communities
+    and the nation (spending, job creation, etc)".
 license: other
 license_title: Public domain (US government work)
 license_url: https://www.nps.gov/aboutus/disclaimer.htm
 license_note: >-
-  NPS's own disclaimer page states material the agency produces is "a work
+  NPS's own [disclaimer page](https://www.nps.gov/aboutus/disclaimer.htm)
+  states material the agency produces is "a work
   prepared by an officer or employee of the U.S. Government as part of
   that person's official duties" under 17 U.S.C. §§ 101, 105, and is
-  "generally considered in the public domain." STAC has no SPDX identifier
-  for a US-government-work dedication, so `license` is `other` with this
-  link, the same choice this catalog's other federal sources make.
+  "generally considered in the public domain". The STAC `license` is
+  `other` with this link.
 attribution: National Park Service, Land Resources Division (unit boundaries) and NPS Stats / IRMA (visitor use statistics)
 citation: >-
   National Park Service. NPS Land Resources Division Boundary and Tract
-  Data Service (boundaries); National Park Service Visitor Use Statistics,
-  IRMA Stats (visitation). https://irma.nps.gov/Stats/
+  Data Service (boundaries),
+  https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer;
+  National Park Service Visitor Use Statistics, IRMA Stats (visitation),
+  https://irma.nps.gov/Stats/
 providers:
   - name: National Park Service
     description: >-
-      Federal agency within the Department of the Interior. The Land
-      Resources Division (LRD) compiles and maintains unit boundary and
-      tract (land ownership) data; the NPS Social Science Program's IRMA
-      Stats office compiles and publishes monthly recreation-visit counts
-      submitted by every park unit.
+      The Land Resources Division creates the unit boundary and tract
+      data. The NPS Social Science Program coordinates the collection of
+      visitor use statistics, published through IRMA Stats.
     roles: [producer, licensor]
     url: https://www.nps.gov/
 source_links:
@@ -53,41 +53,41 @@ source_links:
     type: application/json
     title: NPS Land Resources Division Boundary and Tract Data Service, boundary layer (ArcGIS FeatureServer)
     description: >-
-      The authoritative, live ArcGIS FeatureServer this collection's
-      polygons are queried from (layer 2, `nps_boundary`). Also download
-      the same data directly from NPS at
-      https://irma.nps.gov/DataStore/DownloadFile/757730 (the same
-      reference every feature's own `irma_reference` field points to). A
-      link, not an asset: it is a live queryable service, not a static
-      file, and NPS can revise any unit's boundary at any time.
+      The layer this collection's polygons are queried from (layer 2,
+      `nps_boundary`). Each feature's `irma_reference` field holds an
+      IRMA DataStore URL, https://irma.nps.gov/DataStore/DownloadFile/757730.
+      A link, not an asset: it is a live queryable service, not a static
+      file.
   - key: source-tract-service
     rel: related
     href: https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/1
     type: application/json
     title: NPS Land Resources Division Boundary and Tract Data Service, tract (ownership) layer
     description: >-
-      The same ArcGIS service's tract-level land-ownership layer
-      (`nps_tracts`; see this collection's own collection.json for the
-      measured feature count), showing fee/easement/
-      inholding status parcel by parcel inside and outside each unit's
-      boundary. Not mirrored by this collection (out of scope: an order of
-      magnitude more rows than the boundary layer, at a different grain);
-      linked here because it is the authoritative answer to "does NPS own
-      this parcel inside the boundary", which this collection's boundary
-      polygons alone cannot answer. See AGENTS.md's "boundary is not
-      ownership" quirk.
+      The same ArcGIS service's tract layer (`nps_tracts`). The
+      `nps:tract_layer_feature_count` field in collection.json holds its
+      feature count at build time. This collection does not mirror it.
+      See the "Boundary is not ownership" quirk in AGENTS.md.
+  - key: source-visitation
+    rel: related
+    href: https://irma.nps.gov/Stats/
+    type: text/html
+    title: NPS Visitor Use Statistics (IRMA Stats), source of the visits table
+    description: >-
+      The NPS Stats site for visitor use statistics. The visits table and
+      the visits columns of the joined copy come from its REST service,
+      linked next.
   - key: source-visitation-api
     rel: related
     href: https://irmaservices.nps.gov/v3/rest/stats/help
     type: text/html
-    title: NPS IRMA Stats REST service, operations list
+    title: NPS IRMA Stats REST service, operations list (API of the visits table)
     description: >-
-      The help page of the live REST service this collection's visits
-      table is built from. The build calls its `visitation` operation
-      (`/v3/rest/stats/visitation?startYear=YYYY&endYear=YYYY`, XML, no
-      working per-unit filter — see AGENTS.md); that path answers HTTP
-      500 without those parameters. Human-facing reports at
-      https://irma.nps.gov/Stats/.
+      The help page of the REST service this collection's visits table is
+      built from. The build calls its `visitation` operation
+      (`/v3/rest/stats/visitation?startYear=YYYY&endYear=YYYY`, XML) for
+      all units. The operation also takes a `unitCodes` filter. It
+      answered HTTP 500 with no year parameter on 2026-12-08.
 links:
   - rel: related
     href: https://www.nps.gov/subjects/socialscience/visitor-use-statistics.htm
@@ -100,16 +100,16 @@ links:
   - rel: related
     href: https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-data-overview
     type: text/html
-    title: USGS Protected Areas Database (PAD-US) — all federal/state/local protected land, a natural companion to this NPS-only collection
+    title: USGS Protected Areas Database (PAD-US) data overview
 changes_note: >-
   Changes from the source: the ArcGIS service's custom CRS (wkid 104145) is
-  reprojected to OGC:CRS84 on fetch (`outSR=4326`); ArcGIS housekeeping
-  fields with no populated value in this service (CreationDate, Creator,
-  EditDate, Editor, GlobalID) are dropped; `area_km2`/`area_acres` are
+  reprojected to OGC:CRS84 on fetch (`outSR=4326`); the ArcGIS fields
+  CreationDate, Creator, EditDate, Editor, GlobalID, Shape__Area and
+  Shape__Length are dropped; `area_km2`/`area_acres` are
   derived (geodesic area computed from the geometry, not an NPS-supplied
   acreage figure); the IRMA Stats XML response is parsed into a long table
   with snake_case columns. `visits_latest_year`, `visits_per_km2`,
-  `visits_change_10yr_pct` and `peak_month` in the joined copy are all
-  derived — see AGENTS.md for exactly how each is computed. Columns marked
+  `visits_change_10yr_pct` and `peak_month` in the joined copy are
+  derived; see AGENTS.md for how each is computed. Columns marked
   *Derived.* are computed by this catalog; every other value is as
   published.

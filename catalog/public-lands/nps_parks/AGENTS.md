@@ -1,11 +1,9 @@
 # Agent guide: NPS unit boundaries and visitor use statistics
 
-Four files, joined on the 4-letter NPS unit code: polygon boundaries
-(437 rows), monthly visits (193,696
-rows, 1979-2025), a joined copy
-(polygons plus 2025 visits metrics, 437
-rows — this is this collection's PMTiles source), and a county crosswalk
-(862 rows). Public domain.
+Four files, joined on the 4-letter NPS unit code: polygon boundaries,
+monthly visits (1979-2025), a
+joined copy (polygons plus 2025 visits metrics, the
+source of the PMTiles), and a county crosswalk.
 
 Data:
 
@@ -18,48 +16,53 @@ Data:
 
 | Column | Use |
 |---|---|
-| `area_id` | Primary key for one row of the boundary or joined-copy table (one polygon). |
+| `area_id` | Primary key of the boundary table (one polygon). The joined copy has the same rows but no `area_id` column: `unit_name` is unique there. |
 | `unit_code` | Join key from boundary/joined-copy to the visits table and the county crosswalk. NOT unique in the boundary/joined-copy tables: 8 codes each cover 2 rows. NOT a foreign key to a single `county_geoid`: use the crosswalk (many-to-many). |
 | `county_geoid` | Lives only in the crosswalk table, many rows per `unit_code` where a boundary spans more than one county. See "Why a crosswalk, not a column" below. |
+<!-- claim-check: nps-area-id-unique
+SELECT area_id FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks.parquet') GROUP BY 1 HAVING count(*) > 1 LIMIT 5;
+-->
+<!-- claim-check: nps-joined-unit-name-unique
+SELECT unit_name FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks_latest.parquet') GROUP BY 1 HAVING count(*) > 1 LIMIT 5;
+-->
 
 ### Unit codes with 2 polygon rows
 
-- `ANIA`
-- `DENA`
-- `GAAR`
-- `GLBA`
-- `GRSA`
-- `KATM`
-- `LACL`
-- `WRST`
+| `unit_code` | `unit_type` of the 2 rows |
+|---|---|
+| `ANIA` | National Monuments + National Preserves |
+| `DENA` | National Parks + National Preserves |
+| `GAAR` | National Parks + National Preserves |
+| `GLBA` | National Parks + National Preserves |
+| `GRSA` | National Parks + National Preserves |
+| `KATM` | National Parks + National Preserves |
+| `LACL` | National Parks + National Preserves |
+| `WRST` | National Parks + National Preserves |
 
-Each pair is two legally distinct sub-areas sharing one administrative
-unit code (a park and its adjoining preserve, in every one of these 8
-cases). A query that assumes `unit_code` is unique in the boundary table
-will double-count area or silently pick one row for these 8 units.
+A query that assumes `unit_code` is unique in the boundary table
+double-counts area or picks one row for these
+8 units.
+<!-- claim-check: nps-split-unit-count
+SELECT count(*) AS n FROM (SELECT unit_code FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks.parquet') GROUP BY 1 HAVING count(*) > 1) HAVING n != 8;
+-->
 
 ### Why a crosswalk, not a `county_geoid` column
 
-This catalog's own convention (`catalog/AGENTS.md`) gives `county_geoid`
-to a table reported at a finer geography or as an event, joining
-many-to-one to a county. NPS units do not fit that: most span more than
-one county (the boundary follows terrain, not county lines), so a single
-`county_geoid` value per unit would silently pick one county and hide
-the rest. `tools/build_nps.py` instead computes a real spatial overlap
-between each unit's dissolved boundary and TIGER/Line
-2026 counties (geodesic intersection area, via
-`tools/lib/tiger_join.cached_geometry_path`), the same "ship a crosswalk
-asset" pattern `economy/bea_regional_accounts` uses for its own
-un-matchable area codes — but computed from geometry here, since NPS
-gives no GEOID-like code to match on at all. Overlaps under
-0.01 km2 are dropped as boundary-snapping slivers
-between two independently digitized polygon sets; 48
-such sliver(s) were measured and dropped building this release. The
-county with the highest `overlap_share_of_unit` for a `unit_code` is its
-"primary" county.
+158 of the 401 units in
+the crosswalk overlap more than one county (median
+1 county per unit, maximum
+90 for `APPA`), so one
+`county_geoid` value per unit would hide counties. `tools/build_nps.py`
+computes the overlap of each unit's dissolved boundary with TIGER/Line
+2026 counties (geodesic intersection area). It
+drops an overlap under 0.01 km2 as a sliver between
+two independently digitized polygon sets: 48
+in this release. 28 unit codes in the boundary
+table have no crosswalk row: the largest of them has an `area_km2` of
+0.0088, under that floor. To get one county
+per unit, take the row with the highest `overlap_share_of_unit`.
 
-Acadia National Park (`ACAD`), as an example — split across two Maine
-counties:
+Acadia National Park (`ACAD`), as an example:
 
 | County | GEOID | Share of ACAD's area |
 |---|---|---:|
@@ -72,62 +75,61 @@ counties:
   "The boundary polygons represent the current legislated boundary of a
   given NPS unit. NPS does not necessarily have full fee ownership or
   hold another interest (easement, right of way, etc...) in all parcels
-  contained within this boundary." NPS's own tract (land-ownership) layer
-  — 129,719 parcels, not mirrored by this collection —
-  is the authoritative answer to who owns what inside (or outside) a
-  unit's boundary; see
+  contained within this boundary." The same service's tract layer
+  (129,719 features at build time, not mirrored by this
+  collection) holds the land-ownership parcels; see
   `https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/1`.
 - **8 unit(s) have visits but no boundary
   polygon** in this service: `JOFK`, `KLSE`, `MAMC`, `NAVC`, `NCPC`, `NCPE`, `OKCI`, `PRPA`. They stay in the visits
-  table and are simply absent from the boundary and joined-copy tables.
+  table and are absent from the boundary and joined-copy tables.
 - **31 unit(s) have a boundary polygon but no
   visitation row** at all in 1979-2025
-  (NULL, not 0, in every visits-derived joined-copy column) —
-  National Monuments (11 of 31, 35%) and National Historic Sites (5 of 31, 16%) together account for the majority, not only trails and rivers.
+  (NULL, not 0, in every visits-derived joined-copy column;
+  most frequent `unit_type` values: National Monuments (11 polygons), National Historic Sites (5 polygons)).
 - **`status`** is `Official` for 421 polygons and
   `Legacy` for 16 (437 total). The
   source service's own field metadata gives no definition of the
   distinction; do not assume "Legacy" means "retired" or "inaccurate"
   beyond what the field name itself suggests.
-- **`state`** is raw NPS text, not a clean list: usually one postal
-  code, sometimes hyphen-joined for a multi-state unit ('ID-MT-WY'), and
-  for the Appalachian National Scenic Trail a free-text direction
-  ('ME TO GA') instead of a code list at all. Splitting on '-' and
-  assuming every token is a 2-letter postal code will corrupt that row.
-- **`metadata_url`** (per-polygon FGDC XML) points at
-  `landsnet.nps.gov`, which did not resolve in this collection's own
-  research (DNS failure from outside NPS's network); kept as published,
-  not verified reachable.
-- **Visit-counting methods differ by unit type.** NPS's own [visitor
+- **`state`** is raw NPS text, not a clean list.
+  381 rows hold one two-letter code and
+  43 hold a hyphen-joined list (for example
+  'ID-MT-WY'). The other values are 'CA 3/', 'CO 1/', 'CT TO MA', 'FL 5/', 'FL 6/', 'GUAM', 'MD-VA 2/', 'ME TO GA 4/', 'NMI', 'NY TO ND', 'SAMOA', 'VA TO NY', 'WA 1/': text
+  ranges, names in place of postal codes, and codes with a trailing
+  'N/' mark that the service does not explain. Match on the exact value
+  or with `LIKE`, and do not assume that a split on '-' gives two-letter
+  codes.
+- **`region`** holds NPS region codes with no decode in the service or
+  in this catalog: AKR (23), IMR (87), MWR (65), NCR (37), NER (88), PWR (64), SER (73).
+- **`metadata_url`** points at `landsnet.nps.gov` on each
+  row. That host did not resolve in a DNS lookup on 2026-12-08. Kept as
+  published.
+- **Visit-counting methods differ between units.** NPS's own [visitor
   statistics FAQ](https://www.nps.gov/subjects/socialscience/statistics-faq.htm)
   states: "The NPS employs a wide-variety of technologies for counting
   visits. Counts can be automated, such as with traffic counters, door
   counters, or trail counters, or they can be done manually by hand
-  counting the number of visitors in an area," and that "mathematical
-  relationships are used to estimate the number of visits to remote
-  areas based on a count of visits in a more accessible area." A
-  cross-type comparison of raw recreation-visit counts (a drive-through
-  parkway against a reservation-only cave tour, say) is correspondingly
-  rough.
-- **The IRMA Stats visitation endpoint ignores its own
-  `unitCode`/`parkCode` parameters** (measured: three identical calls,
-  one bare, one with each parameter set to `YELL`, returned
-  byte-identical XML for every unit). This builder always pulls a full
-  year range and filters client-side; do not rely on that parameter if
-  you call the live endpoint yourself. A bare call with no `startYear`/
-  `endYear` returns HTTP 500.
-- **No suppression coding in this source.** A unit with zero recreation
-  visitors in a month is a real reported 0, not a withheld value; this
-  collection's build does not call `tools/lib/nulls.suppress_to_null`. A
-  NULL in `visits_latest_year` or `peak_month` means "no row(s) at all
-  for this unit in that window," never "a reported value was withheld."
-- **No antimeridian-crossing rings were found** in this release (checked
-  by bounding box after reprojecting the source's own custom CRS, Esri
-  wkid 104145, to OGC:CRS84 — the reason NPS uses that custom CRS at all
-  is to avoid this exact problem for a dataset spanning Guam to Puerto
-  Rico). A future release that adds a Pacific unit whose ring truly
-  crosses +/-180 degrees would need this collection's own antimeridian
-  handling revisited; `build()` logs this check every run.
+  counting the number of visitors in an area. Where needed and
+  appropriate, mathematical relationships are used to estimate the
+  number of visits to remote areas based on a count of visits in a more
+  accessible area of the park." A comparison of raw recreation-visit
+  counts across units is rough.
+- **The live IRMA Stats service filters by unit with `unitCodes`.** Its
+  [help page](https://irmaservices.nps.gov/v3/rest/stats/help) documents
+  `visitation?unitCodes={UNITCODES}&startMonth={STARTMONTH}&startYear={STARTYEAR}&endMonth={ENDMONTH}&endYear={ENDYEAR}`.
+  Tested on 2026-12-08: `unitCodes=YELL&startYear=2025&endYear=2025`
+  returned the rows of that unit only, the singular `unitCode=YELL` had
+  no effect, and a call with no year parameter returned HTTP 500. This
+  collection's visits table holds all units, so a query here needs no
+  call to the service.
+- **This build applies no suppression rule.** A 0 in the visits table is
+  the value the service reports. A NULL in `visits_latest_year` means
+  that the unit has no row for 2025. A NULL in
+  `peak_month` means that the unit has no row in the window or that its
+  rows sum to zero. `peak_month` is a DOUBLE in the file: cast it to
+  INTEGER for display.
+- **Antimeridian.** No polygon's bounding box spans the antimeridian in this release. The source service
+  uses a custom CRS (Esri wkid 104145), and the build requests OGC:CRS84.
 - **`visits_per_km2`, `visits_change_10yr_pct` and `peak_month` are this
   catalog's derived metrics**, not NPS-published figures:
   `visits_change_10yr_pct` compares 2025 to
@@ -135,6 +137,9 @@ counties:
   that unit or the baseline year is 0; `peak_month` is the month with
   the most recreation visitors summed over the trailing
   10 years, a tie keeping the lower month number.
+<!-- claim-check: nps-state-values-other
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks.parquet') WHERE state IS NULL OR NOT regexp_full_match(state, '[A-Z]{2}(-[A-Z]{2})*') HAVING n != 13;
+-->
 
 ## Recipes (all run against this release's output)
 
@@ -176,15 +181,11 @@ Result:
 | Ford's Theatre National Historic Site | National Historic Sites | 323,647,169 |
 | Lincoln Memorial | National Memorials | 262,510,582 |
 
-**This ranking is dominated by tiny denominators, not true density.**
-28 units (measured, this release) have `area_km2` under
-0.01 (Castle Clinton National Monument, this top row, sits on a
-0.00516 km2 boundary -- 708,500,931
-visits/km2 is that small a denominator, not genuinely heavy per-area
-traffic). Dividing by a near-zero area inflates a small urban monument
-far above any large park with real heavy visitation; read this column
-as "visits per km2 of a very small footprint" for the top rows, not a
-density comparison across unit types.
+**Small denominators drive this ranking.** 28 polygons have
+`area_km2` under 0.01. The top row, Castle Clinton National Monument, has a boundary
+of 0.00516 km2, which gives 708,500,931
+visits/km2. Do not read the top rows as a density comparison across
+units.
 
 Biggest 10-year visit growth:
 
@@ -242,29 +243,27 @@ WHERE unit_code = 'ACAD'
 ORDER BY overlap_share_of_unit DESC;
 ```
 
-Join the crosswalk onward to `economy/bea_regional_accounts` (published
-in this catalog) for per-capita income by the county a unit mostly sits
-in. **Two fan-out traps, both worked around below, neither an
-oversight:** (1) `joined` is at the *polygon* grain
-(437 rows for 429 unit codes --
-8 split units carry 2 rows each), so a naive
-`JOIN ... USING (unit_code)` against the crosswalk (862
-rows) returns more rows than the crosswalk has, not one row per
-crosswalk entry -- dedupe `joined` to one row per unit_code first. (2)
-`bea_regional_accounts_county.parquet` is itself not unique on `geoid`
-(a BEA quirk documented in that collection's own AGENTS.md, out of
-scope here) -- `GROUP BY` or otherwise aggregate it before joining, or
-expect a few units to fan out again on the BEA side too:
+Join the crosswalk to `economy/bea_regional_accounts` for per-capita
+income in the county that holds the largest share of each unit. The
+joined copy is at the polygon grain (437 rows for
+429 unit codes), so a plain `JOIN ... USING (unit_code)`
+repeats the 8 split units: the recipe takes one name
+per `unit_code` first. `geoid` is unique in
+`bea_regional_accounts_county.parquet`, so that side needs no
+aggregation. The inner join drops a crosswalk county that the BEA table
+does not hold.
+<!-- claim-check: nps-bea-county-geoid-unique
+SELECT geoid FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_county.parquet') GROUP BY 1 HAVING count(*) > 1 LIMIT 5;
+-->
 
 ```sql
 SELECT j.unit_name, cw.county_geoid, econ.per_capita_personal_income
-FROM (SELECT DISTINCT unit_code, unit_name FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks_latest.parquet')) j
+FROM (
+  SELECT unit_code, min(unit_name) AS unit_name
+  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks_latest.parquet') GROUP BY 1
+) j
 JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks_county_crosswalk.parquet') cw USING (unit_code)
-JOIN (
-  SELECT geoid, max(per_capita_personal_income) AS per_capita_personal_income
-  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_county.parquet')
-  GROUP BY 1
-) econ ON econ.geoid = cw.county_geoid
+JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_county.parquet') econ ON econ.geoid = cw.county_geoid
 WHERE cw.overlap_share_of_unit = (
   SELECT max(overlap_share_of_unit) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks_county_crosswalk.parquet') x
   WHERE x.unit_code = cw.unit_code
@@ -273,40 +272,23 @@ WHERE cw.overlap_share_of_unit = (
 
 ## How this file was built
 
-`tools/build_nps.py` queries the boundary layer's ArcGIS FeatureServer
-directly (`outSR=4326`, one request: 437 features is
-well under the service's own 2,000-row page limit), drops always-empty
-or redundant ArcGIS housekeeping fields, and computes `area_km2` with
-`pyproj`'s geodesic area (not a projected CRS: this dataset spans too
-much longitude for one low-distortion projection). It fetches the IRMA
-Stats visitation XML for 1979-2025
-in one request (the endpoint has no real pagination or per-unit filter),
-parses it with `xml.etree.ElementTree`, and derives `visits_latest_year`,
-`visits_change_10yr_pct` and `peak_month` per unit. The county crosswalk
-uses each TIGER county's spatial index to shortlist candidate counties
-per unit before computing an exact geodesic intersection area, rather
-than a full unit x county overlay. Both polygon GeoParquet files are
-written with `geopandas.to_parquet(write_covering_bbox=True,
-schema_version="1.1.0")` directly, then reordered along a Hilbert
-curve with DuckDB `ST_Hilbert` (`tools/lib/tiles.py`'s `hilbert_resort`,
-the same step `tools/lib/tiger_join.py`'s joined-copy writer runs).
-Tiling the joined copy (the exact command this build ran, including the
-tiling-only `area_km2_log10` property and its staged input file -- not
-the published `nps_parks_latest.parquet`, which does not carry that
-column):
-
-```
-tylertoo tiles nps_parks_latest_withlog.parquet nps_parks_latest.pmtiles --layer-name parks --max-zoom auto:12 --name "NPS park units, latest visits" --description "NPS unit boundaries joined with latest-year recreation visits, visit change and peak month." --attribution "NPS Land Resources Division / NPS Stats (public domain)" --spill-dir <tmp dir> --memory-limit 1500MB -f --collapse --polygon-visibility 0 --include-property unit_code --include-property unit_name --include-property unit_type --include-property state --include-property status --include-property area_km2 --include-property area_acres --include-property visits_latest_year --include-property visits_per_km2 --include-property visits_change_10yr_pct --include-property peak_month --include-property peak_month_name --include-property area_km2_log10
-```
+`tools/build_nps.py` queries the boundary layer of the ArcGIS
+FeatureServer in one request (`outSR=4326`), drops the ArcGIS
+housekeeping fields, and computes `area_km2` with `pyproj`'s geodesic
+area. It fetches the IRMA Stats visitation XML for
+1979-2025 in one request, parses it
+with `xml.etree.ElementTree`, and derives `visits_latest_year`,
+`visits_change_10yr_pct` and `peak_month` for each unit. It writes both
+polygon GeoParquet files with `geopandas.to_parquet(write_covering_bbox=True,
+schema_version="1.1.0")`, then orders the rows along a Hilbert curve with
+DuckDB `ST_Hilbert`. The `nps:tiling_command` field of
+[collection.json](collection.json) holds the exact `tylertoo` command.
+Its input is a staged copy of the joined file with one more column,
+`area_km2_log10`, that the published file does not carry.
 
 ## Related collections
 
 - [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json): the county crosswalk's join
   target.
-- NPS Land Resources Division's own tract (land-ownership) layer
-  (`https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/1`,
-  129,719 parcels measured) — linked, not mirrored.
-- The [USGS Protected Areas Database
-  (PAD-US)](https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-data-overview):
-  all federal, state and local protected land, a natural companion to
-  this NPS-only collection; not mirrored in this catalog.
+- [economy/bea_regional_accounts](https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/collection.json):
+  the county table that the last recipe joins to.

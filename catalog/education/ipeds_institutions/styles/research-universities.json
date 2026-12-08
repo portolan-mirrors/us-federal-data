@@ -3,7 +3,7 @@
   "name": "Research universities (R1/R2)",
   "metadata": {
     "portolan:collection": "education/ipeds_institutions",
-    "description": "Only institutions Carnegie classifies as R1 or R2 ('Doctoral Universities: Highest/Higher Research Activity'), sized by 12-month enrollment."
+    "description": "Institutions where `carnegie_research_tier` is R1 or R2, sized by `enrollment_12mo_total`."
   },
   "sources": {
     "institutions": {

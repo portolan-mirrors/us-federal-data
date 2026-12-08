@@ -2,32 +2,22 @@
 # number here: tools/build_places.py injects those into collection.json,
 # README.md and AGENTS.md at build time.
 source_name: CDC PLACES, Place Data (GIS Friendly Format), 2025 release
-source_page: https://www.cdc.gov/places/index.html
+source_page: https://data.cdc.gov/d/vgc8-iyc4
 tagline: >-
-  Forty modeled chronic-disease and health-outcome measures for every US
-  incorporated and census-designated place, joined to TIGER place geometry.
+  Forty modeled chronic-disease and health-outcome measures by
+  incorporated or census-designated place, with a point copy for maps.
+  Some measures have no estimate in some states.
 suggested_uses:
   - >-
-    CDC's own [About PLACES](https://www.cdc.gov/places/about/index.html)
-    page states the project traces back to the 500 Cities project and now
-    provides data "for all U.S. counties, incorporated and census
-    designated places, census tracts, and ZIP Code Tabulation Areas
-    (ZCTAs)." The same page states "A small area estimation methodology
-    is used to obtain data on 40 chronic disease and other health-related
-    measures for the entire United States" -- the geography city and
-    town health departments use to compare their own community against
-    neighbors.
-  - >-
-    The [interactive map tool](https://www.cdc.gov/places/tools/interactive-map-tool.html)
-    renders this same place release for city- and town-level exploration.
+    Make place maps. CDC's [place dataset
+    record](https://data.cdc.gov/api/views/vgc8-iyc4.json) states:
+    "These data can be joined with the 2020 Census place boundary file
+    in a GIS system to produce maps for 40 measures at the place level."
 license: other
 license_title: Public domain (US government work)
 license_url: https://www.usa.gov/government-copyright
 license_note: >-
-  CDC's [PLACES FAQ](https://www.cdc.gov/places/faqs/index.html) and
-  dataset pages carry no separate copyright notice; CDC statistical
-  products are a work of the US federal government and are not subject to
-  copyright in the United States (17 U.S.C. 105).
+  The basis is in the [Health README](../README.md#license).
 attribution: >-
   Centers for Disease Control and Prevention, PLACES: Local Data for Better
   Health, in partnership with the Robert Wood Johnson Foundation and the
@@ -68,6 +58,10 @@ links:
     type: application/json
     title: US Census TIGER/Line boundaries (place join target)
   - rel: related
+    href: https://www.cdc.gov/places/index.html
+    type: text/html
+    title: CDC PLACES program page
+  - rel: related
     href: https://www.cdc.gov/places/methodology/index.html
     type: text/html
     title: PLACES methodology
@@ -78,27 +72,34 @@ links:
   - rel: related
     href: https://www.cdc.gov/places/current-release-notes/index.html
     type: text/html
-    title: PLACES current release notes (Kentucky/Pennsylvania BRFSS gap, geography vintage)
+    title: PLACES current release notes
   - rel: related
     href: https://www.cdc.gov/places/about/index.html
     type: text/html
-    title: About PLACES (RWJF and CDC Foundation partnership, 500 Cities legacy)
-  - rel: related
-    href: https://data.cdc.gov/d/vgc8-iyc4
-    type: text/html
-    title: Source dataset page on data.cdc.gov
+    title: About PLACES
+schema_families:
+  - suffix: _crudeprev
+    stem: measure
+    description: >-
+      Crude prevalence, in percent, one column for each [measure id](../AGENTS.md#measure-ids).
+  - suffix: _crude95ci
+    stem: measure
+    description: >-
+      Confidence interval of the crude prevalence, as `(low, high)` text.
+  - suffix: _adjprev
+    stem: measure
+    description: >-
+      Age-adjusted prevalence, in percent.
+  - suffix: _adj95ci
+    stem: measure
+    description: >-
+      Confidence interval of the age-adjusted prevalence, as `(low, high)` text.
 changes_note: >-
-  Changes from the source: CDC's wide GIS-Friendly CSV columns are
-  snake_cased (StateAbbr -> state_abbr, ACCESS2_CrudePrev ->
-  access2_crudeprev); the source's own PlaceName column repeats PlaceFIPS
-  verbatim in this release (a source quirk, not a transform this catalog
-  introduced; see AGENTS.md), so it is dropped and LocationName (the real
-  place name) is kept as place_name; the source's own Isolation_* columns
-  (the "feeling socially isolated" measure) are renamed to loneliness_* so
-  this collection keeps the same 40 measure ids as county, tract and ZCTA
-  (a source naming quirk, not a transform this catalog introduced; see
-  AGENTS.md); Geolocation is dropped (this collection's joined copy uses
-  TIGER place geometry instead); a blank cell stays NULL, never 0. Measure
-  full names and categories are decoded at build time from this release's
-  own Socrata metadata, never hand-typed. Columns marked *Derived.* are
-  computed by this catalog; every other value is as published.
+  Changes from the source: the id fields are renamed (placefips to geoid,
+  stateabbr to state_abbr, statedesc to state_name, locationname to
+  place_name, totalpopulation to total_population, totalpop18plus to
+  total_population_18plus); the field placename is dropped and the
+  isolation_* columns are named loneliness_* (see AGENTS.md, Source
+  handling); the geolocation point is split into point_lon and point_lat;
+  a blank cell stays NULL, never 0. Columns marked *Derived.* are computed
+  by this catalog; every other value is as published.

@@ -3,30 +3,24 @@
 [Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/collection.json) · [Source repository](https://github.com/portolan-mirrors/us-federal-data) · [Report a problem](https://github.com/portolan-mirrors/us-federal-data/issues) · [Hosting repository](https://source.coop/portolan-mirrors/us-federal-data)
 
 [Quarterly Census of Employment and Wages](https://www.bls.gov/cew/)
-(QCEW) annual averages, county level, from the [Bureau of Labor
-Statistics](https://www.bls.gov/). QCEW "publishes a quarterly count of
-employment and wages reported by employers covering more than 95 percent
-of U.S. jobs" (BLS's own [program
-overview](https://www.bls.gov/cew/overview.htm)), built from
-unemployment-insurance administrative records rather than a survey
-sample. This collection carries annual averages for
-**2015-2025**, by county (or, from 2024 onward, Connecticut
-Planning Region), by NAICS Sector (2-digit industry detail; see
-[AGENTS.md](AGENTS.md) for the exact scope) and by ownership
-(federal/state/local government or private): **1,281,324 rows**.
+(QCEW) annual averages from the Bureau of Labor Statistics, by county,
+ownership and NAICS sector, **2015-2025**:
+**1,281,324 rows**. BLS's [program
+overview](https://www.bls.gov/cew/overview.htm) says QCEW "publishes a quarterly count of employment and wages reported by employers covering more than 95 percent of U.S. jobs". On the source of
+the data it says: "The original source of data is the Quarterly Contribution Reports (QCRs) submitted to State Workforce Agencies (SWAs) by employers subject to state and federal unemployment insurance (UI) laws."
 <!-- claim-check: qcew-row-count
 WITH t AS (SELECT count(*) AS n FROM read_parquet(list_transform(generate_series(2015, 2025), lambda y: 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county' || '/year=' || y || '/qcew_county.parquet'), hive_partitioning = true)) SELECT n FROM t WHERE n != 1281324;
 -->
-Read the [AGENTS.md](AGENTS.md) guide for the partition access pattern, the
-suppression columns, and the Connecticut county/Planning-Region
-crosswalk quirk.
+Read [AGENTS.md](AGENTS.md) for the partition access pattern, the
+suppression columns, the county codes that change in the series and the
+CRS of the joined copies.
 
 ## What a row is
 
-One row per county (`geoid`) x year x aggregation level x ownership x
-industry combination, at one of three BLS aggregation levels: county
-total (`agglvl_code='70'`), county by ownership (`'71'`), or county by
-NAICS Sector by ownership (`'74'`). Rows per year:
+One row per county code (`geoid`), year, aggregation level, ownership
+and industry. The table holds three BLS aggregation levels: county total
+(`agglvl_code = '70'`), county by ownership (`'71'`) and county by NAICS
+sector by ownership (`'74'`). Rows per year:
 
 | Year | Rows |
 |---|---:|
@@ -42,13 +36,10 @@ NAICS Sector by ownership (`'74'`). Rows per year:
 | 2024 | 116,903 |
 | 2025 | 116,917 |
 
-Measured **29.6%** of rows have at least one withheld value
-column (`value_suppressed` is not NULL): BLS "withholds the publication
-of UI-covered employment and wage data for any industry level when
-necessary to protect the identity of employers"
-([overview](https://www.bls.gov/cew/overview.htm)). This catalog carries
-a withheld cell as NULL plus a reason column, never as BLS's own
-zero-filled placeholder.
+**29.6%** of rows (379,268) have
+`value_suppressed` set. The overview says: "BLS withholds the publication of UI-covered employment and wage data for any industry level when necessary to protect the identity of employers." On those
+rows `employment`, `total_wages`, `avg_weekly_wage` and `avg_annual_pay`
+are NULL.
 <!-- claim-check: qcew-suppressed-never-zero
 SELECT geoid, year, agglvl_code, own_code, industry_code FROM read_parquet(list_transform(generate_series(2015, 2025), lambda y: 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county' || '/year=' || y || '/qcew_county.parquet'), hive_partitioning = true) WHERE value_suppressed IS NOT NULL AND (employment IS NOT NULL OR total_wages IS NOT NULL OR avg_weekly_wage IS NOT NULL OR avg_annual_pay IS NOT NULL) LIMIT 10;
 -->
@@ -86,13 +77,21 @@ FROM read_parquet(
 GROUP BY year ORDER BY year;
 ```
 
+## Joined copies and map
+
+Two GeoParquet copies hold the 2025 totals with TIGER/Line
+2026 geometry: `qcew_county_county_joined.parquet`
+(3,224 rows) and `qcew_county_state_joined.parquet`
+(53 rows). Both declare NAD83
+(EPSG:4269), not OGC:CRS84. Read the CRS section of AGENTS.md
+before a spatial join to another collection. The county copy is the
+source of the PMTiles and of the map styles in the table below.
+
 ## Output per job: this collection joined to BEA county GDP
 
-Past the Quick Start, the pattern worth stealing reads both economy
-collections at once. QCEW counts the jobs. `economy/bea_regional_accounts`
-measures the output. The two tables share `geoid` and `year`, so one join
-gives GDP per covered job for every county, with no download and no
-geometry on either side.
+QCEW counts covered jobs.
+[`economy/bea_regional_accounts`](../bea_regional_accounts/README.md)
+measures output. Both have `geoid` and `year`.
 
 ```sql
 WITH jobs AS (
@@ -115,49 +114,32 @@ ORDER BY gdp_per_job DESC
 LIMIT 10;
 ```
 
-West Texas oil counties lead the result. Read the join loss before you
-trust a national total. BEA keeps combined-geography codes where QCEW
-keeps single counties, so a direct `geoid` join drops every Virginia
-independent-city combination and Hawaii's Kalawao fold. BEA's own
-crosswalk asset resolves those and recovers most of them. QCEW also
-covers Puerto Rico and the US Virgin Islands, which BEA's county tables
-do not. See [AGENTS.md](AGENTS.md) and the
-[BEA agent guide](../bea_regional_accounts/AGENTS.md) for the measured
-counts on both sides.
+The join is on `geoid`, so a code with no partner drops out. In the
+states that BEA's county rows cover, each QCEW 2025 county code with
+no BEA 2025 GDP value is a `tiger_geoid` in BEA's
+`bea_tiger_crosswalk.parquet`. Join through that file to keep those
+counties. The [BEA agent guide](../bea_regional_accounts/AGENTS.md)
+lists the areas that BEA does not cover.
+<!-- claim-check: qcew-bea-join-loss-is-crosswalk-or-uncovered-state
+SELECT geoid, area_title FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=2025/qcew_county.parquet') WHERE agglvl_code = '70' AND geoid NOT IN (SELECT geoid FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet') WHERE "table" = 'CAGDP2' AND line_code = '1' AND geo_level = 'county' AND year = 2025 AND value IS NOT NULL) AND geoid NOT IN (SELECT tiger_geoid FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_tiger_crosswalk.parquet')) AND left(geoid, 2) IN (SELECT left(geoid, 2) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet') WHERE geo_level = 'county') LIMIT 10;
+-->
 
 ## Suggested uses
 
-- The Federal Reserve Bank of St. Louis built [thousands of regional average-weekly-wage series in FRED](https://fred.stlouisfed.org/news/2016/09/fred-adds-3382-regional-weekly-wages-series) directly from this same QCEW series, split by metro area and by private versus federal/state/local government ownership.
-- The Federal Reserve Bank of New York's [early-benchmarked employment program](https://www.newyorkfed.org/research/regional_economy/early-benchmarked-employment) uses QCEW's quarterly releases to update its regional jobs estimates for New York State, New Jersey, Puerto Rico and the US Virgin Islands ahead of BLS's own annual benchmark revision, which only lands once a year.
-- BLS's own Current Employment Statistics (CES) monthly jobs estimate is benchmarked annually to QCEW, because QCEW is a near-complete count built from unemployment-insurance tax records rather than a survey sample.
-
-Beyond those attested uses: mapping county wage levels or their change
-over time; computing a region's industry mix from the NAICS-Sector rows;
-comparing public versus private employment share by county; joining to
-[us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) county
-geometry for a choropleth, or starting from the pre-joined county
-GeoParquet asset below instead.
+- The Federal Reserve Bank of St. Louis publishes QCEW wage series in FRED. Its [announcement](https://fred.stlouisfed.org/news/2016/09/fred-adds-3382-regional-weekly-wages-series) says: "This dataset represents average weekly wages for each metropolitan statistical area including a breakdown by private establishments and federal, state, and local government establishments."
+- The Federal Reserve Bank of New York uses QCEW in its [Early Benchmarked Employment Data](https://www.newyorkfed.org/research/regional_economy/early-benchmarked-employment). That page says: "Once per year in March, the CES employment data are benchmarked to the Quarterly Census of Employment and Wages (QCEW) data, a different employment series that captures nearly a full count of jobs but is released with a six-month lag."
+- BLS's [QCEW overview](https://www.bls.gov/cew/overview.htm) says: "The QCEW data are used as the benchmark source for employment by the Current Employment Statistics (CES) program and the Occupational Employment and Wage Statistics (OEWS) program."
 
 ## Limitations
 
-QCEW covers "more than 95 percent of U.S. jobs", and the missing share
-matters. BLS's own [overview](https://www.bls.gov/cew/overview.htm) says
-QCEW "excludes proprietors, the unincorporated self-employed, unpaid
-family members, certain farm and domestic workers from having to report
-employment data, and railroad workers covered by the railroad
-unemployment insurance system". The same page excludes some elected
-officials, members of the judiciary, National Guard members and
-emergency temporary staff at the state and local level, and at the
-federal level "members of the armed forces or the Commissioned Corps of
-the National Oceanic and Atmospheric Administration". A self-employed
-contractor is therefore absent from every count here. QCEW also counts a
-job where the employer reports it, not where the worker lives. 6-digit NAICS
-detail is not carried by this collection (scope decision: NAICS Sector,
-2-digit, plus totals); the [CSV data
-slices](https://www.bls.gov/cew/additional-resources/open-data/csv-data-slices.htm)
-carry finer detail directly from BLS if needed. Metro area (`C`-prefixed)
-and state-total-only rows are out of scope for this county collection
-(the state rollup asset below is the one exception, for convenience).
+- QCEW has exclusions. The overview says: "QCEW excludes proprietors, the unincorporated self-employed, unpaid family members, certain farm and domestic workers from having to report employment data, and railroad workers covered by the railroad unemployment insurance system."
+  It also says: "Excluded from QCEW state and local government employment are elected officials, members of a legislative body or members of the judiciary, members of the state National Guard or Air National Guard, and employees serving on a temporary basis in case of fire, storm, snow, earthquake, flood or similar declared emergency." and
+  "Excluded from QCEW federal government employment are elected officials in the executive or legislative branch, members of the armed forces or the Commissioned Corps of the National Oceanic and Atmospheric Administration, individuals serving on a temporary basis in case of fire, storm, earthquake, or other similar emergency, and individuals employed under a Federal relief program to relieve them from unemployment."
+- The table holds aggregation levels 70, 71 and 74 only. BLS lists its
+  files on the [downloadable data files](https://www.bls.gov/cew/downloadable-data-files.htm) page.
+- The table holds county rows only. The state copy is the one
+  state-level file.
+- Some county codes do not cover each year. AGENTS.md lists them.
 
 ## Files
 
@@ -175,31 +157,31 @@ Row count: 1,281,324 (`table:row_count` in
 
 | Column | Type | Description |
 |---|---|---|
-| `geoid` | string | 5-digit county (or Connecticut Planning Region) FIPS code. Joins to US Census TIGER/Line `county` GEOID. BLS calls this column `area_fips`. |
-| `area_title` | string | BLS's own area name (for example 'Autauga County, Alabama'), decoded from BLS's area_titles.csv. Informational; `geoid` is the join key. |
+| `geoid` | string | BLS's 5-character area code (area_fips) of a county or county equivalent. The county-joined copy matches each code of the latest year to a TIGER/Line county GEOID. |
+| `area_title` | string | BLS's area name (for example 'Autauga County, Alabama'), from BLS's area_titles.csv. |
 | `year` | int32 | Calendar year of this annual-average row. |
-| `agglvl_code` | string | QCEW aggregation-level code. '70' = county total, all industries, all ownership; '71' = county total by ownership sector; '74' = county by NAICS Sector (2-digit) by ownership sector. Decoded from BLS's agglevel_titles.csv. |
-| `agglvl_title` | string | Derived. agglvl_code decoded. |
-| `own_code` | string | QCEW ownership code: '0' total covered, '1' federal government, '2' state government, '3' local government, '5' private. Only present (not '0') on agglvl_code 71 and 74 rows. |
-| `own_title` | string | Derived. own_code decoded. |
-| `industry_code` | string | NAICS Sector code ('10' = total, all industries; otherwise a 2-digit NAICS sector, for example '31-33' Manufacturing). 6-digit NAICS detail is not carried by this collection's scope decision. |
-| `industry_title` | string | Derived. industry_code decoded. |
-| `establishments` | int64 | Annual average of quarterly establishment counts. Not withheld by BLS disclosure rules even when the other value columns in the same row are (measured: this column holds a real value on every disclosure_code='N' row in the source). |
-| `employment` | int64 | Annual average of monthly employment levels. NULL where BLS withheld it (see value_suppressed); never a zero standing in for a withheld value. A real zero can still occur here when BLS itself reports zero (not withheld). |
-| `total_wages` | int64 | Sum of the four quarterly total wage levels, dollars. Same NULL/zero rule as employment. |
-| `avg_weekly_wage` | int64 | Average weekly wage, dollars. Same NULL/zero rule as employment. |
-| `avg_annual_pay` | int64 | Average annual pay per worker, dollars (BLS's own derived figure from employment and wage levels). Same NULL/zero rule as employment. |
-| `value_suppressed` | string | Derived. Reason employment/total_wages/avg_weekly_wage/avg_annual_pay are NULL on this row, or NULL if they are not withheld. One shared reason column rather than four identical siblings, because BLS drives all four from the single disclosure_code flag together. |
-| `lq_establishments` | double | Location quotient of establishments versus the US as a whole, as BLS computes and publishes it for this exact own_code x industry_code row (not recomputed by this catalog). 1.00 = same share as the nation. |
-| `lq_employment` | double | Location quotient of employment, BLS's own figure for this row. |
-| `lq_total_wages` | double | Location quotient of total wages, BLS's own figure for this row. |
-| `lq_avg_annual_pay` | double | Location quotient of average annual pay, BLS's own figure for this row. |
-| `lq_suppressed` | string | Derived. Reason the four lq_* columns are NULL on this row, or NULL if not withheld. |
-| `emp_change` | int64 | Over-the-year change in employment versus the same row one year earlier, BLS's own figure. |
-| `emp_pct_change` | double | Over-the-year percent change in employment, BLS's own figure. |
-| `avg_annual_pay_change` | int64 | Over-the-year change in average annual pay, dollars, BLS's own figure. |
-| `avg_annual_pay_pct_change` | double | Over-the-year percent change in average annual pay, BLS's own figure. |
-| `oty_suppressed` | string | Derived. Reason the four oty_* (over-the-year) columns are NULL on this row, or NULL if not withheld. |
+| `agglvl_code` | string | QCEW aggregation-level code. '70' = county total, all industries, all ownership; '71' = county total by ownership sector; '74' = county by NAICS sector by ownership sector. |
+| `agglvl_title` | string | Derived. BLS's title of agglvl_code, from agglevel_titles.csv. |
+| `own_code` | string | QCEW ownership code: '0' total covered, '1' federal government, '2' state government, '3' local government, '5' private. '0' occurs only on agglvl_code '70' rows. |
+| `own_title` | string | Derived. BLS's title of own_code, from ownership_titles.csv. |
+| `industry_code` | string | '10' = total, all industries; otherwise a NAICS sector code (for example '31-33'). |
+| `industry_title` | string | Derived. BLS's title of industry_code, from industry_titles.csv. |
+| `establishments` | int64 | Annual average of quarterly establishment counts. NULL on no row, also where value_suppressed is set. |
+| `employment` | int64 | Annual average of monthly employment levels. NULL where value_suppressed is set. A 0 on another row is a value that BLS published as 0. |
+| `total_wages` | int64 | Total annual wages, dollars. NULL where value_suppressed is set. |
+| `avg_weekly_wage` | int64 | Average weekly wage, dollars. NULL where value_suppressed is set. |
+| `avg_annual_pay` | int64 | Average annual pay, dollars. NULL where value_suppressed is set. |
+| `value_suppressed` | string | Derived. Set where BLS's disclosure_code is 'N'. employment, total_wages, avg_weekly_wage and avg_annual_pay are then NULL. NULL on each other row. |
+| `lq_establishments` | double | BLS's location quotient of establishments relative to the U.S., for the own_code and industry_code of the row. |
+| `lq_employment` | double | BLS's location quotient of employment for the row. |
+| `lq_total_wages` | double | BLS's location quotient of total wages for the row. |
+| `lq_avg_annual_pay` | double | BLS's location quotient of average annual pay for the row. |
+| `lq_suppressed` | string | Derived. Set where BLS's lq_disclosure_code is 'N'. The four lq_* columns are then NULL. |
+| `emp_change` | int64 | BLS's over-the-year change in employment. |
+| `emp_pct_change` | double | BLS's over-the-year percent change in employment. |
+| `avg_annual_pay_change` | int64 | BLS's over-the-year change in average annual pay, dollars. |
+| `avg_annual_pay_pct_change` | double | BLS's over-the-year percent change in average annual pay. |
+| `oty_suppressed` | string | Derived. Set where BLS's oty_disclosure_code is 'N'. The four over-the-year columns are then NULL. |
 
 Generated from `table:columns` in [collection.json](collection.json); see
 the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
@@ -210,14 +192,14 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 |---|---|
 | Average annual pay (default) | Sequential pink-to-purple fill by average annual pay per worker, latest year, all industries, all ownership. |
 | 5-year employment change | Diverging red-to-blue fill by the percent change in total covered employment over the trailing 5 years, anchored at 0: every red shade is a county that shrank, every blue shade is a county that held steady or grew, each shaded by quantile within its own sign. |
-| Dominant industry | Categorical fill by each county's highest-location-quotient NAICS sector (employment at least 50 jobs), giving an 'economic character' map of the country. |
+| Dominant industry | Categorical fill by each county's highest-location-quotient NAICS sector among sectors with at least 50 jobs (dominant_sector_code). |
 | Public-sector employment share | Sequential purple fill by federal+state+local government employment as a share of total covered employment. |
-| Suppressed cell coverage | Sequential red fill by the share of this county's county-by-sector-by-ownership cells BLS withheld, so a reader does not mistake a data gap for a real zero. |
+| Suppressed cell coverage | Sequential red fill by the share of the county's sector-by-ownership rows that BLS withheld (sector_suppressed_pct). |
 
 ## Source and license
 
 Producer: [U.S. Bureau of Labor Statistics](https://www.bls.gov/cew/).
-Original source: [BLS Quarterly Census of Employment and Wages (QCEW)](https://www.bls.gov/cew/).
+Original source: [BLS Quarterly Census of Employment and Wages (QCEW)](https://www.bls.gov/cew/downloadable-data-files.htm).
 - [QCEW industry code titles (used to decode industry_code)](https://data.bls.gov/cew/doc/titles/industry/industry_titles.csv)
 - [QCEW ownership code titles (used to decode own_code)](https://data.bls.gov/cew/doc/titles/ownership/ownership_titles.csv)
 - [QCEW aggregation-level code titles (used to decode agglvl_code)](https://data.bls.gov/cew/doc/titles/agglevel/agglevel_titles.csv)
@@ -226,11 +208,11 @@ Original source: [BLS Quarterly Census of Employment and Wages (QCEW)](https://w
 - [QCEW program overview (coverage, exclusions, disclosure policy)](https://www.bls.gov/cew/overview.htm)
 - [BLS Handbook of Methods, QCEW chapter](https://www.bls.gov/opub/hom/cew/home.htm)
 
-License: [Public domain (US government work)](https://www.bls.gov/bls/linksite.htm). BLS's linking and copyright policy states: "The Bureau of Labor Statistics (BLS) is a Federal government agency and everything that we publish, both in hard copy and electronically, is in the public domain, except for previously copyrighted photographs and illustrations. You are free to use our public domain material without specific permission, although we do ask that you cite the Bureau of Labor Statistics as the source." STAC has no SPDX identifier for a US-government-work dedication, so `license` is `other` with this link, the same choice this catalog makes for EIA-860M.
+License: [Public domain (US government work)](https://www.bls.gov/bls/linksite.htm). BLS's linking and copyright policy states: "The Bureau of Labor Statistics (BLS) is a Federal government agency and everything that we publish, both in hard copy and electronically, is in the public domain, except for previously copyrighted photographs and illustrations. You are free to use our public domain material without specific permission, although we do ask that you cite the Bureau of Labor Statistics as the source." The STAC `license` field is `other`, with this link.
 
 Attribution: *U.S. Bureau of Labor Statistics, Quarterly Census of Employment and Wages (QCEW)*
 
 Cite as: *U.S. Bureau of Labor Statistics, Quarterly Census of Employment and Wages (QCEW). https://www.bls.gov/cew/*
 
-Changes from the source: BLS's 11 separate annual single-file CSVs (2015-2025) are combined into one table, filtered to county-level rows only (aggregation levels 70, 71 and 74: county totals, county by ownership, and county by NAICS sector by ownership; 6-digit NAICS detail is not carried, per this catalog's sector-depth scope decision), and BLS's per-state "999 - Unknown Or Undefined" placeholder rows are dropped (they are not a real county and have no GEOID to join). `area_fips` is renamed `geoid`; `own_code`/`industry_code`/`agglvl_code` are decoded into sibling `_title` columns from BLS's own published code lists, joined at build time rather than hand-transcribed. `disclosure_code`, `lq_disclosure_code` and `oty_disclosure_code` each drive a NULL-out of their dependent value columns (never a zero) plus a `*_suppressed` reason column, then are dropped themselves. Columns marked *Derived.* are computed by this catalog; every other value is as BLS published it. Data is partitioned by `year` as Hive-style `year=YYYY` directories inside this collection.
+Changes from the source: BLS's annual single-file CSVs (one per year) are combined into one table and filtered to aggregation levels 70, 71 and 74 (county totals, county by ownership, and county by NAICS sector by ownership). Rows with an area code that ends in 999 ("Unknown Or Undefined" in BLS's area titles) are dropped. `area_fips` is renamed `geoid`; `own_code`/`industry_code`/`agglvl_code` are decoded into sibling `_title` columns from BLS's own published code lists, joined at build time rather than hand-transcribed. `disclosure_code`, `lq_disclosure_code` and `oty_disclosure_code` each drive a NULL-out of their dependent value columns (never a zero) plus a `*_suppressed` reason column, then are dropped themselves. Columns marked *Derived.* are computed by this catalog; every other value is as BLS published it. Data is partitioned by `year` as Hive-style `year=YYYY` directories inside this collection.
 The producer does not endorse this mirror.

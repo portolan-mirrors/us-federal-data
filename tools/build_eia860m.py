@@ -107,6 +107,39 @@ MONTHS = {
 }
 MONTH_NAMES = {v: k.capitalize() for k, v in MONTHS.items()}
 
+# The postal codes of the 50 states. The docs use this set to name the
+# other values that `plant_state` holds.
+US_STATE_CODES = frozenset(
+    "AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS "
+    "MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV "
+    "WI WY".split()
+)
+
+# EIA's balancing authority code list. Fetched 2026-12-08: the sheet "BAs"
+# has the columns "BA Code" and "BA Name". It does not hold each code that
+# this workbook uses.
+BA_REFERENCE_URL = (
+    "https://www.eia.gov/electricity/930-content/EIA930_Reference_Tables.xlsx"
+)
+INSTRUCTIONS_URL = "https://www.eia.gov/survey/form/eia_860/instructions.pdf"
+
+# The tile arguments. build() gives them to tylertoo, and AGENTS.md prints
+# the same command.
+TILE_LAYER = "generators"
+TILE_NAME = "EIA-860M generators"
+TILE_DESCRIPTION = "US electric generators (>=1 MW) from EIA-860M, all statuses"
+TILE_ATTRIBUTION = "EIA-860M (public domain)"
+TILE_PROPERTIES = [
+    "status", "plant_id", "plant_name", "entity_name", "plant_state",
+    "county", "generator_id", "technology", "energy_source_code",
+    "prime_mover_code", "nameplate_capacity_mw", "operating_year",
+    "planned_operation_year", "retirement_year", "source_status",
+]
+DATA_URL = (
+    "https://data.source.coop/portolan-mirrors/us-federal-data/"
+    "energy/eia860m_generators/eia860m_generators.parquet"
+)
+
 # Sheet name -> our derived `status` value. Puerto Rico sheets fold into
 # the same status as their mainland counterpart; EIA-860M carries no
 # Canceled_PR sheet (confirmed: the workbook's sheet list has seven
@@ -343,11 +376,9 @@ def _thumbnail(table: pd.DataFrame, out: Path) -> None:
         "Conventional Steam Coal": "#4b3621", "Nuclear": "#6a4c93",
         "Petroleum Liquids": "#9b5de5", "Geothermal": "#c1121f",
     }
-    # The continental US only: Alaska, Hawaii, Puerto Rico and other
-    # territories are real coverage (documented in the README/AGENTS bbox)
-    # but at this crop they are a handful of specks surrounded by empty
-    # space, which works against "show data, not emptiness" more than it
-    # helps completeness.
+    # The crop shows the continental US only. Alaska, Hawaii and Puerto
+    # Rico are in the data, but at this scale they are a few dots in
+    # empty space.
     rows = table[(table["status"] == "operating") & table["longitude"].notna()]
     rows = rows[(rows["longitude"] > -125) & (rows["longitude"] < -66)
                 & (rows["latitude"] > 24) & (rows["latitude"] < 50)]
@@ -539,13 +570,74 @@ def docs() -> None:
         "max(ST_X(geometry)), max(ST_Y(geometry)) FROM t "
         "WHERE geometry IS NOT NULL"
     ).fetchone()
+    facts = _doc_facts(con)
     con.close()
 
     body = _readme_body(
-        row_count, label, vintage, status_counts, n_no_coords, bbox_row,
+        row_count, label, vintage, status_counts, n_no_coords, bbox_row, facts,
     )
     readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
     log(COLLECTION_ID, "README.md regenerated (docs-only; no network, no rebuild)")
+
+
+def _doc_facts(con) -> dict:
+    """The measured facts that the README, AGENTS.md and the column
+    descriptions state. `con` has the view `t` on the final GeoParquet."""
+    one = lambda sql: con.execute(sql).fetchone()[0]  # noqa: E731
+    states = [r[0] for r in con.execute(
+        "SELECT DISTINCT plant_state FROM t WHERE plant_state IS NOT NULL "
+        "ORDER BY 1"
+    ).fetchall()]
+    return {
+        "plant_states": states,
+        "n_under_1mw": one("SELECT count(*) FROM t WHERE nameplate_capacity_mw < 1"),
+        "n_generator_id_null": one(
+            "SELECT count(*) FROM t WHERE generator_id IS NULL"
+        ),
+        "n_planned_retirement_month": one(
+            "SELECT count(*) FROM t WHERE planned_retirement_month IS NOT NULL"
+        ),
+        "n_generator_keys": one(
+            "SELECT count(DISTINCT (plant_id, generator_id)) FROM t"
+        ),
+        "n_energy_desc_null": one(
+            "SELECT count(*) FROM t WHERE energy_source_code IS NOT NULL "
+            "AND energy_source_description IS NULL"
+        ),
+        "n_prime_desc_null": one(
+            "SELECT count(*) FROM t WHERE prime_mover_code IS NOT NULL "
+            "AND prime_mover_description IS NULL"
+        ),
+        "n_mwh": one(
+            "SELECT count(*) FROM t WHERE nameplate_energy_capacity_mwh IS NOT NULL"
+        ),
+        "n_mwh_batteries": one(
+            "SELECT count(*) FROM t WHERE nameplate_energy_capacity_mwh IS NOT NULL "
+            "AND technology = 'Batteries'"
+        ),
+        "n_dc": one("SELECT count(*) FROM t WHERE dc_net_capacity_mw IS NOT NULL"),
+        "n_dc_solar_pv": one(
+            "SELECT count(*) FROM t WHERE dc_net_capacity_mw IS NOT NULL "
+            "AND technology = 'Solar Photovoltaic'"
+        ),
+        "n_no_source_status": one(
+            "SELECT count(*) FROM t WHERE status IN ('operating','planned') "
+            "AND source_status IS NULL"
+        ),
+        "n_source_status_other": one(
+            "SELECT count(*) FROM t WHERE status IN ('retired','canceled') "
+            "AND source_status IS NOT NULL"
+        ),
+    }
+
+
+def _plant_state_phrase(states: list) -> str:
+    """The measured `plant_state` values as prose: how many are state
+    codes, and each other value by name."""
+    n_states = sum(1 for s in states if s in US_STATE_CODES)
+    others = [f"`{s}`" for s in states if s not in US_STATE_CODES]
+    tail = f" and {', '.join(others)}" if others else ""
+    return f"{len(states)} distinct values: {n_states} state codes{tail}"
 
 
 def build() -> None:
@@ -626,18 +718,13 @@ def build() -> None:
     log(COLLECTION_ID, f"retirement_year range {ret_min}-{ret_max}, "
         f"operating_year range {op_min}-{op_max}")
 
-    include_props = [
-        "status", "plant_id", "plant_name", "entity_name", "plant_state",
-        "county", "generator_id", "technology", "energy_source_code",
-        "prime_mover_code", "nameplate_capacity_mw", "operating_year",
-        "planned_operation_year", "retirement_year", "source_status",
-    ]
+    include_props = TILE_PROPERTIES
     pmtiles_path = COLL_DIR / "eia860m_generators.pmtiles"
     tile_stats = tiles_lib.tylertoo(
         final_parquet, pmtiles_path,
-        layer="generators", name="EIA-860M generators",
-        description="US electric generators (>=1 MW) from EIA-860M, all statuses",
-        attribution="EIA-860M (public domain)",
+        layer=TILE_LAYER, name=TILE_NAME,
+        description=TILE_DESCRIPTION,
+        attribution=TILE_ATTRIBUTION,
         include=include_props,
     )
     log(COLLECTION_ID, f"tylertoo: {tile_stats}")
@@ -657,7 +744,8 @@ def build() -> None:
 
     _thumbnail(table, COLL_DIR / "thumbnail.png")
 
-    columns = _table_columns(table, n_no_coords)
+    facts = _doc_facts(con)
+    columns = _table_columns(table, n_no_coords, facts)
 
     stac_lib.write_collection(
         sub_catalog=SUB_CATALOG,
@@ -684,9 +772,9 @@ def build() -> None:
         pmtiles_path=pmtiles_path,
         pmtiles_title="EIA-860M generators, PMTiles (layer: generators)",
         pmtiles_description=(
-            "Vector tiles of the same generators for web maps, carrying "
-            "the fifteen attributes the styles use. Rows with no "
-            "coordinates cannot be tiled and are absent here."
+            "Vector tiles of the same generators for web maps, with "
+            f"{len(include_props)} of the table's attributes. Rows with "
+            "no coordinates are absent here."
         ),
         thumbnail_description=(
             "Continental US preview rendered from the default Technology "
@@ -730,10 +818,11 @@ def build() -> None:
         extra_fields={"eia860m:vintage": vintage, "eia860m:extracted": now_iso()},
     )
 
-    body = _readme_body(row_count, label, vintage, status_counts, n_no_coords, bbox_row)
+    body = _readme_body(
+        row_count, label, vintage, status_counts, n_no_coords, bbox_row, facts,
+    )
     readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    _write_agents_md(row_count, label, vintage, status_counts, n_no_coords,
-                      stats, con)
+    _write_agents_md(vintage, n_no_coords, facts, con)
 
     versions_lib.record_version(
         COLL_DIR, label=vintage,
@@ -747,7 +836,7 @@ def build() -> None:
     log(COLLECTION_ID, "build complete")
 
 
-def _table_columns(table: pd.DataFrame, n_no_coords: int) -> list:
+def _table_columns(table: pd.DataFrame, n_no_coords: int, facts: dict) -> list:
     descriptions = {
         "status": "Derived. Which EIA-860M status sheet this row came "
             "from: operating, planned, retired or canceled. Puerto Rico "
@@ -755,34 +844,40 @@ def _table_columns(table: pd.DataFrame, n_no_coords: int) -> list:
             "counterpart.",
         "entity_id": "EIA entity (company) identifier.",
         "entity_name": "Reporting entity (company) name.",
-        "plant_id": "EIA plant code. Stable key; joins to the annual "
-            "Form EIA-860 and Form EIA-923 on plant_id.",
+        "plant_id": "EIA plant code (`Plant ID` in the workbook). Form "
+            "EIA-860 assigns the code: see AGENTS.md.",
         "plant_name": "Plant name.",
-        "plant_state": "Two-letter state or territory postal code "
-            "(includes PR for Puerto Rico).",
+        "plant_state": "Two-letter postal code. This release holds "
+            f"{_plant_state_phrase(facts['plant_states'])}.",
         "county": "County name as EIA reports it, not a FIPS code. "
             "This collection carries no county GEOID; do not "
             "string-match this column to a FIPS table. Use a spatial "
             "join to US Census TIGER counties instead.",
-        "balancing_authority_code": "EIA/NERC balancing authority code "
-            "(for example MISO, PJM, ERCO). Not decoded in this table; "
-            "see EIA's balancing authority reference at "
-            "https://www.eia.gov/electricity/data/eia860m/.",
+        "balancing_authority_code": "Balancing authority code as EIA "
+            "publishes it (for example MISO, PJM, ERCO). This table "
+            "carries no decode. EIA's EIA-930 reference tables "
+            f"({BA_REFERENCE_URL}) list codes and names in the sheet "
+            "'BAs', but that sheet does not hold each code in this "
+            "column (for example HECO).",
         "sector": "EIA sector classification (for example Electric "
             "Utility, IPP Non-CHP, Industrial CHP).",
-        "generator_id": "Generator identifier, unique within a plant_id. "
-            "Not always numeric (for example 'WT1'); kept as text.",
-        "unit_code": "Multi-generator unit code shared by generators that "
-            "operate as one unit (for example a combined-cycle train). "
-            "NULL where the generator does not operate as part of a unit.",
+        "generator_id": "Generator identifier. The pair (plant_id, "
+            "generator_id) is unique in this release. Not always numeric "
+            "(for example 'WT1'); kept as text. NULL on "
+            f"{facts['n_generator_id_null']:,} row(s).",
+        "unit_code": "Unit code as EIA publishes it. NULL where the "
+            "source cell is blank.",
         "nameplate_capacity_mw": "Nameplate capacity in megawatts (AC).",
         "net_summer_capacity_mw": "Net summer capacity in megawatts.",
         "net_winter_capacity_mw": "Net winter capacity in megawatts.",
         "nameplate_energy_capacity_mwh": "Nameplate energy capacity in "
-            "megawatt-hours, reported for energy storage generators. NULL "
-            "where not applicable (not a withheld value).",
-        "dc_net_capacity_mw": "DC net capacity in megawatts, reported for "
-            "photovoltaic solar generators. NULL where not applicable.",
+            "megawatt-hours. NULL where the source cell is blank. "
+            f"{facts['n_mwh_batteries']:,} of the {facts['n_mwh']:,} "
+            "populated rows have technology 'Batteries'.",
+        "dc_net_capacity_mw": "DC net capacity in megawatts. NULL where "
+            f"the source cell is blank. {facts['n_dc_solar_pv']:,} of the "
+            f"{facts['n_dc']:,} populated rows have technology 'Solar "
+            "Photovoltaic'.",
         "technology": "EIA's technology category (for example 'Solar "
             "Photovoltaic', 'Natural Gas Fired Combined Cycle'). Already "
             "human-readable text in the source; no code to decode.",
@@ -791,11 +886,15 @@ def _table_columns(table: pd.DataFrame, n_no_coords: int) -> list:
             "energy_source_codes_prime_mover.xlsx, linked from the "
             "EIA-860M page.",
         "energy_source_description": "Derived. energy_source_code "
-            "decoded, joined from EIA's own code list.",
+            "decoded, joined from EIA's own code list. NULL where the "
+            "code is not in that list "
+            f"({facts['n_energy_desc_null']:,} row(s) in this release).",
         "prime_mover_code": "EIA prime mover code (for example PV, WT, "
             "CT). Source: Form EIA-860 instructions, Table 2.",
         "prime_mover_description": "Derived. prime_mover_code decoded, "
-            "joined from EIA's own code list.",
+            "joined from EIA's own code list. NULL where the code is not "
+            f"in that list ({facts['n_prime_desc_null']:,} row(s) in this "
+            "release).",
         "operating_month": "Month of initial commercial operation "
             "(operating and retired generators).",
         "operating_year": "Year of initial commercial operation "
@@ -811,7 +910,8 @@ def _table_columns(table: pd.DataFrame, n_no_coords: int) -> list:
             "generators only).",
         "planned_retirement_month": "Expected month of a future "
             "retirement, where EIA has one on file (operating generators "
-            "only). NULL for most operating generators.",
+            f"only). Populated on {facts['n_planned_retirement_month']:,} "
+            "rows.",
         "planned_retirement_year": "Expected year of a future "
             "retirement, where EIA has one on file (operating generators "
             "only).",
@@ -819,10 +919,11 @@ def _table_columns(table: pd.DataFrame, n_no_coords: int) -> list:
             "(for example '(SB) Standby/Backup: available for service but "
             "not normally used'). Present for operating and planned rows "
             "only; the code set differs between the two (Form EIA-860 "
-            "instructions Table 4 for operating: OP/SB/OS/OA; EIA-860M's "
-            "own planned-status codes for planned: P/U/L/V/T/TS/OT). "
-            "NULL for retired and canceled rows, whose status is already "
-            "the `status` column.",
+            "instructions Table 4, 'Generator Status Codes and "
+            "Descriptions', for operating: OP/SB/OS/OA; Table 6, "
+            "'Proposed Generator Status Codes and Descriptions', for "
+            "planned: P/U/L/V/T/TS/OT). NULL for retired and canceled "
+            "rows.",
         "planned_derate_year": "Expected year of a planned capacity "
             "derate.",
         "planned_derate_month": "Expected month of a planned capacity "
@@ -862,18 +963,18 @@ def _table_columns(table: pd.DataFrame, n_no_coords: int) -> list:
         "energy_source_code": "string",
         "energy_source_description": "string",
         "prime_mover_code": "string", "prime_mover_description": "string",
-        "operating_month": "int32", "operating_year": "int32",
-        "planned_operation_month": "int32", "planned_operation_year": "int32",
-        "retirement_month": "int32", "retirement_year": "int32",
-        "planned_retirement_month": "int32",
-        "planned_retirement_year": "int32", "source_status": "string",
-        "planned_derate_year": "int32", "planned_derate_month": "int32",
+        "operating_month": "int64", "operating_year": "int64",
+        "planned_operation_month": "int64", "planned_operation_year": "int64",
+        "retirement_month": "int64", "retirement_year": "int64",
+        "planned_retirement_month": "int64",
+        "planned_retirement_year": "int64", "source_status": "string",
+        "planned_derate_year": "int64", "planned_derate_month": "int64",
         "planned_derate_of_summer_capacity_mw": "float64",
-        "planned_uprate_year": "int32", "planned_uprate_month": "int32",
+        "planned_uprate_year": "int64", "planned_uprate_month": "int64",
         "planned_uprate_of_summer_capacity_mw": "float64",
-        "planned_repower_year": "int32", "planned_repower_month": "int32",
-        "other_modification_year": "int32",
-        "other_modification_month": "int32",
+        "planned_repower_year": "int64", "planned_repower_month": "int64",
+        "other_modification_year": "int64",
+        "other_modification_month": "int64",
     }
     cols = [
         {"name": name, "type": type_map[name], "description": descriptions[name]}
@@ -889,8 +990,8 @@ def _table_columns(table: pd.DataFrame, n_no_coords: int) -> list:
 def _description(row_count: int, label: str, status_counts: list) -> str:
     counts = ", ".join(f"{c:,} {s}" for s, c in status_counts)
     body = (
-        f"Every US electric generator at a power plant of 1 megawatt or "
-        f"greater combined nameplate capacity, as EIA tracks it in the "
+        f"Generating units at US electric power plants with 1 megawatt or "
+        f"greater of combined nameplate capacity, as EIA tracks them in the "
         f"{label} Preliminary Monthly Electric "
         f"Generator Inventory (Form EIA-860M, a monthly supplement to the "
         f"annual [Form EIA-860](https://www.eia.gov/electricity/data/eia860/)): "
@@ -899,11 +1000,10 @@ def _description(row_count: int, label: str, status_counts: list) -> str:
         f"status. Combines the workbook's Operating, Planned, Retired and "
         f"Canceled or Postponed sheets, plus their Puerto Rico "
         f"counterparts, into one table with a `status` column. Figures "
-        f"are EIA's preliminary estimates and are revised without notice "
-        f"in later months; planned units are proposals, not commitments. "
-        f"Read the [AGENTS.md](AGENTS.md) guide for the plant_id join key "
-        f"to EIA-860 and EIA-923, and for status-code and suppression "
-        f"quirks."
+        f"are EIA's preliminary estimates, and EIA corrects them in later "
+        f"months without notice. "
+        f"Read the [AGENTS.md](AGENTS.md) guide for the keys and the "
+        f"status-code quirks."
     )
     return meta_lib.render_description(
         meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID), body,
@@ -912,15 +1012,12 @@ def _description(row_count: int, label: str, status_counts: list) -> str:
 
 def _readme_body(
     row_count: int, label: str, vintage: str, status_counts: list,
-    n_no_coords: int, bbox: tuple,
+    n_no_coords: int, bbox: tuple, facts: dict,
 ) -> str:
     counts_rows = "\n".join(
         f"| {s} | {c:,} |" for s, c in status_counts
     )
-    data_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        "energy/eia860m_generators/eia860m_generators.parquet"
-    )
+    data_url = DATA_URL
     row_count_check = readme_lib.claim_check(
         "eia860m-row-count",
         f"SELECT count(*) AS n FROM read_parquet('{data_url}') HAVING n != {row_count};",
@@ -930,9 +1027,19 @@ def _readme_body(
         f"SELECT count(*) AS n FROM read_parquet('{data_url}') WHERE "
         f"geometry IS NULL HAVING n != {n_no_coords};",
     )
+    under_1mw_check = readme_lib.claim_check(
+        "eia860m-rows-under-1mw",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') WHERE "
+        f"nameplate_capacity_mw < 1 HAVING n != {facts['n_under_1mw']};",
+    )
+    plant_state_check = readme_lib.claim_check(
+        "eia860m-plant-state-values",
+        f"SELECT count(DISTINCT plant_state) AS n FROM read_parquet('{data_url}') "
+        f"HAVING n != {len(facts['plant_states'])};",
+    )
     return f"""
-Every US electric generator at a power plant of 1 megawatt or greater
-combined nameplate capacity, as EIA tracks it in the **{label}**
+Generating units at US electric power plants with 1 megawatt or greater
+of combined nameplate capacity, as EIA tracks them in the **{label}**
 [Preliminary Monthly Electric Generator
 Inventory](https://www.eia.gov/electricity/data/eia860m/) (Form EIA-860M,
 a monthly supplement to the annual [Form
@@ -943,13 +1050,8 @@ EIA estimates the current and near-term generator inventory by
 integrating Form EIA-860M with ongoing research into new units; reported
 capacities are EIA's own preliminary estimates and "will be corrected
 without specific acknowledgment or explanation in subsequent month's
-inventory" (EIA-860M page). The annual [Form
-EIA-860](https://www.eia.gov/electricity/data/eia860/) carries the fuller,
-verified detail, and [Form
-EIA-923](https://www.eia.gov/electricity/data/eia923/) carries generation
-and fuel use; both join to this collection on `plant_id`. Read the
-[AGENTS.md](AGENTS.md) guide for those join keys and for the quirks of
-the status and code columns.
+inventory" (EIA-860M page). Read the [AGENTS.md](AGENTS.md) guide for
+the keys and for the quirks of the status and code columns.
 {row_count_check}
 
 ## What a row is
@@ -965,33 +1067,30 @@ combined with a derived `status` column:
 Planned_PR sheets for Puerto Rico; `'retired'` folds in Retired_PR. There
 is no Canceled_PR sheet in this workbook. Every sheet in the source
 workbook states: "Capacity from facilities with a total generator
-nameplate capacity less than 1 MW are excluded from this report." EIA's
-own footnote also flags that this exclusion "may represent a significant
+nameplate capacity less than 1 MW are excluded from this report." The
+same note adds that this exclusion "may represent a significant
 portion of capacity for some technologies such as solar photovoltaic
-generation" — small rooftop and distributed solar below 1 MW is not in
-this collection at all. Read the 1 MW floor as a facility total, not a
-per-generator one: a plant that clears 1 MW combined reports every one of
-its generators, so plenty of individual rows carry a
-`nameplate_capacity_mw` under 1.
+generation". The 1 MW floor is a facility total, not a per-generator
+one: {facts['n_under_1mw']:,} rows carry a `nameplate_capacity_mw`
+under 1.
+{under_1mw_check}
 
 ## Coverage
 
 {n_no_coords} row(s) in this release have no latitude/longitude (kept in
 the GeoParquet with NULL geometry, excluded from the PMTiles). The spatial
 extent measured from the data is
-[{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (lon/lat),
-which reaches past the continental bbox into Alaska, Hawaii, Puerto Rico
-and other US territories EIA-860M covers.
+[{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (lon/lat).
+`plant_state` holds {_plant_state_phrase(facts['plant_states'])}.
 {no_coords_check}
+{plant_state_check}
 
 ## Quick Start
 
 ```sql
--- After first publish, this URL is live. Until then it is the layout
--- this collection will publish to.
 INSTALL spatial; LOAD spatial;
 SELECT status, technology, nameplate_capacity_mw, plant_state
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_generators/eia860m_generators.parquet')
+FROM read_parquet('{data_url}')
 LIMIT 10;
 ```
 
@@ -999,7 +1098,7 @@ LIMIT 10;
 
 ```sql
 SELECT plant_state, technology, round(sum(nameplate_capacity_mw)) AS mw
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_generators/eia860m_generators.parquet')
+FROM read_parquet('{data_url}')
 WHERE status = 'operating'
 GROUP BY plant_state, technology
 ORDER BY mw DESC
@@ -1011,34 +1110,23 @@ LIMIT 10;
 {meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID))}
 
 Beyond those attested uses: mapping where new solar, wind and battery
-capacity is being built (`status = 'planned'`); tracking the coal and
-other fossil retirement pipeline (`status = 'retired'`, by
-`retirement_year`); estimating current operating capacity by state,
-technology or balancing authority; joining to the annual EIA-860/EIA-923
-on `plant_id` for fuller detail once those collections land in this
-catalog.
+capacity is proposed (`status = 'planned'`); tracking retirements
+(`status = 'retired'`, by `retirement_year`); summing operating capacity
+by state, technology or balancing authority.
 
 ## Limitations
 
-This is **preliminary** monthly data, explicitly not the verified annual
-record; EIA revises it without notice. Planned and canceled rows are
-proposals EIA tracks, not guarantees of what gets built. `county` is a
-name, not a FIPS code — do not string-match it to a Census county table.
-This collection carries no county GEOID; join the points spatially to
-[us-census-tiger]({tiger_catalog_url()}) counties instead. Facilities under 1
-MW nameplate capacity are entirely out of scope, which understates small
-and distributed solar in particular.
+This is **preliminary** monthly data, and EIA corrects it in later
+months without notice. Planned rows are proposals that EIA tracks.
+`county` is a name, not a FIPS code, and this collection carries no
+county GEOID: join the points spatially to
+[us-census-tiger]({tiger_catalog_url()}) counties instead. This catalog
+does not mirror the annual Form EIA-860 or Form EIA-923.
 """.strip()
 
 
-def _write_agents_md(
-    row_count: int, label: str, vintage: str, status_counts: list,
-    n_no_coords: int, stats: dict, con,
-) -> None:
-    data_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        "energy/eia860m_generators/eia860m_generators.parquet"
-    )
+def _write_agents_md(vintage: str, n_no_coords: int, facts: dict, con) -> None:
+    data_url = DATA_URL
     top_states = con.execute(
         "SELECT plant_state, round(sum(nameplate_capacity_mw)) AS mw "
         "FROM t WHERE status='operating' GROUP BY plant_state "
@@ -1053,16 +1141,40 @@ def _write_agents_md(
         "SELECT count(*), round(sum(nameplate_capacity_mw)) FROM t "
         "WHERE status='planned' AND technology='Solar Photovoltaic'"
     ).fetchone()
-    no_source_status = con.execute(
-        "SELECT count(*) FROM t WHERE status IN ('operating','planned') "
-        "AND source_status IS NULL"
-    ).fetchone()[0]
+    generator_key_check = readme_lib.claim_check(
+        "eia860m-plant-generator-key-unique",
+        "SELECT plant_id, generator_id FROM "
+        f"read_parquet('{data_url}') GROUP BY 1, 2 HAVING count(*) > 1 LIMIT 5;",
+    )
+    source_status_check = readme_lib.claim_check(
+        "eia860m-source-status-by-status",
+        f"SELECT status FROM read_parquet('{data_url}') WHERE "
+        "(status IN ('operating', 'planned')) != (source_status IS NOT NULL) "
+        "LIMIT 5;",
+    )
+    source_status_null = (
+        "No operating or planned row has a NULL `source_status`, and no "
+        "retired or canceled row has a value."
+        if not facts["n_no_source_status"] and not facts["n_source_status_other"]
+        else
+        f"{facts['n_no_source_status']:,} operating or planned row(s) have "
+        f"a NULL `source_status`, and {facts['n_source_status_other']:,} "
+        "retired or canceled row(s) have a value."
+    )
+    tile_command = " ".join(
+        ["tylertoo tiles eia860m_generators.parquet eia860m_generators.pmtiles",
+         f"--layer-name {TILE_LAYER} --max-zoom auto:12",
+         f'--name "{TILE_NAME}" --description "{TILE_DESCRIPTION}"',
+         f'--attribution "{TILE_ATTRIBUTION}"',
+         " ".join(tiles_lib.TILING_DEFAULTS["point"]["flags"])]
+        + [f"--include-property {prop}" for prop in TILE_PROPERTIES]
+    )
     text = f"""# Agent guide: EIA-860M generators
 
-Points, one row per generator across the workbook's seven sheets,
-combined into four statuses ({row_count:,} rows, {label} release, vintage
-`{vintage}`). GeoParquet 1.1, WKB point geometry in OGC:CRS84 (longitude,
-latitude), a `bbox` covering column, Hilbert-sorted, zstd. Public domain.
+Points, one row per generator, vintage `{vintage}`. The workbook's
+{len(SHEET_STATUS)} sheets become {len(set(SHEET_STATUS.values()))}
+`status` values. GeoParquet 1.1, WKB point geometry in OGC:CRS84
+(longitude, latitude), a `bbox` covering column, Hilbert-sorted, zstd.
 
 Data: `{data_url}`
 
@@ -1070,51 +1182,50 @@ Data: `{data_url}`
 
 | Column | Use |
 |---|---|
-| `plant_id` | EIA plant code. Stable; joins to the annual Form EIA-860 and Form EIA-923 on `plant_id`. This catalog mirrors neither form; get both from EIA. |
-| `plant_id` + `generator_id` | Unique generator within this release. `generator_id` is text (for example `WT1`, `5.1`), not always numeric. |
+| `plant_id` | EIA plant code (`Plant ID` in the workbook). The [Form EIA-860 instructions]({INSTRUCTIONS_URL}) state: "The EIA Plant Code is generated and provided by EIA upon the initial submission of the Form EIA-860." This catalog mirrors neither Form EIA-860 nor Form EIA-923 and has not tested a join to them. |
+| `plant_id` + `generator_id` | Unique in this release ({facts['n_generator_keys']:,} distinct pairs). `generator_id` is text (for example `WT1`, `5.1`), not always numeric, and is NULL on {facts['n_generator_id_null']:,} row(s). |
 | `status` | `operating` / `planned` / `retired` / `canceled`. Derived by this catalog from which source sheet a row came from; not a source column. |
+{generator_key_check}
 
 ## Quirks a query will hit
 
-- This is **preliminary** data (EIA's own word): "reported capacities are
-  EIA's preliminary estimates of capacity for that month... Estimates
-  will be corrected without specific acknowledgment or explanation in
-  subsequent month's inventory." Do not treat a month-over-month change
-  as a confirmed event without checking the next release.
-- Facilities under 1 MW total nameplate capacity are excluded by EIA
-  before this file even exists (the workbook's own footnote). This
-  understates distributed and rooftop solar specifically.
-- `source_status` carries two different code sets depending on `status`:
-  Form EIA-860 instructions Table 4 (OP/SB/OA/OS) for `status='operating'`,
-  and EIA-860M's own planned-status codes (P/U/L/V/T/TS/OT) for
-  `status='planned'`. It is NULL for `status` in (`retired`, `canceled`),
-  whose status is already the `status` column itself. Measured:
-  {no_source_status} operating/planned row(s) have a NULL `source_status`.
-- `county` is a name EIA reports, never a FIPS code. Do not join it to a
-  Census county table by string match; a spatial join against
-  [us-census-tiger]({tiger_catalog_url()})
-  counties is the correct join, and this collection does not ship one.
-  It carries no county GEOID column.
-- `nameplate_energy_capacity_mwh` and `dc_net_capacity_mw` are NULL for
-  most rows because they do not apply (not a battery, not solar), not
-  because a value was withheld. EIA-860M carries no disclosure-avoidance
-  suppression codes of the kind `tools/lib/nulls.py` handles for other
-  sources in this catalog (BLS QCEW, for example); this collection's
-  build does not call `suppress_to_null`.
+- This is **preliminary** data. The EIA-860M page states: "reported
+  capacities are EIA's preliminary estimates of capacity for that month.
+  Estimates will be corrected without specific acknowledgment or
+  explanation in subsequent month's inventory." Do not treat a
+  month-over-month change as a confirmed event without checking the next
+  release.
+- Each sheet's note states: "Capacity from facilities with a total
+  generator nameplate capacity less than 1 MW are excluded from this
+  report." The floor is a facility total: {facts['n_under_1mw']:,} rows
+  have a `nameplate_capacity_mw` under 1.
+- `source_status` carries two different code sets depending on `status`,
+  both from the [Form EIA-860 instructions]({INSTRUCTIONS_URL}):
+  Table 4, "Generator Status Codes and Descriptions" (OP/SB/OA/OS), for
+  `status='operating'`, and Table 6, "Proposed Generator Status Codes
+  and Descriptions" (P/U/L/V/T/TS/OT), for `status='planned'`.
+  {source_status_null}
+- `county` is a name EIA reports, never a FIPS code, and this collection
+  carries no county GEOID column. Join the points spatially to
+  [us-census-tiger]({tiger_catalog_url()}) counties.
+- `nameplate_energy_capacity_mwh` is populated on {facts['n_mwh']:,}
+  rows ({facts['n_mwh_batteries']:,} with `technology = 'Batteries'`)
+  and `dc_net_capacity_mw` on {facts['n_dc']:,} rows
+  ({facts['n_dc_solar_pv']:,} with `technology = 'Solar Photovoltaic'`).
+  A NULL in either column is a blank source cell.
 - {n_no_coords} row(s) in this release have no coordinates. They stay in
-  the GeoParquet with NULL geometry and are absent from the PMTiles,
-  which can only render points that have one.
+  the GeoParquet with NULL geometry and are absent from the PMTiles.
 - Geometry is OGC:CRS84, so coordinates are degrees, not metres.
-  `ST_Area` and `ST_Distance` return degrees, which no analysis wants.
+  `ST_Area` and `ST_Distance` return degrees.
   Use `ST_Distance_Sphere` for metres. Run `SET geometry_always_xy = true;`
   first, the way the recipe below does: DuckDB 2.0 refuses the function
   until the axis order is explicit. With the setting on, a point is
   (longitude, latitude), so the column needs no flip and the literal is
   `ST_Point(lon, lat)`.
-- Puerto Rico rows live in the same `status` as their mainland
-  counterpart (folded in from the workbook's `_PR` sheets at build time);
-  filter on `plant_state = 'PR'` to isolate them, not a separate `status`
-  value.
+- Puerto Rico rows carry the same `status` values as the other rows.
+  Filter on `plant_state = 'PR'` to isolate them. `plant_state` holds
+  {_plant_state_phrase(facts['plant_states'])}.
+{source_status_check}
 
 ## Recipes (all run against this release's output)
 
@@ -1151,7 +1262,7 @@ FROM read_parquet('{data_url}')
 WHERE status = 'planned' AND technology = 'Solar Photovoltaic';
 ```
 
-Result: {planned_solar[0]:,} planned solar projects, {planned_solar[1]:,.0f} MW.
+Result: {planned_solar[0]:,} planned solar generators, {planned_solar[1]:,.0f} MW.
 
 Coal units retiring soonest (operating fleet with a planned retirement on file):
 
@@ -1164,8 +1275,8 @@ ORDER BY planned_retirement_year ASC
 LIMIT 10;
 ```
 
-Generators within 50 km of a point (DuckDB spatial, filtering on `bbox`
-first so only nearby row groups are read):
+Generators within 50 km of a point (DuckDB spatial, with a `bbox`
+filter first):
 
 ```sql
 INSTALL spatial; LOAD spatial;
@@ -1181,11 +1292,10 @@ ORDER BY km;
 
 ## How this file was built
 
-`tools/build_eia860m.py` downloads the live EIA-860M workbook (URL
-discovered by reading the page's own month/year table, since the
-filename changes every month), reads each of the seven sheets with
-pandas (headers on row 3; the two trailing blank/NOTES rows per sheet
-dropped by filtering on a non-null Plant ID), snake_cases every column,
+`tools/build_eia860m.py` downloads the EIA-860M workbook, reads each of
+the {len(SHEET_STATUS)} sheets with pandas (headers on row 3; the two
+trailing blank/NOTES rows per sheet dropped by filtering on a non-null
+Plant ID), snake_cases every column,
 adds the derived `status`, `energy_source_description` and
 `prime_mover_description` columns, builds point geometry from the
 source's own latitude/longitude (dropped after), then runs
@@ -1193,16 +1303,13 @@ source's own latitude/longitude (dropped after), then runs
 zstd`. Tiling:
 
 ```
-tylertoo tiles eia860m_generators.parquet eia860m_generators.pmtiles --layer-name generators --max-zoom auto:12 --name "EIA-860M generators" --description "US electric generators (>=1 MW) from EIA-860M, all statuses" --attribution "EIA-860M (public domain)" --no-density-drop --point-thinning 1 --include-property status --include-property plant_id --include-property plant_name --include-property entity_name --include-property plant_state --include-property county --include-property generator_id --include-property technology --include-property energy_source_code --include-property prime_mover_code --include-property nameplate_capacity_mw --include-property operating_year --include-property planned_operation_year --include-property retirement_year --include-property source_status
+{tile_command}
 ```
 
 ## Related collections
 
-- Planned, not yet built in this catalog: the annual Form EIA-860 (fuller
-  plant and generator detail) and Form EIA-923 (generation and fuel use),
-  both joining on `plant_id`.
-- [us-census-tiger]({tiger_catalog_url()}):
-  the planned target for a future county spatial join.
+- [us-census-tiger]({tiger_catalog_url()}): county polygons for the
+  spatial join.
 """
     (COLL_DIR / "AGENTS.md").write_text(text.strip() + "\n")
 

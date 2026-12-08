@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Mental health: frequent mental distress",
   "metadata": {
-    "portolan:collection": "health/places_zcta"
+    "portolan:collection": "health/places_zcta",
+    "description": "Cyan fill by `mhlth_crudeprev`, the crude prevalence of frequent mental distress, in quantile classes. Grey: no estimate."
   },
   "sources": {
     "places_zcta": {

@@ -9,7 +9,7 @@
   ],
   "id": "transport/faf5_network",
   "title": "FAF5 network",
-  "description": "The FAF5 highway network -- 487,394 links -- from FHWA/BTS's [Freight Analysis Framework, version 5](https://faf.ornl.gov/faf5/), with FHWA's own assigned total truck tonnage and trips for 2017, 2022 and 2050 joined on by link ID (316,070 of 487,394 links carry an assigned value for at least one of those years). The heaviest-tonnage links in the 2022 assignment include CENTROID CONNECTOR (TX), CENTROID CONNECTOR (TX), CENTROID CONNECTOR (NY). Read the [AGENTS.md](AGENTS.md) guide for the per-commodity detail this collection does not carry (it lives in faf5_flows) and the NULL-vs-zero convention for an unassigned link. Source: FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Network Links and Highway Assignment Results (https://faf.ornl.gov/faf5/). License: Public domain (US government work).",
+  "description": "The highway network of the [Freight Analysis Framework, version 5](https://faf.ornl.gov/faf5/) (FAF5): 487,394 links from the NTAD Network Links layer. The total truck tons and trips of the FAF5 highway assignment for 2017, 2022 and 2050 are joined to each link by link ID. 316,070 links have a tonnage value for at least one of those years. The [agent guide](AGENTS.md) has the keys, the quirks and tested queries. Source: FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Network Links and Highway Network Assignments (https://www.arcgis.com/home/item.html?id=b33d6a096bb94ca6b5cf5d96bf68a682). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "freight",
@@ -23,7 +23,7 @@
   "providers": [
     {
       "name": "Bureau of Transportation Statistics",
-      "description": "Statistical agency of the US Department of Transportation. Publishes the FAF5 highway network and its truck-assignment results through the National Transportation Atlas Database (NTAD), with the Federal Highway Administration as the modeling partner.",
+      "description": "Statistical agency of the US Department of Transportation. Publishes the FAF5 Network Links layer and the Highway Network Assignments in the National Transportation Atlas Database (NTAD).",
       "roles": [
         "producer",
         "licensor"
@@ -32,7 +32,7 @@
     },
     {
       "name": "Federal Highway Administration",
-      "description": "Assigns FAF5's modeled truck flows to the highway network links this collection publishes, and partners with BTS on FAF5 overall.",
+      "description": "Produces the Freight Analysis Framework in partnership with the Bureau of Transportation Statistics.",
       "roles": [
         "producer"
       ],
@@ -75,217 +75,217 @@
     {
       "name": "link_id",
       "type": "int64",
-      "description": "FAF5 Model network link ID. Primary key; the join target for the assignment-results tonnage/trips columns."
+      "description": "NTAD `ID` as int64. BTS data dictionary: \"Unique identifier for road segment to link to FAF5 assignment flow tables\". Primary key: each row has a different value."
     },
     {
       "name": "source_id",
       "type": "int32",
-      "description": "The same link ID as NTAD's own feature service publishes it (kept verbatim alongside link_id for traceability)."
+      "description": "NTAD `ID` as the feature service returns it. Equal to link_id on all rows."
     },
     {
       "name": "length_miles",
       "type": "double",
-      "description": "Link length, miles, as NTAD publishes it."
+      "description": "NTAD `LENGTH`. BTS data dictionary: \"Length of arc (miles)\". Unit: miles."
     },
     {
       "name": "direction",
       "type": "int32",
-      "description": "NTAD's own directionality code for this link."
+      "description": "NTAD `DIR`. BTS data dictionary: \"Freight direction for freight modeling\". Codes: 0 = Two-way roadway, 1 = One-way roadway. The file also holds -1 on 391 rows, with no entry in the dictionary."
     },
     {
       "name": "road_name",
       "type": "string",
-      "description": "Road name, as NTAD publishes it."
+      "description": "NTAD `Road_Name`. BTS data dictionary: \"Common local road name or sign route number\"."
     },
     {
       "name": "sign_route",
       "type": "string",
-      "description": "Signed route number/name, where one exists."
+      "description": "NTAD `Sign_Rte`. BTS data dictionary: \"Sign route number and classification\"."
     },
     {
       "name": "class_code",
       "type": "double",
-      "description": "NTAD road class code."
+      "description": "NTAD `Class`. BTS data dictionary: \"Two-digit code for type of road feature (useful for selecting subsets of road features based on function or operational characteristics)\". Codes: 11 = Interstate Highway, 12 = Other Controlled Access Highway, 13 = Non-Controlled Access Interstate (Alaska only), 14 = Arterial or Major Collector, 15 = Local Road, 16 = Frontage/Service Road, 17 = Traffic Circle, 18 = Turn Lane/Crossover, 19 = Facility Access/Circulator Road, 21 = System Ramp, 22 = Ramp, 23 = Collector/Distributor Lane, 33 = Express Lane, 36 = Administrative/Service Road, 41 = Ferry Route, 50 = Centroid Connector. NULL on 4 rows."
     },
     {
       "name": "class_description",
       "type": "string",
-      "description": "NTAD's own decoded class description (e.g. 'Interstate', 'Arterial or Major Collector')."
+      "description": "NTAD `Class_Description`. BTS data dictionary: \"Type of road feature description\"."
     },
     {
       "name": "state",
       "type": "string",
-      "description": "Two-letter state postal code."
+      "description": "NTAD `STATE`. BTS data dictionary: \"2-character postal abbreviation of state or province where road segment is located\"."
     },
     {
       "name": "state_fips",
       "type": "string",
-      "description": "2-digit state FIPS code."
+      "description": "NTAD `STFIPS`. BTS data dictionary: \"2-digit FIPS code of state where road segment is located (US roads only)\"."
     },
     {
       "name": "county_name",
       "type": "string",
-      "description": "County name as NTAD publishes it (not a FIPS code)."
+      "description": "NTAD `County_Name`. BTS data dictionary: \"Name of county where road segment is located (US roads only)\"."
     },
     {
       "name": "county_fips",
       "type": "string",
-      "description": "5-digit county FIPS code, as NTAD publishes it (county_fips, not independently verified against TIGER by this builder)."
+      "description": "NTAD `CTFIPS`. BTS data dictionary: \"5-digit FIPS code of state and county where road segment is located (US roads only)\". NULL on 5,554 rows."
     },
     {
       "name": "faf_zone",
       "type": "string",
-      "description": "Derived. The FAFZONE attribute NTAD publishes on this link, re-typed as a zero-padded string matching faf5_zones.faf_zone; NULL where NTAD's own value is absent."
+      "description": "Derived. NTAD `FAFZONE` as text. BTS data dictionary: \"3-digit code of FAF zone where road segment is located (US roads only)\". In this release 83,285 rows hold a code with fewer than 3 characters, for example '11' for zone '011'. Join with lpad(faf_zone, 3, '0'). NULL on 1,758 rows."
     },
     {
       "name": "faf_zone_name",
       "type": "string",
-      "description": "Derived. faf_zone decoded via faf5_zones' own code tables."
+      "description": "Derived. `faf_zone_name` of the zone, from FAF5_metadata.xlsx. NULL on 85,043 rows: the rows with a NULL faf_zone or a short code."
     },
     {
       "name": "functional_class",
       "type": "double",
-      "description": "NTAD F_Class (functional classification) code."
+      "description": "NTAD `F_Class`. BTS data dictionary: \"FHWA highway functional class designation\". Codes: 1 = Interstate, 2 = Principal Arterial - Other Freeways and Expressways, 3 = Principal Arterial - Other, 4 = Minor Arterial, 5 = Major Collector, 6 = Minor Collector, 7 = Local. The file also holds 10 on 1 row, with no entry in the dictionary. NULL on 21,771 rows."
     },
     {
       "name": "facility_type",
       "type": "double",
-      "description": "NTAD Facility_Type code."
+      "description": "NTAD `Facility_Type`. BTS data dictionary: \"FHWA highway facility type designation\". Codes: 1 = One-Way Roadway, 2 = Two-Way Roadway, 3 = N/A, 4 = Ramp, 5 = Non-Mainline, 6 = Non-Inventory Direction, 7 = Planned/Unbuilt. NULL on 94,280 rows."
     },
     {
       "name": "nhs_code",
       "type": "double",
-      "description": "NTAD National Highway System code. Not decoded by this catalog; no verified NHS sub-code table was found during this build."
+      "description": "NTAD `NHS`. BTS data dictionary: \"National Highway System (NHS) designation\". Codes: 0 = Not on NHS, 1 = Interstate, 3 = Non-Interstate STRAHNET, 4 = STRAHNET Connector, 7 = Other NHS, 8 = Approved Intermodal Connector, 9 = NHS Intermodal and STRAHNET Connector, 10 = Principal Arterial added under MAP21, 11 = Non-Inventory Travel Direction (not included in NHS mileage), 12 = NHS Ramp or Connector (not included in NHS mileage). NULL on 165,368 rows."
     },
     {
       "name": "strahnet_code",
       "type": "double",
-      "description": "NTAD STRAHNET (Strategic Highway Network) code. Not decoded by this catalog for the same reason."
+      "description": "NTAD `STRAHNET`. BTS data dictionary: \"Strategic Highway Network (STRAHNET) designation\". Codes: 1 = Mainline STRAHNET Route, 2 = STRAHNET Connector, 3 = Non-Interstate STRAHNET. The file also holds 11 on 44,987 rows and 12 on 7,579 rows, with no entry in the dictionary. NULL on 385,687 rows."
     },
     {
       "name": "truck_restriction",
       "type": "string",
-      "description": "NTAD's own text ('Prohibited', 'Reserved', 'Restrictions') where this link carries a truck restriction; NULL where none applies."
+      "description": "NTAD `Truck`. BTS data dictionary: \"Truck restrictions or permissions\". Codes: Prohibited = No trucks allowed, Reserved = Truck-only or truck priority lane, Restrictions = Limits on truck size, weight, or specific cargo. NULL on 483,029 rows."
     },
     {
       "name": "ab_lanes",
       "type": "double",
-      "description": "Lane count, AB (forward topology) direction."
+      "description": "NTAD `AB_Lanes`. BTS data dictionary: \"Number of thru lanes in the direction of travel (or inventory direction on 2-way roads)\"."
     },
     {
       "name": "ba_lanes",
       "type": "double",
-      "description": "Lane count, BA (reverse topology) direction."
+      "description": "NTAD `BA_Lanes`. BTS data dictionary: \"Number of thru lanes in the non-inventory direction on 2-way roads\"."
     },
     {
       "name": "speed_limit",
       "type": "double",
-      "description": "Posted speed limit, as NTAD publishes it."
+      "description": "NTAD `Speed_Limit`. BTS data dictionary: \"Posted speed limit\". Unit: miles per hour."
     },
     {
       "name": "toll_type",
       "type": "double",
-      "description": "NTAD toll-type code, where one applies."
+      "description": "NTAD `Toll_Type`. BTS data dictionary: \"Type of toll facility\". Codes: 1 = Conventional Toll Facility, 2 = HOT/Managed Lane, 3 = Ferry Route. NULL on 479,382 rows."
     },
     {
       "name": "ab_tons_2017",
       "type": "double",
-      "description": "Annual assigned truck tonnage (thousand tons), AB direction, model year 2017, from FHWA's Total Truck Flows assignment (all commodities, all trade types combined). NULL where this link carries no assigned truck volume in 2017 -- never a modeled zero."
+      "description": "Assignment column \"AB Tons_17 All\". Assignment data dictionary, field \"AB Tons_{year} {type}\": \"Annual Truck KTons Flow in the AB Topology Direction, All commodities\". NULL on 171,324 rows, 0 on 7,987 rows."
     },
     {
       "name": "ba_tons_2017",
       "type": "double",
-      "description": "Annual assigned truck tonnage (thousand tons), BA direction, model year 2017, from FHWA's Total Truck Flows assignment (all commodities, all trade types combined). NULL where this link carries no assigned truck volume in 2017 -- never a modeled zero."
+      "description": "Assignment column \"BA Tons_17 All\". Assignment data dictionary, field \"BA Tons_{year} {type}\": \"Annual Truck KTons Flow in the BA Topology Direction, All commodities\". NULL on 171,324 rows, 0 on 215,277 rows."
     },
     {
       "name": "tot_tons_2017",
       "type": "double",
-      "description": "Annual assigned truck tonnage (thousand tons), total, both direction, model year 2017, from FHWA's Total Truck Flows assignment (all commodities, all trade types combined). NULL where this link carries no assigned truck volume in 2017 -- never a modeled zero."
+      "description": "Assignment column \"TOT Tons_17 All\". Assignment data dictionary, field \"TOT Tons_{year} {type}\": \"Annual Truck KTons Flow in the Both Directions, All commodities\". NULL on 171,324 rows, 0 on 53 rows."
     },
     {
       "name": "ab_trips_2017",
       "type": "double",
-      "description": "Daily assigned truck trips, AB direction, model year 2017. Same NULL convention as the matching tons column."
+      "description": "Assignment column \"AB Trips_17 All\". Assignment data dictionary, field \"AB Trips_{year} {type}\": \"Daily Truck Trips Flow in the AB Topology Direction, All commodities\". NULL on 171,324 rows, 0 on 8,053 rows."
     },
     {
       "name": "ba_trips_2017",
       "type": "double",
-      "description": "Daily assigned truck trips, BA direction, model year 2017. Same NULL convention as the matching tons column."
+      "description": "Assignment column \"BA Trips_17 All\". Assignment data dictionary, field \"BA Trips_{year} {type}\": \"Daily Truck Trips Flow in the BA Topology Direction, All commodities\". NULL on 171,324 rows, 0 on 215,288 rows."
     },
     {
       "name": "tot_trips_2017",
       "type": "double",
-      "description": "Daily assigned truck trips, total, both direction, model year 2017. Same NULL convention as the matching tons column."
+      "description": "Assignment column \"TOT Trips_17 All\". Assignment data dictionary, field \"TOT Trips_{year} {type}\": \"Daily Truck Trips Flow in the Both Directions, All commodities\". NULL on 171,324 rows, 0 on 105 rows."
     },
     {
       "name": "ab_tons_2022",
       "type": "double",
-      "description": "Annual assigned truck tonnage (thousand tons), AB direction, model year 2022, from FHWA's Total Truck Flows assignment (all commodities, all trade types combined). NULL where this link carries no assigned truck volume in 2022 -- never a modeled zero."
+      "description": "Assignment column \"AB Tons_22 All\". Assignment data dictionary, field \"AB Tons_{year} {type}\": \"Annual Truck KTons Flow in the AB Topology Direction, All commodities\". NULL on 171,499 rows, 0 on 7,979 rows."
     },
     {
       "name": "ba_tons_2022",
       "type": "double",
-      "description": "Annual assigned truck tonnage (thousand tons), BA direction, model year 2022, from FHWA's Total Truck Flows assignment (all commodities, all trade types combined). NULL where this link carries no assigned truck volume in 2022 -- never a modeled zero."
+      "description": "Assignment column \"BA Tons_22 All\". Assignment data dictionary, field \"BA Tons_{year} {type}\": \"Annual Truck KTons Flow in the BA Topology Direction, All commodities\". NULL on 171,499 rows, 0 on 215,169 rows."
     },
     {
       "name": "tot_tons_2022",
       "type": "double",
-      "description": "Annual assigned truck tonnage (thousand tons), total, both direction, model year 2022, from FHWA's Total Truck Flows assignment (all commodities, all trade types combined). NULL where this link carries no assigned truck volume in 2022 -- never a modeled zero."
+      "description": "Assignment column \"TOT Tons_22 All\". Assignment data dictionary, field \"TOT Tons_{year} {type}\": \"Annual Truck KTons Flow in the Both Directions, All commodities\". NULL on 171,499 rows, 0 on 58 rows."
     },
     {
       "name": "ab_trips_2022",
       "type": "double",
-      "description": "Daily assigned truck trips, AB direction, model year 2022. Same NULL convention as the matching tons column."
+      "description": "Assignment column \"AB Trips_22 All\". Assignment data dictionary, field \"AB Trips_{year} {type}\": \"Daily Truck Trips Flow in the AB Topology Direction, All commodities\". NULL on 171,499 rows, 0 on 8,052 rows."
     },
     {
       "name": "ba_trips_2022",
       "type": "double",
-      "description": "Daily assigned truck trips, BA direction, model year 2022. Same NULL convention as the matching tons column."
+      "description": "Assignment column \"BA Trips_22 All\". Assignment data dictionary, field \"BA Trips_{year} {type}\": \"Daily Truck Trips Flow in the BA Topology Direction, All commodities\". NULL on 171,499 rows, 0 on 215,188 rows."
     },
     {
       "name": "tot_trips_2022",
       "type": "double",
-      "description": "Daily assigned truck trips, total, both direction, model year 2022. Same NULL convention as the matching tons column."
+      "description": "Assignment column \"TOT Trips_22 All\". Assignment data dictionary, field \"TOT Trips_{year} {type}\": \"Daily Truck Trips Flow in the Both Directions, All commodities\". NULL on 171,499 rows, 0 on 122 rows."
     },
     {
       "name": "ab_tons_2050",
       "type": "double",
-      "description": "Annual assigned truck tonnage (thousand tons), AB direction, model year 2050, from FHWA's Total Truck Flows assignment (all commodities, all trade types combined). NULL where this link carries no assigned truck volume in 2050 -- never a modeled zero."
+      "description": "Assignment column \"AB Tons_50Base All\". Assignment data dictionary, field \"AB Tons_{year} {type}\": \"Annual Truck KTons Flow in the AB Topology Direction, All commodities\". NULL on 171,499 rows, 0 on 7,964 rows."
     },
     {
       "name": "ba_tons_2050",
       "type": "double",
-      "description": "Annual assigned truck tonnage (thousand tons), BA direction, model year 2050, from FHWA's Total Truck Flows assignment (all commodities, all trade types combined). NULL where this link carries no assigned truck volume in 2050 -- never a modeled zero."
+      "description": "Assignment column \"BA Tons_50Base All\". Assignment data dictionary, field \"BA Tons_{year} {type}\": \"Annual Truck KTons Flow in the BA Topology Direction, All commodities\". NULL on 171,499 rows, 0 on 215,167 rows."
     },
     {
       "name": "tot_tons_2050",
       "type": "double",
-      "description": "Annual assigned truck tonnage (thousand tons), total, both direction, model year 2050, from FHWA's Total Truck Flows assignment (all commodities, all trade types combined). NULL where this link carries no assigned truck volume in 2050 -- never a modeled zero."
+      "description": "Assignment column \"TOT Tons_50Base All\". Assignment data dictionary, field \"TOT Tons_{year} {type}\": \"Annual Truck KTons Flow in the Both Directions, All commodities\". NULL on 171,499 rows, 0 on 43 rows."
     },
     {
       "name": "ab_trips_2050",
       "type": "double",
-      "description": "Daily assigned truck trips, AB direction, model year 2050. Same NULL convention as the matching tons column."
+      "description": "Assignment column \"AB Trips_50Base All\". Assignment data dictionary, field \"AB Trips_{year} {type}\": \"Daily Truck Trips Flow in the AB Topology Direction, All commodities\". NULL on 171,499 rows, 0 on 8,007 rows."
     },
     {
       "name": "ba_trips_2050",
       "type": "double",
-      "description": "Daily assigned truck trips, BA direction, model year 2050. Same NULL convention as the matching tons column."
+      "description": "Assignment column \"BA Trips_50Base All\". Assignment data dictionary, field \"BA Trips_{year} {type}\": \"Daily Truck Trips Flow in the BA Topology Direction, All commodities\". NULL on 171,499 rows, 0 on 215,172 rows."
     },
     {
       "name": "tot_trips_2050",
       "type": "double",
-      "description": "Daily assigned truck trips, total, both direction, model year 2050. Same NULL convention as the matching tons column."
+      "description": "Assignment column \"TOT Trips_50Base All\". Assignment data dictionary, field \"TOT Trips_{year} {type}\": \"Daily Truck Trips Flow in the Both Directions, All commodities\". NULL on 171,499 rows, 0 on 79 rows."
     },
     {
       "name": "tonnage_growth_2017_2050",
       "type": "double",
-      "description": "Derived. tot_tons_2050 minus tot_tons_2017; NULL unless both years have an assigned tonnage for this link."
+      "description": "Derived. tot_tons_2050 minus tot_tons_2017. NULL when one of the two is NULL. Negative on 3,625 rows, 0 on 36 rows and positive on 312,234 rows."
     },
     {
       "name": "geometry",
       "type": "geometry",
-      "description": "Link geometry (LineString/MultiLineString), OGC:CRS84, as published by NTAD's live feature service."
+      "description": "Link geometry from the NTAD feature service, OGC:CRS84."
     },
     {
       "name": "bbox",
@@ -303,7 +303,7 @@
       ],
       "file:size": 150163727,
       "file:checksum": "1220ba26601cb3c4403107cce5cf51609bf36214422f31d4aceb5c994ac1a7fbbaa5",
-      "description": "One row per network link, with FHWA's assigned total truck tonnage and trips for 2017, 2022 and 2050 joined on by link id. See AGENTS.md for the per-commodity breakdown this collection does not carry (it lives in faf5_flows).",
+      "description": "One row for each network link, with the total truck tons and trips of the assignment for 2017, 2022 and 2050.",
       "table:primary_geometry": "geometry",
       "table:row_count": 487394
     },
@@ -311,7 +311,7 @@
       "href": "./faf5_network.pmtiles",
       "type": "application/vnd.pmtiles",
       "title": "FAF5 network, PMTiles (layer: network)",
-      "description": "Vector tiles of the network links, carrying the properties the two named styles use.",
+      "description": "Vector tiles of the links, with the properties that the two map styles use.",
       "roles": [
         "visual"
       ],
@@ -325,7 +325,7 @@
       "href": "./styles/truck-tonnage.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Truck tonnage (2022)",
-      "description": "Sequential plum/magenta line color and width by FHWA's assigned total truck tonnage, 2022; a thin grey line underneath catches every link with no assigned truck volume at all.",
+      "description": "Line color and width by `tot_tons_2022`. A thin pale line shows a link with a NULL value.",
       "roles": [
         "style",
         "default"
@@ -337,7 +337,7 @@
       "href": "./styles/tonnage-growth.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Truck tonnage growth 2017-2050",
-      "description": "Diverging line color (plum/magenta shrinking, teal growing, zero-anchored) by the change in assigned truck tonnage from 2017 to the 2050 forecast, width by the size of that change.",
+      "description": "Line color by `tonnage_growth_2017_2050`: plum for a negative value, teal for a positive value. Width by the size of the change. Links with a NULL value for 2017 or 2050 are not drawn.",
       "roles": [
         "style"
       ],
@@ -348,7 +348,7 @@
       "href": "./thumbnail.png",
       "type": "image/png",
       "title": "Thumbnail rendered from the default style",
-      "description": "US highway network shaded by assigned 2022 truck tonnage, the default style.",
+      "description": "The network in the default style, 2022 truck tonnage.",
       "roles": [
         "thumbnail"
       ],
@@ -382,9 +382,9 @@
     },
     {
       "rel": "via",
-      "href": "https://faf.ornl.gov/faf5/",
+      "href": "https://www.arcgis.com/home/item.html?id=b33d6a096bb94ca6b5cf5d96bf68a682",
       "type": "text/html",
-      "title": "FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Network Links and Highway Assignment Results (original source)"
+      "title": "FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Network Links and Highway Network Assignments (original source)"
     },
     {
       "rel": "license",
@@ -418,15 +418,36 @@
     },
     {
       "rel": "related",
+      "href": "https://www.arcgis.com/home/item.html?id=9343414b46794fb8be9867db2d1ccb75",
+      "type": "text/html",
+      "title": "NTAD Freight Analysis Framework (FAF5) Highway Network Assignments (ArcGIS item page; zip of CSV tables)",
+      "description": "The assignment results. The zip holds the truck flow tables of each model year and the data dictionary PDF. The builder joins the tables to the links on `ID`."
+    },
+    {
+      "rel": "related",
+      "href": "https://doi.org/10.21949/1529027",
+      "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "title": "BTS data dictionary for the FAF5 Network Links layer (workbook)",
+      "description": "The field definitions and the code tables of the layer. The builder reads the column descriptions from it."
+    },
+    {
+      "rel": "related",
+      "href": "https://faf.ornl.gov/faf5/",
+      "type": "text/html",
+      "title": "FAF5 program page (Oak Ridge National Laboratory)",
+      "description": "The program page. It links the regional database, the code tables and the version history."
+    },
+    {
+      "rel": "related",
       "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/collection.json",
       "type": "application/json",
-      "title": "transport/faf5_zones (the FAF5 zone geometry the network's FAFZONE attribute references)"
+      "title": "transport/faf5_zones (the zones that the faf_zone column names)"
     },
     {
       "rel": "related",
       "href": "https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/collection.json",
       "type": "application/json",
-      "title": "transport/faf5_flows (the zone-to-zone commodity/mode flow table the network assignment is derived from)"
+      "title": "transport/faf5_flows (the flows between zones, by commodity and mode)"
     },
     {
       "rel": "pmtiles",
@@ -436,27 +457,6 @@
       "pmtiles:layers": [
         "network"
       ]
-    },
-    {
-      "rel": "related",
-      "href": "https://www.arcgis.com/home/item.html?id=b33d6a096bb94ca6b5cf5d96bf68a682",
-      "type": "text/html",
-      "title": "NTAD Freight Analysis Framework (FAF5) Network Links (ArcGIS Feature Service item page)",
-      "description": "The live ArcGIS Online feature service this collection's network link geometries and road attributes were queried from. A link, not an asset: an item page, not a downloadable file this catalog holds a cached copy of."
-    },
-    {
-      "rel": "related",
-      "href": "https://www.arcgis.com/home/item.html?id=9343414b46794fb8be9867db2d1ccb75",
-      "type": "text/html",
-      "title": "FAF5 Highway Network Assignment Results (ArcGIS item; CSV collection)",
-      "description": "FHWA's truck-tonnage/trip assignment by link, for model years 2017, 2022 and 2050, joined onto the network geometry on link `ID` at build time. A link, not an asset, for the same reason as the network-service item above."
-    },
-    {
-      "rel": "related",
-      "href": "https://faf.ornl.gov/faf5/",
-      "type": "text/html",
-      "title": "FAF5 landing page; the assignment dictionary ships inside the 750 MB assignment ZIP",
-      "description": "\"FAF 5 Assignment Flow Tables Data Dictionary.pdf\", shipped inside the assignment-results ZIP itself, states \"all tons are in annual thousands of units and all trips are daily total truck trips,\" and defines the AB/BA/TOT topology-direction fields this collection keeps. This href is the FAF5 landing page, not the dictionary itself: ORNL publishes no direct URL to the PDF outside that ZIP."
     }
   ],
   "table:primary_geometry": "geometry",

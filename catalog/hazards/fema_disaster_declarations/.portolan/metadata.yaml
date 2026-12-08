@@ -5,41 +5,38 @@
 source_name: FEMA OpenFEMA Disaster Declarations Summaries (v2)
 source_page: https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2
 tagline: >-
-  Every federally declared disaster since 1953, plus a derived county
-  rollup keyed on GEOID, with and without the 2020 biological (COVID-19)
-  declarations that hit every county at once.
+  Federal disaster, emergency and fire-management declarations from
+  FEMA's OpenFEMA Disaster Declarations Summaries, plus a derived county
+  rollup keyed on GEOID that counts declarations with and without the
+  Biological incident type.
 suggested_uses:
   - >-
-    OpenFEMA's own [Disaster Declarations Summaries v2 dataset
+    FEMA's [Disaster Declarations Summaries v2 dataset
     page](https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2)
-    states "This dataset lists all official FEMA Disaster Declarations,"
-    the same record emergency managers, insurers, researchers and
-    journalists query to see how often a given county has been hit, and
-    by what kind of hazard.
-  - >-
-    The dataset's own issue proposal (portolan-sdi/portolan-data#94) singles
-    out comparing counties "with and without biological incidents," because
-    COVID-19 (2020) was declared in nearly every county at once and would
-    otherwise swamp every other hazard signal in a naive count.
+    describes the data: "Disaster Declarations Summaries is a summarized
+    dataset describing all federally declared disasters."
 license: other
 license_title: Public domain (US government work); OpenFEMA citation required
 license_url: https://www.fema.gov/about/openfema/terms-conditions
 license_note: >-
   FEMA's OpenFEMA [Terms and
-  Conditions](https://www.fema.gov/about/openfema/terms-conditions),
-  Citing Data section, states: "Users should cite the specific API
-  endpoint (including the version) either by name or preferably by URL,"
-  "Users should cite the date and preferably the time when the FEMA data
-  are accessed, retrieved, or downloaded," and "Users must clearly state
-  that 'This product uses the Federal Emergency Management Agency's
-  OpenFEMA API, but is not endorsed by FEMA. The Federal Government or
-  FEMA cannot vouch for the data or analyses derived from these data
-  after the data have been retrieved from the Agency's website(s).'" The
-  same page disclaims all warranties: "FEMA's APIs are provided 'as is'
-  and on an 'as-available' basis." As a work of the US federal government,
-  the underlying data is not subject to copyright in the United States
-  (17 U.S.C. 105); the citation requirement above is OpenFEMA's own terms
-  of use, not a copyright license.
+  Conditions](https://www.fema.gov/about/openfema/terms-conditions) say:
+  "Users should cite the specific API endpoint (including the version)
+  either by name or preferably by URL." They also say: "Users should cite
+  the date and preferably the time when the FEMA data are accessed,
+  retrieved, or downloaded using the API or from the OpenFEMA site." The
+  citation below uses the statement that
+  the same page gives: "This product uses the Federal Emergency Management
+  Agency's OpenFEMA API, but is not endorsed by FEMA. The Federal
+  Government or FEMA cannot vouch for the data or analyses derived from
+  these data after the data have been retrieved from the Agency's
+  website(s)." The page has a warranty disclaimer: "FEMA hereby disclaims
+  all warranties of any kind, express or implied, including without
+  limitation the warranties of merchantability, fitness for a particular
+  purpose, and non-infringement." [17 U.S.C.
+  105](https://www.copyright.gov/title17/92chap1.html) says: "Copyright
+  protection under this title is not available for any work of the United
+  States Government"
 attribution: Federal Emergency Management Agency (FEMA), OpenFEMA Disaster Declarations Summaries v2
 citation: >-
   This product uses the Federal Emergency Management Agency's OpenFEMA
@@ -50,11 +47,8 @@ citation: >-
 providers:
   - name: Federal Emergency Management Agency
     description: >-
-      Component of the US Department of Homeland Security. Publishes
-      every federal disaster, emergency and fire-management declaration
-      since 1953 through the keyless OpenFEMA API, as a paged REST
-      endpoint and as full-file CSV/JSON/Parquet downloads, refreshed
-      roughly every 20 minutes.
+      Publishes the Disaster Declarations Summaries dataset through the
+      OpenFEMA API and as full-file downloads.
     roles: [producer, licensor]
     url: https://www.fema.gov/about/openfema
 source_links:
@@ -64,12 +58,9 @@ source_links:
     type: application/vnd.apache.parquet
     title: OpenFEMA full-file Parquet download (original, mirrored vintage)
     description: >-
-      The exact full-file download this collection was built from. FEMA
-      updates this URL's content in place roughly every 20 minutes, so
-      the content at this URL today is very likely newer than what this
-      collection mirrors. A link, not an asset: the same reasoning
-      energy/eia860m_generators and economy/bea_regional_accounts document
-      for a URL whose content rotates after the mirrored build.
+      The full-file download that the builder reads. FEMA's dataset page
+      gives the update frequency as "R/PT20M", so the content at this URL
+      can be newer than this collection. A link, not an asset.
 links:
   - rel: related
     href: https://parquetry.geomermaids.com/census/catalog/catalog.json
@@ -92,23 +83,8 @@ links:
     type: text/html
     title: OpenFEMA program page
 changes_note: >-
-  Changes from the source: snake_case column names; a derived
-  `county_geoid` (the raw 5-digit FIPS state+county code, kept as
-  published, NULL for a statewide or tribal-area row) and a derived
-  `area_scope` ('county', 'statewide' or 'tribal') added to the
-  declarations table so a reader does not have to re-derive FEMA's own
-  county-000 overload (see AGENTS.md). The derived county rollup asset is
-  new: it deduplicates FEMA's own repeated rows (New England towns and
-  similar cases listed separately under one county FIPS code), resolves
-  the handful of retired Alaska codes this release's own data still
-  carries where resolvable, fans a statewide declaration out to every
-  county in that state, and excludes tribal-area rows (counted, not
-  guessed at). Connecticut's 8 legacy county codes carry no resolution at
-  all: the US Bureau of Labor Statistics' own technical note on the
-  Connecticut switch (OMB approved moving from counties to planning
-  regions in 2022, effective in published data starting with 2024)
-  states "there is no direct mapping between the old
-  and new counties," so those rows are kept, counted and left unmatched
-  rather than forced onto a planning region crosswalk that does not
-  exist. Columns marked *Derived.* are computed by this catalog; every
+  Changes from the source: snake_case column names, and two derived
+  columns in the declarations table, `county_geoid` and `area_scope`. The
+  county rollup and the crosswalk are new files that this catalog
+  derives. Columns marked *Derived.* are computed by this catalog. Each
   other value is as FEMA published it.

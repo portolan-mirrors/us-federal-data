@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Social needs: food insecurity",
   "metadata": {
-    "portolan:collection": "health/places_tract"
+    "portolan:collection": "health/places_tract",
+    "description": "Turquoise fill by `foodinsecu_crudeprev`, the crude prevalence of food insecurity in the past 12 months, in quantile classes. Grey: no estimate."
   },
   "sources": {
     "places_tract": {

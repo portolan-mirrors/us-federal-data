@@ -6,36 +6,31 @@ source_name: BEA Regional Economic Accounts (CAGDP2, CAGDP9, CAINC1, CAINC4, CAI
 source_page: https://apps.bea.gov/regional/downloadzip.htm
 tagline: >-
   County, state and region GDP and personal income from BEA's regional
-  accounts, reshaped from five wide bulk tables into one long table.
+  accounts, reshaped from wide bulk tables into one long table.
 suggested_uses:
   - >-
-    BEA's own news release ["Gross Domestic Product by County and Personal
-    Income by County,
-    2024"](https://www.bea.gov/news/2026/gross-domestic-product-county-and-personal-income-county-2024)
-    (February 5, 2026) reports from this same county GDP series that real
-    GDP rose in most US counties in 2024 and fell in the rest, and
-    that "the percent change in real GDP ranged from a 76.6 percent
+    BEA reports county GDP growth from this series. Its news release
+    [Gross Domestic Product by County and Personal Income by County,
+    2024](https://www.bea.gov/news/2026/gross-domestic-product-county-and-personal-income-county-2024)
+    says: "The percent change in real GDP ranged from a 76.6 percent
     increase in Carter County, MT, to a 46.3 percent decline in Baca
     County, CO."
   - >-
     BEA's [Regional Economic
-    Accounts](https://www.bea.gov/data/economic-accounts/regional) program
-    page states the accounts "tell us about the geographic distribution of
-    U.S. economic activity and growth," the standard source regional
-    planners, researchers and journalists cite for a county or metro's GDP
-    or per-capita income.
+    Accounts](https://www.bea.gov/data/economic-accounts/regional) page
+    says: "The regional economic accounts tell us about the geographic
+    distribution of U.S. economic activity and growth."
 license: other
 license_title: Public domain (US government work)
 license_url: https://www.usa.gov/government-copyright
 license_note: >-
-  BEA's own [Guidelines for Citing
-  BEA](https://www.bea.gov/help/guidelines-for-citing-bea) page states
-  "Citations are appreciated and appropriate" and gives a citation
-  template naming the table and source URL; it carries no separate
-  copyright notice. As a work of the US federal government, BEA's
-  statistics are not subject to copyright in the United States (17 U.S.C.
-  105), the same public-domain basis energy/eia860m_generators uses for
-  EIA.
+  BEA's [Guidelines for Citing
+  BEA](https://www.bea.gov/help/guidelines-for-citing-bea) page says
+  "Citations are appreciated and appropriate." and gives a citation
+  template with the table name and the URL. [17 U.S.C.
+  105](https://www.copyright.gov/title17/92chap1.html) says: "Copyright
+  protection under this title is not available for any work of the United
+  States Government".
 attribution: U.S. Bureau of Economic Analysis, Regional Economic Accounts
 citation: >-
   U.S. Bureau of Economic Analysis, Regional Economic Accounts (CAGDP2,
@@ -118,7 +113,7 @@ links:
     type: text/html
     title: BEA release schedule
 changes_note: >-
-  Changes from the source: BEA's five wide CSVs (one column per year) are
+  Changes from the source: BEA's wide CSVs (one column per year) are
   reshaped to one long table (geoid, geo_name, geo_level, table, line_code,
   description, naics_code, unit, year, value, value_suppressed_reason);
   snake_case column names; `description` is derived by decoding
@@ -126,10 +121,9 @@ changes_note: >-
   `geo_level` is derived from `geoid`'s own pattern (nation/region/
   state/county); BEA's `(D)`/`(NA)`/`(NM)` suppression codes become NULL
   plus a `value_suppressed_reason`, never a 0. `geoid` is kept exactly as
-  BEA publishes it, including its combined-geography quirks (Virginia
-  independent-city combinations, Hawaii's Kalawao+Maui, Connecticut's
-  planning regions, and historical Alaska/Wisconsin codes); see AGENTS.md
-  for the full crosswalk. The footer "Last updated" note and BEA's own
-  per-table definitions are preserved verbatim in collection.json's
-  `bea:footer_notes` field. Columns marked *Derived.* are computed by this
-  catalog; every other value is as published.
+  BEA publishes it, including its combination codes for Virginia and
+  Hawaii and the codes that BEA no longer reports; see AGENTS.md
+  for the full list. The footer "Last updated" line of each bulk file is
+  in the `bea:footer_notes` field of collection.json. Columns marked
+  *Derived.* are computed by this catalog; every other value is as
+  published.

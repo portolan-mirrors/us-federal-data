@@ -1,80 +1,55 @@
 #!/usr/bin/env python3
 """Builder for defense/mirta_installations and defense/mirta_ranges.
 
-DISDI (the Defense Installation Spatial Data Infrastructure Program)
-publishes the Military Installations, Ranges and Training Areas (MIRTA)
-dataset as two ArcGIS FeatureServer layers: "DoD Sites - Point" and
-"DoD Sites - Boundary". Source:
-https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html, which links the
-live service and names the release
-"Geospatial Information for U.S. Military Installations, Ranges, and
-Training Areas (2024)" -- this builder re-reads that page at build time
-(``current_fy_vintage``) rather than hand-typing the year, the same
-discipline ``build_eia860m.py`` uses for its own live-page scrape.
+The DISDI Program publishes the Military Installations, Ranges and
+Training Areas (MIRTA) dataset as one ArcGIS feature service with two
+layers. Layer 0 is "DoD Sites - Point". Layer 1 is "DoD Sites - Boundary".
+The program page is
+https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html.
 
-Research facts recorded here, each with its source, per the bootstrap
-discipline (attested/cited/derived):
+``mirta_installations`` holds layer 0. ``mirta_ranges`` holds layer 1. The
+id ``mirta_ranges`` is a path name. The collection holds every site
+boundary in layer 1, not only ranges. Its title is ``RANGES_TITLE``.
 
-- **Attested** (the FeatureServer's own item page, arcgis.com content
-  item fc0f38c5a19a46dbacd92f2fb823ef8c, owner usace_crrel_als, fetched
-  2026-12-04): title "Military Installations, Ranges and Training Areas
-  (MIRTA)"; description: "The dataset depicts the authoritative locations
-  of the most commonly known Department of Defense (DoD) sites,
-  installations, ranges, and training areas in the United States and
-  Territories... This list does not necessarily represent a comprehensive
-  collection of all Department of Defense facilities." `licenseInfo` is
-  empty; `accessInformation`/`copyrightText` on the service itself reads
+Sources for the facts in the generated docs. Each one was read on
+2026-12-08.
+
+- The service root JSON (``SERVICE_URL`` with ``?f=json``) gives the
+  ``serviceDescription``, the ``description`` and the ``copyrightText``
   "DOD Components".
-- **Attested** (DISDI program page, acq.osd.mil, fetched 2026-12-04):
-  "NOTE: The point and boundary location data in MITRA is intended for
-  planning purposes only, and do not represent the legal or surveyed land
-  parcel boundaries." (DISDI's own page carries this typo, "MITRA" for
-  "MIRTA", kept here as a direct quote.)
-- **Attested** (US DOT/BTS National Transportation Atlas Database's own
-  republication of the same DISDI-compiled data, geodata.bts.gov,
-  services.arcgis.com/xOi1kZaI0eWDREZv, fetched 2026-12-04): "This NTAD
-  dataset is a work of the United States government as defined in 17
-  U.S.C. section 101 and as such are not protected by any U.S.
-  copyrights. This work is available for unrestricted public use."
-- **Attested** (archived HIFLD Open listing for this same dataset,
-  portal.datarescueproject.org, "Archived Aug 26, 2025"; the live HIFLD
-  Open portal itself -- hifld-geoplatform.hub.arcgis.com -- was
-  decommissioned by the government on 2025-08-25): HIFLD Open applied its
-  standard CC BY 4.0 license overlay to its own copy of this dataset.
-  This catalog mirrors the DISDI-run FeatureServer directly, not the
-  HIFLD Open copy; both license facts are recorded, separately, in each
-  collection's own metadata.yaml (`license_note`), per issue #99's
-  explicit instruction not to blur them.
-- **Derived** (measured against the 2026-12-04 pull of both layers):
-  `MIRTALOCATIONSIDPK` ("Primary Key Identifier") is blank on every row
-  of both layers, and `SDSID` (a GUID) is NULL on all but a handful of
-  rows. Neither can serve as the join key between the two collections;
-  `AGENTS.md` in each collection documents the measured name-match and
-  spatial-join coverage this builder computes instead
-  (``_measure_join``).
-- **Derived**: `SITEOPERATIONALSTATUS` and the three yes/no/tbd flag
-  columns (`ISJOINTBASE`, `ISFIRRMASITE`, `ISCUI`) carry inconsistent
-  casing within the same release ("No" and "no" for the same value, for
-  example); this builder lowercases both before decoding.
-  `SITEOPERATIONALSTATUS` also carries a code, "excs", on four rows of
-  each layer that is absent from the layer's own published coded-value
-  domain (`act`, `care`, `clsd`, `disp`, `envh`, `semi`, `tba`); this
-  builder keeps the raw code and leaves `operational_status` NULL for
-  those rows rather than guessing a decoded label the source does not
-  provide.
-- **Derived**: 73 of the 825 boundary polygons in this release are
-  topologically invalid (self-intersections) as the service delivers
-  them; this builder repairs them with a zero-width buffer before
-  computing `area_km2` or writing the file, and the boundary collection's
-  README records the repaired count.
+- The layer JSON of each layer gives ``editingInfo.dataLastEditDate``.
+  The two layers have different dates. Each collection records the date
+  of its own layer in ``mirta:source_modified``.
+- Layer 0 publishes coded-value domains for SITEREPORTINGCOMPONENT and
+  SITEOPERATIONALSTATUS. Layer 1 publishes no domain. The builder decodes
+  both layers with the layer 0 domains.
+- The program page titles the dataset "Geospatial Information for U.S.
+  Military Installations, Ranges, and Training Areas (2024)". The page
+  does not say that the year is a fiscal year. ``program_page_year``
+  reads the year at build time.
+- The release notes PDF (``RELEASE_NOTES_URL``) has the date "November
+  16, 2026" and describes the "Fiscal Year 2025 DoW Real Property
+  Inventory". The page, the notes and the layer dates do not give one
+  release year, so the docs quote each source and assign no year.
+- The ArcGIS Online item fc0f38c5a19a46dbacd92f2fb823ef8c has an empty
+  ``licenseInfo`` field.
 
-Probe type in tools/sources.yaml is "manual" (an annual cadence would hit
-GitHub's 60-day workflow auto-disable before firing twice); this builder
-still implements ``probe()`` by comparing the FeatureServer's own
-``editingInfo.dataLastEditDate`` against the value this builder stamped
-into `mirta_installations/collection.json` on the last build
-(`mirta:source_modified`), so a `workflow_dispatch` run can skip a
-no-op rebuild.
+Facts that the builder measures at build time and records in
+collection.json, because the published files do not hold them:
+
+- ``mirta:dropped_column_values`` counts the rows with a value in each
+  source column that the builder drops.
+- ``mirta:repaired_geometries`` counts the boundary polygons that were
+  invalid in the source. The builder repairs them with a zero-width
+  buffer before it computes ``area_km2``.
+- ``mirta:county_spatial_join`` is the report of the TIGER county join.
+
+The docs path (``--docs-only``) measures all other facts from the two
+published GeoParquet files.
+
+Probe type in tools/sources.yaml is "manual". ``probe()`` compares the
+``dataLastEditDate`` of each layer with ``mirta:source_modified`` in the
+collection.json of the matching collection.
 """
 from __future__ import annotations
 
@@ -82,6 +57,7 @@ import datetime as dt
 import json
 import re
 import ssl
+import html
 import subprocess
 from urllib.error import URLError
 from urllib.request import Request, urlopen
@@ -95,7 +71,7 @@ from lib import styles as styles_lib
 from lib import thumbnails as thumb_lib
 from lib import tiger_join as tiger_lib
 from lib import tiles as tiles_lib
-from lib.fedcommon import STAGING, log, now_iso
+from lib.fedcommon import HOST_PROVIDER, STAGING, log, now_iso
 
 SUB_CATALOG = "defense"
 INSTALLATIONS_ID = "mirta_installations"
@@ -108,6 +84,114 @@ SERVICE_URL = (
 POINTS_LAYER_URL = f"{SERVICE_URL}/0"
 BOUNDARY_LAYER_URL = f"{SERVICE_URL}/1"
 DISDI_PAGE_URL = "https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html"
+RELEASE_NOTES_URL = (
+    "https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/release_notes.pdf"
+)
+ISSUE_URL = "https://github.com/portolan-sdi/portolan-data/issues/99"
+
+INSTALLATIONS_TITLE = "MIRTA installations"
+# The id "mirta_ranges" is a path name. The title describes the data.
+RANGES_TITLE = "MIRTA site boundaries"
+
+# The date on which a person read the release notes PDF and the issue.
+# The builder cannot read a PDF, so it does not check these quotes.
+QUOTES_READ = "2026-12-08"
+
+# Quotes from the release notes PDF (RELEASE_NOTES_URL).
+RELEASE_NOTES_DATE = "November 16, 2026"
+RELEASE_NOTES_RPI_QUOTE = (
+    "as reported in the Fiscal Year 2025 DoW Real Property Inventory"
+)
+JOINT_BASE_QUOTE = (
+    "If a site is part of a Joint Base as established under the 2005 Base "
+    "Realignment and Closure process, it is attributed with the name of the "
+    "Joint Base."
+)
+FIRRMA_QUOTE = (
+    "The yes or no indicator of whether or not a DoW site is listed in the "
+    "FIRRMA Act Parts 1 or 2."
+)
+CUI_QUOTE = (
+    "The yes or no indicator of whether or not the feature contains "
+    "Controlled Unclassified Information (CUI)"
+)
+NOT_INCLUDED_QUOTE = (
+    "Some sites were not included due to national security concerns, "
+    "because geospatial data were not available, or it is a leased site."
+)
+GUARD_RESERVE_QUOTE = (
+    "Many National Guard and Reserve sites are not included due to their "
+    "small size or other criteria."
+)
+SCALE_QUOTE = (
+    "While every attempt has been made to provide the best available data "
+    "quality, this data set is intended for use at mapping scales between "
+    "1:50,000 and 1:3,000,000. For this reason, boundaries in this data set "
+    "may not perfectly align with DoW site boundaries depicted in other "
+    "federal data sources."
+)
+
+# Quote from the dataset proposal (ISSUE_URL).
+RENAME_QUOTE = (
+    "The 2025 Army renames (e.g. Fort Cavazos back to Fort Hood) may lag in "
+    "the source."
+)
+
+# Quotes from the service JSON. `build()` stops if the live JSON does not
+# contain each one.
+SERVICE_COVERAGE_QUOTE = (
+    "Publicly releasable locations of DoD Sites in the 50 states, Puerto "
+    "Rico, and Guam available through data.gov."
+)
+BOUNDARY_LAYER_QUOTE = (
+    "This geospatial dataset contains the authoritative boundaries of "
+    "Department of Defense sites, commonly referred to as installations, "
+    "ranges, training areas, bases, forts, camps, armories, centers, etc."
+)
+NOT_COMPLETE_QUOTE = (
+    "This list does not necessarily represent a comprehensive collection of "
+    "all Department of Defense facilities, and only those reported in the "
+    "2015 Base Structure Report (BSR) were considered for inclusion."
+)
+POINT_PLACEMENT_QUOTE = (
+    "Points are placed either at or near the center of each site and do not "
+    "reflect any particular landmark."
+)
+PLANNING_QUOTE = (
+    "The point and boundary location datasets are intended for planning "
+    "purposes only, and do not represent the legal or surveyed land parcel "
+    "boundaries."
+)
+SERVICE_QUOTES = {
+    f"{SERVICE_URL}?f=json": (SERVICE_COVERAGE_QUOTE,),
+    f"{POINTS_LAYER_URL}?f=json": (
+        NOT_COMPLETE_QUOTE, POINT_PLACEMENT_QUOTE, PLANNING_QUOTE,
+    ),
+    f"{BOUNDARY_LAYER_URL}?f=json": (
+        BOUNDARY_LAYER_QUOTE, NOT_COMPLETE_QUOTE, PLANNING_QUOTE,
+    ),
+}
+
+# The source columns that the published files use.
+USED_COLUMNS = (
+    "OBJECTID", "SITENAME", "FEATURENAME", "SITEREPORTINGCOMPONENT",
+    "SITEOPERATIONALSTATUS", "ISJOINTBASE", "ISFIRRMASITE", "ISCUI",
+    "STATENAMECODE", "COUNTRYNAME",
+)
+
+# The `area_km2` quantiles that class the "Large ranges" style.
+AREA_QUANTILES = (0.5, 0.8, 0.93, 0.98)
+
+# The TIGER county file that the county recipe in AGENTS.md reads.
+TIGER_COUNTY_VINTAGE = 2026
+TIGER_COUNTY_COLLECTION_URL = (
+    "https://parquetry.geomermaids.com/census/catalog/"
+    "tiger-2026-substategeo/county/collection.json"
+)
+TIGER_COUNTY_URL = (
+    "https://parquetry.geomermaids.com/census/tiger/2026/substategeo/"
+    "county.parquet"
+)
 
 USER_AGENT = (
     "portolan-mirrors-us-federal-data "
@@ -118,23 +202,15 @@ STAGE = STAGING / "mirta"
 INSTALL_DIR = stac_lib.CATALOG / SUB_CATALOG / INSTALLATIONS_ID
 RANGES_DIR = stac_lib.CATALOG / SUB_CATALOG / RANGES_ID
 
-# WGS 84 / NSIDC EASE-Grid 2.0 Global: a global equal-area projection, used
-# only to measure `area_km2` on the boundary polygons. (EPSG:9822, tried
-# first, turned out to be a France-only Lambert conformal zone, not an
-# equal-area CRS at all -- caught by cross-checking its measured areas
-# against the publicly reported size of White Sands Missile Range and the
-# Nevada Test and Training Range before trusting it.)
+# WGS 84 / NSIDC EASE-Grid 2.0 Global. It is a global equal-area
+# projection. The builder uses it only to compute `area_km2`.
 AREA_CRS = "EPSG:6933"
 
 BOOL_MAP = {"yes": True, "no": False, "tbd": None}
 
-# Hue family for every MIRTA style: olive / khaki / sage, kept out of every
-# sibling collection's palette per the build plan. Fixed, hand-picked (not
-# measured), the same kind of choice build_eia860m.py's tech_colors makes;
-# verified against this release's own SITEREPORTINGCOMPONENT values, not
-# derived from their counts. Keys are the FeatureServer's own domain codes,
-# case-sensitive (the domain mixes case on purpose -- "armyNationalGuard",
-# not "armynationalguard" -- so this builder never lowercases that column).
+# The colors of the MIRTA styles are olive, khaki and sage. A person
+# chose them. The keys are the SITEREPORTINGCOMPONENT codes of the
+# layer 0 domain. The codes are case-sensitive.
 COMPONENT_COLORS = [
     ("usa", "#6b6b2a"),
     ("usn", "#5f7a52"),
@@ -151,9 +227,8 @@ COMPONENT_COLORS = [
 ]
 COMPONENT_FALLBACK = "#a89f85"
 
-# SITEOPERATIONALSTATUS domain codes, plus the undocumented "excs" code
-# this release carries (see module docstring). Colors run pale-khaki
-# (healthy) to dark (closed/disposed), olive for active.
+# The SITEOPERATIONALSTATUS codes of the layer 0 domain, and the code
+# "excs", which the data has and the domain does not.
 STATUS_COLORS = [
     ("act", "#6b7f3a"),
     ("semi", "#a9a05a"),
@@ -168,10 +243,10 @@ STATUS_FALLBACK = "#9a9a90"
 
 
 def _status_pairs(present_codes) -> list:
-    """The STATUS_COLORS pairs for the codes that this release carries.
+    """Return the STATUS_COLORS pairs for the codes that the data has.
 
-    A legend lists each label of a `match` expression. A label for a code
-    with no row shows readers a class that the map never paints.
+    A legend lists each label of a `match` expression. A label for a
+    code with no row shows a class that the map does not paint.
     """
     present = set(present_codes)
     return [(code, color) for code, color in STATUS_COLORS if code in present]
@@ -179,15 +254,11 @@ def _status_pairs(present_codes) -> list:
 
 # --- Fetching ---------------------------------------------------------
 def _fetch(url: str) -> bytes:
-    """GET `url`, verifying certificates throughout.
+    """GET `url` with certificate checks.
 
-    acq.osd.mil's certificate chain verifies fine against curl's (the
-    OS's) trust store but not against the `certifi` bundle Python's own
-    `ssl` module ships -- a missing-intermediate gap in that bundle, not
-    a weaker check. This falls back to `curl` (still verifying, `-k` is
-    never used) only on that specific failure, and only after the
-    straightforward `urlopen` path -- which every other host this module
-    talks to (services7.arcgis.com) verifies fine -- has already failed.
+    The certificate chain of acq.osd.mil passes the check of curl and
+    fails the check of the Python `certifi` bundle. On that failure
+    only, the function uses curl. curl also checks the certificate.
     """
     req = Request(url, headers={"User-Agent": USER_AGENT})
     try:
@@ -208,30 +279,51 @@ def _fetch_json(url: str) -> dict:
     return json.loads(_fetch(url).decode("utf-8"))
 
 
-def current_fy_vintage() -> str:
-    """The fiscal-year vintage named on the live DISDI program page.
+def _plain_text(value: str) -> str:
+    """Remove the HTML tags and the extra white space from `value`."""
+    text = html.unescape(re.sub(r"<[^>]+>", " ", value))
+    return re.sub(r"\s+", " ", text).strip()
 
-    Scraped rather than hand-typed, the same discipline
-    ``build_eia860m.py``'s ``current_release`` uses: the page titles its
-    current release "Geospatial Information for U.S. Military
-    Installations, Ranges, and Training Areas (YYYY)".
+
+def program_page_year() -> str:
+    """Return the year in the dataset title on the DISDI program page.
+
+    The page titles the dataset "Geospatial Information for U.S. Military
+    Installations, Ranges, and Training Areas (YYYY)". The page does not
+    say that the year is a fiscal year.
     """
-    html = _fetch(DISDI_PAGE_URL).decode("utf-8", errors="replace")
+    page = _fetch(DISDI_PAGE_URL).decode("utf-8", errors="replace")
     match = re.search(
         r"Geospatial Information for U\.S\. Military Installations, "
         r"Ranges, and Training Areas\s*\((\d{4})\)",
-        html,
+        page,
     )
     if not match:
         raise SystemExit(
-            f"could not find the MIRTA FY vintage on {DISDI_PAGE_URL}"
+            f"could not find the MIRTA title year on {DISDI_PAGE_URL}"
         )
     return match.group(1)
 
 
+def check_service_quotes() -> None:
+    """Stop if the service JSON does not contain a quote that the docs use."""
+    for url, quotes in SERVICE_QUOTES.items():
+        doc = _fetch_json(url)
+        text = " ".join(
+            _plain_text(doc.get(key) or "")
+            for key in ("serviceDescription", "description")
+        )
+        for quote in quotes:
+            if quote not in text:
+                raise SystemExit(
+                    f"{url} does not contain the quote {quote!r}. "
+                    "Update the quote in tools/build_mirta.py."
+                )
+
+
 def layer_domains(layer_url: str) -> dict[str, dict[str, str]]:
-    """``field_name -> {code: human_name}`` for every coded-value domain
-    on `layer_url`'s own fields, read live rather than hand-transcribed."""
+    """Return ``{field_name: {code: label}}`` for each coded-value
+    domain that `layer_url` publishes."""
     doc = _fetch_json(f"{layer_url}?f=json")
     out: dict[str, dict[str, str]] = {}
     for field in doc["fields"]:
@@ -243,26 +335,19 @@ def layer_domains(layer_url: str) -> dict[str, dict[str, str]]:
     return out
 
 
-def source_modified() -> int:
-    """The points layer's own ``editingInfo.dataLastEditDate`` (epoch ms).
+def source_modified(layer_url: str) -> int:
+    """Return ``editingInfo.dataLastEditDate`` of one layer (epoch ms).
 
-    The FeatureServer root JSON carries no `editingInfo` of its own; each
-    layer does. Layer 0 (points) is read as the one timestamp this
-    builder tracks for both collections, since both layers come from the
-    same release and are built together.
+    The service root JSON has no ``editingInfo``. Each layer has its own,
+    and the two layers have different dates.
     """
-    doc = _fetch_json(f"{POINTS_LAYER_URL}?f=json")
+    doc = _fetch_json(f"{layer_url}?f=json")
     return doc.get("editingInfo", {}).get("dataLastEditDate") or 0
 
 
 def _iso_from_epoch_ms(value: int) -> str:
-    """`value` (epoch milliseconds, as the FeatureServer's own
-    ``editingInfo.dataLastEditDate`` reports it) as a STAC-style
-    ISO-8601 UTC timestamp, seconds precision -- the format
-    `mirta:source_modified` is stamped in, not a raw epoch-millisecond
-    integer no reader can tell apart from any other number without
-    consulting this docstring.
-    """
+    """Return `value` (epoch milliseconds) as an ISO 8601 UTC timestamp
+    with a precision of one second."""
     return (
         dt.datetime.fromtimestamp(value / 1000, tz=dt.timezone.utc)
         .replace(microsecond=0)
@@ -272,10 +357,11 @@ def _iso_from_epoch_ms(value: int) -> str:
 
 
 def fetch_layer_features(layer_url: str, page_size: int = 1000) -> list:
-    """Every feature of `layer_url`, as GeoJSON feature dicts, paginated
-    past the service's own 1000-record page size (737/825 rows in the
-    2026-12-04 pull, so one page each today; paginated anyway so a future,
-    larger release is read in full rather than silently truncated)."""
+    """Return each feature of `layer_url` as a GeoJSON feature dict.
+
+    The function reads the layer in pages, so a layer with more rows
+    than one page is read in full.
+    """
     features: list = []
     offset = 0
     while True:
@@ -293,31 +379,43 @@ def fetch_layer_features(layer_url: str, page_size: int = 1000) -> list:
 
 # --- probe --------------------------------------------------------------
 def probe() -> bool:
-    """True when the FeatureServer's own last-edit timestamp differs from
-    the value this builder stamped into mirta_installations/collection.json
-    on the last build, or when no build has happened yet."""
-    live = _iso_from_epoch_ms(source_modified())
-    coll_path = INSTALL_DIR / "collection.json"
-    if not coll_path.is_file():
-        log("mirta", f"no collection.json yet; due (live source edit {live})")
-        return True
-    recorded = json.loads(coll_path.read_text()).get("mirta:source_modified")
-    due = recorded != live
-    log("mirta", f"live source edit {live}; recorded {recorded}; due={due}")
+    """Return True when a layer has a new last edit date.
+
+    The function compares ``editingInfo.dataLastEditDate`` of each layer
+    with ``mirta:source_modified`` in the collection.json of the matching
+    collection. A collection with no collection.json is due.
+    """
+    due = False
+    for layer_url, coll_dir in (
+        (POINTS_LAYER_URL, INSTALL_DIR), (BOUNDARY_LAYER_URL, RANGES_DIR),
+    ):
+        live = _iso_from_epoch_ms(source_modified(layer_url))
+        coll_path = coll_dir / "collection.json"
+        if not coll_path.is_file():
+            log("mirta", f"{coll_dir.name}: no collection.json; due "
+                f"(live source edit {live})")
+            due = True
+            continue
+        recorded = json.loads(coll_path.read_text()).get(
+            "mirta:source_modified"
+        )
+        layer_due = recorded != live
+        log("mirta", f"{coll_dir.name}: live source edit {live}; recorded "
+            f"{recorded}; due={layer_due}")
+        due = due or layer_due
     return due
 
 
 # --- Normalization --------------------------------------------------------
 def _normalize(gdf, component_domain: dict, status_domain: dict):
-    """One shared schema for both layers: snake_case columns, decoded
-    component/status, nullable booleans, geometry untouched.
+    """Convert one raw layer to the schema that both collections share.
 
-    `SITEREPORTINGCOMPONENT` is stripped but never lowercased: its domain
-    codes are case-significant (`armyNationalGuard`, not
-    `armynationalguard`), and this release's own values already match the
-    domain's case exactly. `SITEOPERATIONALSTATUS` and the three flag
-    columns ARE lowercased first -- the one real casing bug this release
-    carries (see module docstring).
+    The function does not change the case of SITEREPORTINGCOMPONENT,
+    because the domain codes are case-sensitive (`armyNationalGuard`).
+    It converts SITEOPERATIONALSTATUS and the three flag columns to
+    lower case, because the point layer mixes the case of those values.
+    It converts STATENAMECODE to upper case. It does not change a
+    geometry.
     """
     df = gdf.copy()
     df["SITEREPORTINGCOMPONENT"] = df["SITEREPORTINGCOMPONENT"].astype(str).str.strip()
@@ -347,50 +445,6 @@ def _normalize(gdf, component_domain: dict, status_domain: dict):
         "geometry",
     ]
     return df[keep]
-
-
-def _measure_join(pts, poly) -> dict:
-    """Measured coverage between the two layers, with no shared ID to join
-    on (see module docstring): exact `site_name` match, and a point-in-
-    polygon spatial join, each counted both ways."""
-    import geopandas as gpd
-
-    pts_names = set(pts["site_name"].str.lower())
-    poly_names = set(poly["site_name"].str.lower())
-    pts_only = sorted(pts_names - poly_names)
-    poly_only = sorted(poly_names - pts_names)
-
-    joined = gpd.sjoin(
-        pts, poly[["geometry", "site_name"]], how="left",
-        predicate="within", lsuffix="pt", rsuffix="poly",
-    )
-    # `spatial_matched_pairs` counts PAIRS (rows of the joined table), not
-    # distinct points: a point inside two overlapping boundaries produces
-    # two rows, both counted here. `spatial_matched_points` counts the
-    # distinct point rows with at least one match, by the join's own
-    # index (one entry per point in `pts`) -- the number comparable to
-    # `pts_rows`.
-    matched_mask = joined["site_name_poly"].notna()
-    spatial_matched_pairs = int(matched_mask.sum())
-    spatial_matched_points = int(joined.index[matched_mask].nunique())
-    same_name = int(
-        (joined["site_name_pt"].str.lower() == joined["site_name_poly"].str.lower())
-        .sum()
-    )
-    return {
-        "pts_rows": len(pts),
-        "poly_rows": len(poly),
-        "pts_unique_names": len(pts_names),
-        "poly_unique_names": len(poly_names),
-        "name_match": len(pts_names & poly_names),
-        "pts_name_only_count": len(pts_only),
-        "pts_name_only_examples": pts_only[:8],
-        "poly_name_only_count": len(poly_only),
-        "poly_name_only_examples": poly_only[:8],
-        "spatial_matched_pairs": spatial_matched_pairs,
-        "spatial_matched_points": spatial_matched_points,
-        "spatial_same_name": same_name,
-    }
 
 
 def tiger_catalog_url() -> str:
@@ -528,69 +582,325 @@ def _style_docs_ranges(pmtiles_name: str, area_edges: list, status_codes) -> dic
     }
 
 
-# --- docs-only ------------------------------------------------------------
-def docs() -> None:
-    """Regenerate both README.md files with no network call and no rebuild.
+# --- Measured facts --------------------------------------------------------
+def _dropped_column_values(raw) -> dict:
+    """Count the rows of one raw layer that have a value in each column
+    that the builder drops.
 
-    Run: python3 tools/build_mirta.py --docs-only
+    NULL, blank text and the text "na" are not values. The docs use the
+    counts to say what the builder drops.
+    """
+    out = {}
+    for col in raw.columns:
+        if col in USED_COLUMNS or col == "geometry":
+            continue
+        text = raw[col].astype("string").str.strip()
+        has_value = text.notna() & (text != "") & (text.str.lower() != "na")
+        out[col] = int(has_value.sum())
+    return out
+
+
+def _measure(data_path, collection_id: str) -> dict:
+    """Measure the facts that the docs state about one GeoParquet file."""
+    import duckdb
+
+    con = duckdb.connect()
+    con.execute("INSTALL spatial; LOAD spatial;")
+    con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{data_path}')")
+
+    def one(sql: str):
+        return con.execute(sql).fetchone()[0]
+
+    def rows(sql: str) -> list:
+        return con.execute(sql).fetchall()
+
+    s = {
+        "row_count": one("SELECT count(*) FROM t"),
+        "component_counts": rows(
+            "SELECT component, component_code, count(*) c FROM t "
+            "GROUP BY 1, 2 ORDER BY c DESC, 2"
+        ),
+        "mixed_case_codes": [r[0] for r in rows(
+            "SELECT DISTINCT component_code FROM t "
+            "WHERE component_code != lower(component_code) ORDER BY 1"
+        )],
+        "status_counts": rows(
+            "SELECT operational_status_code, operational_status, count(*) c "
+            "FROM t GROUP BY 1, 2 ORDER BY c DESC, 1"
+        ),
+        "joint_count": one("SELECT count(*) FROM t WHERE is_joint_base"),
+        "firrma_count": one("SELECT count(*) FROM t WHERE is_firrma_site"),
+        "cui_count": one("SELECT count(*) FROM t WHERE is_cui"),
+        "flag_nulls": one(
+            "SELECT count(*) FROM t WHERE is_joint_base IS NULL "
+            "OR is_firrma_site IS NULL OR is_cui IS NULL"
+        ),
+        "feature_same": one(
+            "SELECT count(*) FROM t WHERE feature_name = site_name"
+        ),
+        "countries": rows(
+            "SELECT country, count(*) c FROM t GROUP BY 1 ORDER BY c DESC, 1"
+        ),
+        "n_states": one("SELECT count(DISTINCT state) FROM t"),
+        "bbox": con.execute(
+            "SELECT min(bbox.xmin), min(bbox.ymin), max(bbox.xmax), "
+            "max(bbox.ymax) FROM t"
+        ).fetchone(),
+    }
+    s["undecoded"] = [
+        (code, n) for code, label, n in s["status_counts"] if label is None
+    ]
+    if collection_id == INSTALLATIONS_ID:
+        s["county_matched"] = one(
+            "SELECT count(*) FROM t WHERE county_geoid IS NOT NULL"
+        )
+        s["state_geoid_differs"] = one(
+            "SELECT count(*) FROM t "
+            "WHERE state_geoid IS DISTINCT FROM county_geoid[1:2]"
+        )
+        s["state_counts"] = rows(
+            "SELECT state, count(*) c FROM t GROUP BY 1 ORDER BY c DESC, 1 "
+            "LIMIT 5"
+        )
+        s["n_cavazos"] = one(
+            "SELECT count(*) FROM t WHERE lower(site_name) = 'fort cavazos'"
+        )
+        s["n_hood"] = one(
+            "SELECT count(*) FROM t WHERE lower(site_name) = 'fort hood'"
+        )
+    else:
+        s["area_stats"] = con.execute(
+            "SELECT min(area_km2), median(area_km2), max(area_km2) FROM t"
+        ).fetchone()
+        s["top_ranges"] = rows(
+            "SELECT site_name, round(area_km2) FROM t "
+            "ORDER BY area_km2 DESC LIMIT 5"
+        )
+        s["multi_row_names"] = [r[0] for r in rows(
+            "SELECT min(site_name) FROM t GROUP BY lower(site_name) "
+            "HAVING count(*) > 1 ORDER BY 1"
+        )]
+        # Rows that are equal in each column but source_object_id.
+        s["duplicate_names"] = [r[0] for r in rows(
+            "SELECT site_name FROM t GROUP BY site_name, feature_name, "
+            "component_code, operational_status_code, is_joint_base, "
+            "is_firrma_site, is_cui, area_km2, state, country, "
+            "ST_AsWKB(geometry) HAVING count(*) > 1 ORDER BY 1"
+        )]
+    con.close()
+    return s
+
+
+def _measure_join(pts_path, poly_path) -> dict:
+    """Measure the join between the point file and the boundary file.
+
+    The two layers share no ID. This function counts the equal site names
+    and the point-in-polygon matches, each from the two GeoParquet files.
     """
     import duckdb
 
-    for coll_dir, cid, body_fn in (
-        (INSTALL_DIR, INSTALLATIONS_ID, None),
-        (RANGES_DIR, RANGES_ID, None),
-    ):
-        coll = json.loads((coll_dir / "collection.json").read_text())
-        fy_vintage = coll["mirta:fy_vintage"]
-        data_path = coll_dir / f"{cid}.parquet"
-        con = duckdb.connect()
-        con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{data_path}')")
-        row_count = con.execute("SELECT count(*) FROM t").fetchone()[0]
-        component_counts = con.execute(
-            "SELECT component, component_code, count(*) c FROM t "
-            "GROUP BY 1, 2 ORDER BY c DESC"
-        ).fetchall()
-        joint_count = con.execute(
-            "SELECT count(*) FROM t WHERE is_joint_base"
-        ).fetchone()[0]
-        bbox_row = con.execute(
-            "SELECT min(bbox.xmin), min(bbox.ymin), max(bbox.xmax), max(bbox.ymax) "
-            "FROM t"
-        ).fetchone()
-        if cid == INSTALLATIONS_ID:
-            county_matched = con.execute(
-                "SELECT count(*) FROM t WHERE county_geoid IS NOT NULL"
-            ).fetchone()[0]
-            body = _readme_body_installations(
-                row_count, fy_vintage, component_counts, joint_count,
-                bbox_row, county_matched,
-            )
-        else:
-            area_stats = con.execute(
-                "SELECT min(area_km2), median(area_km2), max(area_km2) FROM t"
-            ).fetchone()
-            top_ranges = con.execute(
-                "SELECT site_name, round(area_km2) FROM t ORDER BY area_km2 DESC LIMIT 5"
-            ).fetchall()
-            body = _readme_body_ranges(
-                row_count, fy_vintage, component_counts, joint_count, bbox_row,
-                area_stats, top_ranges,
-            )
-        readme_lib.write_readme(SUB_CATALOG, cid, body)
-        con.close()
-        log(cid, "README.md regenerated (docs-only; no network, no rebuild)")
+    con = duckdb.connect()
+    con.execute("INSTALL spatial; LOAD spatial;")
+    con.execute(f"CREATE VIEW p AS SELECT * FROM read_parquet('{pts_path}')")
+    con.execute(f"CREATE VIEW b AS SELECT * FROM read_parquet('{poly_path}')")
+    con.execute(
+        "CREATE VIEW pn AS SELECT lower(site_name) AS k, min(site_name) AS "
+        "site_name, min(component) AS component FROM p GROUP BY 1"
+    )
+    con.execute(
+        "CREATE VIEW bn AS SELECT lower(site_name) AS k, min(site_name) AS "
+        "site_name, min(component) AS component FROM b GROUP BY 1"
+    )
+
+    def one(sql: str):
+        return con.execute(sql).fetchone()[0]
+
+    pairs, points, same_name = con.execute(
+        "SELECT count(*), count(DISTINCT p.source_object_id), "
+        "count(*) FILTER (WHERE lower(p.site_name) = lower(b.site_name)) "
+        "FROM p JOIN b ON ST_Within(p.geometry, b.geometry)"
+    ).fetchone()
+    oid_pairs, oid_same_name = con.execute(
+        "SELECT count(*), "
+        "count(*) FILTER (WHERE lower(p.site_name) = lower(b.site_name)) "
+        "FROM p JOIN b ON p.source_object_id = b.source_object_id"
+    ).fetchone()
+    report = {
+        "pts_rows": one("SELECT count(*) FROM p"),
+        "poly_rows": one("SELECT count(*) FROM b"),
+        "pts_names": one("SELECT count(*) FROM pn"),
+        "poly_names": one("SELECT count(*) FROM bn"),
+        "name_match": one("SELECT count(*) FROM pn JOIN bn USING (k)"),
+        "pts_only": one("SELECT count(*) FROM pn ANTI JOIN bn USING (k)"),
+        "pts_only_examples": [r[0] for r in con.execute(
+            "SELECT pn.site_name FROM pn ANTI JOIN bn USING (k) "
+            "ORDER BY 1 LIMIT 5"
+        ).fetchall()],
+        "poly_only": one("SELECT count(*) FROM bn ANTI JOIN pn USING (k)"),
+        "poly_only_by_component": con.execute(
+            "SELECT bn.component, count(*) c FROM bn ANTI JOIN pn USING (k) "
+            "GROUP BY 1 ORDER BY c DESC, 1"
+        ).fetchall(),
+        "spatial_pairs": pairs,
+        "spatial_points": points,
+        "spatial_same_name": same_name,
+        "oid_pairs": oid_pairs,
+        "oid_same_name": oid_same_name,
+    }
+    con.close()
+    return report
+
+
+def _stamps(collection_id: str) -> dict:
+    """Return the ``mirta:`` fields of one committed collection.json."""
+    coll_dir = stac_lib.CATALOG / SUB_CATALOG / collection_id
+    coll = json.loads((coll_dir / "collection.json").read_text())
+    return {k: v for k, v in coll.items() if k.startswith("mirta:")}
+
+
+# --- docs-only ------------------------------------------------------------
+def docs() -> None:
+    """Write the docs of both collections again from the published files.
+
+    This path makes no network call and changes no data file. It writes
+    README.md and AGENTS.md, the generated text in collection.json and
+    the description in each style file. It keeps ``updated``, the bbox
+    and the ``mirta:`` fields of collection.json. It sets the start of
+    the temporal extent to ``mirta:source_modified``, as ``build()`` does.
+
+    Run: python3 tools/build_mirta.py --docs-only
+    """
+    pts_path = INSTALL_DIR / f"{INSTALLATIONS_ID}.parquet"
+    poly_path = RANGES_DIR / f"{RANGES_ID}.parquet"
+    stats = {
+        INSTALLATIONS_ID: _measure(pts_path, INSTALLATIONS_ID),
+        RANGES_ID: _measure(poly_path, RANGES_ID),
+    }
+    stamps = {cid: _stamps(cid) for cid in stats}
+    for cid, coll_dir in ((INSTALLATIONS_ID, INSTALL_DIR), (RANGES_ID, RANGES_DIR)):
+        fields = _tile_fields(coll_dir / f"{cid}.pmtiles")
+        _refresh_collection_text(
+            cid, _collection_text(cid, stats[cid], stamps[cid], fields),
+        )
+    _write_docs(stats, stamps, _measure_join(pts_path, poly_path))
+    log("mirta", "docs regenerated (docs-only; no network, no rebuild)")
+
+
+def _tile_fields(pmtiles_path) -> list:
+    """Return the attribute names of the one vector layer in a PMTiles file."""
+    layers = tiles_lib.pmtiles_layers(pmtiles_path)
+    return next(iter(layers.values()))
+
+
+def _refresh_collection_text(collection_id: str, text: dict) -> None:
+    """Write the generated text of one collection.json again.
+
+    ``text`` is the result of ``_collection_text``. The function also
+    reads metadata.yaml again for the providers, the attribution and the
+    authored links. It does not change ``updated``, the bbox, the row
+    count or a ``mirta:`` field. It changes no data file.
+    """
+    meta = meta_lib.load_metadata(SUB_CATALOG, collection_id)
+    cpath = stac_lib.coll_path(SUB_CATALOG, collection_id)
+    path = stac_lib.CATALOG / cpath / "collection.json"
+    coll = json.loads(path.read_text())
+
+    coll["title"] = text["title"]
+    coll["description"] = text["description"]
+    coll["license"] = meta["license"]
+    coll["keywords"] = text["keywords"]
+    coll["providers"] = [*meta["providers"], HOST_PROVIDER]
+    coll["attribution"] = meta["attribution"]
+    coll["table:columns"] = text["columns"]
+    coll["extent"]["temporal"]["interval"] = [
+        [coll["mirta:source_modified"], None]
+    ]
+
+    assets = coll["assets"]
+    assets["data"]["title"] = text["data_title"]
+    assets["data"]["description"] = text["data_description"]
+    assets["pmtiles"]["title"] = text["pmtiles_title"]
+    assets["pmtiles"]["description"] = text["pmtiles_description"]
+    assets["thumbnail"]["description"] = text["thumbnail_description"]
+    # style_asset also writes the description into the style file, so
+    # the size and the checksum of each style asset can change.
+    for style in text["styles"]:
+        key = "style-" + style["file"].removesuffix(".json")
+        assets[key] = styles_lib.style_asset(
+            path.parent, style["file"], style["title"], style["default"],
+            style["description"],
+        )
+
+    # The link order is the order that lib.stac.write_collection writes.
+    _, source_links = stac_lib.source_asset_links(meta)
+    authored = [*source_links, *meta.get("links", [])]
+    generated_rels = {
+        "via", "license", "pmtiles", *stac_lib.NAV_CONTRACT_RELS,
+    }
+    authored_keys = {(link["rel"], link["href"]) for link in authored}
+    structural = [
+        link for link in coll["links"]
+        if link.get("rel") in ("root", "parent", "describedby", "agents")
+    ]
+    pmtiles_links = [
+        {**link, "title": text["pmtiles_title"]}
+        for link in coll["links"] if link.get("rel") == "pmtiles"
+    ]
+    other = [
+        link for link in coll["links"]
+        if link not in structural
+        and link.get("rel") not in generated_rels
+        and (link.get("rel"), link.get("href")) not in authored_keys
+        and link.get("rel") != "related"
+    ]
+    coll["links"] = [
+        *structural,
+        {"rel": "via", "href": meta["source_page"], "type": "text/html",
+         "title": f"{meta['source_name']} (original source)"},
+        {"rel": "license", "href": meta["license_url"], "type": "text/html",
+         "title": meta["license_title"]},
+        *stac_lib.nav_contract_links(f"{cpath}/collection.json"),
+        *authored,
+        *pmtiles_links,
+        *other,
+    ]
+    path.write_text(json.dumps(coll, indent=2, ensure_ascii=False) + "\n")
+
+
+def _write_docs(stats: dict, stamps: dict, join_report: dict) -> None:
+    """Write README.md and AGENTS.md for both collections."""
+    readme_lib.write_readme(
+        SUB_CATALOG, INSTALLATIONS_ID,
+        _readme_body_installations(
+            stats[INSTALLATIONS_ID], stamps[INSTALLATIONS_ID],
+        ),
+    )
+    readme_lib.write_readme(
+        SUB_CATALOG, RANGES_ID,
+        _readme_body_ranges(stats[RANGES_ID], stamps[RANGES_ID]),
+    )
+    (INSTALL_DIR / "AGENTS.md").write_text(_agents_md_installations(
+        stats[INSTALLATIONS_ID], stamps[INSTALLATIONS_ID], join_report,
+        _tile_fields(INSTALL_DIR / f"{INSTALLATIONS_ID}.pmtiles"),
+    ))
+    (RANGES_DIR / "AGENTS.md").write_text(_agents_md_ranges(
+        stats[RANGES_ID], stamps[RANGES_ID],
+        _tile_fields(RANGES_DIR / f"{RANGES_ID}.pmtiles"),
+    ))
 
 
 # --- build ----------------------------------------------------------------
 def build() -> None:
-    import duckdb
     import geopandas as gpd
     import shutil
 
     log("mirta", "fetching MIRTA point and boundary layers")
-    live_modified = _iso_from_epoch_ms(source_modified())
-    fy_vintage = current_fy_vintage()
-    log("mirta", f"FY{fy_vintage} release; source last edited {live_modified}")
+    check_service_quotes()
+    pts_modified = _iso_from_epoch_ms(source_modified(POINTS_LAYER_URL))
+    poly_modified = _iso_from_epoch_ms(source_modified(BOUNDARY_LAYER_URL))
+    page_year = program_page_year()
+    log("mirta", f"program page year {page_year}; point layer last edit "
+        f"{pts_modified}; boundary layer last edit {poly_modified}")
 
     domains = layer_domains(POINTS_LAYER_URL)
     component_domain = domains.get("SITEREPORTINGCOMPONENT", {})
@@ -607,12 +917,8 @@ def build() -> None:
     pts = _normalize(pts_raw, component_domain, status_domain)
     poly = _normalize(poly_raw, component_domain, status_domain)
 
-    # Point-in-polygon county join (tools/lib/tiger_join.py's spatial_join,
-    # landed by a sibling collection's build after this module's own
-    # research phase; see module docstring and AGENTS.md "County and
-    # state join"). No polygon equivalent: a range can span more than one
-    # county, so mirta_ranges deliberately carries no county_geoid -- see
-    # that collection's own AGENTS.md.
+    # The county join is for points only. A boundary can intersect more
+    # than one county, so mirta_ranges has no county_geoid.
     pts, county_report = tiger_lib.spatial_join(pts, level="county")
     log("mirta", f"county spatial join: {county_report}")
     pts = pts[[
@@ -637,313 +943,134 @@ def build() -> None:
         "country", "geometry",
     ]]
 
-    join_report = _measure_join(pts, poly)
-    log("mirta", f"join coverage: {join_report}")
-
     STAGE.mkdir(parents=True, exist_ok=True)
-
-    # --- installations (points) ---
     INSTALL_DIR.mkdir(parents=True, exist_ok=True)
+    RANGES_DIR.mkdir(parents=True, exist_ok=True)
+
     pts_unsorted = STAGE / "installations_unsorted.parquet"
     pts.to_parquet(pts_unsorted)
     pts_final = STAGE / f"{INSTALLATIONS_ID}.parquet"
-    pts_check = tiles_lib.gpio_sort(pts_unsorted, pts_final)
-    log(INSTALLATIONS_ID, f"gpio check: {pts_check}")
+    log(INSTALLATIONS_ID, f"gpio check: {tiles_lib.gpio_sort(pts_unsorted, pts_final)}")
 
-    con = duckdb.connect()
-    con.execute(f"CREATE VIEW ti AS SELECT * FROM read_parquet('{pts_final}')")
-    install_row_count = con.execute("SELECT count(*) FROM ti").fetchone()[0]
-    install_component_counts = con.execute(
-        "SELECT component, component_code, count(*) c FROM ti "
-        "GROUP BY 1, 2 ORDER BY c DESC"
-    ).fetchall()
-    install_joint_count = con.execute(
-        "SELECT count(*) FROM ti WHERE is_joint_base"
-    ).fetchone()[0]
-    install_bbox = con.execute(
-        "SELECT min(bbox.xmin), min(bbox.ymin), max(bbox.xmax), max(bbox.ymax) "
-        "FROM ti"
-    ).fetchone()
-    install_status_counts = con.execute(
-        "SELECT operational_status_code, operational_status, count(*) c FROM ti "
-        "GROUP BY 1, 2 ORDER BY c DESC"
-    ).fetchall()
-    install_county_matched = con.execute(
-        "SELECT count(*) FROM ti WHERE county_geoid IS NOT NULL"
-    ).fetchone()[0]
-    install_state_counts = con.execute(
-        "SELECT state, count(*) c FROM ti GROUP BY 1 ORDER BY c DESC LIMIT 5"
-    ).fetchall()
-
-    pts_pmtiles = INSTALL_DIR / f"{INSTALLATIONS_ID}.pmtiles"
-    pts_include = [
-        "site_name", "component_code", "component", "operational_status_code",
-        "operational_status", "is_joint_base", "is_firrma_site", "state",
-        "county_geoid",
-    ]
-    pts_tile_stats = tiles_lib.tylertoo(
-        pts_final, pts_pmtiles, layer="installations",
-        name="MIRTA installations",
-        description=(
-            "DoD installation point locations from MIRTA, by component, "
-            "operational status and joint-base flag"
-        ),
-        attribution="DoD DISDI MIRTA (public domain)",
-        include=pts_include,
-    )
-    log(INSTALLATIONS_ID, f"tylertoo: {pts_tile_stats}")
-
-    styles_lib.write_style_files(
-        INSTALL_DIR, _style_docs_installations(
-            pts_pmtiles.name, [r[0] for r in install_status_counts],
-        ),
-    )
-    default_install_style = INSTALL_DIR / "styles" / "component.json"
-    thumb_lib.render_thumbnail(
-        default_install_style, pts_final, INSTALL_DIR / "thumbnail.png",
-    )
-
-    shutil.copy2(pts_final, INSTALL_DIR / pts_final.name)
-    install_data_path = INSTALL_DIR / pts_final.name
-
-    stac_lib.write_collection(
-        sub_catalog=SUB_CATALOG,
-        collection_id=INSTALLATIONS_ID,
-        title="MIRTA installations",
-        description=_description_installations(
-            install_row_count, fy_vintage, install_component_counts,
-            install_joint_count,
-        ),
-        keywords=[
-            "defense", "military", "DoD", "MIRTA", "installations",
-            "bases", "DISDI", "joint base", "service component",
-        ],
-        bbox=list(install_bbox),
-        temporal=(f"{fy_vintage}-10-01T00:00:00Z", None),
-        row_count=install_row_count,
-        columns=_table_columns_installations(install_component_counts),
-        data_path=install_data_path,
-        data_title="MIRTA installations, GeoParquet (points)",
-        data_description=(
-            "One row per DoD installation point MIRTA carries, with "
-            "service component, operational status, joint-base and "
-            "FIRRMA flags. Query it in place over HTTP range requests "
-            "with DuckDB; see AGENTS.md for tested recipes."
-        ),
-        pmtiles_path=pts_pmtiles,
-        pmtiles_title="MIRTA installations, PMTiles (layer: installations)",
-        pmtiles_description=(
-            "Vector tiles of the same installation points for web maps, "
-            "carrying the eight attributes the styles use."
-        ),
-        thumbnail_description=(
-            "Continental US preview rendered from the default Component "
-            "style, one dot per installation colored by service "
-            "component."
-        ),
-        styles=[
-            {"file": "component.json", "title": "Component", "default": True,
-             "description": (
-                 "Categorical circles by DoD service reporting component "
-                 "(Army, Navy, Air Force, Marine Corps, Army/Air National "
-                 "Guard, the Reserve components, and Washington "
-                 "Headquarters Service)."
-             )},
-            {"file": "joint-bases.json", "title": "Joint bases",
-             "default": False, "description": (
-                 "Installations MIRTA flags as part of a joint base "
-                 "(established under the 2005 Base Realignment and "
-                 "Closure process, effective 2010-10-01) highlighted in "
-                 "dark olive and enlarged; every other installation in "
-                 "pale khaki."
-             )},
-            {"file": "status.json", "title": "Operational status",
-             "default": False, "description": (
-                 "Categorical circles by MIRTA's own operational-status "
-                 "code (active, semi-active, caretaker, closed, and the "
-                 "small set of other codes this release carries)."
-             )},
-            {"file": "density.json", "title": "Density", "default": False,
-             "description": (
-                 "A heatmap of installation density, olive where "
-                 "installations cluster most densely, fading out at "
-                 "wider spacing; individual points appear once zoomed "
-                 "in past the heatmap's own max zoom."
-             )},
-        ],
-        extra_fields={
-            "mirta:fy_vintage": fy_vintage,
-            "mirta:source_modified": live_modified,
-            "mirta:extracted": now_iso(),
-        },
-    )
-
-    readme_lib.write_readme(
-        SUB_CATALOG, INSTALLATIONS_ID,
-        _readme_body_installations(
-            install_row_count, fy_vintage, install_component_counts,
-            install_joint_count, install_bbox, install_county_matched,
-        ),
-    )
-    _write_agents_md_installations(
-        install_row_count, fy_vintage, install_component_counts,
-        install_joint_count, install_status_counts, install_state_counts,
-        join_report, county_report, con,
-    )
-    con.close()
-
-    # --- ranges (boundaries) ---
-    RANGES_DIR.mkdir(parents=True, exist_ok=True)
     poly_unsorted = STAGE / "ranges_unsorted.parquet"
     poly.to_parquet(poly_unsorted)
     poly_final = STAGE / f"{RANGES_ID}.parquet"
-    poly_check = tiles_lib.gpio_sort(poly_unsorted, poly_final)
-    log(RANGES_ID, f"gpio check: {poly_check}")
+    log(RANGES_ID, f"gpio check: {tiles_lib.gpio_sort(poly_unsorted, poly_final)}")
 
-    con = duckdb.connect()
-    con.execute(f"CREATE VIEW tr AS SELECT * FROM read_parquet('{poly_final}')")
-    ranges_row_count = con.execute("SELECT count(*) FROM tr").fetchone()[0]
-    ranges_component_counts = con.execute(
-        "SELECT component, component_code, count(*) c FROM tr "
-        "GROUP BY 1, 2 ORDER BY c DESC"
-    ).fetchall()
-    ranges_joint_count = con.execute(
-        "SELECT count(*) FROM tr WHERE is_joint_base"
-    ).fetchone()[0]
-    ranges_bbox = con.execute(
-        "SELECT min(bbox.xmin), min(bbox.ymin), max(bbox.xmax), max(bbox.ymax) "
-        "FROM tr"
-    ).fetchone()
-    ranges_status_counts = con.execute(
-        "SELECT operational_status_code, operational_status, count(*) c FROM tr "
-        "GROUP BY 1, 2 ORDER BY c DESC"
-    ).fetchall()
-    area_breaks = con.execute(
-        "SELECT quantile_cont(area_km2, 0.5), quantile_cont(area_km2, 0.8), "
-        "quantile_cont(area_km2, 0.93), quantile_cont(area_km2, 0.98) FROM tr"
-    ).fetchone()
-    area_stats = con.execute(
-        "SELECT min(area_km2), median(area_km2), max(area_km2) FROM tr"
-    ).fetchone()
-    top_ranges = con.execute(
-        "SELECT site_name, round(area_km2) FROM tr ORDER BY area_km2 DESC LIMIT 5"
-    ).fetchall()
+    stats = {
+        INSTALLATIONS_ID: _measure(pts_final, INSTALLATIONS_ID),
+        RANGES_ID: _measure(poly_final, RANGES_ID),
+    }
+    extracted = now_iso()
+    stamps = {
+        INSTALLATIONS_ID: {
+            "mirta:program_page_year": page_year,
+            "mirta:source_modified": pts_modified,
+            "mirta:extracted": extracted,
+            "mirta:dropped_column_values": _dropped_column_values(pts_raw),
+            "mirta:county_spatial_join": county_report,
+        },
+        RANGES_ID: {
+            "mirta:program_page_year": page_year,
+            "mirta:source_modified": poly_modified,
+            "mirta:extracted": extracted,
+            "mirta:dropped_column_values": _dropped_column_values(poly_raw),
+            "mirta:repaired_geometries": n_repaired,
+        },
+    }
 
+    # --- installations (points) ---
+    pts_pmtiles = INSTALL_DIR / f"{INSTALLATIONS_ID}.pmtiles"
+    pts_tile_stats = tiles_lib.tylertoo(
+        pts_final, pts_pmtiles, layer="installations",
+        name=INSTALLATIONS_TITLE,
+        description=(
+            "DoD site point locations from MIRTA, by component, "
+            "operational status and joint-base flag"
+        ),
+        attribution="DoD DISDI MIRTA (public domain)",
+        include=[
+            "site_name", "component_code", "component",
+            "operational_status_code", "operational_status",
+            "is_joint_base", "is_firrma_site", "state", "county_geoid",
+        ],
+    )
+    log(INSTALLATIONS_ID, f"tylertoo: {pts_tile_stats}")
+    install_status_codes = [
+        r[0] for r in stats[INSTALLATIONS_ID]["status_counts"]
+    ]
+    styles_lib.write_style_files(
+        INSTALL_DIR,
+        _style_docs_installations(pts_pmtiles.name, install_status_codes),
+    )
+    thumb_lib.render_thumbnail(
+        INSTALL_DIR / "styles" / "component.json", pts_final,
+        INSTALL_DIR / "thumbnail.png",
+    )
+    shutil.copy2(pts_final, INSTALL_DIR / pts_final.name)
+    stac_lib.write_collection(
+        sub_catalog=SUB_CATALOG,
+        collection_id=INSTALLATIONS_ID,
+        bbox=list(stats[INSTALLATIONS_ID]["bbox"]),
+        temporal=(pts_modified, None),
+        row_count=stats[INSTALLATIONS_ID]["row_count"],
+        data_path=INSTALL_DIR / pts_final.name,
+        pmtiles_path=pts_pmtiles,
+        extra_fields=stamps[INSTALLATIONS_ID],
+        **_collection_text(
+            INSTALLATIONS_ID, stats[INSTALLATIONS_ID],
+            stamps[INSTALLATIONS_ID], _tile_fields(pts_pmtiles),
+        ),
+    )
+
+    # --- ranges (boundaries) ---
+    area_breaks = _area_breaks(poly_final)
     area_colors = ["#ded6b8", "#c3b091", "#9c8f5e", "#6b6b2a", "#3f3f14"]
     area_edges = [(None, area_colors[0])] + [
         (round(b, 1), area_colors[i + 1]) for i, b in enumerate(area_breaks)
     ]
-
     poly_pmtiles = RANGES_DIR / f"{RANGES_ID}.pmtiles"
-    poly_include = [
-        "site_name", "component_code", "component", "operational_status_code",
-        "operational_status", "is_joint_base", "area_km2", "state",
-    ]
     poly_tile_stats = tiles_lib.tylertoo(
         poly_final, poly_pmtiles, layer="ranges",
-        name="MIRTA ranges",
+        name=RANGES_TITLE,
         description=(
-            "DoD installation, range and training-area boundaries from "
-            "MIRTA, by component, operational status and area"
+            "DoD site boundaries from MIRTA, by component, operational "
+            "status and area"
         ),
         attribution="DoD DISDI MIRTA (public domain)",
-        include=poly_include,
+        include=[
+            "site_name", "component_code", "component",
+            "operational_status_code", "operational_status",
+            "is_joint_base", "area_km2", "state",
+        ],
     )
     log(RANGES_ID, f"tylertoo: {poly_tile_stats}")
-
+    ranges_status_codes = [r[0] for r in stats[RANGES_ID]["status_counts"]]
     styles_lib.write_style_files(
-        RANGES_DIR, _style_docs_ranges(
-            poly_pmtiles.name, area_edges, [r[0] for r in ranges_status_counts],
-        ),
+        RANGES_DIR,
+        _style_docs_ranges(poly_pmtiles.name, area_edges, ranges_status_codes),
     )
-    default_ranges_style = RANGES_DIR / "styles" / "component.json"
     thumb_lib.render_thumbnail(
-        default_ranges_style, poly_final, RANGES_DIR / "thumbnail.png",
+        RANGES_DIR / "styles" / "component.json", poly_final,
+        RANGES_DIR / "thumbnail.png",
     )
-
     shutil.copy2(poly_final, RANGES_DIR / poly_final.name)
-    ranges_data_path = RANGES_DIR / poly_final.name
-
     stac_lib.write_collection(
         sub_catalog=SUB_CATALOG,
         collection_id=RANGES_ID,
-        title="MIRTA ranges",
-        description=_description_ranges(
-            ranges_row_count, fy_vintage, ranges_component_counts,
-            n_repaired, top_ranges,
-        ),
-        keywords=[
-            "defense", "military", "DoD", "MIRTA", "ranges",
-            "training areas", "boundaries", "DISDI", "service component",
-        ],
-        bbox=list(ranges_bbox),
-        temporal=(f"{fy_vintage}-10-01T00:00:00Z", None),
-        row_count=ranges_row_count,
-        columns=_table_columns_ranges(ranges_component_counts),
-        data_path=ranges_data_path,
-        data_title="MIRTA ranges, GeoParquet (polygons)",
-        data_description=(
-            "One row per DoD installation, range or training-area "
-            "boundary MIRTA carries, with service component, "
-            "operational status, joint-base flag and a derived "
-            "area_km2. Query it in place over HTTP range requests with "
-            "DuckDB; see AGENTS.md for tested recipes."
-        ),
+        bbox=list(stats[RANGES_ID]["bbox"]),
+        temporal=(poly_modified, None),
+        row_count=stats[RANGES_ID]["row_count"],
+        data_path=RANGES_DIR / poly_final.name,
         pmtiles_path=poly_pmtiles,
-        pmtiles_title="MIRTA ranges, PMTiles (layer: ranges)",
-        pmtiles_description=(
-            "Vector tiles of the same boundaries for web maps, carrying "
-            "the eight attributes the styles use. Collapses to a point "
-            "at coarse zooms (tools/lib/tiles.py's polygon default), so "
-            "every style here pairs its fill layer with a matching "
-            "circle layer."
+        extra_fields=stamps[RANGES_ID],
+        **_collection_text(
+            RANGES_ID, stats[RANGES_ID], stamps[RANGES_ID],
+            _tile_fields(poly_pmtiles),
         ),
-        thumbnail_description=(
-            "Continental US preview rendered from the default Component "
-            "style, polygons filled by service component."
-        ),
-        styles=[
-            {"file": "component.json", "title": "Component", "default": True,
-             "description": (
-                 "Categorical fill by DoD service reporting component, "
-                 "with a matching circle layer for sites that collapse "
-                 "to a point at coarse zooms."
-             )},
-            {"file": "large-ranges.json", "title": "Large ranges",
-             "default": False, "description": (
-                 "Area-classed fill from pale khaki (small sites) to "
-                 "dark olive, breaks measured from this release's own "
-                 "area_km2 quantiles -- the choropleth that shows the "
-                 "vast Western test and training ranges against "
-                 "hundreds of small sites."
-             )},
-            {"file": "status.json", "title": "Status", "default": False,
-             "description": (
-                 "Categorical fill by MIRTA's own operational-status "
-                 "code, with a matching circle layer for collapsed sites."
-             )},
-        ],
-        extra_fields={
-            "mirta:fy_vintage": fy_vintage,
-            "mirta:source_modified": live_modified,
-            "mirta:extracted": now_iso(),
-            "mirta:repaired_geometries": n_repaired,
-        },
     )
 
-    readme_lib.write_readme(
-        SUB_CATALOG, RANGES_ID,
-        _readme_body_ranges(
-            ranges_row_count, fy_vintage, ranges_component_counts,
-            ranges_joint_count, ranges_bbox, area_stats, top_ranges,
-        ),
-    )
-    _write_agents_md_ranges(
-        ranges_row_count, fy_vintage, ranges_component_counts,
-        ranges_joint_count, ranges_status_counts, n_repaired, area_stats,
-        top_ranges, join_report, con,
-    )
-    con.close()
+    _write_docs(stats, stamps, _measure_join(pts_final, poly_final))
 
     touched = stac_lib.regenerate_links()
     doc_touched = stac_lib.regenerate_catalog_docs()
@@ -953,71 +1080,130 @@ def build() -> None:
     log("mirta", "build complete")
 
 
+def _area_breaks(poly_path) -> tuple:
+    """Return the ``area_km2`` quantiles that class the area style."""
+    import duckdb
+
+    con = duckdb.connect()
+    breaks = con.execute(
+        "SELECT " + ", ".join(
+            f"quantile_cont(area_km2, {q})" for q in AREA_QUANTILES
+        ) + f" FROM read_parquet('{poly_path}')"
+    ).fetchone()
+    con.close()
+    return breaks
+
+
+# --- Text helpers -----------------------------------------------------------
+def _data_url(collection_id: str) -> str:
+    return (
+        "https://data.source.coop/portolan-mirrors/us-federal-data/"
+        f"{SUB_CATALOG}/{collection_id}/{collection_id}.parquet"
+    )
+
+
+def _n_of(count: int, total: int) -> str:
+    """Return "all N rows" or "X of N rows"."""
+    if count == total:
+        return f"all {total:,} rows"
+    return f"{count:,} of {total:,} rows"
+
+
+def _code_list(values: list) -> str:
+    return ", ".join(f"`{v}`" for v in values)
+
+
+def _component_rows(component_counts: list) -> str:
+    return "\n".join(
+        f"| {name or code} | {c:,} |" for name, code, c in component_counts
+    )
+
+
+def _dropped_sentence(dropped: dict, total: int) -> str:
+    """Say how many rows have a value in each dropped source column."""
+    parts = [f"{col} {n:,}" for col, n in dropped.items()]
+    return (
+        "The builder drops these source columns. The number after each "
+        f"name is the count of rows, of {total:,}, with a value other than "
+        f"NULL, blank text or \"na\": {', '.join(parts)}."
+    )
+
+
 # --- Column docs ------------------------------------------------------------
-_SHARED_DESCRIPTIONS = {
-    "source_object_id": (
-        "The FeatureServer's own OBJECTID for this row. Not a stable "
-        "cross-release identifier -- it is an Esri service-internal "
-        "row id -- and not usable to join this collection to "
-        "`defense/mirta_ranges`/`mirta_installations`; see AGENTS.md for "
-        "the measured join this catalog uses instead."
-    ),
-    "site_name": "The MIRTA site name (SITENAME in the source).",
-    "feature_name": (
-        "The MIRTA feature name (FEATURENAME in the source). Measured: "
-        "identical to site_name for the large majority of rows in this "
-        "release; kept as its own column because the source ships both."
-    ),
-    "component_code": (
-        "DoD service reporting-component code (SITEREPORTINGCOMPONENT in "
-        "the source), exactly as the FeatureServer's own coded-value "
-        "domain spells it (case-significant, for example "
-        "'armyNationalGuard')."
-    ),
-    "component": (
-        "Derived. component_code decoded against the FeatureServer "
-        "layer's own published domain, joined in at build time."
-    ),
-    "operational_status_code": (
-        "MIRTA's own operational-status code (SITEOPERATIONALSTATUS in "
-        "the source), lowercased. This release carries one code, "
-        "'excs', that is absent from the layer's own published domain; "
-        "kept as the raw code regardless."
-    ),
-    "operational_status": (
-        "Derived. operational_status_code decoded against the "
-        "FeatureServer layer's own published domain. NULL for a code "
-        "the domain does not define (see operational_status_code)."
-    ),
-    "is_joint_base": (
-        "Derived. Whether MIRTA flags this site as part of a joint base "
-        "(ISJOINTBASE in the source, a yes/no/tbd code converted to a "
-        "nullable boolean; 'tbd' becomes NULL, not false)."
-    ),
-    "is_firrma_site": (
-        "Derived. Whether this site was released in a map supplementing "
-        "a Foreign Investment Risk Review Modernization Act (FIRRMA) "
-        "Real Estate Regulation (31 CFR Part 802) review (ISFIRRMASITE "
-        "in the source, converted to a nullable boolean)."
-    ),
-    "is_cui": (
-        "Derived. Whether this row's own detail is marked Controlled "
-        "Unclassified Information (ISCUI in the source, converted to a "
-        "nullable boolean). Measured: false for every row in this "
-        "public release -- a true value would not be publicly "
-        "releasable in the first place."
-    ),
-    "state": (
-        "Two-letter state/territory postal code (STATENAMECODE in the "
-        "source, uppercased)."
-    ),
-    "country": "Country code (COUNTRYNAME in the source). 'usa' for every row in this release.",
-}
+def _shared_descriptions(s: dict) -> dict:
+    """Return the descriptions of the columns that both collections have."""
+    total = s["row_count"]
+    decoded = ", ".join(
+        f"'{code}' ({label})" for code, label, _ in s["status_counts"]
+        if label is not None
+    )
+    undecoded = ", ".join(f"'{code}'" for code, _ in s["undecoded"])
+    n_undecoded = sum(n for _, n in s["undecoded"])
+    countries = ", ".join(f"'{c}' on {n:,} rows" for c, n in s["countries"])
+    return {
+        "source_object_id": (
+            "OBJECTID of the row in its FeatureServer layer. Each layer "
+            "has its own OBJECTID values, so this column does not join the "
+            "point collection to the boundary collection. See AGENTS.md of "
+            "`defense/mirta_installations` for the measured join."
+        ),
+        "site_name": "Site name (SITENAME in the source).",
+        "feature_name": (
+            "Feature name (FEATURENAME in the source). Equal to site_name "
+            f"on {_n_of(s['feature_same'], total)}."
+        ),
+        "component_code": (
+            "Service reporting component code (SITEREPORTINGCOMPONENT in "
+            "the source), in the case that the source gives. The value is "
+            "case-sensitive, for example 'armyNationalGuard'."
+        ),
+        "component": (
+            "Derived. component_code decoded with the coded-value domain "
+            "that FeatureServer layer 0 (DoD Sites - Point) publishes for "
+            "SITEREPORTINGCOMPONENT. Layer 1 publishes no domain, so the "
+            "builder uses the layer 0 domain for both layers."
+        ),
+        "operational_status_code": (
+            "Operational status code (SITEOPERATIONALSTATUS in the "
+            f"source), in lower case. Codes with a label: {decoded}."
+            + (f" Codes with no label: {undecoded}." if undecoded else "")
+        ),
+        "operational_status": (
+            "Derived. operational_status_code decoded with the coded-value "
+            "domain that FeatureServer layer 0 (DoD Sites - Point) "
+            "publishes for SITEOPERATIONALSTATUS. Layer 1 publishes no "
+            f"domain. NULL on {n_undecoded:,} rows, where the domain has "
+            "no label for the code."
+        ),
+        "is_joint_base": (
+            "Derived. ISJOINTBASE in the source, a yes/no/tbd code. 'yes' "
+            "is true, 'no' is false and 'tbd' is NULL. True on "
+            f"{s['joint_count']:,} rows."
+        ),
+        "is_firrma_site": (
+            "Derived. ISFIRRMASITE in the source, a yes/no/tbd code "
+            "converted as is_joint_base. The release notes define the "
+            f"attribute: \"{FIRRMA_QUOTE}\" True on "
+            f"{s['firrma_count']:,} rows."
+        ),
+        "is_cui": (
+            "Derived. ISCUI in the source, a yes/no/tbd code converted as "
+            "is_joint_base. The release notes define the attribute: "
+            f"\"{CUI_QUOTE}\". True on {s['cui_count']:,} rows."
+        ),
+        "state": (
+            "State or territory postal code (STATENAMECODE in the source, "
+            "in upper case)."
+        ),
+        "country": f"Country code (COUNTRYNAME in the source): {countries}.",
+    }
 
 
-def _table_columns_installations(component_counts: list) -> list:
+def _table_columns_installations(s: dict, stamps: dict) -> list:
+    shared = _shared_descriptions(s)
+    vintage = stamps["mirta:county_spatial_join"]["tiger_vintage"]
     cols = [
-        {"name": name, "type": t, "description": _SHARED_DESCRIPTIONS[name]}
+        {"name": name, "type": t, "description": shared[name]}
         for name, t in [
             ("source_object_id", "int64"), ("site_name", "string"),
             ("feature_name", "string"), ("component_code", "string"),
@@ -1030,38 +1216,37 @@ def _table_columns_installations(component_counts: list) -> list:
     cols.append({
         "name": "county_geoid", "type": "string",
         "description": (
-            "Derived. Census county GEOID (state FIPS + county FIPS), "
-            "from a point-in-polygon spatial join against "
-            "us-census-tiger county geometry at this catalog's pinned "
-            "TIGER vintage (`tools/lib/tiger_join.py`'s `spatial_join`). "
-            "NULL for a point that falls outside every TIGER county "
-            "polygon; see AGENTS.md for the measured match count."
+            "Derived. Census county GEOID (state FIPS and county FIPS), "
+            "from a point-in-polygon join to the us-census-tiger county "
+            f"polygons of TIGER {vintage}. NULL for a point outside all "
+            "county polygons."
         ),
     })
     cols.append({
         "name": "state_geoid", "type": "string",
         "description": (
             "Derived. The first two characters of county_geoid (state "
-            "FIPS). NULL wherever county_geoid is NULL."
+            "FIPS). NULL where county_geoid is NULL."
         ),
     })
     cols.append({
         "name": "geometry", "type": "geometry",
-        "description": "Point (WKB, OGC:CRS84), as the source ships it.",
+        "description": "Point (WKB, OGC:CRS84), as the source gives it.",
     })
     cols.append({
         "name": "bbox", "type": "struct",
         "description": (
             "Derived. GeoParquet 1.1 bounding-box covering column (xmin, "
-            "ymin, xmax, ymax); for a point it repeats the coordinates."
+            "ymin, xmax, ymax). For a point it repeats the coordinates."
         ),
     })
     return cols
 
 
-def _table_columns_ranges(component_counts: list) -> list:
+def _table_columns_ranges(s: dict) -> list:
+    shared = _shared_descriptions(s)
     cols = [
-        {"name": name, "type": t, "description": _SHARED_DESCRIPTIONS[name]}
+        {"name": name, "type": t, "description": shared[name]}
         for name, t in [
             ("source_object_id", "int64"), ("site_name", "string"),
             ("feature_name", "string"), ("component_code", "string"),
@@ -1074,24 +1259,23 @@ def _table_columns_ranges(component_counts: list) -> list:
         "name": "area_km2", "type": "float64",
         "description": (
             "Derived. Polygon area in square kilometers, computed in "
-            "EPSG:6933 (WGS 84 / NSIDC EASE-Grid 2.0 Global, a global "
-            "equal-area projection) after repairing any invalid "
-            "geometry. Not in the source, which ships only "
-            "Shape__Area/Shape__Length in its own storage spatial "
-            "reference (degrees); those two raw columns are dropped."
+            "EPSG:6933 (WGS 84 / NSIDC EASE-Grid 2.0 Global, an equal-area "
+            "projection) after the repair of invalid polygons. The source "
+            "columns Shape__Area and Shape__Length are dropped. The layer "
+            "gives their units as esriDecimalDegrees."
         ),
     })
     cols += [
-        {"name": name, "type": t, "description": _SHARED_DESCRIPTIONS[name]}
+        {"name": name, "type": t, "description": shared[name]}
         for name, t in [("state", "string"), ("country", "string")]
     ]
     cols.append({
         "name": "geometry", "type": "geometry",
         "description": (
-            "Polygon or MultiPolygon (WKB, OGC:CRS84). 73 of this "
-            "release's rows arrived topologically invalid and were "
-            "repaired with a zero-width buffer before this file was "
-            "written; see AGENTS.md."
+            "Polygon or MultiPolygon (WKB, OGC:CRS84). The builder repairs "
+            "a polygon that is invalid in the source with a zero-width "
+            "buffer. `mirta:repaired_geometries` in collection.json holds "
+            "the number of repaired polygons."
         ),
     })
     cols.append({
@@ -1104,130 +1288,249 @@ def _table_columns_ranges(component_counts: list) -> list:
     return cols
 
 
-# --- Descriptions / README / AGENTS.md -------------------------------------
-def _component_line(component_counts: list) -> str:
-    return ", ".join(f"{c:,} {(name or code)}" for name, code, c in component_counts[:6])
+# --- collection.json text ---------------------------------------------------
+def _collection_text(
+    collection_id: str, s: dict, stamps: dict, tile_fields: list,
+) -> dict:
+    """Return the generated text of one collection.json.
+
+    The keys are argument names of ``lib.stac.write_collection``. The
+    build path gives them to that function. The docs path gives them to
+    ``_refresh_collection_text``. The two paths write the same text.
+    """
+    status_codes = _code_list(sorted(r[0] for r in s["status_counts"]))
+    fields = ", ".join(tile_fields)
+    if collection_id == INSTALLATIONS_ID:
+        return {
+            "title": INSTALLATIONS_TITLE,
+            "description": _description_installations(s),
+            "keywords": [
+                "defense", "military", "DoD", "MIRTA", "installations",
+                "bases", "DISDI", "joint base", "service component",
+            ],
+            "columns": _table_columns_installations(s, stamps),
+            "data_title": f"{INSTALLATIONS_TITLE}, GeoParquet (points)",
+            "data_description": (
+                "One row for each point in the MIRTA layer \"DoD Sites - "
+                "Point\", with service reporting component, operational "
+                "status, joint-base flag, FIRRMA flag and county GEOID. "
+                "See AGENTS.md for tested queries."
+            ),
+            "pmtiles_title": (
+                f"{INSTALLATIONS_TITLE}, PMTiles (layer: installations)"
+            ),
+            "pmtiles_description": (
+                "Vector tiles of the same points. The layer "
+                f"`installations` has {len(tile_fields)} attributes: "
+                f"{fields}."
+            ),
+            "thumbnail_description": (
+                "Preview rendered from the default Component style, one "
+                "dot for each site, colored by service reporting component."
+            ),
+            "styles": [
+                {"file": "component.json", "title": "Component",
+                 "default": True, "description": (
+                     "Circles colored by service reporting component "
+                     "(`component_code`)."
+                 )},
+                {"file": "joint-bases.json", "title": "Joint bases",
+                 "default": False, "description": (
+                     "Sites where `is_joint_base` is true, in dark olive "
+                     "and enlarged. All other sites in pale khaki."
+                 )},
+                {"file": "status.json", "title": "Operational status",
+                 "default": False, "description": (
+                     "Circles colored by `operational_status_code`: "
+                     f"{status_codes}."
+                 )},
+                {"file": "density.json", "title": "Density",
+                 "default": False, "description": (
+                     "A heatmap of point density up to zoom 9. Single "
+                     "points show from zoom 7."
+                 )},
+            ],
+        }
+    quantiles = ", ".join(str(q) for q in AREA_QUANTILES)
+    return {
+        "title": RANGES_TITLE,
+        "description": _description_ranges(s, stamps),
+        "keywords": [
+            "defense", "military", "DoD", "MIRTA", "installations", "ranges",
+            "training areas", "boundaries", "DISDI", "service component",
+        ],
+        "columns": _table_columns_ranges(s),
+        "data_title": f"{RANGES_TITLE}, GeoParquet (polygons)",
+        "data_description": (
+            "One row for each polygon in the MIRTA layer \"DoD Sites - "
+            "Boundary\", with service reporting component, operational "
+            "status, joint-base flag and a derived area_km2. See AGENTS.md "
+            "for tested queries."
+        ),
+        "pmtiles_title": f"{RANGES_TITLE}, PMTiles (layer: ranges)",
+        "pmtiles_description": (
+            "Vector tiles of the same boundaries. The layer `ranges` has "
+            f"{len(tile_fields)} attributes: {fields}. A small polygon "
+            "collapses to a point at low zoom, so each style pairs its "
+            "fill layer with a circle layer."
+        ),
+        "thumbnail_description": (
+            "Preview rendered from the default Component style, polygons "
+            "filled by service reporting component."
+        ),
+        "styles": [
+            {"file": "component.json", "title": "Component", "default": True,
+             "description": (
+                 "Fill colored by service reporting component "
+                 "(`component_code`), with a circle layer for polygons "
+                 "that collapse to a point."
+             )},
+            {"file": "large-ranges.json", "title": "Large ranges",
+             "default": False, "description": (
+                 "Fill by `area_km2` class, from pale khaki for the "
+                 "smallest sites to dark olive for the largest. The class "
+                 f"breaks are the {quantiles} quantiles of `area_km2`."
+             )},
+            {"file": "status.json", "title": "Status", "default": False,
+             "description": (
+                 f"Fill colored by `operational_status_code`: "
+                 f"{status_codes}. A circle layer shows polygons that "
+                 "collapse to a point."
+             )},
+        ],
+    }
 
 
-def _description_installations(
-    row_count: int, fy_vintage: str, component_counts: list, joint_count: int,
-) -> str:
+def _description_installations(s: dict) -> str:
     body = (
-        f"DoD installation point locations from the FY{fy_vintage} "
-        f"Military Installations, Ranges and Training Areas (MIRTA) "
-        f"release, compiled by the [DISDI "
-        f"Program](https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html) "
-        f"from the four Military Service Component headquarters: "
-        f"{row_count:,} point rows ({_component_line(component_counts)} and "
-        f"others), with service component, operational status, "
-        f"joint-base/FIRRMA flags, and a `county_geoid` from a spatial "
-        f"join to US Census TIGER counties. MIRTA documents itself as not a "
-        f"complete list of DoD property, and its point and boundary "
-        f"locations are for planning purposes, not legal or surveyed "
-        f"parcel boundaries. See [`defense/mirta_ranges`](../mirta_ranges/README.md) "
-        f"for the matching boundary polygons, and the "
-        f"[AGENTS.md](AGENTS.md) guide for how the two collections join "
-        f"(there is no shared ID) and for status-code quirks."
+        "Point locations of Department of Defense (DoD) sites from the "
+        "Military Installations, Ranges and Training Areas (MIRTA) "
+        "feature service of the [DISDI "
+        f"Program]({DISDI_PAGE_URL}): {s['row_count']:,} rows from the "
+        "layer \"DoD Sites - Point\", with service reporting component, "
+        "operational status, joint-base and FIRRMA flags, and a "
+        "`county_geoid` from a spatial join to US Census TIGER counties. "
+        "The source says that the list is not a complete collection of "
+        "DoD facilities and that the locations are for planning purposes "
+        "only. The boundary polygons are in "
+        "[`defense/mirta_ranges`](../mirta_ranges/README.md). The two "
+        "collections share no ID column, and [AGENTS.md](AGENTS.md) gives "
+        "the measured join."
     )
     return meta_lib.render_description(
         meta_lib.load_metadata(SUB_CATALOG, INSTALLATIONS_ID), body,
     )
 
 
-def _description_ranges(
-    row_count: int, fy_vintage: str, component_counts: list,
-    n_repaired: int, top_ranges: list,
-) -> str:
-    top = ", ".join(f"{name} ({area:,.0f} km2)" for name, area in top_ranges[:3])
+def _description_ranges(s: dict, stamps: dict) -> str:
+    top = ", ".join(
+        f"{name} ({area:,.0f} km2)" for name, area in s["top_ranges"][:3]
+    )
     body = (
-        f"DoD installation, range and training-area boundaries from the "
-        f"FY{fy_vintage} Military Installations, Ranges and Training "
-        f"Areas (MIRTA) release, compiled by the [DISDI "
-        f"Program](https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html) "
-        f"from the four Military Service Component headquarters: "
-        f"{row_count:,} boundary rows ({_component_line(component_counts)} "
-        f"and others), with a derived area_km2 and the same component, "
-        f"status and joint-base attributes as the point collection. The "
-        f"largest boundaries by measured area are {top} -- the vast "
-        f"Western test and training ranges this dataset is best known "
-        f"for. {n_repaired} polygon(s) in this release arrived "
-        f"topologically invalid and were repaired before this file was "
-        f"written. MIRTA documents itself as not a complete list of DoD "
-        f"property, and its boundaries are for planning purposes, not "
-        f"legal or surveyed parcel boundaries. See "
-        f"[`defense/mirta_installations`](../mirta_installations/README.md) "
-        f"for the matching points, and the [AGENTS.md](AGENTS.md) guide "
-        f"for how the two collections join (there is no shared ID)."
+        "Boundary polygons of Department of Defense (DoD) sites from the "
+        "Military Installations, Ranges and Training Areas (MIRTA) "
+        "feature service of the [DISDI "
+        f"Program]({DISDI_PAGE_URL}): {s['row_count']:,} rows from the "
+        "layer \"DoD Sites - Boundary\", with service reporting component, "
+        "operational status, joint-base flag and a derived `area_km2`. "
+        "The id `mirta_ranges` is a path name: the collection holds the "
+        "boundary of each site in the layer, not only the ranges. The "
+        f"largest boundaries by measured area are {top}. The builder "
+        f"repaired {stamps['mirta:repaired_geometries']:,} polygons that "
+        "were invalid in the source. The source says that the list is not "
+        "a complete collection of DoD facilities and that the boundaries "
+        "are for planning purposes only. The point locations are in "
+        "[`defense/mirta_installations`](../mirta_installations/README.md), "
+        "and its [AGENTS.md](../mirta_installations/AGENTS.md) gives the "
+        "measured join between the two collections."
     )
     return meta_lib.render_description(
         meta_lib.load_metadata(SUB_CATALOG, RANGES_ID), body,
     )
 
 
-def _readme_body_installations(
-    row_count: int, fy_vintage: str, component_counts: list,
-    joint_count: int, bbox: tuple, county_matched: int,
-) -> str:
-    rows = "\n".join(f"| {name or code} | {c:,} |" for name, code, c in component_counts)
-    data_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        "defense/mirta_installations/mirta_installations.parquet"
+# --- README bodies ----------------------------------------------------------
+def _readme_body_installations(s: dict, stamps: dict) -> str:
+    data_url = _data_url(INSTALLATIONS_ID)
+    total = s["row_count"]
+    checks = "\n".join([
+        readme_lib.claim_check(
+            "mirta-installations-row-count",
+            f"SELECT count(*) AS n FROM read_parquet('{data_url}') "
+            f"HAVING n != {total};",
+        ),
+        readme_lib.claim_check(
+            "mirta-installations-county-matched",
+            f"SELECT count(*) AS n FROM read_parquet('{data_url}') WHERE "
+            f"county_geoid IS NOT NULL HAVING n != {s['county_matched']};",
+        ),
+    ])
+    flag_check = readme_lib.claim_check(
+        "mirta-installations-flag-counts",
+        "SELECT count(*) FILTER (WHERE is_joint_base) AS joint, "
+        "count(*) FILTER (WHERE is_firrma_site) AS firrma "
+        f"FROM read_parquet('{data_url}') "
+        f"HAVING joint != {s['joint_count']} OR firrma != {s['firrma_count']};",
     )
-    county_matched_check = readme_lib.claim_check(
-        "mirta-installations-county-matched",
-        f"SELECT count(*) AS n FROM read_parquet('{data_url}') WHERE "
-        f"county_geoid IS NOT NULL HAVING n != {county_matched};",
-    )
-    row_count_check = readme_lib.claim_check(
-        "mirta-installations-row-count",
-        f"SELECT count(*) AS n FROM read_parquet('{data_url}') HAVING n != {row_count};",
-    )
+    extracted_date = stamps["mirta:extracted"][:10]
     return f"""
-DoD installation point locations from the **FY{fy_vintage}** [Military
-Installations, Ranges and Training Areas
-(MIRTA)](https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html) release,
-compiled by the DISDI Program from the four Military Service Component
-headquarters: **{row_count:,} point rows**, with service reporting
-component, operational status, joint-base/FIRRMA flags, and a
+Point locations of Department of Defense (DoD) sites from the
+[Military Installations, Ranges and Training Areas (MIRTA)]({DISDI_PAGE_URL})
+feature service of the DISDI Program: **{total:,} rows**, one for each
+point in the layer "DoD Sites - Point". Each row has the service reporting
+component, the operational status, a joint-base flag, a FIRRMA flag, and a
 `county_geoid` from a spatial join to
-[us-census-tiger]({tiger_catalog_url()}) counties
-({county_matched:,} of {row_count:,} points matched).
-{county_matched_check}
-{row_count_check}
+[us-census-tiger]({tiger_catalog_url()}) counties. `county_geoid` is not
+NULL on {_n_of(s['county_matched'], total)}.
+{checks}
 
-The [AGENTS.md](AGENTS.md) guide carries the measured join to
-[`defense/mirta_ranges`](../mirta_ranges/README.md) (there is no shared ID
-column), the TIGER county join's measured coverage, the undocumented
-status code this release carries, and tested queries.
+The boundary polygons of the sites are in
+[`defense/mirta_ranges`](../mirta_ranges/README.md). The two files share no
+ID column. The [AGENTS.md](AGENTS.md) guide gives the measured join.
 
 ## What a row is
 
-One row per MIRTA site point, by service reporting component:
+One row for each MIRTA site point. Rows by service reporting component:
 
 | Component | Rows |
 |---|---:|
-{rows}
+{_component_rows(s['component_counts'])}
 
-{joint_count:,} of these {row_count:,} points are flagged as part of a
-joint base.
+The [Schema](#schema) section gives the row count of each flag. The
+[release notes]({RELEASE_NOTES_URL}) say this about joint bases:
+"{JOINT_BASE_QUOTE}"
+{flag_check}
+
+## Release and dates
+
+- The [DISDI program page]({DISDI_PAGE_URL}) titles the dataset
+  "Geospatial Information for U.S. Military Installations, Ranges, and
+  Training Areas ({stamps['mirta:program_page_year']})".
+- The [release notes]({RELEASE_NOTES_URL}) that the page links, read on
+  {QUOTES_READ}, have the date "{RELEASE_NOTES_DATE}". They describe
+  boundaries "{RELEASE_NOTES_RPI_QUOTE}".
+- Layer 0 of the feature service gives {stamps['mirta:source_modified']}
+  as its last data edit (`editingInfo.dataLastEditDate`). The builder read
+  the layer on {extracted_date}.
+
+These sources do not give one release year for the points, and this
+catalog does not assign one. `mirta:source_modified` and `mirta:extracted`
+in [collection.json](collection.json) hold the two dates. The temporal
+extent of the collection starts at the last data edit.
 
 ## Coverage
 
-The spatial extent measured from the data is
-[{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (lon/lat).
-The FeatureServer item's own listing describes this coverage as
-"Publicly releasable locations of DoD Sites in the 50 states, Puerto
-Rico, and Guam." MIRTA's own description is explicit that "this list
-does not necessarily represent a comprehensive collection of all
-Department of Defense facilities," and its locations are for planning
-purposes, not legal or surveyed parcel boundaries.
+The measured extent is
+[{s['bbox'][0]:.4f}, {s['bbox'][1]:.4f}, {s['bbox'][2]:.4f}, {s['bbox'][3]:.4f}]
+(longitude, latitude). `state` has {s['n_states']} values. The
+[service metadata]({SERVICE_URL}?f=json) describes the content as
+"{SERVICE_COVERAGE_QUOTE}"
 
 ## Quick Start
 
 ```sql
-INSTALL spatial; LOAD spatial;
 SELECT site_name, component, operational_status, state
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_installations/mirta_installations.parquet')
+FROM read_parquet('{data_url}')
 LIMIT 10;
 ```
 
@@ -1235,7 +1538,7 @@ LIMIT 10;
 
 ```sql
 SELECT state, component, count(*) AS installations
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_installations/mirta_installations.parquet')
+FROM read_parquet('{data_url}')
 GROUP BY state, component
 ORDER BY installations DESC
 LIMIT 10;
@@ -1245,116 +1548,121 @@ LIMIT 10;
 
 ```sql
 SELECT county_geoid, count(*) AS installations
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_installations/mirta_installations.parquet')
+FROM read_parquet('{data_url}')
 WHERE county_geoid IS NOT NULL
 GROUP BY county_geoid
 ORDER BY installations DESC
 LIMIT 10;
 ```
 
-`county_geoid` joins directly to [us-census-tiger]({tiger_catalog_url()})
-counties and to any other GEOID-keyed collection in this catalog pinned to
-the same TIGER vintage (`economy/qcew_county`, `economy/bea_regional_accounts`).
+`county_geoid` joins to [us-census-tiger]({tiger_catalog_url()}) counties.
+The [catalog AGENTS.md](../../AGENTS.md) lists the collections in this
+catalog that have a county GEOID.
 
 ## Suggested uses
 
 {meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, INSTALLATIONS_ID))}
 
-Beyond those attested uses: mapping installations by service component or
-joint-base status; joining `county_geoid` to QCEW or BEA county data in
-this same catalog for a local economic-impact study; combined with
-[DMDC's own personnel-by-state
-reports](https://dwp.dmdc.osd.mil/dwp/app/dod-data-reports/workforce-reports)
-(a separate, non-joinable table -- see Limitations) for a state-level
-personnel estimate.
+Other uses: a map of sites by service component or joint-base flag, and a
+join of `county_geoid` to county data.
 
 ## Limitations
 
-The source's own description is explicit: "this list does not
-necessarily represent a comprehensive collection of all Department of
-Defense facilities." Point locations are for planning purposes; they
-are not legal or surveyed parcel boundaries. MIRTA carries **no personnel
-counts** at the installation level; do not infer one from this
-collection. DMDC's own Defense Workforce reports publish personnel by
-state as a separate, non-joinable table (no shared key). This release's
-site names may lag a 2025 service rename: see AGENTS.md's measured
-example. `county_geoid` is NULL for a point outside every TIGER county
-polygon (for example a point in open water); see AGENTS.md for the
-measured match count.
+- The list is not complete. The
+  [layer metadata]({POINTS_LAYER_URL}?f=json)
+  says: "{NOT_COMPLETE_QUOTE}" The [release notes]({RELEASE_NOTES_URL})
+  say: "{NOT_INCLUDED_QUOTE}" They also say: "{GUARD_RESERVE_QUOTE}"
+- The locations are not survey data. The layer metadata says:
+  "{PLANNING_QUOTE}" It also says: "{POINT_PLACEMENT_QUOTE}"
+- The file has no personnel column.
 """.strip()
 
 
-def _readme_body_ranges(
-    row_count: int, fy_vintage: str, component_counts: list,
-    joint_count: int, bbox: tuple, area_stats: tuple, top_ranges: list,
-) -> str:
-    rows = "\n".join(f"| {name or code} | {c:,} |" for name, code, c in component_counts)
-    top_rows = "\n".join(f"| {name} | {area:,.0f} |" for name, area in top_ranges)
-    area_min, area_median, area_max = area_stats
-    area_min_text = "under 0.001 km²" if area_min < 0.001 else f"{area_min:.4f} km2"
-    data_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        "defense/mirta_ranges/mirta_ranges.parquet"
+def _readme_body_ranges(s: dict, stamps: dict) -> str:
+    data_url = _data_url(RANGES_ID)
+    total = s["row_count"]
+    top_rows = "\n".join(
+        f"| {name} | {area:,.0f} |" for name, area in s["top_ranges"]
+    )
+    area_min, area_median, area_max = s["area_stats"]
+    area_min_text = (
+        "less than 0.001 km2" if area_min < 0.001 else f"{area_min:.4f} km2"
     )
     row_count_check = readme_lib.claim_check(
         "mirta-ranges-row-count",
-        f"SELECT count(*) AS n FROM read_parquet('{data_url}') HAVING n != {row_count};",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') "
+        f"HAVING n != {total};",
     )
     area_bounds_check = readme_lib.claim_check(
         "mirta-ranges-area-bounds",
         f"SELECT site_name, area_km2 FROM read_parquet('{data_url}') WHERE "
-        f"area_km2 <= 0 OR area_km2 < {area_min} OR area_km2 > {area_max} LIMIT 10;",
+        f"area_km2 <= 0 OR area_km2 < {area_min} OR area_km2 > {area_max} "
+        "LIMIT 10;",
     )
+    joint_check = readme_lib.claim_check(
+        "mirta-ranges-joint-base-count",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') "
+        f"WHERE is_joint_base HAVING n != {s['joint_count']};",
+    )
+    extracted_date = stamps["mirta:extracted"][:10]
     return f"""
-DoD installation, range and training-area boundaries from the
-**FY{fy_vintage}** [Military Installations, Ranges and Training Areas
-(MIRTA)](https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html) release,
-compiled by the DISDI Program from the four Military Service Component
-headquarters: **{row_count:,} boundary rows**, with service reporting
-component, operational status, joint-base flag, and a derived
-`area_km2`.
+Boundary polygons of Department of Defense (DoD) sites from the
+[Military Installations, Ranges and Training Areas (MIRTA)]({DISDI_PAGE_URL})
+feature service of the DISDI Program: **{total:,} rows**, one for each
+polygon in the layer "DoD Sites - Boundary". The id `mirta_ranges` is a
+path name. The file holds the boundary of each site in the layer, not only
+the ranges. The [layer metadata]({BOUNDARY_LAYER_URL}?f=json) describes
+the content as "{BOUNDARY_LAYER_QUOTE}" The file has no column for the
+type of a site, so a query cannot select only the ranges.
+{row_count_check}
 
-The [AGENTS.md](AGENTS.md) guide carries the measured join to
-[`defense/mirta_installations`](../mirta_installations/README.md) (there
-is no shared ID column), why this collection carries no `county_geoid`,
-and tested queries.
+Each row has the service reporting component, the operational status, a
+joint-base flag and a derived `area_km2`. The point locations are in
+[`defense/mirta_installations`](../mirta_installations/README.md). The two
+files share no ID column. The
+[AGENTS.md of that collection](../mirta_installations/AGENTS.md) gives the
+measured join.
 
 ## What a row is
 
-One row per MIRTA boundary polygon, by service reporting component:
+One row for each MIRTA boundary polygon. Rows by service reporting
+component:
 
 | Component | Rows |
 |---|---:|
-{rows}
+{_component_rows(s['component_counts'])}
 
-{joint_count:,} of these {row_count:,} boundaries are flagged as part of
-a joint base. Measured area ranges from {area_min_text} to
-{area_max:,.0f} km2 (median {area_median:.2f} km2) -- hundreds of small
-sites alongside a handful of vast Western test and training ranges. The
-five largest boundaries by measured area:
+The measured area is
+from {area_min_text} to {area_max:,.0f} km2, with a median of
+{area_median:.2f} km2. The five largest boundaries by measured area:
 
 | Site | Area (km2) |
 |---|---:|
 {top_rows}
-{row_count_check}
 {area_bounds_check}
+{joint_check}
+
+## Release and dates
+
+Layer 1 of the feature service gives {stamps['mirta:source_modified']} as
+its last data edit (`editingInfo.dataLastEditDate`). The builder read the
+layer on {extracted_date}. Each layer has its own last data edit. The
+[`mirta_installations` README](../mirta_installations/README.md#release-and-dates)
+gives the date of the point layer, and quotes the DISDI program page and
+the release notes. The temporal extent of this collection starts at the
+last data edit of layer 1.
 
 ## Coverage
 
-The spatial extent measured from the data is
-[{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (lon/lat).
-MIRTA's own description is explicit that "this list does not
-necessarily represent a comprehensive collection of all Department of
-Defense facilities," and its boundaries are for planning purposes, not
-legal or surveyed parcel boundaries -- DISDI's own release notes ask
-readers to check them for fitness before relying on them.
+The measured extent is
+[{s['bbox'][0]:.4f}, {s['bbox'][1]:.4f}, {s['bbox'][2]:.4f}, {s['bbox'][3]:.4f}]
+(longitude, latitude). `state` has {s['n_states']} values.
 
 ## Quick Start
 
 ```sql
-INSTALL spatial; LOAD spatial;
 SELECT site_name, component, round(area_km2) AS area_km2
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_ranges/mirta_ranges.parquet')
+FROM read_parquet('{data_url}')
 ORDER BY area_km2 DESC
 LIMIT 10;
 ```
@@ -1363,7 +1671,7 @@ LIMIT 10;
 
 ```sql
 SELECT component, count(*) AS sites, round(sum(area_km2)) AS total_km2
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_ranges/mirta_ranges.parquet')
+FROM read_parquet('{data_url}')
 GROUP BY component
 ORDER BY total_km2 DESC;
 ```
@@ -1372,148 +1680,192 @@ ORDER BY total_km2 DESC;
 
 {meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, RANGES_ID))}
 
-Beyond those attested uses: mapping the footprint of the large Western
-test and training ranges; overlaying these boundaries against land-use,
-environmental or [us-census-tiger]({tiger_catalog_url()}) county layers
-for a local impact analysis (run the cross-collection recipe in the
-[defense README](../README.md), locally -- it is not published as a
-pre-joined table).
+Other uses: a map of site footprints by component or by area, and an
+overlay of the boundaries on county, land-use or environmental layers.
+The [county recipe in AGENTS.md](AGENTS.md#recipes) computes the counties
+that each boundary intersects.
 
 ## Limitations
 
-MIRTA's own description is explicit that "this list does not
-necessarily represent a comprehensive collection of all Department of
-Defense facilities," and these boundaries are generalized for planning
-purposes, not legal or surveyed parcel boundaries. This collection
-carries no `county_geoid`: a large range
-(see the table above) typically spans more than one county, and a
-single-county join key would misrepresent it; see AGENTS.md for why this
-catalog skips that join here rather than fabricating one. MIRTA carries
-**no personnel counts**.
+- The source gives a range of map scales for the data. The
+  [release notes]({RELEASE_NOTES_URL}) say: "{SCALE_QUOTE}"
+- The list is not complete and the boundaries are not survey data. The
+  [`mirta_installations` README](../mirta_installations/README.md#limitations)
+  quotes the source statements. They apply to both layers.
+- {stamps['mirta:repaired_geometries']:,} polygons were invalid in the
+  source. The builder repaired them with a zero-width buffer, so those
+  polygons differ from the source polygons.
+- The file has no `county_geoid` and no personnel column. See
+  [AGENTS.md](AGENTS.md#no-county_geoid-on-this-collection) for the county
+  overlap.
 """.strip()
 
 
-def _render_join_section(join_report: dict) -> str:
-    j = join_report
+# --- AGENTS.md --------------------------------------------------------------
+def _join_section(j: dict) -> str:
+    """Return the section about the join between the two collections.
+
+    Only AGENTS.md of mirta_installations has this section. AGENTS.md of
+    mirta_ranges links to it.
+    """
+    pts_url = _data_url(INSTALLATIONS_ID)
+    poly_url = _data_url(RANGES_ID)
+    by_component = ", ".join(
+        f"{name} {n:,}" for name, n in j["poly_only_by_component"]
+    )
+    top_component, top_n = j["poly_only_by_component"][0]
+    name_check = readme_lib.claim_check(
+        "mirta-join-name-match",
+        "WITH p AS (SELECT DISTINCT lower(site_name) AS k FROM "
+        f"read_parquet('{pts_url}')), b AS (SELECT DISTINCT "
+        f"lower(site_name) AS k FROM read_parquet('{poly_url}')) "
+        "SELECT (SELECT count(*) FROM p) AS pts, (SELECT count(*) FROM b) "
+        "AS poly, (SELECT count(*) FROM p JOIN b USING (k)) AS matched "
+        f"WHERE pts != {j['pts_names']} OR poly != {j['poly_names']} "
+        f"OR matched != {j['name_match']};",
+    )
+    component_check = readme_lib.claim_check(
+        "mirta-join-boundary-only-top-component",
+        "WITH p AS (SELECT DISTINCT lower(site_name) AS k FROM "
+        f"read_parquet('{pts_url}')), b AS (SELECT lower(site_name) AS k, "
+        f"min(component) AS component FROM read_parquet('{poly_url}') "
+        "GROUP BY 1) SELECT count(*) AS total, count(*) FILTER (WHERE "
+        f"component = '{top_component}') AS top FROM b ANTI JOIN p USING (k) "
+        f"HAVING total != {j['poly_only']} OR top != {top_n};",
+    )
+    spatial_check = readme_lib.claim_check(
+        "mirta-join-point-in-polygon",
+        "SELECT count(*) AS pairs, count(DISTINCT p.source_object_id) AS "
+        "points, count(*) FILTER (WHERE lower(p.site_name) = "
+        f"lower(b.site_name)) AS same_name FROM read_parquet('{pts_url}') p "
+        f"JOIN read_parquet('{poly_url}') b ON ST_Within(p.geometry, "
+        f"b.geometry) HAVING pairs != {j['spatial_pairs']} OR points != "
+        f"{j['spatial_points']} OR same_name != {j['spatial_same_name']};",
+    )
+    oid_check = readme_lib.claim_check(
+        "mirta-join-object-id",
+        "SELECT count(*) AS pairs, count(*) FILTER (WHERE lower(p.site_name) "
+        f"= lower(b.site_name)) AS same_name FROM read_parquet('{pts_url}') p "
+        f"JOIN read_parquet('{poly_url}') b ON p.source_object_id = "
+        f"b.source_object_id HAVING pairs != {j['oid_pairs']} OR same_name "
+        f"!= {j['oid_same_name']};",
+    )
     return f"""## Keys between the two MIRTA collections
 
-MIRTA ships no column that reliably joins a point in
-`mirta_installations` to its boundary in `mirta_ranges`. Two columns look
-like identifiers and are not: `MIRTALOCATIONSIDPK` ("Primary Key
-Identifier") is blank on every one of the {j['pts_rows']:,} point rows and
-every one of the {j['poly_rows']:,} boundary rows in this release; `SDSID`
-(a GUID) is NULL on nearly every row of both. `OBJECTID` is present and
-unique within each layer, but it is an Esri service-internal row id with
-no guarantee of stability across a future release, and the two layers do
-not share it.
+No column joins a point in `mirta_installations` to its boundary in
+[`mirta_ranges`](../mirta_ranges/AGENTS.md). `source_object_id` is the
+OBJECTID of the row in its own layer. A join on `source_object_id` gives
+{j['oid_pairs']:,} pairs, and {j['oid_same_name']:,} of them have the same
+site name.
+{oid_check}
 
-The best available join is `site_name`, measured directly against this
-release:
+Join on `site_name` or with a point-in-polygon test. Measured on the two
+published files:
 
-- **Name match**: {j['name_match']:,} of {j['pts_unique_names']:,} unique
-  point site names ({j['name_match'] / j['pts_unique_names'] * 100:.1f}%)
-  have an exact (case-insensitive) match among
-  {j['poly_unique_names']:,} unique boundary site names.
-  {j['pts_name_only_count']} point name(s) have no boundary counterpart
-  (examples: {", ".join(j['pts_name_only_examples'][:5])}), and
-  {j['poly_name_only_count']} boundary name(s) have no point counterpart
-  (examples: {", ".join(j['poly_name_only_examples'][:5])}) -- mostly Army
-  Reserve centers and similar sites MIRTA maps as a boundary with no
-  matching point.
-- **Spatial join**: a point-in-polygon join independently matches
-  {j['spatial_matched_points']:,} of {j['pts_rows']:,} distinct point rows
-  to at least one boundary, as {j['spatial_matched_pairs']:,}
-  point-boundary pairs ({j['spatial_matched_pairs']} exceeds
-  {j['spatial_matched_points']} because some points sit inside more than
-  one overlapping boundary); {j['spatial_same_name']:,} of those
-  point-boundary pairs share the point's own `site_name`, consistent with
-  the name-based join above.
+- **Name.** {j['name_match']:,} of {j['pts_names']:,} distinct point names
+  have an equal boundary name, with case ignored. {j['pts_only']:,} point
+  names have no boundary. Examples: {", ".join(j['pts_only_examples'])}.
+  {j['poly_only']:,} of {j['poly_names']:,} distinct boundary names have no
+  point. {top_n:,} of those {j['poly_only']:,} are {top_component} sites.
+  All components: {by_component}.
+- **Point in polygon.** {j['spatial_points']:,} of {j['pts_rows']:,} points
+  are within one boundary or more. The join gives {j['spatial_pairs']:,}
+  pairs, because boundaries overlap. {j['spatial_same_name']:,} pairs have
+  the same site name.
+{name_check}
+{component_check}
+{spatial_check}
 
-A query joining the two collections should use `site_name` (exact,
-case-insensitive match) or a point-in-polygon spatial join -- never
-`OBJECTID`, `MIRTALOCATIONSIDPK` or `SDSID`.
+Join on the name:
+
+```sql
+SELECT i.site_name, i.state, r.area_km2
+FROM read_parquet('{pts_url}') i
+JOIN read_parquet('{poly_url}') r
+  ON lower(i.site_name) = lower(r.site_name)
+ORDER BY r.area_km2 DESC
+LIMIT 10;
+```
+
+Join with a point-in-polygon test:
+
+```sql
+INSTALL spatial; LOAD spatial;
+SELECT i.site_name, r.site_name AS boundary_name, r.area_km2
+FROM read_parquet('{pts_url}') i
+JOIN read_parquet('{poly_url}') r
+  ON ST_Within(i.geometry, r.geometry)
+ORDER BY i.site_name
+LIMIT 10;
+```
 """
 
 
-def _write_agents_md_installations(
-    row_count: int, fy_vintage: str, component_counts: list,
-    joint_count: int, status_counts: list, state_counts: list,
-    join_report: dict, county_report: dict, con,
-) -> None:
-    data_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        "defense/mirta_installations/mirta_installations.parquet"
+def _status_quirk(s: dict) -> str:
+    """Return the bullet about status codes that have no label."""
+    codes = _code_list([code for code, _ in s["undecoded"]])
+    n = sum(n for _, n in s["undecoded"])
+    return (
+        f"- `operational_status` is NULL on {n:,} rows. Their\n"
+        f"  `operational_status_code` is {codes}. The builder decodes the\n"
+        "  code with the coded-value domain that FeatureServer layer 0\n"
+        "  publishes for SITEOPERATIONALSTATUS, and the domain has no label\n"
+        "  for that code. Layer 1 publishes no domain."
     )
-    state_rows = "\n".join(f"| {s} | {c:,} |" for s, c in state_counts)
-    n_undecoded = sum(c for code, name, c in status_counts if name is None)
-    n_cavazos = con.execute(
-        "SELECT count(*) FROM ti WHERE lower(site_name) = 'fort cavazos'"
-    ).fetchone()[0]
-    n_hood = con.execute(
-        "SELECT count(*) FROM ti WHERE lower(site_name) = 'fort hood'"
-    ).fetchone()[0]
-    text = f"""# Agent guide: MIRTA installations
 
-Points, one row per DoD installation site MIRTA's "DoD Sites - Point"
-layer carries ({row_count:,} rows, FY{fy_vintage} release). GeoParquet
-1.1, WKB point geometry in OGC:CRS84, a `bbox` covering column,
-Hilbert-sorted, zstd. Public domain (US government work); see
-[metadata.yaml](https://github.com/portolan-mirrors/us-federal-data/blob/main/catalog/defense/mirta_installations/.portolan/metadata.yaml) for the separate CC BY 4.0 fact
-about a different, decommissioned Esri-hosted copy of this dataset.
+
+def _agents_md_installations(
+    s: dict, stamps: dict, j: dict, tile_fields: list,
+) -> str:
+    data_url = _data_url(INSTALLATIONS_ID)
+    total = s["row_count"]
+    county = stamps["mirta:county_spatial_join"]
+    state_rows = "\n".join(f"| {st} | {c:,} |" for st, c in s["state_counts"])
+    dropped = _dropped_sentence(stamps["mirta:dropped_column_values"], total)
+    status_check = readme_lib.claim_check(
+        "mirta-installations-status-null",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') WHERE "
+        "operational_status IS NULL HAVING n != "
+        f"{sum(n for _, n in s['undecoded'])};",
+    )
+    text = f"""# Agent guide: {INSTALLATIONS_TITLE}
+
+One row for each point in the MIRTA layer "DoD Sites - Point". The file is
+GeoParquet 1.1 with WKB points in OGC:CRS84, a `bbox` covering column and
+zstd compression.
 
 Data: `{data_url}`
 
-{_render_join_section(join_report)}
+{_join_section(j)}
+## County and state columns
 
-## County and state join (TIGER spatial join)
-
-`county_geoid` and `state_geoid` come from a point-in-polygon spatial
-join against US Census TIGER county geometry
-(`tools/lib/tiger_join.py`'s `spatial_join`), at this catalog's pinned
-TIGER vintage ({county_report['tiger_vintage']}), measured directly
-against this release: {county_report['matched']:,} of
-{county_report['points']:,} points matched a TIGER county
-({county_report['no_geometry']} point(s) had no geometry to join,
-{county_report['unmatched']['count']} fell outside every county
-polygon{', examples: ' + ', '.join(county_report['unmatched']['examples'][:5]) if county_report['unmatched']['examples'] else ''},
-and {county_report['multi_match']} matched more than one polygon --
-this builder keeps the first match for those). `county_geoid` joins
-directly to [us-census-tiger]({tiger_catalog_url()}) and to any other
-GEOID-keyed collection in this catalog pinned to the same vintage
-(`economy/qcew_county`, `economy/bea_regional_accounts`).
-`mirta_ranges` carries no equivalent column; see that collection's own
-AGENTS.md for why a polygon-to-county join needs a crosswalk, not a
-single column.
+`county_geoid` and `state_geoid` come from a point-in-polygon join to the
+[us-census-tiger]({tiger_catalog_url()}) county polygons of TIGER
+{county['tiger_vintage']}. The build measured {county['matched']:,} of
+{county['points']:,} points with a county, {county['no_geometry']:,} with
+no geometry, {county['unmatched']['count']:,} outside all county polygons
+and {county['multi_match']:,} in more than one polygon.
+`mirta:county_spatial_join` in [collection.json](collection.json) holds
+this report. `state_geoid` is the first two characters of `county_geoid`.
 
 ## Quirks a query will hit
 
-- **{n_undecoded} row(s)** carry `operational_status_code = 'excs'`,
-  which is not in the FeatureServer layer's own published coded-value
-  domain (`act`, `care`, `clsd`, `disp`, `envh`, `semi`, `tba`).
-  `operational_status` is NULL for these rows rather than a guessed
-  label.
-- `ISJOINTBASE`/`ISFIRRMASITE`/`ISCUI` mix casing in the raw source
-  ("No" and "no" for the same value); this builder lowercases all three
-  before converting to a nullable boolean (`tbd` becomes NULL, not
-  false). A query filtering on the *raw* FeatureServer export directly
-  (bypassing this catalog) needs a case-insensitive comparison; this
-  collection's own `is_joint_base`/`is_firrma_site`/`is_cui` columns do
-  not.
-- 2025 Army base renames may lag in the source: measured directly,
-  {n_cavazos} row(s) in this release carry `site_name = 'Fort Cavazos'`
-  and {n_hood} carry `'Fort Hood'`. This collection reproduces whatever
-  name the source carries as of each build, without editorializing.
-- `component_code` is case-significant (`armyNationalGuard`, not
-  `armynationalguard`); do not lowercase it before comparing to the
-  values in the Quirks recipes below.
-- No installation in this release carries `component_code` `ussf`
-  (Space Force) or `uscg` (Coast Guard), though both codes exist in the
-  FeatureServer's own domain -- a measured absence in this release, not
-  a limitation of this catalog's schema.
+{_status_quirk(s)}
+{status_check}
+- `component_code` is case-sensitive. Do not change its case before a
+  comparison. Values with an upper-case letter in this file:
+  {_code_list(s['mixed_case_codes'])}.
+- The three flag columns are true, false or NULL. {s['flag_nulls']:,} rows
+  have a NULL flag in this file.
+- `site_name` holds the name that the source gives. Rows with the name
+  'Fort Cavazos': {s['n_cavazos']:,}. Rows with the name 'Fort Hood':
+  {s['n_hood']:,}. The [dataset proposal]({ISSUE_URL}) says:
+  "{RENAME_QUOTE}"
+- `feature_name` equals `site_name` on {_n_of(s['feature_same'], total)}.
 
-## Recipes (all run against this release's output)
+## Recipes
 
-Installations by component, top 5:
+Installations by component:
 
 ```sql
 SELECT component, count(*) AS installations
@@ -1521,7 +1873,7 @@ FROM read_parquet('{data_url}')
 GROUP BY component ORDER BY installations DESC LIMIT 5;
 ```
 
-Joint bases:
+Joint bases ({s['joint_count']:,} rows):
 
 ```sql
 SELECT site_name, component, state
@@ -1530,9 +1882,7 @@ WHERE is_joint_base
 ORDER BY site_name;
 ```
 
-Result: {joint_count:,} joint-base installation(s).
-
-Installations by state, top 5:
+Installations by state:
 
 ```sql
 SELECT state, count(*) AS installations
@@ -1546,138 +1896,94 @@ Result:
 |---|---:|
 {state_rows}
 
-Spatial join to the matching boundary (point-in-polygon, local files):
-
-```sql
-INSTALL spatial; LOAD spatial;
-SELECT i.site_name, r.area_km2
-FROM read_parquet('{data_url}') i
-JOIN read_parquet('{data_url.replace("mirta_installations", "mirta_ranges")}') r
-  ON ST_Within(i.geometry, r.geometry)
-ORDER BY i.site_name
-LIMIT 10;
-```
-
 ## How this file was built
 
-`tools/build_mirta.py` queries both MIRTA FeatureServer layers directly
-(`{POINTS_LAYER_URL}` for this collection), decodes `component_code`/
-`operational_status_code` against the layer's own published coded-value
-domains (never hand-transcribed), converts the three yes/no/tbd flag
-columns to nullable booleans, then runs `gpio sort hilbert --add-bbox
---geoparquet-version 1.1 --compression zstd`. Tiling:
+`tools/build_mirta.py` reads each row of FeatureServer layer 0
+(`{POINTS_LAYER_URL}`). It decodes `component_code` and
+`operational_status_code` with the coded-value domains of that layer,
+converts the three yes/no/tbd flags to booleans, adds the county columns,
+and sorts the rows with `gpio sort hilbert`.
 
-```
-tylertoo tiles mirta_installations.parquet mirta_installations.pmtiles --layer-name installations --max-zoom auto:12 --name "MIRTA installations" --description "DoD installation point locations from MIRTA, by component, operational status and joint-base flag" --attribution "DoD DISDI MIRTA (public domain)" --no-density-drop --point-thinning 1 --include-property site_name --include-property component_code --include-property component --include-property operational_status_code --include-property operational_status --include-property is_joint_base --include-property is_firrma_site --include-property state
-```
+{dropped}
 
-## Related collections
-
-- [`defense/mirta_ranges`](../mirta_ranges/AGENTS.md): the matching
-  boundary polygons, same release, no shared ID (see Keys above).
-- [us-census-tiger]({tiger_catalog_url()}): the planned target for a
-  future county spatial join.
-- [DMDC Defense Workforce
-  reports](https://dwp.dmdc.osd.mil/dwp/app/dod-data-reports/workforce-reports):
-  personnel by state, a companion table this collection does not join to
-  by any shared key.
+The PMTiles layer is `installations`. It has {len(tile_fields)}
+attributes: {_code_list(tile_fields)}.
 """
-    (INSTALL_DIR / "AGENTS.md").write_text(text.strip() + "\n")
+    return text.strip() + "\n"
 
 
-def _write_agents_md_ranges(
-    row_count: int, fy_vintage: str, component_counts: list,
-    joint_count: int, status_counts: list, n_repaired: int,
-    area_stats: tuple, top_ranges: list, join_report: dict, con,
-) -> None:
-    data_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        "defense/mirta_ranges/mirta_ranges.parquet"
+def _agents_md_ranges(s: dict, stamps: dict, tile_fields: list) -> str:
+    data_url = _data_url(RANGES_ID)
+    total = s["row_count"]
+    n_repaired = stamps["mirta:repaired_geometries"]
+    dropped = _dropped_sentence(stamps["mirta:dropped_column_values"], total)
+    duplicates = s["duplicate_names"]
+    differ = [n for n in s["multi_row_names"] if n not in duplicates]
+    n_undecoded = sum(n for _, n in s["undecoded"])
+    status_check = readme_lib.claim_check(
+        "mirta-ranges-status-null",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') WHERE "
+        f"operational_status IS NULL HAVING n != {n_undecoded};",
     )
-    n_undecoded = sum(c for code, name, c in status_counts if name is None)
-    top_rows = "\n".join(f"| {name} | {area:,.0f} |" for name, area in top_ranges)
-    n_multipart = con.execute(
-        "SELECT count(*) FROM ("
-        "  SELECT lower(site_name) AS n, count(*) c FROM tr GROUP BY 1 HAVING c > 1"
-        ")"
-    ).fetchone()[0]
-    text = f"""# Agent guide: MIRTA ranges
+    multi_check = readme_lib.claim_check(
+        "mirta-ranges-multi-row-names",
+        "SELECT count(*) AS n FROM (SELECT lower(site_name) FROM "
+        f"read_parquet('{data_url}') GROUP BY 1 HAVING count(*) > 1) "
+        f"HAVING n != {len(s['multi_row_names'])};",
+    )
+    text = f"""# Agent guide: {RANGES_TITLE}
 
-Polygons, one row per DoD installation/range/training-area boundary
-MIRTA's "DoD Sites - Boundary" layer carries ({row_count:,} rows,
-FY{fy_vintage} release). GeoParquet 1.1, WKB (Multi)Polygon geometry in
-OGC:CRS84, a `bbox` covering column, Hilbert-sorted, zstd. Public domain
-(US government work); see [metadata.yaml](https://github.com/portolan-mirrors/us-federal-data/blob/main/catalog/defense/mirta_ranges/.portolan/metadata.yaml) for
-the separate CC BY 4.0 fact about a different, decommissioned
-Esri-hosted copy of this dataset.
+One row for each polygon in the MIRTA layer "DoD Sites - Boundary". The id
+`mirta_ranges` is a path name. The file holds the boundary of each site in
+the layer, not only the ranges. The file is GeoParquet 1.1 with WKB
+polygons and multipolygons in OGC:CRS84, a `bbox` covering column and zstd
+compression.
 
 Data: `{data_url}`
 
-{_render_join_section(join_report)}
+## Keys
+
+No column joins a boundary here to its point in `mirta_installations`.
+Join on `site_name` or with a point-in-polygon test. The measured match
+counts and the join queries are in
+[Keys between the two MIRTA collections](../mirta_installations/AGENTS.md#keys-between-the-two-mirta-collections).
 
 ## No county_geoid on this collection
 
-Unlike a point, a MIRTA boundary often spans more than one county: the
-five largest boundaries in this release alone cover thousands of square
-kilometers each --
-
-| Site | Area (km2) |
-|---|---:|
-{top_rows}
-
--- and a county-keyed table expects one `county_geoid` per row. Picking
-the county that happens to contain a polygon's centroid would silently
-misrepresent a multi-county range as a single-county site, and this
-catalog's own convention (`catalog/AGENTS.md`) is a measured join, never
-an invented one. This collection skips `county_geoid` rather than
-fabricate it. The correct join is many-to-many (one range to every county
-it overlaps), which needs a crosswalk table, not a single column; no
-collection in this catalog has built that pattern yet. Do it yourself,
-locally, with a spatial overlay against
-[us-census-tiger]({tiger_catalog_url()}) counties -- the recipe below.
+A boundary can intersect more than one county, and one `county_geoid`
+column cannot hold more than one county. This collection has no
+`county_geoid` and no county crosswalk file. Use the county recipe in
+[Recipes](#recipes).
 
 ## Quirks a query will hit
 
-- **{n_repaired} polygon(s)** in this release arrived topologically
-  invalid (self-intersections) and were repaired with a zero-width
-  buffer before this file was written. The repair can change a
-  polygon's exact vertices at the self-intersection; it does not change
-  which site a polygon represents.
-- **{n_undecoded} row(s)** carry `operational_status_code = 'excs'`,
-  absent from the point layer's published domain, which this builder
-  also uses to decode the boundary layer (the boundary layer's own
-  FeatureServer field publishes no coded-value domain at all);
-  `operational_status` is NULL for these rows (see the installations
-  collection's AGENTS.md for the same quirk on the point layer).
-- **{n_multipart} site name(s)** have more than one boundary row in this
-  release. Some are legitimate multi-part sites (Joint Base
-  McGuire-Dix-Lakehurst's two rows have different measured areas, one
-  per component installation); at least three (MCRD San Diego, NG Camp
-  Fogarty Tng Site, NG MTA Limestone Hills) are byte-identical duplicate
-  rows in the source. This catalog mirrors the source as published,
-  including the duplicates, rather than silently deduplicating it.
-- `area_km2` is computed in EPSG:6933 (a global equal-area projection),
-  not the source's own `Shape__Area` (dropped): that column is in the
-  service's storage spatial reference, degrees, which is not an area
-  unit at all.
-- `component_code` is case-significant (`armyNationalGuard`, not
-  `armynationalguard`).
+- {n_repaired:,} polygons were invalid in the source. The builder repaired
+  them with a zero-width buffer before it computed `area_km2`, so those
+  polygons differ from the source polygons.
+- `operational_status` is NULL on {n_undecoded:,} rows, and
+  `component_code` is case-sensitive. The
+  [`mirta_installations` guide](../mirta_installations/AGENTS.md#quirks-a-query-will-hit)
+  explains both quirks.
+{status_check}
+- {len(s['multi_row_names']):,} site names have more than one row:
+  {", ".join(s['multi_row_names'])}. For {len(duplicates):,} of them
+  ({", ".join(duplicates)}) the rows are equal in each column but
+  `source_object_id`. For {len(differ):,} ({", ".join(differ)}) the rows
+  differ. The builder keeps each row of the source.
+{multi_check}
+- `area_km2` is computed in EPSG:6933, an equal-area projection. The
+  source columns Shape__Area and Shape__Length are dropped. The layer
+  gives their units as esriDecimalDegrees.
 
-## Recipes (all run against this release's output)
+## Recipes
 
-The five largest boundaries:
+The five largest boundaries (the README shows the result):
 
 ```sql
 SELECT site_name, component, round(area_km2) AS area_km2
 FROM read_parquet('{data_url}')
 ORDER BY area_km2 DESC LIMIT 5;
 ```
-
-Result:
-
-| Site | Area (km2) |
-|---|---:|
-{top_rows}
 
 Boundary area by component:
 
@@ -1687,7 +1993,7 @@ FROM read_parquet('{data_url}')
 GROUP BY component ORDER BY total_km2 DESC;
 ```
 
-Joint-base boundaries:
+Joint-base boundaries ({s['joint_count']:,} rows):
 
 ```sql
 SELECT site_name, round(area_km2) AS area_km2
@@ -1696,47 +2002,37 @@ WHERE is_joint_base
 ORDER BY area_km2 DESC;
 ```
 
-Result: {joint_count:,} joint-base boundary row(s).
-
-Cross-collection recipe: ranges overlapping counties, joined to the 2026
-TIGER county file that
-[us-census-tiger](https://parquetry.geomermaids.com/census/catalog/tiger-2026-substategeo/county/collection.json)
-publishes. This catalog publishes no pre-joined table; see "No
-county_geoid" above. The county file declares NAD83 (EPSG:4269) and this
-collection declares OGC:CRS84, and DuckDB refuses to compare the two.
-`ST_SetCRS` relabels the county geometry without moving a coordinate, so
-the join treats the two datums as equal:
+Counties that each boundary intersects. The query reads the
+{TIGER_COUNTY_VINTAGE} TIGER county file that
+[us-census-tiger]({TIGER_COUNTY_COLLECTION_URL}) publishes. The county file
+declares NAD83 (EPSG:4269) and this collection declares OGC:CRS84. DuckDB
+does not compare geometries with different declared CRS values.
+`ST_SetCRS` changes the declared CRS of the county geometry and moves no
+coordinate, so the join treats the two datums as equal:
 
 ```sql
 INSTALL spatial; LOAD spatial;
 SELECT r.site_name, c.GEOID AS county_geoid, c.NAMELSAD AS county
 FROM read_parquet('{data_url}') r
-JOIN read_parquet('https://parquetry.geomermaids.com/census/tiger/2026/substategeo/county.parquet') c
+JOIN read_parquet('{TIGER_COUNTY_URL}') c
   ON ST_Intersects(r.geometry, ST_SetCRS(c.geometry, 'OGC:CRS84'))
 ORDER BY r.site_name, county_geoid;
 ```
 
 ## How this file was built
 
-`tools/build_mirta.py` queries both MIRTA FeatureServer layers directly
-(`{BOUNDARY_LAYER_URL}` for this collection), decodes `component_code`/
-`operational_status_code` against the layer's own published coded-value
-domains, repairs invalid geometry with a zero-width buffer, computes
-`area_km2` in EPSG:6933, then runs `gpio sort hilbert --add-bbox
---geoparquet-version 1.1 --compression zstd`. Tiling:
+`tools/build_mirta.py` reads each row of FeatureServer layer 1
+(`{BOUNDARY_LAYER_URL}`). It makes the changes that the
+[`mirta_installations` guide](../mirta_installations/AGENTS.md#how-this-file-was-built)
+lists, with the coded-value domains of layer 0 and without the county
+columns. It also repairs invalid polygons and computes `area_km2`.
 
-```
-tylertoo tiles mirta_ranges.parquet mirta_ranges.pmtiles --layer-name ranges --max-zoom auto:12 --name "MIRTA ranges" --description "DoD installation, range and training-area boundaries from MIRTA, by component, operational status and area" --attribution "DoD DISDI MIRTA (public domain)" --collapse --polygon-visibility 0 --include-property site_name --include-property component_code --include-property component --include-property operational_status_code --include-property operational_status --include-property is_joint_base --include-property area_km2 --include-property state
-```
+{dropped}
 
-## Related collections
-
-- [`defense/mirta_installations`](../mirta_installations/AGENTS.md): the
-  matching point locations, same release, no shared ID (see Keys above).
-- [us-census-tiger]({tiger_catalog_url()}): the overlay target for the
-  local cross-collection recipe above.
+The PMTiles layer is `ranges`. It has {len(tile_fields)} attributes:
+{_code_list(tile_fields)}.
 """
-    (RANGES_DIR / "AGENTS.md").write_text(text.strip() + "\n")
+    return text.strip() + "\n"
 
 
 if __name__ == "__main__":

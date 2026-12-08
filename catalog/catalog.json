@@ -16,7 +16,7 @@
   },
   "id": "us-federal-data",
   "title": "US Federal Data",
-  "description": "Cloud-native mirrors of statistical and geospatial datasets published by US federal agencies — the Bureau of Labor Statistics, Bureau of Economic Analysis, Energy Information Administration, Centers for Disease Control and Prevention, FEMA, the National Center for Education Statistics, the Mine Safety and Health Administration, the National Park Service, the FAA, the US Army Corps of Engineers, the Department of Defense, and FHWA/BTS — organized in themed sub-catalogs and keyed to Census GEOIDs so collections join to each other and to Census statistics. Data is served as GeoParquet and PMTiles from Source Cooperative.",
+  "description": "Cloud-native mirrors of statistical and geospatial datasets published by US federal agencies — the Bureau of Labor Statistics, Bureau of Economic Analysis, Energy Information Administration, Centers for Disease Control and Prevention, FEMA, the National Center for Education Statistics, the Mine Safety and Health Administration, the National Park Service, the FAA, the US Army Corps of Engineers, the Department of Defense, and FHWA/BTS — organized in themed sub-catalogs. Collections with a `geoid` or `county_geoid` column join to Census boundaries and statistics. Data is served as Parquet, GeoParquet and PMTiles from Source Cooperative.",
   "links": [
     {
       "rel": "root",

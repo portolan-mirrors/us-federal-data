@@ -3,7 +3,7 @@
   "name": "5-year enrollment change",
   "metadata": {
     "portolan:collection": "education/ipeds_institutions",
-    "description": "Zero-anchored diverging ramp of the percent change in 12-month enrollment from 2018 to 2023; a grey layer underneath catches an institution missing either year's figure."
+    "description": "Circles colored by `enrollment_12mo_change_5yr_pct` on a diverging ramp with its center at zero. A grey layer shows the institutions where the value is NULL."
   },
   "sources": {
     "institutions": {

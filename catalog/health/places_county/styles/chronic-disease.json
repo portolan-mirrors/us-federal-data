@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Chronic disease: diabetes",
   "metadata": {
-    "portolan:collection": "health/places_county"
+    "portolan:collection": "health/places_county",
+    "description": "Teal fill by `diabetes_adjprev`, the age-adjusted prevalence of diagnosed diabetes, in quantile classes. Grey: no estimate."
   },
   "sources": {
     "places_county": {

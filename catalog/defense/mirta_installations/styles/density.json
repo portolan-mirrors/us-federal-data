@@ -3,7 +3,7 @@
   "name": "Density",
   "metadata": {
     "portolan:collection": "defense/mirta_installations",
-    "description": "A heatmap of installation density, olive where installations cluster most densely, fading out at wider spacing; individual points appear once zoomed in past the heatmap's own max zoom."
+    "description": "A heatmap of point density up to zoom 9. Single points show from zoom 7."
   },
   "sources": {
     "mirta": {

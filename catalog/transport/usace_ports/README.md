@@ -2,24 +2,19 @@
 
 [Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/collection.json) · [Source repository](https://github.com/portolan-mirrors/us-federal-data) · [Report a problem](https://github.com/portolan-mirrors/us-federal-data/issues) · [Hosting repository](https://source.coop/portolan-mirrors/us-federal-data)
 
-The 150 largest US ports by total tonnage (**NTAD
-2024 edition**, tonnage as of **CY 2022**), ranked by USACE's
-[Waterborne Commerce Statistics
-Center](https://www.iwr.usace.army.mil/About/Technical-Centers/NDC-Navigation-and-Civil-Works-Decision-Support/)
-and distributed through BTS's [National Transportation Atlas Database
-(NTAD)](https://www.bts.gov/ntad). USACE's own definition of
-"principal": "the determination for the published Principal Ports is based
-upon the total tonnage for the port for the particular year, therefore the
-top 150 list can vary from year to year." Each port carries total,
-domestic, foreign, import and export tonnage in **short tons**, a
-`port_type` (coastal, inland or great_lakes) and a derived `state`. Read
-the [AGENTS.md](AGENTS.md) guide for the port-area-centroid quirk, the
-short-tons unit, and why this collection ships only the 2024 vintage
-rather than a by-port-by-year table.
+The 150 US ports in the NTAD 2024 edition of **Principal Ports**. The
+US Army Corps of Engineers (USACE) compiles the dataset and the Bureau of
+Transportation Statistics (BTS) distributes it in the
+[National Transportation Atlas Database (NTAD)](https://doi.org/10.21949/1522248). The
+edition metadata states: "The ports are defined by port limits or Corps projects. The determination for the published Principal Ports is based upon the total tonnage for the port for the particular year, therefore the top 150 list can vary from year to year." It also states
+"Data as of CY 2022." Each port has total, domestic, foreign,
+import and export tonnage in **short tons**, a `port_type` and a derived
+`state`. Read [AGENTS.md](AGENTS.md) for the units, the keys and tested
+queries.
 
 ## Port type
 
-| Type | Ports |
+| `port_type` | Ports |
 |---|---:|
 | coastal | 88 |
 | great_lakes | 23 |
@@ -27,7 +22,7 @@ rather than a by-port-by-year table.
 
 ## Top 5 by total tonnage
 
-| Rank | Port | State | Total tons |
+| Rank | Port | `state` | Total tons |
 |---|---|---|---:|
 | 1 | Houston Port Authority, TX | TX | 293,833,530 |
 | 2 | South Louisiana, LA, Port of | LA | 226,188,142 |
@@ -37,20 +32,19 @@ rather than a by-port-by-year table.
 
 ## Coverage
 
-The spatial extent measured from the data is
-[-166.5499, 17.7527, -64.7324, 67.7268] (lon/lat),
-reaching from Hawaii and Alaska to Puerto Rico and the US Virgin Islands.
-0 port(s) have no derived `state` (see AGENTS.md).
-47 port(s) report zero foreign tonnage (an
-all-domestic/inland port, not a withheld value: USACE codes a withheld
-cell differently, and this collection carries no suppression codes at
-all).
+The extent of the points is
+[-166.5499, 17.7527, -64.7324, 67.7268] (longitude,
+latitude). The `state` column holds 38 distinct codes,
+which include AK, HI, PR, VI. 0 port(s) have a
+NULL `state`. 47 port(s) have `foreign_tons` = 0 and a
+NULL `net_export_share`.
+<!-- claim-check: usace-zero-foreign-count
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/usace_ports.parquet') WHERE foreign_tons = 0 HAVING n != 47;
+-->
 
 ## Quick Start
 
 ```sql
--- After first publish, this URL is live. Until then it is the layout
--- this collection will publish to.
 INSTALL spatial; LOAD spatial;
 SELECT port_name, state, port_type, total_tons
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/usace_ports.parquet')
@@ -58,7 +52,7 @@ ORDER BY total_tons DESC
 LIMIT 10;
 ```
 
-## Foreign vs domestic share by state
+## Foreign share of tonnage by state
 
 ```sql
 SELECT state, round(sum(foreign_tons) * 100.0 / sum(total_tons), 1) AS foreign_pct
@@ -71,28 +65,27 @@ LIMIT 10;
 
 ## Suggested uses
 
-- BTS's own [Tonnage of Top 50 U.S. Water Ports Ranked by Total Tons](https://www.bts.gov/content/tonnage-top-50-us-water-ports-ranked-total-tons) table is built from this same USACE Principal Ports series.
-- NOAA's Office for Coastal Management cross-references this series in its ["BETA - Hazard Exposure: Principal Ports"](https://catalog.data.gov/dataset/beta-hazard-exposure-principal-ports) dataset, which reports each principal port's exposure to coastal hazards.
+- The BTS table [Tonnage of Top 50 U.S. Water Ports, Ranked by Total Tons](https://www.bts.gov/content/tonnage-top-50-us-water-ports-ranked-total-tons) gives the U.S. Army Corps of Engineers as its source: "Waterborne tonnage for principal U.S. ports and all 50 states and U.S. territories".
+- BTS publishes [BETA - Hazard Exposure: Principal Ports](https://catalog.data.gov/dataset/beta-hazard-exposure-principal-ports). Its description states: "The dataset combines hazard data from FEMA, USGS, NOAA, and USDA with information for the top 150 Principal Ports as determined by the United States Army Corp of Engineers (USACE)."
 
-Beyond those attested uses: mapping the Gulf Coast's dominance of total US
-waterborne tonnage; comparing foreign-gateway ports (high foreign share)
-against domestic river and Great Lakes ports; screening which ports are
-net exporters versus net importers by commodity-flow balance.
+Other uses: compare ports that have a high foreign share with ports that
+have domestic tonnage only.
 
 ## Limitations
 
-This is the **NTAD 2024 edition only** (tonnage as of **CY
-2022**): USACE's own top-150 list changes composition and even
-port identity (renamed or restructured port districts) from year to
-year, and this build measured that no single source join key (`PORT`
-code or `port_name`) tracks a given port consistently across the nine
-vintages BTS has archived since 2013 — see AGENTS.md for the measured
-overlap rates. `county_geoid` comes from a point-in-polygon spatial join
-to [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json)
-counties (`tools/lib/tiger_join.spatial_join`); 0 of 150 port(s) miss a `county_geoid` this vintage; a miss would mean the port's point fell outside every county polygon (see AGENTS.md for why that does not always happen even for a point over open water). Points
-are port-area centroids, not dock or building footprints; several river
-and harbor ports' points plot over open water, which this catalog
-neither corrects nor flags per-row.
+This collection holds one edition: NTAD 2024, with 2022
+tonnage. The archive holds 8 more edition(s). Port codes and port names do not match across the editions. AGENTS.md shows the measured overlap. The source gives one point for each port. Do not use
+the point as the location of a dock or a terminal.
+
+94 port names are in the 2024 edition and in the 2023 edition with `EXPORTS` not equal to `IMPORTS` in each. For 86 of them, the larger of the two columns is not the same column in the two editions. This catalog publishes the two columns as the 2024 edition has them. Compare with a second source before you use `import_tons`, `export_tons` or `net_export_share` for the direction of trade.
+
+`county_geoid` comes
+from a point-in-polygon join to
+[us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) counties.
+0 of 150 port(s) have a NULL `county_geoid`.
+<!-- claim-check: usace-no-county-count
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/usace_ports.parquet') WHERE county_geoid IS NULL HAVING n != 0;
+-->
 
 ## Files
 
@@ -108,21 +101,21 @@ Row count: 150 (`table:row_count` in
 
 | Column | Type | Description |
 |---|---|---|
-| `port_code` | string | USACE-assigned port code identifier, as the source reports it. Not a stable cross-year key: the format itself differs by vintage (see AGENTS.md). |
-| `port_name` | string | Port name, as deemed by legislation or by municipality (USACE's own definition). |
-| `port_type` | string | Derived. 'coastal', 'inland' or 'great_lakes', decoded from the source's TYPE code (C/I/L). USACE's own data dictionary labels L as 'Lake'; this catalog uses 'great_lakes' since every L-coded port in this release sits on the Great Lakes/St. Lawrence Seaway system. |
-| `state` | string | Derived. Two-letter USPS state/territory code, parsed from port_name (the source carries no separate state column). NULL where no code could be parsed. A port whose name embeds more than one state (for example 'New York, NY & NJ') keeps only the first; see AGENTS.md. |
-| `rank` | int32 | Numerical rank (1-150) by total tonnage for this vintage, as the source reports it (USACE's own data dictionary definition). |
-| `total_tons` | int64 | Total commodity tonnage (short tons). total_tons = domestic_tons + foreign_tons, measured exactly for every row in this vintage. |
-| `foreign_tons` | int64 | Foreign commodity tonnage (short tons). foreign_tons = import_tons + export_tons, measured exactly for every row in this vintage. |
-| `domestic_tons` | int64 | Domestic commodity tonnage (short tons). |
-| `import_tons` | int64 | Import commodity tonnage (short tons). |
-| `export_tons` | int64 | Export commodity tonnage (short tons). |
-| `net_export_share` | float64 | Derived. (export_tons - import_tons) / foreign_tons: a zero-anchored net-export share of this port's foreign trade, positive where exports exceed imports. NULL where foreign_tons is 0 (no foreign trade to take a share of, not a withheld value). Drives the 'Import vs export balance' style. |
-| `county_geoid` | string | Derived. Census county GEOID, from a point-in-polygon spatial join against US Census TIGER counties (tools/lib/tiger_join.py's spatial_join). NULL where this port's point falls outside every county polygon, which happens for a port point that plots over open water (see the geometry column and AGENTS.md); not a withheld value. |
-| `state_geoid` | string | Derived. Two-digit Census state FIPS code, the first two characters of county_geoid. NULL under the same condition as county_geoid. |
-| `geometry` | geometry | Point (WKB, OGC:CRS84), reprojected from the source's own Web Mercator (EPSG:3857). USACE defines ports by port limits or Corps projects and these points are port-area centroids, not building or dock footprints: some points (river and harbor ports especially) fall over open water. This catalog does not move or 'fix' them. |
-| `bbox` | struct | Derived. GeoParquet 1.1 bounding-box covering column (xmin, ymin, xmax, ymax); for a point it repeats the coordinates. |
+| `port_code` | string | Source `PORT` column ("USACE assigned port code identifier"), stored as text. All values in this edition have digits only. The form of the code is not the same in all editions of the archive (see AGENTS.md). |
+| `port_name` | string | Source `PORT_NAME` column. The data dictionary states "Port name as deemed by legistlation or by municipality." (spelling as in the source). |
+| `port_type` | string | Derived. `coastal`, `inland` or `great_lakes`, from the source `TYPE` codes C ("Coastal"), I ("Inland") and L ("Lake"). This catalog writes `great_lakes` for L. |
+| `state` | string | Derived. The first two-letter USPS code in `port_name`. This edition has no state column. NULL where the name has no code (0 row(s)). |
+| `rank` | int64 | Source `RANK` column ("Numerical rank denoting the top 150 ports in total tonnage"). Values 1 to 150, each one time. |
+| `total_tons` | int64 | Source `TOTAL` column ("Commodity tonnage total."), in short tons. Equal to domestic_tons + foreign_tons in all rows of this edition. |
+| `foreign_tons` | int64 | Source `FOREIGN_` column ("Commodity tonnage foreign"), in short tons. Equal to import_tons + export_tons in all rows of this edition. |
+| `domestic_tons` | int64 | Source `DOMESTIC` column ("Commodity tonnage domestic."), in short tons. |
+| `import_tons` | int64 | Source `IMPORTS` column ("Commodity tonnage imports to port."), in short tons. |
+| `export_tons` | int64 | Source `EXPORTS` column ("Commodity tonnage exports from port"), in short tons. |
+| `net_export_share` | float64 | Derived. (export_tons - import_tons) / foreign_tons. Positive where `export_tons` is larger than `import_tons`. See the import and export quirk in AGENTS.md. NULL where foreign_tons is 0 (47 row(s)). |
+| `county_geoid` | string | Derived. Census county GEOID from a point-in-polygon join to US Census TIGER/Line counties. NULL where the point is in no county polygon (0 row(s)). |
+| `state_geoid` | string | Derived. The first two characters of `county_geoid`. |
+| `geometry` | geometry | Point (WKB, OGC:CRS84). The source gives one point for each port. The builder reprojects the point if the source uses a different coordinate system. |
+| `bbox` | struct | Derived. GeoParquet 1.1 bounding-box covering column (xmin, ymin, xmax, ymax). For a point, it repeats the coordinates. |
 
 Generated from `table:columns` in [collection.json](collection.json); see
 the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
@@ -131,24 +124,24 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 
 | Style | What it shows |
 |---|---|
-| Total tonnage (default) | Circles sized by total tonnage; the largest Gulf Coast ports dominate. |
-| Foreign vs domestic | Colored by foreign share of total tonnage, separating export/import gateways from domestic river and lake ports. |
-| Import vs export balance | A zero-anchored diverging ramp on (exports minus imports) / foreign tonnage: blue where a port exports more than it imports, orange where it imports more. |
-| Port type | Categorical by port_type: coastal, inland or great_lakes. |
-| Great Lakes & inland highlight | Great Lakes and inland river ports highlighted in color, coastal ports dimmed to grey, isolating the non-coastal waterway network. |
+| Total tonnage (default) | Circle size and color show total tonnage. |
+| Foreign vs domestic | Color shows the foreign share of total tonnage. |
+| Import vs export balance | Diverging ramp of `net_export_share` with the break at 0: blue where `export_tons` is larger than `import_tons`, orange where `import_tons` is larger. Ports with no foreign tonnage are grey. |
+| Port type | One color for each `port_type`. |
+| Great Lakes & inland highlight | `great_lakes` and `inland` ports are in color. `coastal` ports are grey. |
 
 ## Source and license
 
 Producer: [United States Army Corps of Engineers (USACE)](https://www.iwr.usace.army.mil/About/Technical-Centers/NDC-Navigation-and-Civil-Works-Decision-Support/).
-Original source: [BTS National Transportation Atlas Database (NTAD): Principal Ports (USACE Waterborne Commerce Statistics Center)](https://doi.org/10.21949/1522248).
-- [Principal Ports 2013-Present (ROSA P archive, nine annual vintages: 2013-2016, 2018, 2019, 2022-2024)](https://doi.org/10.21949/1520847)
-- [NTAD Principal Ports live feature service (geo.dot.gov, layer 0, "principal_ports")](https://geo.dot.gov/server/rest/services/hosted/principal_ports_view/FeatureServer/0)
+Original source: [BTS National Transportation Atlas Database (NTAD): Principal Ports](https://doi.org/10.21949/1522248).
+- [Principal Ports 2013-Present (ROSA P archive of the NTAD editions)](https://doi.org/10.21949/1520847)
+- [NTAD Principal Ports feature service (geo.dot.gov)](https://geo.dot.gov/server/rest/services/hosted/principal_ports_view/FeatureServer/0)
 
-License: [Public domain (US government work)](https://doi.org/10.21949/1520847). The National Transportation Library's own README for this dataset states "These data are in the Public Domain." STAC has no SPDX identifier for a US-government-work dedication, so `license` is `other` with this link, the same choice `energy/eia860m_generators` makes for a different public-domain federal source.
+License: [Public domain (US government work)](https://doi.org/10.21949/1520847). The metadata file of the edition (`Principal_Ports.xml`, in the archive at the license link) states "This NTAD dataset is a work of the United States government as defined in 17 U.S.C. § 101 and as such are not protected by any U.S. copyrights. This work is available for unrestricted public use." The STAC `license` field is `other`.
 
-Attribution: *U.S. Department of Defense (DOD), United States Army Corps of Engineers (USACE); U.S. Department of Transportation, Bureau of Transportation Statistics (BTS) National Transportation Atlas Database (NTAD) [distributor]*
+Attribution: *U.S. Army Corps of Engineers (USACE), Navigation and Civil Works Decision Support, Waterborne Commerce Statistics Center; Bureau of Transportation Statistics (BTS), National Transportation Atlas Database (NTAD) [distributor]*
 
-Cite as: *U.S. Department of Defense (DOD), United States Army Corps of Engineers (USACE), U.S. Department of Transportation, Bureau of Transportation Statistics (BTS) [distributor]. Principal Ports 2013-Present [datasets]. https://doi.org/10.21949/1520847*
+Cite as: *U.S. Army Corps of Engineers (USACE); Bureau of Transportation Statistics (BTS) [distributor]. Principal Ports 2013-Present. https://doi.org/10.21949/1520847*
 
-Changes from the source: snake_case column names; `port_type` is derived by decoding the source TYPE code (C/I/L) to coastal/inland/great_lakes per USACE's own data dictionary (the dictionary's own label for `L` is "Lake"; every L-coded port in this release is on a Great Lakes state and the Great Lakes/St. Lawrence Seaway system, so this catalog uses the more specific "great_lakes" label); `state` is derived by parsing the two-letter postal code USACE embeds in `port_name` (see AGENTS.md for the measured match rate and the three multi-state ports), since this release carries no separate state column. Geometry is reprojected from the source's own Web Mercator (EPSG:3857) to OGC:CRS84. Every other value is as published, including ports whose point geometry falls over open water rather than on a pier or building footprint (see AGENTS.md's centroid quirk).
+Changes from the source: column names are in snake_case. `port_type` is the source `TYPE` code as a word (C is `coastal`, I is `inland`, L is `great_lakes`). `state` is the first two-letter postal code in `port_name`, because this edition has no state column. `PORT` is stored as text. The builder reprojects the geometry to OGC:CRS84. Columns marked *Derived.* are computed by this catalog. All other values are as published.
 The producer does not endorse this mirror.

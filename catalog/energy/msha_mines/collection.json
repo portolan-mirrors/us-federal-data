@@ -9,7 +9,7 @@
   ],
   "id": "energy/msha_mines",
   "title": "MSHA mines",
-  "description": "Every mine the US Mine Safety and Health Administration (MSHA) regulates, active and historical: 92,144 mines (69,684 Abandoned, 8,833 Abandoned and Sealed, 6,681 Active, 5,387 Intermittent, 978 Temporarily Idled, 363 NonProducing, 218 New Mine), as points with status, commodity, operator and type (surface, underground or facility). Active mines break down by commodity group as 5,288 stone_sand_gravel, 634 nonmetal, 579 coal, 171 metal, 9 with no commodity_group. Two related tables, joined on mine_id: employment_production (one row per mine, latest reported quarter and latest full calendar year, not a time series) and safety (one row per mine, rolled-up accident and violation counts). Read the [AGENTS.md](AGENTS.md) guide for join keys and coordinate quirks. Source: MSHA Mine Data Retrieval System (Open Government Data) (https://arlweb.msha.gov/OpenGovernmentData/OGIMSHA.asp). License: Public domain (US government work).",
+  "description": "Coal and metal/non-metal mines from the Mines data set of the US Mine Safety and Health Administration (MSHA): 92,144 mines (69,684 Abandoned, 8,833 Abandoned and Sealed, 6,681 Active, 5,387 Intermittent, 978 Temporarily Idled, 363 NonProducing, 218 New Mine), as points with status, commodity, operator and type (Surface, Underground, Facility). Active mines break down by commodity group as 5,288 stone_sand_gravel, 634 nonmetal, 579 coal, 171 metal, 9 with no commodity_group. Two related tables, joined on mine_id: employment_production (one row per mine, figures for 2026 Q3 and 2025, not a time series) and safety (one row per mine, rolled-up accident and violation counts). Read the [AGENTS.md](AGENTS.md) guide for join keys and coordinate quirks. Source: MSHA Mine Data Retrieval System (Open Government Data) (https://arlweb.msha.gov/OpenGovernmentData/OGIMSHA.asp). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "mining",
@@ -26,7 +26,7 @@
   "providers": [
     {
       "name": "US Mine Safety and Health Administration",
-      "description": "Agency within the Department of Labor responsible for enforcing compliance with mine safety and health standards. Collects and publishes mine identity, employment/production, accident and violation data from every coal, metal, nonmetal and stone/sand/ gravel mine it regulates.",
+      "description": "Agency within the US Department of Labor. Publishes the mine, employment and production, accident and violation data sets on its Open Government Data page.",
       "roles": [
         "producer",
         "licensor"
@@ -130,12 +130,12 @@
     {
       "name": "fips_cnty_cd",
       "type": "string",
-      "description": "Federal Information Processing Standard county code. This is MSHA's own county code, not a Census FIPS code string match target; use county_geoid instead (a measured spatial join, not this publisher field)."
+      "description": "Federal Information Processing Standard county code. This is MSHA's county code. For a Census join use county_geoid, which comes from a spatial join. The last three digits of county_geoid equal this code on 40,006 of the 46,035 rows that hold both."
     },
     {
       "name": "fips_cnty_nm",
       "type": "string",
-      "description": "Federal Information Processing Standards (FIPS) county code name. This is MSHA's own county name text, inconsistent across rows; use county_geoid instead (a measured spatial join, not this publisher field)."
+      "description": "Federal Information Processing Standards (FIPS) county code name. This is MSHA's county name text. For a Census join use county_geoid, which comes from a spatial join."
     },
     {
       "name": "cong_dist_cd",
@@ -285,7 +285,7 @@
     {
       "name": "mine_gas_category_cd",
       "type": "string",
-      "description": "This categorization is used by underground Metal/Non-Metal mines and the surface mills of Subcategory I-C mines (gilsonite) mines. The purpose is to protect persons against the hazards of methane and dusts containing volatile matter. May contain null values if this does not apply."
+      "description": "This categorization is used by underground Metal/Non-Metal mines and the surface mills of Subcategory I-C mines (gilsonite) mines. The purpose is to protect persons against the hazards of methane and dusts containing volatile matter. May contain null values if this does not apply. This catalog carries MSHA's codes with no decode. Values in this release: IC (4), IIA (2), IIB (2), III (6), IV (3), VA (1), VB (4), VI (320). NULL on 91,802 rows. 30 CFR 57.22003 (https://www.ecfr.gov/current/title-30/section-57.22003) defines the categories and subcategories."
     },
     {
       "name": "methane_liberation",
@@ -355,17 +355,17 @@
     {
       "name": "latest_quarter_avg_employees",
       "type": "float64",
-      "description": "Derived. Average employee count summed across subunits for this mine's most recently reported quarter in MinesProdQuarterly.txt. Duplicated from the employment_production related table so the default point styles can size by it directly. NULL where no quarter has been reported for this mine."
+      "description": "Derived. Average employee count summed across subunits for 2026 Q3, the latest quarter in the whole of MinesProdQuarterly.txt. It is not the mine's own latest report. NULL where the mine has no row for that quarter: 12,274 of 92,144 rows hold a value. Copied from the employment_production table."
     },
     {
       "name": "latest_year_coal_tons",
       "type": "float64",
-      "description": "Derived. Total coal tons from MinesProdYearly.txt for this mine's latest full calendar year. Duplicated from the employment_production related table for the Coal production point style. NULL for a non-coal mine or one with no coal production reported that year."
+      "description": "Derived. Coal tons summed across subunits for 2025, the calendar year before the latest year in MinesProdYearly.txt. NULL where the mine has no row with a coal value for that year: 12,618 of 92,144 rows hold a value, and many of the values are 0 (see AGENTS.md). Copied from the employment_production table."
     },
     {
       "name": "violation_rate_per_200k_hours",
       "type": "float64",
-      "description": "Derived. Violations per 200,000 hours worked (OSHA's incidence-rate convention) over the trailing 3 calendar years, from the safety related table. Duplicated here for the Safety point style. NULL where trailing hours worked are 0 or unreported, never a divide-by-zero 0."
+      "description": "Derived. Violations per 200,000 hours worked over the calendar years 2024 to 2026, copied from the safety table. NULL where the hours worked in those years are 0 or absent: 14,108 of 92,144 rows hold a value. The 200,000-hour base is the one 30 CFR 50.1 sets for MSHA injury incidence rates (https://www.ecfr.gov/current/title-30/section-50.1)."
     },
     {
       "name": "county_geoid",
@@ -398,7 +398,7 @@
       ],
       "file:size": 6709383,
       "file:checksum": "1220ffa7b13fa1ace80b4595178a32a7abce6bdd90ab16868cde726900d51bbe73d4",
-      "description": "One row per mine MSHA regulates, every status, with point geometry in OGC:CRS84 where a usable coordinate exists. Query it in place over HTTP range requests with DuckDB; see AGENTS.md for tested recipes.",
+      "description": "One row per mine in MSHA's Mines data set, every status, with point geometry in OGC:CRS84 where a usable coordinate exists. Query it in place over HTTP range requests with DuckDB; see AGENTS.md for tested recipes.",
       "table:primary_geometry": "geometry",
       "table:row_count": 92144
     },
@@ -406,7 +406,7 @@
       "href": "./msha_mines.pmtiles",
       "type": "application/vnd.pmtiles",
       "title": "MSHA mines, PMTiles (layer: mines)",
-      "description": "Vector tiles of the mines that carry usable point geometry, with the attributes the styles use.",
+      "description": "Vector tiles of the mines that carry usable point geometry, with 14 of the table's attributes.",
       "roles": [
         "visual"
       ],
@@ -420,7 +420,7 @@
       "href": "./styles/status.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Status",
-      "description": "Every mine, categorical by current status (active, intermittent, abandoned, abandoned and sealed, temporarily idled, nonproducing, new mine). Abandoned mines show the full extent of historic US mining regions, not just today's active footprint.",
+      "description": "Every mine with a point, categorical by MSHA's current mine status.",
       "roles": [
         "style",
         "default"
@@ -454,7 +454,7 @@
       "href": "./styles/coal-production.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Coal production",
-      "description": "Coal mines with reported 2025 production, circle radius scaled to tons produced that year — the Powder River Basin's giant surface mines dominate the scale.",
+      "description": "Mines with a 2025 coal production value, circle radius scaled to the tons produced that year.",
       "roles": [
         "style"
       ],
@@ -465,7 +465,7 @@
       "href": "./styles/safety-rate.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Safety (violation rate)",
-      "description": "Mines with a computable rate: violations per 200,000 hours worked (OSHA's incidence-rate convention) over the trailing 3 calendar years (2024-2026), sequential ramp from measured quantile breaks.",
+      "description": "Mines with a computable rate: violations per 200,000 hours worked over the calendar years 2024 to 2026, sequential ramp from measured quantile breaks.",
       "roles": [
         "style"
       ],
@@ -486,14 +486,41 @@
     "employment_production": {
       "href": "./msha_mines_employment_production.parquet",
       "type": "application/vnd.apache.parquet",
-      "title": "Employment and production, latest quarter (2026 Q3) and latest full year (2025)",
+      "title": "Employment and production, 2026 Q3 and 2025",
       "roles": [
         "data"
       ],
       "file:size": 312023,
       "file:checksum": "12202c5b4f171b767473702f3e2e052c0482c439c97c0a0f872b6b63b7b37a75d516",
-      "description": "One row per mine with employment/production data on file: latest reported quarter (2026 Q3) employee count, hours worked and coal production, plus the latest full calendar year's (2025) total coal production. Joins to the mine points on mine_id.",
-      "table:row_count": 36165
+      "description": "One row per mine found in MinesProdQuarterly.txt or MinesProdYearly.txt: employee count, hours worked and coal production for 2026 Q3, the latest quarter in the quarterly file, plus coal production for 2025. Not a time series. Joins to the mine points on mine_id.",
+      "table:row_count": 36165,
+      "table:columns": [
+        {
+          "name": "mine_id",
+          "type": "string",
+          "description": "MSHA's 7-character mine identifier. Unique in this table. Joins to the mine points and to the safety table."
+        },
+        {
+          "name": "latest_quarter_avg_employees",
+          "type": "float64",
+          "description": "Average employee count summed across subunits for 2026 Q3, the latest quarter in the whole of MinesProdQuarterly.txt. It is not the mine's own latest report. NULL where the mine has no row for that quarter (23,891 of 36,165 rows)."
+        },
+        {
+          "name": "latest_quarter_hours_worked",
+          "type": "float64",
+          "description": "Hours worked summed across subunits for 2026 Q3. NULL on the same rows as latest_quarter_avg_employees."
+        },
+        {
+          "name": "latest_quarter_coal_tons",
+          "type": "float64",
+          "description": "Coal tons summed across subunits for 2026 Q3. NULL on the same rows as latest_quarter_avg_employees."
+        },
+        {
+          "name": "latest_year_coal_tons",
+          "type": "float64",
+          "description": "Coal tons summed across subunits for 2025, the calendar year before the latest year in MinesProdYearly.txt. NULL where the mine has no row with a coal value for that year. 12,618 rows hold a value, and 12,145 of those values are 0."
+        }
+      ]
     },
     "safety": {
       "href": "./msha_mines_safety.parquet",
@@ -504,8 +531,70 @@
       ],
       "file:size": 694020,
       "file:checksum": "12202ac84c20187fcfc106f4f4b8fadcb8cdb8103200f040af6c966bb37f79d59e40",
-      "description": "One row per mine with an accident or violation on file: all-time accident/fatality/injury and violation counts, plus trailing-3-calendar-year counts and a violations- and injuries-per-200,000-hours rate (OSHA's incidence-rate convention; NULL where trailing hours are 0 or unreported, never a divide-by-zero 0). Joins to the mine points on mine_id.",
-      "table:row_count": 36770
+      "description": "One row per mine found in MinesProdQuarterly.txt, Accidents.txt or Violations.txt: accident, fatality, injury and violation counts over the whole of each file, plus counts for the calendar years 2024 to 2026 and violations and injuries per 200,000 hours worked in those years. A rate is NULL where those hours are 0 or absent. Joins to the mine points on mine_id.",
+      "table:row_count": 36770,
+      "table:columns": [
+        {
+          "name": "mine_id",
+          "type": "string",
+          "description": "MSHA's 7-character mine identifier. Unique in this table. Joins to the mine points and to the employment_production table."
+        },
+        {
+          "name": "hours_worked_trailing",
+          "type": "float64",
+          "description": "Hours worked summed over the calendar years 2024 to 2026 in MinesProdQuarterly.txt, through 2026 Q3. The denominator of both rate columns. 0 on 22,057 of 36,770 rows and NULL on 605, where the mine is not in the quarterly file."
+        },
+        {
+          "name": "accidents_total",
+          "type": "int64",
+          "description": "Count of rows in Accidents.txt for the mine (2000 to 2026)."
+        },
+        {
+          "name": "fatalities_total",
+          "type": "int64",
+          "description": "Count of Accidents.txt rows with DEGREE_INJURY_CD = '01'."
+        },
+        {
+          "name": "injuries_total",
+          "type": "int64",
+          "description": "Sum of NO_INJURIES across the mine's Accidents.txt rows."
+        },
+        {
+          "name": "accidents_trailing",
+          "type": "int64",
+          "description": "Count of Accidents.txt rows with CAL_YR from 2024 on."
+        },
+        {
+          "name": "injuries_trailing",
+          "type": "int64",
+          "description": "Sum of NO_INJURIES across Accidents.txt rows with CAL_YR from 2024 on."
+        },
+        {
+          "name": "violations_total",
+          "type": "int64",
+          "description": "Count of rows in Violations.txt for the mine (1994 to 2026)."
+        },
+        {
+          "name": "violations_sig_sub_total",
+          "type": "int64",
+          "description": "Count of Violations.txt rows with SIG_SUB = 'Y'."
+        },
+        {
+          "name": "violations_trailing",
+          "type": "int64",
+          "description": "Count of Violations.txt rows with CAL_YR from 2024 on."
+        },
+        {
+          "name": "violation_rate_per_200k_hours",
+          "type": "float64",
+          "description": "violations_trailing * 200,000 / hours_worked_trailing. NULL where hours_worked_trailing is 0 or NULL (22,662 of 36,770 rows). The 200,000-hour base is the one 30 CFR 50.1 sets for MSHA injury incidence rates (https://www.ecfr.gov/current/title-30/section-50.1)."
+        },
+        {
+          "name": "injury_rate_per_200k_hours",
+          "type": "float64",
+          "description": "injuries_trailing * 200,000 / hours_worked_trailing. NULL on the same rows as violation_rate_per_200k_hours."
+        }
+      ]
     },
     "source-mines-definition": {
       "href": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines_Definition_File.txt",
@@ -514,7 +603,7 @@
       "roles": [
         "metadata"
       ],
-      "description": "MSHA's own column-by-column layout and description for Mines.txt; this collection's table:columns descriptions are taken verbatim from this file for every non-derived column.",
+      "description": "MSHA's own column-by-column layout and description for Mines.txt. The table:columns description of each non-derived column starts with this file's text.",
       "file:size": 10285,
       "file:checksum": "1220efd2bc2c493207a464be7c4e4795ffd08a221588b76b716ee334a75dfc14f1f9"
     }
@@ -589,13 +678,13 @@
       "rel": "related",
       "href": "https://www.eia.gov/coal/data.php",
       "type": "text/html",
-      "title": "EIA coal production by mine (\"Detailed data from the EIA-7A and the U.S. Mine Safety and Health Administration\"), joins on mine_id"
+      "title": "EIA coal data (\"Detailed data from the EIA-7A and the U.S. Mine Safety and Health Administration\"), with a numeric MSHA ID column"
     },
     {
       "rel": "related",
       "href": "https://github.com/portolan-sdi/portolan-data/issues/47",
       "type": "text/html",
-      "title": "Global-scale mining polygons (Maus v2) — proposed Portolan registry entry for worldwide mine-area polygons"
+      "title": "portolan-data issue 47, \"Dataset: Global-scale mining polygons (Maus v2)\""
     },
     {
       "rel": "related",
@@ -617,35 +706,35 @@
       "href": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Mines.zip",
       "type": "application/zip",
       "title": "Mines data set (pipe-delimited text, zipped)",
-      "description": "The mine identity/location file this collection's points are built from. MSHA states these files \"are updated every Friday afternoon unless otherwise noted\"; a link, not an asset, since this URL's content changes between releases (a checksum would fail for every reader after the next release). See versions tracked via this collection's own ETag field in collection.json instead."
+      "description": "The mine identity/location file this collection's points are built from. MSHA states these files \"are updated every Friday afternoon unless otherwise noted\". This is a link and not an asset, because the content at this URL changes between releases. The `msha:mines_etag` field in collection.json records the ETag of the file this release uses."
     },
     {
       "rel": "related",
       "href": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/MinesProdQuarterly.zip",
       "type": "application/zip",
       "title": "Employment/production data set, quarterly",
-      "description": "Quarterly employee count, hours worked and coal production by mine and subunit, rolled up into this collection's employment_production related table. A link, not an asset: MSHA refreshes this file on the same weekly cadence as Mines.zip above."
+      "description": "Quarterly employee count, hours worked and coal production by mine and subunit, rolled up into this collection's employment_production related table. A link, not an asset, for the same reason as Mines.zip above."
     },
     {
       "rel": "related",
       "href": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/MinesProdYearly.zip",
       "type": "application/zip",
       "title": "Employment/production data set, yearly",
-      "description": "Annual coal production by mine and subunit, rolled up into this collection's employment_production related table. This file's own live column header does not match its definition file (see AGENTS.md); this builder reads the live header. A link, not an asset, for the same reason as MinesProdQuarterly.zip above."
+      "description": "Annual coal production by mine and subunit, rolled up into this collection's employment_production related table. A link, not an asset, for the same reason as Mines.zip above."
     },
     {
       "rel": "related",
       "href": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Accidents.zip",
       "type": "application/zip",
       "title": "Accident Injuries data set",
-      "description": "One row per reported accident/injury/illness since 2000, rolled up into this collection's safety related table (accident, fatality and injury counts per mine). A link, not an asset, for the same reason as Mines.zip above."
+      "description": "One row per reported accident, injury or illness, rolled up into this collection's safety related table (accident, fatality and injury counts per mine). A link, not an asset, for the same reason as Mines.zip above."
     },
     {
       "rel": "related",
       "href": "https://arlweb.msha.gov/OpenGovernmentData/DataSets/Violations.zip",
       "type": "application/zip",
       "title": "Violations data set",
-      "description": "One row per citation/order. MSHA's own OGIMSHA.asp page describes this data set as \"violations issued as a result of MSHA inspections conducted beginning on 1/1/2000\"; the live file's own measured start year differs from that claim (see AGENTS.md). Rolled up into this collection's safety related table (violation counts and the violation-rate style's numerator per mine). A link, not an asset, for the same reason as Mines.zip above."
+      "description": "One row per citation/order. MSHA's own OGIMSHA.asp page describes this data set as \"violations issued as a result of MSHA inspections conducted beginning on 1/1/2000\". AGENTS.md states the earliest year measured in the file. Rolled up into this collection's safety related table. A link, not an asset, for the same reason as Mines.zip above."
     }
   ],
   "table:primary_geometry": "geometry",
@@ -685,5 +774,24 @@
     "multi_match": 0
   },
   "msha:county_geoid_matched_before_plausibility": 47109,
-  "msha:county_geoid_populated": 46035
+  "msha:county_geoid_populated": 46035,
+  "msha:release_facts": {
+    "latest_quarter": "2026 Q3",
+    "latest_full_year": 2025,
+    "trailing_start_year": 2024,
+    "accident_years": [
+      2000,
+      2026
+    ],
+    "violation_years": [
+      1994,
+      2026
+    ],
+    "no_coordinates": 44255,
+    "out_of_range": 63,
+    "mine_id_padded": 0,
+    "longitude_sign_fixed": 0,
+    "state_mismatch": 1074,
+    "outside_state_polygons": 717
+  }
 }

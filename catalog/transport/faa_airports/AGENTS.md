@@ -1,118 +1,191 @@
 # Agent guide: FAA airports
 
-Points, one row per airport with FAA Calendar Year 2025 statistics
-(1,677 rows). GeoParquet 1.1, WKB point geometry in OGC:CRS84
-(longitude, latitude), a `bbox` covering column, Hilbert-sorted, zstd.
-Public domain.
+GeoParquet 1.1 with WKB points in OGC:CRS84 (longitude, latitude) and a
+`bbox` covering column. Statistics are for FAA Calendar Year 2025.
 
-Data: `https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports.parquet`
-
-A second, non-spatial data asset carries the same statistics by year,
-`https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports_by_year.parquet`:
-
-| Column | Type | Description |
-|---|---|---|
-| `locid` | string | FAA Location Identifier; join key back to the point data asset. |
-| `year` | int32 | Calendar year. |
-| `region_code` | string | FAA Regional Office code for that year's row. |
-| `state` | string | Two-letter state or territory postal code for that year's row. |
-| `city` | string | City for that year's row. |
-| `airport_name` | string | Airport name for that year's row. |
-| `service_level` | string | FAA airport category for that year (P/CS/R/GA). |
-| `hub_class` | string | Hub classification for that year (L/M/S/N), NULL for non-primary. |
-| `enplanements` | int64 | Revenue passenger boardings that year. NULL, never 0, when the airport has no row in that year's all-enplanements table. |
-| `cargo_landed_weight_lbs` | int64 | All-cargo landed weight in pounds that year. NULL, never 0, when the airport has no row in that year's all-cargo table; a real measured zero is kept as 0. |
+- Points: `https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports.parquet`
+- By year, no geometry: `https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports_by_year.parquet`
 
 ## Keys
 
 | Column | Use |
 |---|---|
-| `locid` | FAA Location Identifier. Stable; the only join key both source workbooks and the BTS NTAD location service share. Joins the point asset to the by-year asset. |
-| `icao_id` | ICAO code, from NTAD, where present. Not every FAA-id'd airport has one recorded in NTAD. |
+| `locid` | FAA Location Identifier. Joins the point table to the by-year table. Unique in the point table. |
+| `county_geoid` | Census county GEOID. Joins to [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) counties. |
 
-## Entitlement-funding lag is two fiscal years, not one
+1 (`locid`, `year`) pair(s) occur more than one time: `EWU` in 2022 (2 rows). The source workbook has these rows.
+<!-- claim-check: faa-by-year-duplicate-keys
+SELECT count(*) AS n FROM (SELECT locid, year FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports_by_year.parquet') GROUP BY 1, 2 HAVING count(*) > 1) HAVING n != 1;
+-->
 
-FAA's own program page states: "Passenger boarding and all-cargo data
-is collected for a full calendar year and is used in calculating
-airport categories and entitlements for the next full fiscal year
-(i.e., Calendar Year 2025 data determines Fiscal Year 2027 category
-and funds)." Read `faa_airports:stats_year` as CY2025 data informing
-category and AIP entitlement funding two fiscal years out, not the
-fiscal year that follows CY2025 by one year.
+## Code lists
 
-## Hub classification (statutory, 49 U.S.C. §47102)
+`service_level` and `hub_class` come from the FAA workbooks. The FAA
+[source page](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger) defines them: "S/L = Service Level - These are
+Airport Categories (P = Primary, CS = Commercial Service, GA = General
+Aviation)." and "Hub = Hub Size and applies to Commercial Service Airport
+Categories (L = Large, M = Medium, S = Small, N = Nonhub Primary, and
+None = All airports but Primary) based on total CY enplanements."
 
-Quoted from FAA's own [Airport Categories](https://www.faa.gov/airports/planning_capacity/categories)
-page:
+The FAA [Airport Categories](https://www.faa.gov/airports/planning_capacity/categories) page gives the thresholds:
 
 - Commercial Service: "Publicly owned airports with at least 2,500
   annual enplanements and scheduled air carrier service (§47102(7))."
-- Primary: "a commercial service airport with more than 10,000 annual
-  enplanements (§47102(16))."
+- Primary: "Primary airports are a commercial service airport with more
+  than 10,000 annual enplanements (§47102(16))."
 - Large Hub: "Receives 1 percent or more of the annual U.S. commercial
-  enplanements" (Primary only).
-- Medium Hub: "0.25 to 1.0 percent" (Primary only).
-- Small Hub: "0.05 to 0.25 percent" (Primary only).
-- Nonhub: "less than 0.05 percent but more than 10,000" (Primary only).
-- Reliever airports: §47102(23). General Aviation airports: §47102(8).
-  The Nonprimary entitlement category: §47114(d)(3).
+  enplanements".
+- Medium Hub: "Receives 0.25 to 1.0 percent of the annual U.S. commercial
+  enplanements".
+- Small Hub: "Receives 0.05 to 0.25 percent of the annual U.S. commercial
+  enplanements".
+- Nonhub: "Receives less than 0.05 percent but more than 10,000 of the
+  annual U.S. commercial enplanements".
 
-`hub_class` in this collection is NULL for every airport that is not a
-Primary airport -- Commercial Service (non-primary), Reliever and
-General Aviation all carry NULL, not a fifth code.
+The other code columns come from NTAD. The definitions below are from the
+[NTAD Aviation Facilities data dictionary](https://doi.org/10.21949/1529011). Each
+table shows only the codes in this release.
 
-## Quirks a query will hit
+`site_type_code` ("Landing Facility Type"):
 
-- Enplanements count **boardings only** (one direction), not total
-  passengers (boardings + deplanements). Cargo is **landed weight in
-  pounds** of all-cargo aircraft operations, not tonnage, and excludes
-  belly cargo on passenger flights.
-- An airport in the all-cargo table can have NULL `enplanements`: it has
-  cargo statistics but no row in the current-year all-enplanements
-  table. Measured in this release: **1** such airport(s).
-  Concrete example confirmed by direct lookup against both CY2025
-  workbooks: Tucumcari Municipal (`TCC`) has no row at all in the
-  CY2025 all-enplanements table (`enplanements` is NULL), but does
-  have a CY2025 all-cargo row, with landed weight that fell to a
-  real, measured **0** lbs this year (down from a nonzero prior year)
-  -- the catalog's "NULL never 0" rule and a genuine zero, on the same
-  airport, in the same release. `TCC` is not the only airport with a
-  measured zero this release: 2 airport(s)
-  carry `cargo_landed_weight_lbs = 0` (`BRO`, `TCC`).
-- The two source workbooks mark "not a Primary airport" differently in
-  their own Hub column: the enplanements table uses the literal string
-  `None`; the all-cargo table uses `-`. Both are normalized to a real
-  NULL `hub_class` here. Measured disagreement between the two tables'
-  Hub codes, where both reported one for the same airport/year across
-  every year in the by-year table: **32** row(s).
-- The live FAA page's xlsx link `title` attribute for the current
-  release reads "...Preliminary Data" even though, by the page's own
-  stated release cadence, this is FAA's **final** CY2025 figure (see
-  module docstring in `tools/build_faa.py` for the full reasoning). Treat
-  that `title` text as stale boilerplate, not a status flag.
-- `county_name` is NTAD's own name, never a FIPS code. Use `county_geoid`
-  (from this collection's own point-in-polygon spatial join to
-  [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) counties, `tools/lib/tiger_join.spatial_join`)
-  for any Census join instead. Measured county spatial join: of the
-  1,677 airports with a geometry, `county_geoid`
-  is NULL for 2 that fell outside
-  every county polygon (4Z7, AWK),
-  same as every other GEOID-keyed collection in this catalog.
-- 0 airport(s) in this release have no NTAD location match
-  (unmatched locid(s): none).
-  Separately, 17,774 NTAD facilities have no FAA
-  statistics row at all this year -- expected, since NTAD covers every
-  public aerodrome in the National Airspace System, the overwhelming
-  majority of which are small general-aviation fields with no
-  enplanement or cargo reporting requirement.
-- Geometry is OGC:CRS84 (degrees). Use `ST_Distance_Sphere` for metres,
-  after `SET geometry_always_xy = true;` (DuckDB 2.0 refuses the function
-  until the axis order is explicit). With the setting on, a point is
-  (longitude, latitude).
+| Code | NTAD data dictionary definition | Rows |
+|---|---|---:|
+| `A` | Airport Facility | 1,628 |
+| `C` | Facility for sea plane operations | 45 |
+| `H` | Facility for helicopter operations | 4 |
 
-## Recipes (all run against this release's output)
+`ownership_type_code` ("Owner type"):
 
-Busiest airports by enplanements, top 5:
+| Code | NTAD data dictionary definition | Rows |
+|---|---|---:|
+| `PU` | Publicly owned | 1,484 |
+| `PR` | Privately owned | 106 |
+| `MA` | Air Force owned | 54 |
+| `MN` | Navy owned | 18 |
+| `MR` | Army owned | 14 |
+| `CG` | Coast Guard owned | 1 |
+
+`facility_use_code` ("Facility use code"):
+
+| Code | NTAD data dictionary definition | Rows |
+|---|---|---:|
+| `PU` | Open to the public | 1,566 |
+| `PR` | Private | 111 |
+
+`arpt_status` ("Airport status code"):
+
+| Code | NTAD data dictionary definition | Rows |
+|---|---|---:|
+| `O` | Operational | 1,677 |
+
+`far_139_carrier_ser_code` ("Airport ARFF Certification Carrier Service
+Code"):
+
+| Code | NTAD data dictionary definition | Rows |
+|---|---|---:|
+| (empty string) | | 1,170 |
+| `S` | Airports receiving scheduled Air Carrier Service from carriers certified by the Civil Aeronautics Board. | 432 |
+| `U` | Airports not receiving scheduled service. | 75 |
+
+`far_139_type_code` ("Airport ARFF Certification Type Code"). The data
+dictionary states: "Format is the class code ('I', 'II', 'III', or 'IV') followed by a one character code A, B, C, D, E, or L." and "Blank indicates the Facility is not certificated." The catalog
+does not decode this column further.
+
+| Value | Rows |
+|---|---:|
+| (empty string) | 1,170 |
+| `I B` | 172 |
+| `I A` | 101 |
+| `I C` | 98 |
+| `IV A` | 66 |
+| `I E` | 27 |
+| `I D` | 24 |
+| `III A` | 9 |
+| `II A` | 6 |
+| `IV B` | 2 |
+| `IV C` | 1 |
+| `IV E` | 1 |
+
+## Empty strings
+
+These text columns hold an empty string, not NULL, where NTAD has no
+value. Filter with `icao_id <> ''`, not with `IS NOT NULL`.
+
+| Column | Rows with an empty string |
+|---|---:|
+| `icao_id` | 227 |
+| `far_139_type_code` | 1,170 |
+| `far_139_carrier_ser_code` | 1,170 |
+| `activation_date` | 195 |
+<!-- claim-check: faa-empty-string-icao-id
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports.parquet') WHERE icao_id = '' HAVING n != 227;
+-->
+<!-- claim-check: faa-empty-string-far-139-type-code
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports.parquet') WHERE far_139_type_code = '' HAVING n != 1170;
+-->
+<!-- claim-check: faa-empty-string-far-139-carrier-ser-code
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports.parquet') WHERE far_139_carrier_ser_code = '' HAVING n != 1170;
+-->
+<!-- claim-check: faa-empty-string-activation-date
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports.parquet') WHERE activation_date = '' HAVING n != 195;
+-->
+
+## Source of each year in the by-year table
+
+| Year | Rows | Rows with enplanements | Rows with landed weight | Values from | `service_level` and `hub_class` from | FAA pages |
+|---|---:|---:|---:|---|---|---|
+| 2020 | 1,326 | 1,324 | 143 | CY2021 workbooks, prior-year columns | CY2021 workbooks (the CY2021 classes, not CY2020 classes) | [enplanements](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/cy21_all_enplanements), [cargo](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/cy21_cargo_airports) |
+| 2021 | 1,326 | 1,324 | 143 | CY2021 workbooks, current-year columns | CY2021 workbooks | [enplanements](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/cy21_all_enplanements), [cargo](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/cy21_cargo_airports) |
+| 2022 | 1,469 | 1,468 | 141 | CY2022 workbooks, current-year columns | CY2022 workbooks | [enplanements](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/cy22_all_enplanements), [cargo](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/cy22_cargo_airports) |
+| 2023 | 1,708 | 1,707 | 151 | CY2023 workbooks, current-year columns | CY2023 workbooks | [enplanements](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/cy23_all_enplanements), [cargo](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/cy23_cargo_airports) |
+| 2024 | 1,699 | 1,698 | 153 | CY2024 workbooks, current-year columns | CY2024 workbooks | [enplanements](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/cy24_all_enplanements), [cargo](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/cy24_cargo_airports) |
+| 2025 | 1,677 | 1,676 | 155 | CY2025 workbooks, current-year columns | CY2025 workbooks | [page](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger) |
+
+- Where an airport has a row in the two workbooks of a year, the name,
+  city, state, region, service level and hub class come from the
+  all-enplanements workbook. The all-cargo workbook supplies a value only
+  where the all-enplanements workbook has none. For 32 airport-year pair(s) in 2020-2025, the two workbooks give different hub classes (measured at build time from the workbooks).
+- In the by-year table, 1 row(s) have a hub class and a service level that is not P: `BFM` in 2024 (CS, N). The builder takes the hub class from the all-cargo workbook where the all-enplanements workbook has none.
+- The 2020 rows have the CY2021 classes. 1,326 of the 1,326 rows for 2020 have the same `service_level` and `hub_class` as the 2021 row of the same airport. 47 of the 2020 rows have service level P and 10,000 or fewer enplanements in 2020. 232 of the 2020 rows have `enplanements` = 0. The 2020 row set is the airport list of the CY2021 workbooks.
+- FAA links workbooks for earlier years on its
+  [previous years page](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/previous_years). This release does not read
+  them.
+<!-- claim-check: faa-by-year-hub-not-primary
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports_by_year.parquet') WHERE hub_class IS NOT NULL AND service_level IS DISTINCT FROM 'P' HAVING n != 1;
+-->
+
+## Quirks
+
+- Enplanements are passenger boardings, not boardings plus
+  deplanements. Cargo is the landed weight of all-cargo aircraft in
+  pounds, not cargo tonnage.
+- `enplanements` is NULL in 1 row(s) of the point
+  table. Airports with all-cargo statistics and no enplanement row:
+  Tucumcari Municipal (`TCC`).
+- 2 airport(s) have
+  `cargo_landed_weight_lbs` = 0: `BRO`, `TCC`.
+  The all-cargo workbook reports this zero. It is not a missing value.
+- `enplanements_pct_change` and `cargo_pct_change` are fractions, not
+  percent values.
+- FAA states the use of a year of data: "Passenger boarding and all-cargo
+  data is collected for a full calendar year and is used in calculating
+  airport categories and entitlements for the next full fiscal year (i.e.,
+  Calendar Year 2025 data determines Fiscal Year 2027 category and
+  funds)." ([source](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger))
+- `county_name` is the NTAD name. `county_geoid` comes from a
+  point-in-polygon join to TIGER/Line 2026
+  counties. Of 1,677 points,
+  2 are in no county polygon
+  (`4Z7`, `AWK`).
+- 0 airport(s) have no NTAD record and a
+  NULL geometry (none).
+- Geometry is OGC:CRS84 in degrees. For a distance in metres, run
+  `SET geometry_always_xy = true;` and then use `ST_Distance_Sphere`.
+  DuckDB 2.0 stops with an error if the setting is absent.
+
+## Recipes
+
+Airports with the most enplanements:
 
 ```sql
 SELECT airport_name, state, enplanements
@@ -131,7 +204,7 @@ Result:
 | Denver International | CO | 39,976,695 |
 | Los Angeles International | CA | 36,497,303 |
 
-Busiest all-cargo airports by landed weight, top 3:
+Airports with the most all-cargo landed weight:
 
 ```sql
 SELECT airport_name, state, cargo_landed_weight_lbs
@@ -148,24 +221,25 @@ Result:
 | Louisville Muhammad Ali International | KY | 19,673,037,330 |
 | Frederick W Smith International/Memphis | TN | 16,272,459,740 |
 
-Hub class distribution:
+Airports by service level and hub class:
 
 ```sql
-SELECT hub_class, count(*) AS airports
+SELECT service_level, hub_class, count(*) AS airports
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports.parquet')
-GROUP BY hub_class ORDER BY hub_class;
+GROUP BY service_level, hub_class
+ORDER BY service_level, hub_class;
 ```
 
-Enplanement history for one airport, every year available (2020-2025):
+History of one airport, 2020 to 2025:
 
 ```sql
-SELECT year, enplanements, cargo_landed_weight_lbs, hub_class
+SELECT year, enplanements, cargo_landed_weight_lbs, service_level, hub_class
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports_by_year.parquet')
 WHERE locid = 'ATL'
 ORDER BY year;
 ```
 
-Airports within 50 km of a point (DuckDB spatial, filtering on `bbox` first):
+Airports within 50 km of a point, with a `bbox` filter first:
 
 ```sql
 INSTALL spatial; LOAD spatial;
@@ -179,35 +253,25 @@ WHERE geometry IS NOT NULL
 ORDER BY km;
 ```
 
-## How this file was built
+## How this collection is built
 
-`tools/build_faa.py` downloads the live CY2025 all-enplanements and
-all-cargo workbooks (URLs discovered by reading the FAA page's own
-caption text), plus the four most recent prior years' workbooks from
-their own historical landing pages, parsing every workbook by header
-text rather than column position. It fetches every record of the BTS
-NTAD Aviation Facilities feature service, joins on the FAA Location
-Identifier, builds point geometry from NTAD's own decimal
-latitude/longitude, runs the point-in-polygon county spatial join
-(`tools/lib/tiger_join.spatial_join`), then
-`gpio sort hilbert --add-bbox --geoparquet-version 1.1 --compression
-zstd`. Tiling:
-
-```
-tylertoo tiles faa_airports.parquet faa_airports.pmtiles --layer-name airports --max-zoom auto:12 --name "FAA airports" --description "US commercial-service airport points, CY2025 FAA enplanement and all-cargo statistics" --attribution "FAA / BTS NTAD (public domain)" --no-density-drop --point-thinning 1 --include-property locid --include-property icao_id --include-property airport_name --include-property city --include-property state --include-property service_level --include-property hub_class --include-property enplanements --include-property enplanements_pct_change --include-property cargo_landed_weight_lbs --include-property cargo_pct_change --include-property is_cargo_airport
-```
+[`tools/build_faa_nasr.py`](https://github.com/portolan-mirrors/us-federal-data/blob/main/tools/build_faa_nasr.py) reads the FAA workbooks of the
+years in the table above. It finds each workbook column by its header
+text. It reads all records of the BTS NTAD Aviation Facilities feature
+service and joins them on the FAA Location Identifier. Where NTAD has
+more than one record for an identifier, it prefers the record with site
+type A. It adds `county_geoid` with a point-in-polygon join, sorts the
+rows with `gpio sort hilbert`, and makes the PMTiles with `tylertoo`. At
+the build, the FAA NASR page gave 2026-11-26 as the
+date of the current cycle.
+The dataset request is [portolan-data issue 97](https://github.com/portolan-sdi/portolan-data/issues/97).
 
 ## Related collections
 
-- [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json): the county/state spatial join target
-  for `county_geoid`/`state_geoid`.
-- [economy/qcew_county](../../economy/qcew_county/README.md): joins on
-  `county_geoid` for local employment context.
+- [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json): the counties for `county_geoid` and
+  `state_geoid`.
+- [economy/qcew_county](../../economy/qcew_county/README.md): its
+  `geoid` column holds the county code. Join it to `county_geoid`.
 - [global-airports-catalog](https://data.source.coop/portolan-mirrors/global-airports-catalog/catalog.json):
-  a different, global airports catalog (OurAirports/OpenStreetMap-based,
-  every airstrip and heliport worldwide, no US enplanement or cargo
-  statistics). This collection's distinct value is FAA's own official
-  passenger and cargo statistics, in the same FAA Location Identifier
-  namespace, joined to official FAA/BTS-sourced US commercial-airport
-  locations -- a narrower, US-only, stats-first collection rather than a
-  global location gazetteer.
+  a different Portolan Mirrors catalog, titled "Global airports and
+  airstrips".

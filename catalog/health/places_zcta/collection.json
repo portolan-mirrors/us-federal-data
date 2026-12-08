@@ -9,7 +9,7 @@
   ],
   "id": "health/places_zcta",
   "title": "PLACES ZCTA",
-  "description": "CDC's [PLACES: Local Data for Better Health](https://www.cdc.gov/places/), 2025 release, ZIP Code Tabulation Area level: 32,520 rows of 40 model-based chronic-disease, prevention, risk-behavior, disability and health-related-social-needs measures, one row per ZIP Code Tabulation Area. Carries crude prevalence only; CDC does not publish an age-adjusted figure at this geography. PLACES \"helps state and local health officials, policymakers, community planners, and nonprofit groups better understand the health of their communities\" ([About PLACES](https://www.cdc.gov/places/about/index.html)), using a small area estimation methodology against BRFSS, Census and American Community Survey data -- modeled estimates, not direct local surveys. Kentucky and Pennsylvania carry 35 of the 40 measures as NULL in this release (see AGENTS.md for the measured gap). Read the [AGENTS.md](AGENTS.md) guide for the geoid join, the measure-id decode table and tested queries. Source: CDC PLACES, ZCTA Data (GIS Friendly Format), 2025 release (https://www.cdc.gov/places/index.html). License: Public domain (US government work).",
+  "description": "CDC's [PLACES: Local Data for Better Health](https://www.cdc.gov/places/index.html), 2025 release, ZCTA level: 32,520 rows, one per ZIP Code Tabulation Area (ZCTA), with 40 model-based health measures. The table has crude prevalence only. 38 of the 40 measures are NULL on some of the 32,520 rows: the 7 Health-Related Social Needs measures on 8,286 rows; the group of 28 measures on 2,537 rows; `mammouse` on 91 rows; `teethlost` on 83 rows; `colon_screen` on 25 rows. A NULL is no estimate, not a zero. Read [AGENTS.md](AGENTS.md) for the keys, the measured gaps and tested queries, and the [Health agent guide](../AGENTS.md) for the measure ids. Source: CDC PLACES, ZCTA Data (GIS Friendly Format), 2025 release (https://data.cdc.gov/d/kee5-23sr). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "health",
@@ -76,12 +76,12 @@
     {
       "name": "total_population",
       "type": "float64",
-      "description": "Total population, all ages, from Census/ACS."
+      "description": "Total population, as CDC publishes it with this release. CDC's column description: \"Total population of Census 2020\"."
     },
     {
       "name": "total_population_18plus",
       "type": "float64",
-      "description": "Population aged 18 and over, the denominator population every PLACES measure models against."
+      "description": "Population aged 18 and over, as CDC publishes it with this release. CDC's column description: \"Total population 18 and plus of Census 2020\". Not the denominator of every measure: the definitions of `access2`, `bpmed`, `colon_screen`, `highchol`, `mammouse`, `teethlost` name a narrower group."
     },
     {
       "name": "access2_crudeprev",
@@ -91,7 +91,7 @@
     {
       "name": "access2_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of access2, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of access2_crudeprev, as '(low, high)' text."
     },
     {
       "name": "arthritis_crudeprev",
@@ -101,7 +101,7 @@
     {
       "name": "arthritis_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of arthritis, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of arthritis_crudeprev, as '(low, high)' text."
     },
     {
       "name": "binge_crudeprev",
@@ -111,7 +111,7 @@
     {
       "name": "binge_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of binge, kept verbatim as '(low, high)' text. Category: Health Risk Behaviors."
+      "description": "Confidence interval of binge_crudeprev, as '(low, high)' text."
     },
     {
       "name": "bphigh_crudeprev",
@@ -121,7 +121,7 @@
     {
       "name": "bphigh_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of bphigh, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of bphigh_crudeprev, as '(low, high)' text."
     },
     {
       "name": "bpmed_crudeprev",
@@ -131,7 +131,7 @@
     {
       "name": "bpmed_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of bpmed, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of bpmed_crudeprev, as '(low, high)' text."
     },
     {
       "name": "cancer_crudeprev",
@@ -141,7 +141,7 @@
     {
       "name": "cancer_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of cancer, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of cancer_crudeprev, as '(low, high)' text."
     },
     {
       "name": "casthma_crudeprev",
@@ -151,7 +151,7 @@
     {
       "name": "casthma_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of casthma, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of casthma_crudeprev, as '(low, high)' text."
     },
     {
       "name": "chd_crudeprev",
@@ -161,7 +161,7 @@
     {
       "name": "chd_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of chd, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of chd_crudeprev, as '(low, high)' text."
     },
     {
       "name": "checkup_crudeprev",
@@ -171,7 +171,7 @@
     {
       "name": "checkup_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of checkup, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of checkup_crudeprev, as '(low, high)' text."
     },
     {
       "name": "cholscreen_crudeprev",
@@ -181,7 +181,7 @@
     {
       "name": "cholscreen_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of cholscreen, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of cholscreen_crudeprev, as '(low, high)' text."
     },
     {
       "name": "colon_screen_crudeprev",
@@ -191,7 +191,7 @@
     {
       "name": "colon_screen_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of colon_screen, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of colon_screen_crudeprev, as '(low, high)' text."
     },
     {
       "name": "copd_crudeprev",
@@ -201,7 +201,7 @@
     {
       "name": "copd_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of copd, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of copd_crudeprev, as '(low, high)' text."
     },
     {
       "name": "csmoking_crudeprev",
@@ -211,7 +211,7 @@
     {
       "name": "csmoking_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of csmoking, kept verbatim as '(low, high)' text. Category: Health Risk Behaviors."
+      "description": "Confidence interval of csmoking_crudeprev, as '(low, high)' text."
     },
     {
       "name": "dental_crudeprev",
@@ -221,7 +221,7 @@
     {
       "name": "dental_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of dental, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of dental_crudeprev, as '(low, high)' text."
     },
     {
       "name": "depression_crudeprev",
@@ -231,7 +231,7 @@
     {
       "name": "depression_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of depression, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of depression_crudeprev, as '(low, high)' text."
     },
     {
       "name": "diabetes_crudeprev",
@@ -241,7 +241,7 @@
     {
       "name": "diabetes_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of diabetes, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of diabetes_crudeprev, as '(low, high)' text."
     },
     {
       "name": "ghlth_crudeprev",
@@ -251,7 +251,7 @@
     {
       "name": "ghlth_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of ghlth, kept verbatim as '(low, high)' text. Category: Health Status."
+      "description": "Confidence interval of ghlth_crudeprev, as '(low, high)' text."
     },
     {
       "name": "highchol_crudeprev",
@@ -261,7 +261,7 @@
     {
       "name": "highchol_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of highchol, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of highchol_crudeprev, as '(low, high)' text."
     },
     {
       "name": "lpa_crudeprev",
@@ -271,7 +271,7 @@
     {
       "name": "lpa_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of lpa, kept verbatim as '(low, high)' text. Category: Health Risk Behaviors."
+      "description": "Confidence interval of lpa_crudeprev, as '(low, high)' text."
     },
     {
       "name": "mammouse_crudeprev",
@@ -281,7 +281,7 @@
     {
       "name": "mammouse_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of mammouse, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of mammouse_crudeprev, as '(low, high)' text."
     },
     {
       "name": "mhlth_crudeprev",
@@ -291,7 +291,7 @@
     {
       "name": "mhlth_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of mhlth, kept verbatim as '(low, high)' text. Category: Health Status."
+      "description": "Confidence interval of mhlth_crudeprev, as '(low, high)' text."
     },
     {
       "name": "obesity_crudeprev",
@@ -301,7 +301,7 @@
     {
       "name": "obesity_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of obesity, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of obesity_crudeprev, as '(low, high)' text."
     },
     {
       "name": "phlth_crudeprev",
@@ -311,7 +311,7 @@
     {
       "name": "phlth_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of phlth, kept verbatim as '(low, high)' text. Category: Health Status."
+      "description": "Confidence interval of phlth_crudeprev, as '(low, high)' text."
     },
     {
       "name": "sleep_crudeprev",
@@ -321,7 +321,7 @@
     {
       "name": "sleep_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of sleep, kept verbatim as '(low, high)' text. Category: Health Risk Behaviors."
+      "description": "Confidence interval of sleep_crudeprev, as '(low, high)' text."
     },
     {
       "name": "stroke_crudeprev",
@@ -331,7 +331,7 @@
     {
       "name": "stroke_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of stroke, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of stroke_crudeprev, as '(low, high)' text."
     },
     {
       "name": "teethlost_crudeprev",
@@ -341,7 +341,7 @@
     {
       "name": "teethlost_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of teethlost, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of teethlost_crudeprev, as '(low, high)' text."
     },
     {
       "name": "hearing_crudeprev",
@@ -351,7 +351,7 @@
     {
       "name": "hearing_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of hearing, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of hearing_crudeprev, as '(low, high)' text."
     },
     {
       "name": "vision_crudeprev",
@@ -361,7 +361,7 @@
     {
       "name": "vision_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of vision, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of vision_crudeprev, as '(low, high)' text."
     },
     {
       "name": "cognition_crudeprev",
@@ -371,7 +371,7 @@
     {
       "name": "cognition_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of cognition, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of cognition_crudeprev, as '(low, high)' text."
     },
     {
       "name": "mobility_crudeprev",
@@ -381,7 +381,7 @@
     {
       "name": "mobility_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of mobility, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of mobility_crudeprev, as '(low, high)' text."
     },
     {
       "name": "selfcare_crudeprev",
@@ -391,7 +391,7 @@
     {
       "name": "selfcare_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of selfcare, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of selfcare_crudeprev, as '(low, high)' text."
     },
     {
       "name": "indeplive_crudeprev",
@@ -401,7 +401,7 @@
     {
       "name": "indeplive_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of indeplive, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of indeplive_crudeprev, as '(low, high)' text."
     },
     {
       "name": "disability_crudeprev",
@@ -411,7 +411,7 @@
     {
       "name": "disability_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of disability, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of disability_crudeprev, as '(low, high)' text."
     },
     {
       "name": "loneliness_crudeprev",
@@ -421,7 +421,7 @@
     {
       "name": "loneliness_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of loneliness, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of loneliness_crudeprev, as '(low, high)' text."
     },
     {
       "name": "foodstamp_crudeprev",
@@ -431,7 +431,7 @@
     {
       "name": "foodstamp_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of foodstamp, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of foodstamp_crudeprev, as '(low, high)' text."
     },
     {
       "name": "foodinsecu_crudeprev",
@@ -441,7 +441,7 @@
     {
       "name": "foodinsecu_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of foodinsecu, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of foodinsecu_crudeprev, as '(low, high)' text."
     },
     {
       "name": "housinsecu_crudeprev",
@@ -451,7 +451,7 @@
     {
       "name": "housinsecu_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of housinsecu, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of housinsecu_crudeprev, as '(low, high)' text."
     },
     {
       "name": "shututility_crudeprev",
@@ -461,7 +461,7 @@
     {
       "name": "shututility_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of shututility, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of shututility_crudeprev, as '(low, high)' text."
     },
     {
       "name": "lacktrpt_crudeprev",
@@ -471,7 +471,7 @@
     {
       "name": "lacktrpt_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of lacktrpt, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of lacktrpt_crudeprev, as '(low, high)' text."
     },
     {
       "name": "emotionspt_crudeprev",
@@ -481,17 +481,17 @@
     {
       "name": "emotionspt_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of emotionspt, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of emotionspt_crudeprev, as '(low, high)' text."
     },
     {
       "name": "point_lon",
       "type": "float64",
-      "description": "Derived. Longitude of the source's own representative point for this area, parsed from its geolocation field. Not a GeoParquet geometry column; join to TIGER via geoid for the real boundary."
+      "description": "Derived. Longitude in degrees, parsed from the source geolocation field. CDC's column description: \"Latitude, Longitude of ZCTA centroid (Format: Point(Longitude Latitude))\". A plain number, not a geometry column."
     },
     {
       "name": "point_lat",
       "type": "float64",
-      "description": "Derived. Latitude of the source's own representative point, parsed the same way."
+      "description": "Derived. Latitude in degrees, parsed from the same field as point_lon."
     }
   ],
   "assets": {
@@ -504,14 +504,14 @@
       ],
       "file:size": 5507229,
       "file:checksum": "122042de3a537fc92553e93ad02271a99f2100582744f655e4369c5d686ec3b1afe9",
-      "description": "One row per area, 40 measures, geometry-free. Join on geoid to TIGER geometry; see AGENTS.md for tested queries.",
+      "description": "One row per area, 40 measures, no geometry column. Join on geoid to TIGER geometry. AGENTS.md has tested queries.",
       "table:row_count": 32520
     },
     "pmtiles": {
       "href": "./places_zcta.pmtiles",
       "type": "application/vnd.pmtiles",
       "title": "PLACES ZCTA, headline measures, PMTiles (layer: places_zcta)",
-      "description": "Vector tiles of the headline measures joined to TIGER geometry, carrying the properties the five named styles use.",
+      "description": "Vector tiles of the headline measures on TIGER polygons, with the properties that the five styles read.",
       "roles": [
         "visual"
       ],
@@ -525,57 +525,57 @@
       "href": "./styles/chronic-disease.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Chronic disease: diabetes",
-      "description": "Sequential teal fill by diagnosed-diabetes prevalence, measured quantile breaks. A grey layer underneath marks areas with no estimate (Kentucky and Pennsylvania in this release) so missing data is never read as low prevalence.",
+      "description": "Teal fill by `diabetes_crudeprev`, the crude prevalence of diagnosed diabetes, in quantile classes. Grey: no estimate.",
       "roles": [
         "style",
         "default"
       ],
-      "file:size": 1341,
-      "file:checksum": "12206c8fd06ea126d20eaf265468d6a763586b26104fdf985044dc3393d6125a03cb"
+      "file:size": 1482,
+      "file:checksum": "122037fac2e53a5619d58b0ef2075a2f9838f3ac561d49165da214c74618be941815"
     },
     "style-mental-health": {
       "href": "./styles/mental-health.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Mental health: frequent mental distress",
-      "description": "Sequential cyan fill by frequent-mental-distress prevalence (14+ mentally unhealthy days in the past 30), measured quantile breaks.",
+      "description": "Cyan fill by `mhlth_crudeprev`, the crude prevalence of frequent mental distress, in quantile classes. Grey: no estimate.",
       "roles": [
         "style"
       ],
-      "file:size": 1347,
-      "file:checksum": "1220ca58ffc96aec55c40bc9f4acc20e9008ec538e5ed13733e75e53773693f77dda"
+      "file:size": 1491,
+      "file:checksum": "1220b12a3313d7e6ed65aece9ac3fd21a1e8dc98c661388a79920cdb102f1458acf0"
     },
     "style-access-to-care": {
       "href": "./styles/access-to-care.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Access to care: uninsured (18-64)",
-      "description": "Sequential teal-green fill by the share of adults 18-64 lacking health insurance, measured quantile breaks.",
+      "description": "Teal-green fill by `access2_crudeprev`, the crude prevalence of current lack of health insurance among adults aged 18-64, in quantile classes. Grey: no estimate.",
       "roles": [
         "style"
       ],
-      "file:size": 1344,
-      "file:checksum": "1220f024b27c15e8d54d528db17a24989d5aea717b4e5f997e615b059a9b960e7b17"
+      "file:size": 1528,
+      "file:checksum": "12206685d2c41e4eb723fecfe364fd47e5f57c519df798e7e4f24543bfb506656709"
     },
     "style-social-needs": {
       "href": "./styles/social-needs.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Social needs: food insecurity",
-      "description": "Sequential turquoise fill by food-insecurity prevalence (one of PLACES' newer health-related social-needs measures, derived from the American Community Survey rather than BRFSS), measured quantile breaks.",
+      "description": "Turquoise fill by `foodinsecu_crudeprev`, the crude prevalence of food insecurity in the past 12 months, in quantile classes. Grey: no estimate.",
       "roles": [
         "style"
       ],
-      "file:size": 1351,
-      "file:checksum": "12204017f5751e360aa7148f3f0b7aed2e0f278d73f605506c92da758c9f5211f053"
+      "file:size": 1518,
+      "file:checksum": "12206e21270a975800bf79b98dbe5286262adde849d54f74734fe277ef43b68a9110"
     },
     "style-uncertainty": {
       "href": "./styles/uncertainty.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Uncertainty: diabetes confidence-interval width",
-      "description": "The honesty style: sequential teal fill by the width of the diabetes prevalence estimate's own 95% confidence interval -- darker means a noisier, less certain estimate, not a higher prevalence.",
+      "description": "Teal fill by `ci_width`, the upper bound minus the lower bound of `diabetes_crude95ci`, in quantile classes. Darker is a wider interval, not a higher prevalence. Grey: no estimate.",
       "roles": [
         "style"
       ],
-      "file:size": 1329,
-      "file:checksum": "1220dd68353626e8942343f5d1b9cec29663128ce6316ea509107469368f31ddf2c8"
+      "file:size": 1532,
+      "file:checksum": "1220fb7869e5c2613b9f17a313069420cd8be854c79c0ce67dc90191e1ac3284f275"
     },
     "thumbnail": {
       "href": "./thumbnail.png",
@@ -597,7 +597,7 @@
       ],
       "file:size": 1959538,
       "file:checksum": "1220fc0b0a5d7e31f05e6a179201ec0c921b3e32db846bdb99dbaa503f5c22ded4ee",
-      "description": "The same headline measures as the PMTiles (diabetes, frequent mental distress, limited health care access, food insecurity, and the diabetes confidence-interval width), one row per area, with the source's own representative point as real point geometry. This is the GeoParquet reference for this collection's PMTiles. The full 40-measure table stays geometry-free, at places_zcta.parquet.",
+      "description": "The headline measures (diabetes, frequent mental distress, lack of health insurance at ages 18-64, food insecurity) and the width of the diabetes confidence interval, one row per area. The geometry is the point (point_lon, point_lat) of the main table, places_zcta.parquet, which has all 40 measures and no geometry.",
       "table:primary_geometry": "geometry",
       "table:row_count": 32520
     }
@@ -628,7 +628,7 @@
     },
     {
       "rel": "via",
-      "href": "https://www.cdc.gov/places/index.html",
+      "href": "https://data.cdc.gov/d/kee5-23sr",
       "type": "text/html",
       "title": "CDC PLACES, ZCTA Data (GIS Friendly Format), 2025 release (original source)"
     },
@@ -666,7 +666,13 @@
       "rel": "related",
       "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
       "type": "application/json",
-      "title": "US Census TIGER/Line boundaries (ZCTA520 geometry, PMTiles fallback target)"
+      "title": "US Census TIGER/Line boundaries (ZCTA520 geometry of the PMTiles)"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.cdc.gov/places/index.html",
+      "type": "text/html",
+      "title": "CDC PLACES program page"
     },
     {
       "rel": "related",
@@ -684,19 +690,13 @@
       "rel": "related",
       "href": "https://www.cdc.gov/places/current-release-notes/index.html",
       "type": "text/html",
-      "title": "PLACES current release notes (Kentucky/Pennsylvania BRFSS gap, geography vintage)"
+      "title": "PLACES current release notes"
     },
     {
       "rel": "related",
       "href": "https://www.cdc.gov/places/about/index.html",
       "type": "text/html",
-      "title": "About PLACES (RWJF and CDC Foundation partnership)"
-    },
-    {
-      "rel": "related",
-      "href": "https://data.cdc.gov/d/kee5-23sr",
-      "type": "text/html",
-      "title": "Source dataset page on data.cdc.gov"
+      "title": "About PLACES"
     },
     {
       "rel": "pmtiles",

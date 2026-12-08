@@ -2,34 +2,28 @@
 # number (row count, match rate, suppression rate) here: tools/build_places.py
 # injects those into collection.json, README.md and AGENTS.md at build time.
 source_name: CDC PLACES, County Data (GIS Friendly Format), 2025 release
-source_page: https://www.cdc.gov/places/index.html
+source_page: https://data.cdc.gov/d/i46a-9kgh
 tagline: >-
   Forty modeled chronic-disease, risk-behavior and health-outcome measures
-  for every US county, joined to TIGER county geometry.
+  by county or county equivalent, with a copy joined to TIGER county
+  geometry. Some measures have no estimate in some states.
 suggested_uses:
   - >-
-    CDC's own [About PLACES](https://www.cdc.gov/places/about/index.html)
-    page states PLACES provides data "for all U.S. counties, incorporated
-    and census designated places, census tracts, and ZIP Code Tabulation
-    Areas (ZCTAs)." The same page states "A small area estimation
-    methodology is used to obtain data on 40 chronic disease and other
-    health-related measures for the entire United States" -- the
-    standard use local health departments and partners such as the
-    Robert Wood Johnson Foundation cite for PLACES county data.
+    Make county maps. CDC's [county dataset
+    record](https://data.cdc.gov/api/views/i46a-9kgh.json) states:
+    "These data can be joined with the census 2023 county boundary file
+    in a GIS system to produce maps for 40 measures at the county
+    level."
   - >-
-    CDC's own [interactive map tool](https://www.cdc.gov/places/tools/interactive-map-tool.html)
-    and [county comparison tool](https://www.cdc.gov/places/tools/county-comparison-tool.html)
-    are built from this same county release, for exploring one measure at a
-    time or comparing counties side by side.
+    Compare counties: see CDC's [county comparison
+    tool](https://www.cdc.gov/places/tools/county-comparison-tool.html)
+    and [interactive map
+    tool](https://www.cdc.gov/places/tools/interactive-map-tool.html).
 license: other
 license_title: Public domain (US government work)
 license_url: https://www.usa.gov/government-copyright
 license_note: >-
-  CDC's [PLACES FAQ](https://www.cdc.gov/places/faqs/index.html) and
-  dataset pages carry no separate copyright notice; CDC statistical
-  products are a work of the US federal government and are not subject to
-  copyright in the United States (17 U.S.C. 105), the same public-domain
-  basis this catalog's other federal-agency collections use.
+  The basis is in the [Health README](../README.md#license).
 attribution: >-
   Centers for Disease Control and Prevention, PLACES: Local Data for Better
   Health, in partnership with the Robert Wood Johnson Foundation and the
@@ -70,6 +64,10 @@ links:
     type: application/json
     title: US Census TIGER/Line boundaries (county join target)
   - rel: related
+    href: https://www.cdc.gov/places/index.html
+    type: text/html
+    title: CDC PLACES program page
+  - rel: related
     href: https://www.cdc.gov/places/methodology/index.html
     type: text/html
     title: PLACES methodology
@@ -80,26 +78,37 @@ links:
   - rel: related
     href: https://www.cdc.gov/places/current-release-notes/index.html
     type: text/html
-    title: PLACES current release notes (Kentucky/Pennsylvania BRFSS gap, geography vintage)
+    title: PLACES current release notes
   - rel: related
     href: https://www.cdc.gov/places/about/index.html
     type: text/html
-    title: About PLACES (RWJF and CDC Foundation partnership)
-  - rel: related
-    href: https://data.cdc.gov/d/i46a-9kgh
-    type: text/html
-    title: Source dataset page on data.cdc.gov
+    title: About PLACES
   - rel: related
     href: https://www.cdc.gov/brfss/index.html
     type: text/html
-    title: Behavioral Risk Factor Surveillance System (the survey PLACES models)
+    title: Behavioral Risk Factor Surveillance System
+schema_families:
+  - suffix: _crudeprev
+    stem: measure
+    description: >-
+      Crude prevalence, in percent, one column for each [measure id](../AGENTS.md#measure-ids).
+  - suffix: _crude95ci
+    stem: measure
+    description: >-
+      Confidence interval of the crude prevalence, as `(low, high)` text.
+  - suffix: _adjprev
+    stem: measure
+    description: >-
+      Age-adjusted prevalence, in percent.
+  - suffix: _adj95ci
+    stem: measure
+    description: >-
+      Confidence interval of the age-adjusted prevalence, as `(low, high)` text.
 changes_note: >-
-  Changes from the source: CDC's wide GIS-Friendly CSV columns are
-  snake_cased (StateAbbr -> state_abbr, ACCESS2_CrudePrev ->
-  access2_crudeprev); Geolocation is dropped (this collection's joined
-  copy uses TIGER county geometry instead); a blank cell (Kentucky and
-  Pennsylvania's missing 2023-BRFSS-based measures, or any other withheld
-  estimate) stays NULL, never 0. Measure full names and categories are
-  decoded at build time from this release's own Socrata column metadata and
-  long-format category field, never hand-typed. Columns marked *Derived.*
-  are computed by this catalog; every other value is as published.
+  Changes from the source: the id fields are renamed (countyfips to geoid,
+  stateabbr to state_abbr, statedesc to state_name, countyname to
+  county_name, totalpopulation to total_population, totalpop18plus to
+  total_population_18plus); the geolocation point is split into point_lon
+  and point_lat; a blank cell stays NULL, never 0. Columns marked
+  *Derived.* are computed by this catalog; every other value is as
+  published.

@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Access to care: uninsured (18-64)",
   "metadata": {
-    "portolan:collection": "health/places_tract"
+    "portolan:collection": "health/places_tract",
+    "description": "Teal-green fill by `access2_crudeprev`, the crude prevalence of current lack of health insurance among adults aged 18-64, in quantile classes. Grey: no estimate."
   },
   "sources": {
     "places_tract": {

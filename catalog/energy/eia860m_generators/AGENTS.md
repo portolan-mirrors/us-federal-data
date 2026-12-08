@@ -1,9 +1,9 @@
 # Agent guide: EIA-860M generators
 
-Points, one row per generator across the workbook's seven sheets,
-combined into four statuses (40,194 rows, October 2026 release, vintage
-`2026-10`). GeoParquet 1.1, WKB point geometry in OGC:CRS84 (longitude,
-latitude), a `bbox` covering column, Hilbert-sorted, zstd. Public domain.
+Points, one row per generator, vintage `2026-10`. The workbook's
+7 sheets become 4
+`status` values. GeoParquet 1.1, WKB point geometry in OGC:CRS84
+(longitude, latitude), a `bbox` covering column, Hilbert-sorted, zstd.
 
 Data: `https://data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_generators/eia860m_generators.parquet`
 
@@ -11,51 +11,54 @@ Data: `https://data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_
 
 | Column | Use |
 |---|---|
-| `plant_id` | EIA plant code. Stable; joins to the annual Form EIA-860 and Form EIA-923 on `plant_id`. This catalog mirrors neither form; get both from EIA. |
-| `plant_id` + `generator_id` | Unique generator within this release. `generator_id` is text (for example `WT1`, `5.1`), not always numeric. |
+| `plant_id` | EIA plant code (`Plant ID` in the workbook). The [Form EIA-860 instructions](https://www.eia.gov/survey/form/eia_860/instructions.pdf) state: "The EIA Plant Code is generated and provided by EIA upon the initial submission of the Form EIA-860." This catalog mirrors neither Form EIA-860 nor Form EIA-923 and has not tested a join to them. |
+| `plant_id` + `generator_id` | Unique in this release (40,194 distinct pairs). `generator_id` is text (for example `WT1`, `5.1`), not always numeric, and is NULL on 3 row(s). |
 | `status` | `operating` / `planned` / `retired` / `canceled`. Derived by this catalog from which source sheet a row came from; not a source column. |
+<!-- claim-check: eia860m-plant-generator-key-unique
+SELECT plant_id, generator_id FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_generators/eia860m_generators.parquet') GROUP BY 1, 2 HAVING count(*) > 1 LIMIT 5;
+-->
 
 ## Quirks a query will hit
 
-- This is **preliminary** data (EIA's own word): "reported capacities are
-  EIA's preliminary estimates of capacity for that month... Estimates
-  will be corrected without specific acknowledgment or explanation in
-  subsequent month's inventory." Do not treat a month-over-month change
-  as a confirmed event without checking the next release.
-- Facilities under 1 MW total nameplate capacity are excluded by EIA
-  before this file even exists (the workbook's own footnote). This
-  understates distributed and rooftop solar specifically.
-- `source_status` carries two different code sets depending on `status`:
-  Form EIA-860 instructions Table 4 (OP/SB/OA/OS) for `status='operating'`,
-  and EIA-860M's own planned-status codes (P/U/L/V/T/TS/OT) for
-  `status='planned'`. It is NULL for `status` in (`retired`, `canceled`),
-  whose status is already the `status` column itself. Measured:
-  0 operating/planned row(s) have a NULL `source_status`.
-- `county` is a name EIA reports, never a FIPS code. Do not join it to a
-  Census county table by string match; a spatial join against
-  [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json)
-  counties is the correct join, and this collection does not ship one.
-  It carries no county GEOID column.
-- `nameplate_energy_capacity_mwh` and `dc_net_capacity_mw` are NULL for
-  most rows because they do not apply (not a battery, not solar), not
-  because a value was withheld. EIA-860M carries no disclosure-avoidance
-  suppression codes of the kind `tools/lib/nulls.py` handles for other
-  sources in this catalog (BLS QCEW, for example); this collection's
-  build does not call `suppress_to_null`.
+- This is **preliminary** data. The EIA-860M page states: "reported
+  capacities are EIA's preliminary estimates of capacity for that month.
+  Estimates will be corrected without specific acknowledgment or
+  explanation in subsequent month's inventory." Do not treat a
+  month-over-month change as a confirmed event without checking the next
+  release.
+- Each sheet's note states: "Capacity from facilities with a total
+  generator nameplate capacity less than 1 MW are excluded from this
+  report." The floor is a facility total: 5,631 rows
+  have a `nameplate_capacity_mw` under 1.
+- `source_status` carries two different code sets depending on `status`,
+  both from the [Form EIA-860 instructions](https://www.eia.gov/survey/form/eia_860/instructions.pdf):
+  Table 4, "Generator Status Codes and Descriptions" (OP/SB/OA/OS), for
+  `status='operating'`, and Table 6, "Proposed Generator Status Codes
+  and Descriptions" (P/U/L/V/T/TS/OT), for `status='planned'`.
+  No operating or planned row has a NULL `source_status`, and no retired or canceled row has a value.
+- `county` is a name EIA reports, never a FIPS code, and this collection
+  carries no county GEOID column. Join the points spatially to
+  [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) counties.
+- `nameplate_energy_capacity_mwh` is populated on 1,218
+  rows (1,212 with `technology = 'Batteries'`)
+  and `dc_net_capacity_mw` on 8,201 rows
+  (8,190 with `technology = 'Solar Photovoltaic'`).
+  A NULL in either column is a blank source cell.
 - 97 row(s) in this release have no coordinates. They stay in
-  the GeoParquet with NULL geometry and are absent from the PMTiles,
-  which can only render points that have one.
+  the GeoParquet with NULL geometry and are absent from the PMTiles.
 - Geometry is OGC:CRS84, so coordinates are degrees, not metres.
-  `ST_Area` and `ST_Distance` return degrees, which no analysis wants.
+  `ST_Area` and `ST_Distance` return degrees.
   Use `ST_Distance_Sphere` for metres. Run `SET geometry_always_xy = true;`
   first, the way the recipe below does: DuckDB 2.0 refuses the function
   until the axis order is explicit. With the setting on, a point is
   (longitude, latitude), so the column needs no flip and the literal is
   `ST_Point(lon, lat)`.
-- Puerto Rico rows live in the same `status` as their mainland
-  counterpart (folded in from the workbook's `_PR` sheets at build time);
-  filter on `plant_state = 'PR'` to isolate them, not a separate `status`
-  value.
+- Puerto Rico rows carry the same `status` values as the other rows.
+  Filter on `plant_state = 'PR'` to isolate them. `plant_state` holds
+  52 distinct values: 50 state codes and `DC`, `PR`.
+<!-- claim-check: eia860m-source-status-by-status
+SELECT status FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_generators/eia860m_generators.parquet') WHERE (status IN ('operating', 'planned')) != (source_status IS NOT NULL) LIMIT 5;
+-->
 
 ## Recipes (all run against this release's output)
 
@@ -96,7 +99,7 @@ FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/ene
 WHERE status = 'planned' AND technology = 'Solar Photovoltaic';
 ```
 
-Result: 1,076 planned solar projects, 122,236 MW.
+Result: 1,076 planned solar generators, 122,236 MW.
 
 Coal units retiring soonest (operating fleet with a planned retirement on file):
 
@@ -109,8 +112,8 @@ ORDER BY planned_retirement_year ASC
 LIMIT 10;
 ```
 
-Generators within 50 km of a point (DuckDB spatial, filtering on `bbox`
-first so only nearby row groups are read):
+Generators within 50 km of a point (DuckDB spatial, with a `bbox`
+filter first):
 
 ```sql
 INSTALL spatial; LOAD spatial;
@@ -126,11 +129,10 @@ ORDER BY km;
 
 ## How this file was built
 
-`tools/build_eia860m.py` downloads the live EIA-860M workbook (URL
-discovered by reading the page's own month/year table, since the
-filename changes every month), reads each of the seven sheets with
-pandas (headers on row 3; the two trailing blank/NOTES rows per sheet
-dropped by filtering on a non-null Plant ID), snake_cases every column,
+`tools/build_eia860m.py` downloads the EIA-860M workbook, reads each of
+the 7 sheets with pandas (headers on row 3; the two
+trailing blank/NOTES rows per sheet dropped by filtering on a non-null
+Plant ID), snake_cases every column,
 adds the derived `status`, `energy_source_description` and
 `prime_mover_description` columns, builds point geometry from the
 source's own latitude/longitude (dropped after), then runs
@@ -143,8 +145,5 @@ tylertoo tiles eia860m_generators.parquet eia860m_generators.pmtiles --layer-nam
 
 ## Related collections
 
-- Planned, not yet built in this catalog: the annual Form EIA-860 (fuller
-  plant and generator detail) and Form EIA-923 (generation and fuel use),
-  both joining on `plant_id`.
-- [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json):
-  the planned target for a future county spatial join.
+- [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json): county polygons for the
+  spatial join.

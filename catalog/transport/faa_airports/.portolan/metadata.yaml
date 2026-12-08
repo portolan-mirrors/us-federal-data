@@ -1,6 +1,7 @@
-# Authored facts for transport/faa_airports. Never hand-type a measured
-# number (row count, extent, vintage count) here: tools/build_faa.py
-# injects those into collection.json, README.md and AGENTS.md at build time.
+# Authored facts for transport/faa_airports. Do not type a measured number
+# here (row count, extent, year count). tools/build_faa_nasr.py measures
+# those values and writes them into collection.json, README.md and
+# AGENTS.md.
 source_name: FAA Passenger Boarding (Enplanement) and All-Cargo Data for U.S. Airports
 source_page: https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger
 tagline: >-
@@ -8,34 +9,26 @@ tagline: >-
   statistics, hub classification, joined to BTS NTAD locations.
 suggested_uses:
   - >-
-    FAA's own program page states this database "supports the FAA's
+    FAA states that the database behind this data "supports the FAA's
     airport categories for use in apportionment formula calculations under
-    the [Airport Improvement Program (AIP)](https://www.faa.gov/airports/aip)
-    and Infrastructure Investment and Jobs Act programs" -- the same hub
-    classification and enplanement figures mirrored here determine each
-    airport's federal entitlement funding, published annually as the
-    [AIP Primary Entitlements apportionment tables](https://www.faa.gov/airports/aip/grantapportion_data/).
-    FAA's own page states the lag as two fiscal years, not one (CY2025
-    data -> FY2027 category and funds, per its own words quoted in
-    AGENTS.md).
-  - >-
-    "Busiest airports" rankings in aviation trade and general press
-    (for example industry coverage of Hartsfield-Jackson Atlanta's long run
-    as the US's top airport by enplanements) are built from this same FAA
-    series, not a private survey.
+    the Airport Improvement Program (AIP) and Infrastructure Investment and
+    Jobs Act programs"
+    ([source](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger)).
+    See the FAA page
+    [Airport Improvement Program (AIP) Grant / Apportionment Data](https://www.faa.gov/airports/aip/grantapportion_data/).
 license: other
 license_title: Public domain (US government work)
 license_url: https://www.law.cornell.edu/uscode/text/17/105
 license_note: >-
-  17 U.S.C. 105 states "Copyright protection under this title is not
-  available for any work of the United States Government." FAA's own
-  site carries no separate reuse statement for this data beyond this
-  general rule (its `/about/foia` page, this field's prior link, returns
-  HTTP 404; `/foia` is the live FOIA page and states nothing about
-  copyright either). STAC has no SPDX identifier for a US-government-work
-  dedication, so `license` is `other` with this link, the same choice this
-  catalog's other public-domain federal sources make (for example
-  energy/eia860m_generators, education/ipeds_institutions).
+  [17 U.S.C. 105](https://www.law.cornell.edu/uscode/text/17/105) states
+  "Copyright protection under this title is not available for any work of
+  the United States Government". The
+  [NTAD Aviation Facilities service](https://services.arcgis.com/xOi1kZaI0eWDREZv/ArcGIS/rest/services/NTAD_Aviation_Facilities/FeatureServer/0),
+  the source of the locations, states "This NTAD dataset is a work of the
+  United States government as defined in 17 U.S.C. § 101 and as such are
+  not protected by any U.S. copyrights. This work is available for
+  unrestricted public use." The STAC `license` field is `other`, and the
+  license link goes to the statute.
 attribution: Federal Aviation Administration, Passenger Boarding and All-Cargo Data; BTS National Transportation Atlas Database, Aviation Facilities
 citation: >-
   Federal Aviation Administration, Passenger Boarding (Enplanement) and
@@ -45,18 +38,16 @@ citation: >-
 providers:
   - name: Federal Aviation Administration
     description: >-
-      Collects calendar-year passenger boarding (enplanement) and
-      all-cargo landed-weight data from US airports via the Air Carrier
-      Activity database, and publishes it as annual Excel workbooks used
-      to set FAA airport categories and AIP/IIJA entitlement funding.
+      Publishes calendar-year passenger boarding (enplanement) and
+      all-cargo data for US airports as Excel workbooks. FAA extracts the
+      data from its Air Carrier Activity database.
     roles: [producer, licensor]
     url: https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger
   - name: Bureau of Transportation Statistics
     description: >-
-      Publishes the National Transportation Atlas Database (NTAD), whose
-      Aviation Facilities feature service -- refreshed every 28 days from
-      FAA's own National Airspace System Resources (NASR) subscription --
-      supplies this collection's airport locations.
+      Publishes the National Transportation Atlas Database (NTAD). Its
+      Aviation Facilities layer supplies the airport locations of this
+      collection. BTS updates the layer from FAA data each 28 days.
     roles: [producer]
     url: https://geodata.bts.gov/datasets/usdot::aviation-facilities
 source_links:
@@ -64,64 +55,62 @@ source_links:
     rel: related
     href: https://www.faa.gov/airports/planning_capacity/categories
     type: text/html
-    title: FAA Airport Categories (statutory hub classification definitions, 49 U.S.C. §47102)
+    title: FAA Airport Categories
     description: >-
-      The statutory definitions this collection's AGENTS.md quotes for
-      Commercial Service, Primary, Large/Medium/Small/Nonhub, Reliever and
-      General Aviation airport categories.
+      The FAA page that defines the Commercial Service, Primary and hub
+      categories. AGENTS.md quotes it.
   - key: source-collection-use
     rel: related
     href: https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/collection
     type: text/html
-    title: Collection and Use of Passenger and All-Cargo Data
-    description: >-
-      FAA's own methodology page: how enplanement and all-cargo data is
-      collected and used to set airport categories and entitlements.
-  - key: source-nasr
+    title: FAA Collection and Use of Passenger and All-Cargo Data
+  - key: source-previous-years
     rel: related
-    href: https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/
+    href: https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/previous_years
     type: text/html
-    title: FAA 28-Day NASR Subscription
+    title: FAA Passenger Boarding and All-Cargo Data, previous years
     description: >-
-      The 28-day AIRAC cycle this collection's probe() checks and that the
-      BTS NTAD Aviation Facilities service tracks for its own refresh.
+      The FAA page that links the workbooks of earlier calendar years.
   - key: source-ntad
     rel: related
     href: https://geodata.bts.gov/datasets/usdot::aviation-facilities
     type: text/html
     title: BTS NTAD Aviation Facilities (location source)
     description: >-
-      The ArcGIS feature service this collection's airport point
-      geometry, ICAO code, ownership and Part 139 certification fields are
-      read from, matched to the FAA statistics on `ARPT_ID` = `locid`. A
-      link, not an asset: an item page, not a downloadable file this
-      catalog holds a cached copy of.
+      The layer that supplies the point geometry and the NTAD columns. The
+      builder joins it to the FAA statistics on `ARPT_ID` = `locid`.
+  - key: source-ntad-dictionary
+    rel: related
+    href: https://doi.org/10.21949/1529011
+    type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+    title: NTAD Aviation Facilities data dictionary
+    description: >-
+      The workbook that defines the NTAD columns and their codes.
+  - key: source-nasr
+    rel: related
+    href: https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/
+    type: text/html
+    title: FAA 28-Day NASR Subscription
+    description: >-
+      The page with the current NASR cycle date. The refresh check of this
+      collection reads that date.
 links:
   - rel: related
     href: https://parquetry.geomermaids.com/census/catalog/catalog.json
     type: application/json
-    title: US Census TIGER/Line boundaries (county/state spatial join target)
+    title: US Census TIGER/Line boundaries (target of the county join)
   - rel: related
     href: https://data.source.coop/portolan-mirrors/global-airports-catalog/catalog.json
     type: application/json
-    title: >-
-      Global airports and airstrips (OurAirports/OpenStreetMap-based, global
-      coverage, no US enplanement or cargo statistics -- see this
-      collection's AGENTS.md for how the two differ)
+    title: Global airports and airstrips (a different Portolan Mirrors catalog)
   - rel: related
     href: https://www.faa.gov/airports/aip/grantapportion_data/
     type: text/html
-    title: AIP grant apportionment data (the funding use of this same hub classification)
+    title: FAA Airport Improvement Program (AIP) Grant / Apportionment Data
 changes_note: >-
-  Changes from the source: the two workbooks' service-level/hub sentinel
-  spellings for "not applicable" (`None` in the enplanements table, `-` in
-  the all-cargo table) are both normalized to a real NULL `hub_class`;
-  snake_case column names; point geometry is read from BTS NTAD's own
-  decimal latitude/longitude (the FAA workbooks themselves ship no
-  coordinates); `county_geoid`/`state_geoid` are derived by a
-  point-in-polygon spatial join to US Census TIGER/Line counties, not
-  from NTAD's own county name; `enplanements_pct_change` and
-  `cargo_pct_change` are computed by this catalog rather than trusted
-  from the source's own `% Change` column, which mixes numeric values
-  with the literal string `N/A`. Columns marked *Derived.* are computed
-  by this catalog; every other value is as published.
+  Changes from the source: the workbooks write `None` or `-` in the Hub
+  column for an airport with no hub class, and this catalog stores NULL
+  for the two values. Column names are in snake_case. The FAA workbooks
+  have no coordinates, so the point geometry comes from the BTS NTAD
+  Aviation Facilities layer. Columns marked *Derived.* are computed by this
+  catalog. All other values are as published.

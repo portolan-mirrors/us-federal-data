@@ -181,7 +181,8 @@ def join_geoid(df, geoid_column: str, level: str):
     - `joined_gdf`: a ``geopandas.GeoDataFrame`` with every row of `df`
       (left join: a `df` row whose geoid does not match TIGER is kept, with
       NULL geometry) plus TIGER's own ``NAME``/``NAMELSAD`` columns (dropped
-      duplicate ``GEOID``) and geometry in OGC:CRS84.
+      duplicate ``GEOID``) and geometry in TIGER's own CRS (the pinned
+      2026 files declare NAD83, EPSG:4269). This function does not reproject.
     - `report`: a measured dict — ``tiger_vintage``, ``level``,
       ``df_rows``, ``tiger_rows``, ``matched`` (rows of `df` whose geoid
       matched), ``unmatched_df`` (count + up to 20 example geoids in `df`

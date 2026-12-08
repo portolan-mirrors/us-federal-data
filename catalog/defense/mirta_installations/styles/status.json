@@ -3,7 +3,7 @@
   "name": "Operational status",
   "metadata": {
     "portolan:collection": "defense/mirta_installations",
-    "description": "Categorical circles by MIRTA's own operational-status code (active, semi-active, caretaker, closed, and the small set of other codes this release carries)."
+    "description": "Circles colored by `operational_status_code`: `act`, `care`, `clsd`, `excs`, `semi`."
   },
   "sources": {
     "mirta": {

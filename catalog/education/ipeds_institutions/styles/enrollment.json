@@ -3,7 +3,7 @@
   "name": "12-month enrollment",
   "metadata": {
     "portolan:collection": "education/ipeds_institutions",
-    "description": "Every institution, uniform color, sized by 12-month unduplicated enrollment."
+    "description": "Circles in one color, sized by `enrollment_12mo_total`."
   },
   "sources": {
     "institutions": {

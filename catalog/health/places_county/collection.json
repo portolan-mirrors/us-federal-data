@@ -9,7 +9,7 @@
   ],
   "id": "health/places_county",
   "title": "PLACES county",
-  "description": "CDC's [PLACES: Local Data for Better Health](https://www.cdc.gov/places/), 2025 release, county (or Connecticut planning region) level: 3,143 rows of 40 model-based chronic-disease, prevention, risk-behavior, disability and health-related-social-needs measures, one row per county (or Connecticut planning region). Carries both crude and age-adjusted prevalence. PLACES \"helps state and local health officials, policymakers, community planners, and nonprofit groups better understand the health of their communities\" ([About PLACES](https://www.cdc.gov/places/about/index.html)), using a small area estimation methodology against BRFSS, Census and American Community Survey data -- modeled estimates, not direct local surveys. Kentucky and Pennsylvania carry 35 of the 40 measures as NULL in this release (see AGENTS.md for the measured gap). Read the [AGENTS.md](AGENTS.md) guide for the geoid join, the measure-id decode table and tested queries. Source: CDC PLACES, County Data (GIS Friendly Format), 2025 release (https://www.cdc.gov/places/index.html). License: Public domain (US government work).",
+  "description": "CDC's [PLACES: Local Data for Better Health](https://www.cdc.gov/places/index.html), 2025 release, county level: 3,143 rows, one per county or county equivalent, with 40 model-based health measures. The table has crude and age-adjusted prevalence. 35 of the 40 measures have no estimate in one or more whole states: the 7 Health-Related Social Needs measures in 11 states (CO, FL, KY, OR, PA, SD, TN, TX, VT, WA, WY); the group of 28 measures in KY and PA. A NULL is no estimate, not a zero. Read [AGENTS.md](AGENTS.md) for the keys, the measured gaps and tested queries, and the [Health agent guide](../AGENTS.md) for the measure ids. Source: CDC PLACES, County Data (GIS Friendly Format), 2025 release (https://data.cdc.gov/d/i46a-9kgh). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "health",
@@ -76,12 +76,12 @@
     {
       "name": "state_abbr",
       "type": "string",
-      "description": "Two-letter US Postal Service state abbreviation, as CDC reports it."
+      "description": "State abbreviation, as CDC reports it."
     },
     {
       "name": "state_name",
       "type": "string",
-      "description": "Full state name, as CDC reports it."
+      "description": "State name, as CDC reports it."
     },
     {
       "name": "county_name",
@@ -91,12 +91,12 @@
     {
       "name": "total_population",
       "type": "float64",
-      "description": "Total population, all ages, from Census/ACS."
+      "description": "Total population, as CDC publishes it with this release. CDC's column description: \"Total population of census 2023 estimates\"."
     },
     {
       "name": "total_population_18plus",
       "type": "float64",
-      "description": "Population aged 18 and over, the denominator population every PLACES measure models against."
+      "description": "Population aged 18 and over, as CDC publishes it with this release. CDC's column description: \"Total population 18 and plus of census 2023 estimates\". Not the denominator of every measure: the definitions of `access2`, `bpmed`, `colon_screen`, `highchol`, `mammouse`, `teethlost` name a narrower group."
     },
     {
       "name": "access2_crudeprev",
@@ -106,17 +106,17 @@
     {
       "name": "access2_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of access2, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of access2_crudeprev, as '(low, high)' text."
     },
     {
       "name": "access2_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of current lack of health insurance among adults aged 18-64 years, 2023"
+      "description": "Age-adjusted prevalence of access2, in percent."
     },
     {
       "name": "access2_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of access2, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of access2_adjprev, as '(low, high)' text."
     },
     {
       "name": "arthritis_crudeprev",
@@ -126,17 +126,17 @@
     {
       "name": "arthritis_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of arthritis, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of arthritis_crudeprev, as '(low, high)' text."
     },
     {
       "name": "arthritis_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of arthritis among adults, 2023"
+      "description": "Age-adjusted prevalence of arthritis, in percent."
     },
     {
       "name": "arthritis_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of arthritis, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of arthritis_adjprev, as '(low, high)' text."
     },
     {
       "name": "binge_crudeprev",
@@ -146,17 +146,17 @@
     {
       "name": "binge_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of binge, kept verbatim as '(low, high)' text. Category: Health Risk Behaviors."
+      "description": "Confidence interval of binge_crudeprev, as '(low, high)' text."
     },
     {
       "name": "binge_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of binge drinking among adults, 2023"
+      "description": "Age-adjusted prevalence of binge, in percent."
     },
     {
       "name": "binge_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of binge, kept verbatim as '(low, high)' text. Category: Health Risk Behaviors."
+      "description": "Confidence interval of binge_adjprev, as '(low, high)' text."
     },
     {
       "name": "bphigh_crudeprev",
@@ -166,17 +166,17 @@
     {
       "name": "bphigh_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of bphigh, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of bphigh_crudeprev, as '(low, high)' text."
     },
     {
       "name": "bphigh_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of high blood pressure among adults, 2023"
+      "description": "Age-adjusted prevalence of bphigh, in percent."
     },
     {
       "name": "bphigh_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of bphigh, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of bphigh_adjprev, as '(low, high)' text."
     },
     {
       "name": "bpmed_crudeprev",
@@ -186,17 +186,17 @@
     {
       "name": "bpmed_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of bpmed, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of bpmed_crudeprev, as '(low, high)' text."
     },
     {
       "name": "bpmed_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of taking medicine to control high blood pressure among adults with high blood pressure, 2023"
+      "description": "Age-adjusted prevalence of bpmed, in percent."
     },
     {
       "name": "bpmed_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of bpmed, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of bpmed_adjprev, as '(low, high)' text."
     },
     {
       "name": "cancer_crudeprev",
@@ -206,17 +206,17 @@
     {
       "name": "cancer_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of cancer, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of cancer_crudeprev, as '(low, high)' text."
     },
     {
       "name": "cancer_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of cancer (non-skin) or melanoma among adults, 2023"
+      "description": "Age-adjusted prevalence of cancer, in percent."
     },
     {
       "name": "cancer_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of cancer, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of cancer_adjprev, as '(low, high)' text."
     },
     {
       "name": "casthma_crudeprev",
@@ -226,17 +226,17 @@
     {
       "name": "casthma_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of casthma, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of casthma_crudeprev, as '(low, high)' text."
     },
     {
       "name": "casthma_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of current asthma among adults, 2023"
+      "description": "Age-adjusted prevalence of casthma, in percent."
     },
     {
       "name": "casthma_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of casthma, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of casthma_adjprev, as '(low, high)' text."
     },
     {
       "name": "chd_crudeprev",
@@ -246,17 +246,17 @@
     {
       "name": "chd_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of chd, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of chd_crudeprev, as '(low, high)' text."
     },
     {
       "name": "chd_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of coronary heart disease among adults, 2023"
+      "description": "Age-adjusted prevalence of chd, in percent."
     },
     {
       "name": "chd_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of chd, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of chd_adjprev, as '(low, high)' text."
     },
     {
       "name": "checkup_crudeprev",
@@ -266,17 +266,17 @@
     {
       "name": "checkup_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of checkup, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of checkup_crudeprev, as '(low, high)' text."
     },
     {
       "name": "checkup_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of routine checkup within the past year among adults, 2023"
+      "description": "Age-adjusted prevalence of checkup, in percent."
     },
     {
       "name": "checkup_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of checkup, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of checkup_adjprev, as '(low, high)' text."
     },
     {
       "name": "cholscreen_crudeprev",
@@ -286,17 +286,17 @@
     {
       "name": "cholscreen_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of cholscreen, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of cholscreen_crudeprev, as '(low, high)' text."
     },
     {
       "name": "cholscreen_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of cholesterol screening within the past 5 years among adults, 2023"
+      "description": "Age-adjusted prevalence of cholscreen, in percent."
     },
     {
       "name": "cholscreen_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of cholscreen, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of cholscreen_adjprev, as '(low, high)' text."
     },
     {
       "name": "colon_screen_crudeprev",
@@ -306,17 +306,17 @@
     {
       "name": "colon_screen_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of colon_screen, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of colon_screen_crudeprev, as '(low, high)' text."
     },
     {
       "name": "colon_screen_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of colorectal cancer screening among adults aged 45–75 years, 2022"
+      "description": "Age-adjusted prevalence of colon_screen, in percent."
     },
     {
       "name": "colon_screen_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of colon_screen, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of colon_screen_adjprev, as '(low, high)' text."
     },
     {
       "name": "copd_crudeprev",
@@ -326,17 +326,17 @@
     {
       "name": "copd_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of copd, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of copd_crudeprev, as '(low, high)' text."
     },
     {
       "name": "copd_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of chronic obstructive pulmonary disease among adults, 2023"
+      "description": "Age-adjusted prevalence of copd, in percent."
     },
     {
       "name": "copd_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of copd, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of copd_adjprev, as '(low, high)' text."
     },
     {
       "name": "csmoking_crudeprev",
@@ -346,17 +346,17 @@
     {
       "name": "csmoking_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of csmoking, kept verbatim as '(low, high)' text. Category: Health Risk Behaviors."
+      "description": "Confidence interval of csmoking_crudeprev, as '(low, high)' text."
     },
     {
       "name": "csmoking_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of current cigarette smoking among adults, 2023"
+      "description": "Age-adjusted prevalence of csmoking, in percent."
     },
     {
       "name": "csmoking_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of csmoking, kept verbatim as '(low, high)' text. Category: Health Risk Behaviors."
+      "description": "Confidence interval of csmoking_adjprev, as '(low, high)' text."
     },
     {
       "name": "dental_crudeprev",
@@ -366,17 +366,17 @@
     {
       "name": "dental_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of dental, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of dental_crudeprev, as '(low, high)' text."
     },
     {
       "name": "dental_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of visited dentist or dental clinic in the past year among adults, 2022"
+      "description": "Age-adjusted prevalence of dental, in percent."
     },
     {
       "name": "dental_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of dental, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of dental_adjprev, as '(low, high)' text."
     },
     {
       "name": "depression_crudeprev",
@@ -386,17 +386,17 @@
     {
       "name": "depression_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of depression, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of depression_crudeprev, as '(low, high)' text."
     },
     {
       "name": "depression_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of depression among adults, 2023"
+      "description": "Age-adjusted prevalence of depression, in percent."
     },
     {
       "name": "depression_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of depression, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of depression_adjprev, as '(low, high)' text."
     },
     {
       "name": "diabetes_crudeprev",
@@ -406,17 +406,17 @@
     {
       "name": "diabetes_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of diabetes, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of diabetes_crudeprev, as '(low, high)' text."
     },
     {
       "name": "diabetes_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of diagnosed diabetes among adults, 2023"
+      "description": "Age-adjusted prevalence of diabetes, in percent."
     },
     {
       "name": "diabetes_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of diabetes, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of diabetes_adjprev, as '(low, high)' text."
     },
     {
       "name": "ghlth_crudeprev",
@@ -426,17 +426,17 @@
     {
       "name": "ghlth_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of ghlth, kept verbatim as '(low, high)' text. Category: Health Status."
+      "description": "Confidence interval of ghlth_crudeprev, as '(low, high)' text."
     },
     {
       "name": "ghlth_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of fair or poor health among adults, 2023"
+      "description": "Age-adjusted prevalence of ghlth, in percent."
     },
     {
       "name": "ghlth_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of ghlth, kept verbatim as '(low, high)' text. Category: Health Status."
+      "description": "Confidence interval of ghlth_adjprev, as '(low, high)' text."
     },
     {
       "name": "highchol_crudeprev",
@@ -446,17 +446,17 @@
     {
       "name": "highchol_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of highchol, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of highchol_crudeprev, as '(low, high)' text."
     },
     {
       "name": "highchol_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of high cholesterol among adults who have ever been screened, 2023"
+      "description": "Age-adjusted prevalence of highchol, in percent."
     },
     {
       "name": "highchol_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of highchol, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of highchol_adjprev, as '(low, high)' text."
     },
     {
       "name": "lpa_crudeprev",
@@ -466,17 +466,17 @@
     {
       "name": "lpa_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of lpa, kept verbatim as '(low, high)' text. Category: Health Risk Behaviors."
+      "description": "Confidence interval of lpa_crudeprev, as '(low, high)' text."
     },
     {
       "name": "lpa_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of no leisure-time physical activity among adults, 2023"
+      "description": "Age-adjusted prevalence of lpa, in percent."
     },
     {
       "name": "lpa_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of lpa, kept verbatim as '(low, high)' text. Category: Health Risk Behaviors."
+      "description": "Confidence interval of lpa_adjprev, as '(low, high)' text."
     },
     {
       "name": "mammouse_crudeprev",
@@ -486,17 +486,17 @@
     {
       "name": "mammouse_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of mammouse, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of mammouse_crudeprev, as '(low, high)' text."
     },
     {
       "name": "mammouse_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of mammography use among women aged 50–74 years, 2022"
+      "description": "Age-adjusted prevalence of mammouse, in percent."
     },
     {
       "name": "mammouse_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of mammouse, kept verbatim as '(low, high)' text. Category: Prevention."
+      "description": "Confidence interval of mammouse_adjprev, as '(low, high)' text."
     },
     {
       "name": "mhlth_crudeprev",
@@ -506,17 +506,17 @@
     {
       "name": "mhlth_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of mhlth, kept verbatim as '(low, high)' text. Category: Health Status."
+      "description": "Confidence interval of mhlth_crudeprev, as '(low, high)' text."
     },
     {
       "name": "mhlth_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of frequent mental distress among adults, 2023"
+      "description": "Age-adjusted prevalence of mhlth, in percent."
     },
     {
       "name": "mhlth_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of mhlth, kept verbatim as '(low, high)' text. Category: Health Status."
+      "description": "Confidence interval of mhlth_adjprev, as '(low, high)' text."
     },
     {
       "name": "obesity_crudeprev",
@@ -526,17 +526,17 @@
     {
       "name": "obesity_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of obesity, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of obesity_crudeprev, as '(low, high)' text."
     },
     {
       "name": "obesity_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of obesity among adults, 2023"
+      "description": "Age-adjusted prevalence of obesity, in percent."
     },
     {
       "name": "obesity_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of obesity, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of obesity_adjprev, as '(low, high)' text."
     },
     {
       "name": "phlth_crudeprev",
@@ -546,17 +546,17 @@
     {
       "name": "phlth_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of phlth, kept verbatim as '(low, high)' text. Category: Health Status."
+      "description": "Confidence interval of phlth_crudeprev, as '(low, high)' text."
     },
     {
       "name": "phlth_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of frequent physical distress among adults, 2023"
+      "description": "Age-adjusted prevalence of phlth, in percent."
     },
     {
       "name": "phlth_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of phlth, kept verbatim as '(low, high)' text. Category: Health Status."
+      "description": "Confidence interval of phlth_adjprev, as '(low, high)' text."
     },
     {
       "name": "sleep_crudeprev",
@@ -566,17 +566,17 @@
     {
       "name": "sleep_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of sleep, kept verbatim as '(low, high)' text. Category: Health Risk Behaviors."
+      "description": "Confidence interval of sleep_crudeprev, as '(low, high)' text."
     },
     {
       "name": "sleep_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of short sleep duration among adults, 2022"
+      "description": "Age-adjusted prevalence of sleep, in percent."
     },
     {
       "name": "sleep_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of sleep, kept verbatim as '(low, high)' text. Category: Health Risk Behaviors."
+      "description": "Confidence interval of sleep_adjprev, as '(low, high)' text."
     },
     {
       "name": "stroke_crudeprev",
@@ -586,17 +586,17 @@
     {
       "name": "stroke_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of stroke, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of stroke_crudeprev, as '(low, high)' text."
     },
     {
       "name": "stroke_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of stroke among adults, 2023"
+      "description": "Age-adjusted prevalence of stroke, in percent."
     },
     {
       "name": "stroke_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of stroke, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of stroke_adjprev, as '(low, high)' text."
     },
     {
       "name": "teethlost_crudeprev",
@@ -606,17 +606,17 @@
     {
       "name": "teethlost_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of teethlost, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of teethlost_crudeprev, as '(low, high)' text."
     },
     {
       "name": "teethlost_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of all teeth lost among adults aged >=65 years, 2022"
+      "description": "Age-adjusted prevalence of teethlost, in percent."
     },
     {
       "name": "teethlost_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of teethlost, kept verbatim as '(low, high)' text. Category: Health Outcomes."
+      "description": "Confidence interval of teethlost_adjprev, as '(low, high)' text."
     },
     {
       "name": "hearing_crudeprev",
@@ -626,17 +626,17 @@
     {
       "name": "hearing_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of hearing, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of hearing_crudeprev, as '(low, high)' text."
     },
     {
       "name": "hearing_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of hearing disability among adults, 2023"
+      "description": "Age-adjusted prevalence of hearing, in percent."
     },
     {
       "name": "hearing_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of hearing, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of hearing_adjprev, as '(low, high)' text."
     },
     {
       "name": "vision_crudeprev",
@@ -646,17 +646,17 @@
     {
       "name": "vision_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of vision, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of vision_crudeprev, as '(low, high)' text."
     },
     {
       "name": "vision_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of vision disability among adults, 2023"
+      "description": "Age-adjusted prevalence of vision, in percent."
     },
     {
       "name": "vision_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of vision, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of vision_adjprev, as '(low, high)' text."
     },
     {
       "name": "cognition_crudeprev",
@@ -666,17 +666,17 @@
     {
       "name": "cognition_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of cognition, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of cognition_crudeprev, as '(low, high)' text."
     },
     {
       "name": "cognition_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of cognitive disability among adults, 2023"
+      "description": "Age-adjusted prevalence of cognition, in percent."
     },
     {
       "name": "cognition_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of cognition, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of cognition_adjprev, as '(low, high)' text."
     },
     {
       "name": "mobility_crudeprev",
@@ -686,17 +686,17 @@
     {
       "name": "mobility_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of mobility, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of mobility_crudeprev, as '(low, high)' text."
     },
     {
       "name": "mobility_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of mobility disability among adults, 2023"
+      "description": "Age-adjusted prevalence of mobility, in percent."
     },
     {
       "name": "mobility_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of mobility, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of mobility_adjprev, as '(low, high)' text."
     },
     {
       "name": "selfcare_crudeprev",
@@ -706,17 +706,17 @@
     {
       "name": "selfcare_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of selfcare, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of selfcare_crudeprev, as '(low, high)' text."
     },
     {
       "name": "selfcare_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of self-care disability among adults, 2023"
+      "description": "Age-adjusted prevalence of selfcare, in percent."
     },
     {
       "name": "selfcare_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of selfcare, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of selfcare_adjprev, as '(low, high)' text."
     },
     {
       "name": "indeplive_crudeprev",
@@ -726,17 +726,17 @@
     {
       "name": "indeplive_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of indeplive, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of indeplive_crudeprev, as '(low, high)' text."
     },
     {
       "name": "indeplive_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of independent living disability among adults, 2023"
+      "description": "Age-adjusted prevalence of indeplive, in percent."
     },
     {
       "name": "indeplive_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of indeplive, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of indeplive_adjprev, as '(low, high)' text."
     },
     {
       "name": "disability_crudeprev",
@@ -746,17 +746,17 @@
     {
       "name": "disability_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of disability, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of disability_crudeprev, as '(low, high)' text."
     },
     {
       "name": "disability_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of any disability among adults, 2023"
+      "description": "Age-adjusted prevalence of disability, in percent."
     },
     {
       "name": "disability_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of disability, kept verbatim as '(low, high)' text. Category: Disability."
+      "description": "Confidence interval of disability_adjprev, as '(low, high)' text."
     },
     {
       "name": "loneliness_crudeprev",
@@ -766,17 +766,17 @@
     {
       "name": "loneliness_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of loneliness, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of loneliness_crudeprev, as '(low, high)' text."
     },
     {
       "name": "loneliness_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of feeling socially isolated among adults, 2023"
+      "description": "Age-adjusted prevalence of loneliness, in percent."
     },
     {
       "name": "loneliness_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of loneliness, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of loneliness_adjprev, as '(low, high)' text."
     },
     {
       "name": "foodstamp_crudeprev",
@@ -786,17 +786,17 @@
     {
       "name": "foodstamp_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of foodstamp, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of foodstamp_crudeprev, as '(low, high)' text."
     },
     {
       "name": "foodstamp_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of received food stamps in the past 12 months among adults, 2023"
+      "description": "Age-adjusted prevalence of foodstamp, in percent."
     },
     {
       "name": "foodstamp_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of foodstamp, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of foodstamp_adjprev, as '(low, high)' text."
     },
     {
       "name": "foodinsecu_crudeprev",
@@ -806,17 +806,17 @@
     {
       "name": "foodinsecu_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of foodinsecu, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of foodinsecu_crudeprev, as '(low, high)' text."
     },
     {
       "name": "foodinsecu_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of food insecurity in the past 12 months among adults, 2023"
+      "description": "Age-adjusted prevalence of foodinsecu, in percent."
     },
     {
       "name": "foodinsecu_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of foodinsecu, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of foodinsecu_adjprev, as '(low, high)' text."
     },
     {
       "name": "housinsecu_crudeprev",
@@ -826,17 +826,17 @@
     {
       "name": "housinsecu_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of housinsecu, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of housinsecu_crudeprev, as '(low, high)' text."
     },
     {
       "name": "housinsecu_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of housing insecurity in the past 12 months among adults, 2023"
+      "description": "Age-adjusted prevalence of housinsecu, in percent."
     },
     {
       "name": "housinsecu_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of housinsecu, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of housinsecu_adjprev, as '(low, high)' text."
     },
     {
       "name": "shututility_crudeprev",
@@ -846,17 +846,17 @@
     {
       "name": "shututility_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of shututility, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of shututility_crudeprev, as '(low, high)' text."
     },
     {
       "name": "shututility_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of utility services threat in the past 12 months among adults, 2023"
+      "description": "Age-adjusted prevalence of shututility, in percent."
     },
     {
       "name": "shututility_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of shututility, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of shututility_adjprev, as '(low, high)' text."
     },
     {
       "name": "lacktrpt_crudeprev",
@@ -866,17 +866,17 @@
     {
       "name": "lacktrpt_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of lacktrpt, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of lacktrpt_crudeprev, as '(low, high)' text."
     },
     {
       "name": "lacktrpt_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of lack of reliable transportation in the past 12 months among adults, 2023"
+      "description": "Age-adjusted prevalence of lacktrpt, in percent."
     },
     {
       "name": "lacktrpt_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of lacktrpt, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of lacktrpt_adjprev, as '(low, high)' text."
     },
     {
       "name": "emotionspt_crudeprev",
@@ -886,27 +886,27 @@
     {
       "name": "emotionspt_crude95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the crude prevalence of emotionspt, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of emotionspt_crudeprev, as '(low, high)' text."
     },
     {
       "name": "emotionspt_adjprev",
       "type": "float64",
-      "description": "Model-based estimate for age-adjusted prevalence of lack of social and emotional support among adults, 2023"
+      "description": "Age-adjusted prevalence of emotionspt, in percent."
     },
     {
       "name": "emotionspt_adj95ci",
       "type": "string",
-      "description": "CDC's own 95% confidence interval for the age-adjusted prevalence of emotionspt, kept verbatim as '(low, high)' text. Category: Health-Related Social Needs."
+      "description": "Confidence interval of emotionspt_adjprev, as '(low, high)' text."
     },
     {
       "name": "point_lon",
       "type": "float64",
-      "description": "Derived. Longitude of the source's own representative point for this area, parsed from its geolocation field. Not a GeoParquet geometry column; join to TIGER via geoid for the real boundary."
+      "description": "Derived. Longitude in degrees, parsed from the source geolocation field. CDC's column description: \"Latitude, Longitude of county centroid (Format: Point(Longitude Latitude))\". A plain number, not a geometry column."
     },
     {
       "name": "point_lat",
       "type": "float64",
-      "description": "Derived. Latitude of the source's own representative point, parsed the same way."
+      "description": "Derived. Latitude in degrees, parsed from the same field as point_lon."
     }
   ],
   "assets": {
@@ -919,14 +919,14 @@
       ],
       "file:size": 1094576,
       "file:checksum": "12205d9f1a8c8d0aa08bc84182ec08acaaf3cf09a423a132801f072830c0db5119a6",
-      "description": "One row per area, 40 measures, geometry-free. Join on geoid to TIGER geometry; see AGENTS.md for tested queries.",
+      "description": "One row per area, 40 measures, no geometry column. Join on geoid to TIGER geometry. AGENTS.md has tested queries.",
       "table:row_count": 3143
     },
     "pmtiles": {
       "href": "./places_county.pmtiles",
       "type": "application/vnd.pmtiles",
       "title": "PLACES county, headline measures, PMTiles (layer: places_county)",
-      "description": "Vector tiles of the headline measures joined to TIGER geometry, carrying the properties the five named styles use.",
+      "description": "Vector tiles of the headline measures on TIGER polygons, with the properties that the five styles read.",
       "roles": [
         "visual"
       ],
@@ -940,57 +940,57 @@
       "href": "./styles/chronic-disease.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Chronic disease: diabetes",
-      "description": "Sequential teal fill by diagnosed-diabetes prevalence, measured quantile breaks. A grey layer underneath marks areas with no estimate (Kentucky and Pennsylvania in this release) so missing data is never read as low prevalence.",
+      "description": "Teal fill by `diabetes_adjprev`, the age-adjusted prevalence of diagnosed diabetes, in quantile classes. Grey: no estimate.",
       "roles": [
         "style",
         "default"
       ],
-      "file:size": 1352,
-      "file:checksum": "1220aa128ce95a961bfa4d32cc340c82ba1312db3d28b0d01b548c283cdf5219ee25"
+      "file:size": 1498,
+      "file:checksum": "12200cf3e018b0130d87b49d5849297dc16ddfed389d30b2978e49bdee282d8d7776"
     },
     "style-mental-health": {
       "href": "./styles/mental-health.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Mental health: frequent mental distress",
-      "description": "Sequential cyan fill by frequent-mental-distress prevalence (14+ mentally unhealthy days in the past 30), measured quantile breaks.",
+      "description": "Cyan fill by `mhlth_adjprev`, the age-adjusted prevalence of frequent mental distress, in quantile classes. Grey: no estimate.",
       "roles": [
         "style"
       ],
-      "file:size": 1359,
-      "file:checksum": "12209c9f1085ce3ab1566ee17497bfc502e9673f30c1752931faeaaccd8a1a8c8ffe"
+      "file:size": 1508,
+      "file:checksum": "12206df5f26ab2eff57bae23cc9c1bfcd34876ab571dd1c55864ed2a561d3d8aad42"
     },
     "style-access-to-care": {
       "href": "./styles/access-to-care.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Access to care: uninsured (18-64)",
-      "description": "Sequential teal-green fill by the share of adults 18-64 lacking health insurance, measured quantile breaks.",
+      "description": "Teal-green fill by `access2_adjprev`, the age-adjusted prevalence of current lack of health insurance among adults aged 18-64, in quantile classes. Grey: no estimate.",
       "roles": [
         "style"
       ],
-      "file:size": 1357,
-      "file:checksum": "12203f0b7f35bd1028cd9e15bfb21a4754afbf408ffb1470db1de138348ca88e5d2d"
+      "file:size": 1546,
+      "file:checksum": "1220d9a55d702b7e96cb8453995d728b1c1ec65ab0f39bfccf57812747171bb8f520"
     },
     "style-social-needs": {
       "href": "./styles/social-needs.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Social needs: food insecurity",
-      "description": "Sequential turquoise fill by food-insecurity prevalence (one of PLACES' newer health-related social-needs measures, derived from the American Community Survey rather than BRFSS), measured quantile breaks.",
+      "description": "Turquoise fill by `foodinsecu_adjprev`, the age-adjusted prevalence of food insecurity in the past 12 months, in quantile classes. Grey: no estimate.",
       "roles": [
         "style"
       ],
-      "file:size": 1364,
-      "file:checksum": "12208d1d76dc9fc5d45bfe53ea86d56235b0468dded0c7c32c0433a469cfa3400f68"
+      "file:size": 1536,
+      "file:checksum": "122068c476bd9df3f427a22f7f32eccb37d66666774f3bfb3178e537c739db7c7802"
     },
     "style-uncertainty": {
       "href": "./styles/uncertainty.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Uncertainty: diabetes confidence-interval width",
-      "description": "The honesty style: sequential teal fill by the width of the diabetes prevalence estimate's own 95% confidence interval -- darker means a noisier, less certain estimate, not a higher prevalence.",
+      "description": "Teal fill by `ci_width`, the upper bound minus the lower bound of `diabetes_adj95ci`, in quantile classes. Darker is a wider interval, not a higher prevalence. Grey: no estimate.",
       "roles": [
         "style"
       ],
-      "file:size": 1347,
-      "file:checksum": "1220926d275771316704a64944a21fe5b6d37696f962112ffe63fd11640392e80227"
+      "file:size": 1548,
+      "file:checksum": "1220bad8b8b3bc7114a2826169ff85dd8d1146d7e738524dab77d854edd67d18e674"
     },
     "thumbnail": {
       "href": "./thumbnail.png",
@@ -1012,7 +1012,7 @@
       ],
       "file:size": 43707215,
       "file:checksum": "122087950caeb814f7764ebba3b233df814dd6abada9fa18a30c7f743927822800c9",
-      "description": "Diabetes, frequent-mental-distress, uninsured-18-64 and food-insecurity prevalence plus the diabetes confidence-interval width, one row per TIGER county, geometry included. The source for this collection's PMTiles and five map styles.",
+      "description": "The headline measures (diabetes, frequent mental distress, lack of health insurance at ages 18-64, food insecurity) and the width of the diabetes confidence interval, one row per matched county, with TIGER county polygons. The PMTiles and the five styles are built from this file.",
       "table:primary_geometry": "geometry",
       "table:row_count": 3143
     }
@@ -1043,7 +1043,7 @@
     },
     {
       "rel": "via",
-      "href": "https://www.cdc.gov/places/index.html",
+      "href": "https://data.cdc.gov/d/i46a-9kgh",
       "type": "text/html",
       "title": "CDC PLACES, County Data (GIS Friendly Format), 2025 release (original source)"
     },
@@ -1085,6 +1085,12 @@
     },
     {
       "rel": "related",
+      "href": "https://www.cdc.gov/places/index.html",
+      "type": "text/html",
+      "title": "CDC PLACES program page"
+    },
+    {
+      "rel": "related",
       "href": "https://www.cdc.gov/places/methodology/index.html",
       "type": "text/html",
       "title": "PLACES methodology"
@@ -1099,25 +1105,19 @@
       "rel": "related",
       "href": "https://www.cdc.gov/places/current-release-notes/index.html",
       "type": "text/html",
-      "title": "PLACES current release notes (Kentucky/Pennsylvania BRFSS gap, geography vintage)"
+      "title": "PLACES current release notes"
     },
     {
       "rel": "related",
       "href": "https://www.cdc.gov/places/about/index.html",
       "type": "text/html",
-      "title": "About PLACES (RWJF and CDC Foundation partnership)"
-    },
-    {
-      "rel": "related",
-      "href": "https://data.cdc.gov/d/i46a-9kgh",
-      "type": "text/html",
-      "title": "Source dataset page on data.cdc.gov"
+      "title": "About PLACES"
     },
     {
       "rel": "related",
       "href": "https://www.cdc.gov/brfss/index.html",
       "type": "text/html",
-      "title": "Behavioral Risk Factor Surveillance System (the survey PLACES models)"
+      "title": "Behavioral Risk Factor Surveillance System"
     },
     {
       "rel": "pmtiles",

@@ -4,9 +4,9 @@
 source_name: MSHA Mine Data Retrieval System (Open Government Data)
 source_page: https://arlweb.msha.gov/OpenGovernmentData/OGIMSHA.asp
 tagline: >-
-  Every mine the Mine Safety and Health Administration regulates, active
-  and historical, with employment, production, accident and violation
-  counts rolled up per mine.
+  Coal and metal/non-metal mines from the Mine Safety and Health
+  Administration's Mines data set, with employment, production, accident
+  and violation figures rolled up per mine.
 suggested_uses:
   - >-
     The CDC/NIOSH Mining Program's own [Mining Data and
@@ -15,22 +15,16 @@ suggested_uses:
     employment, accident, and injury data collected by the Mine Safety
     and Health Administration (MSHA) under CFR 30 Part 50, among other
     sources, and prepared by the NIOSH Mining Program following a
-    standard statistical methodology" — the same accident and employment
-    files this collection's related tables roll up per mine.
+    standard statistical methodology".
 license: other
 license_title: Public domain (US government work)
 license_url: https://www.law.cornell.edu/uscode/text/17/105
 license_note: >-
-  MSHA states no specific copyright or terms of use on the OGIMSHA.asp
-  open-data page itself; its data is produced by a US federal agency in
-  the course of its regulatory duties. 17 U.S.C. 105 states "Copyright
+  The OGIMSHA.asp open-data page states no copyright and no terms of use.
+  MSHA is a US federal agency, and
+  [17 U.S.C. 105](https://www.law.cornell.edu/uscode/text/17/105) states "Copyright
   protection under this title is not available for any work of the United
-  States Government," the legal basis this catalog anchors to since MSHA
-  itself states nothing more specific (the same pattern
-  `education/ipeds_institutions` uses for NCES). STAC has no SPDX
-  identifier for a US-government-work dedication, so `license` is `other`
-  with this link, the same choice `energy/eia860m_generators` makes for
-  EIA.
+  States Government". The STAC `license` is `other` with this link.
 attribution: US Mine Safety and Health Administration, Mine Data Retrieval System
 citation: >-
   US Mine Safety and Health Administration, Mine Data Retrieval System.
@@ -38,11 +32,9 @@ citation: >-
 providers:
   - name: US Mine Safety and Health Administration
     description: >-
-      Agency within the Department of Labor responsible for enforcing
-      compliance with mine safety and health standards. Collects and
-      publishes mine identity, employment/production, accident and
-      violation data from every coal, metal, nonmetal and stone/sand/
-      gravel mine it regulates.
+      Agency within the US Department of Labor. Publishes the mine,
+      employment and production, accident and violation data sets on its
+      Open Government Data page.
     roles: [producer, licensor]
     url: https://www.msha.gov/
 source_assets:
@@ -53,9 +45,9 @@ source_assets:
     roles: [metadata]
     local_path: staging/msha/Mines_Definition_File.txt
     description: >-
-      MSHA's own column-by-column layout and description for Mines.txt;
-      this collection's table:columns descriptions are taken verbatim
-      from this file for every non-derived column.
+      MSHA's own column-by-column layout and description for Mines.txt.
+      The table:columns description of each non-derived column starts
+      with this file's text.
 source_links:
   - key: source-mines
     rel: related
@@ -65,10 +57,10 @@ source_links:
     description: >-
       The mine identity/location file this collection's points are built
       from. MSHA states these files "are updated every Friday afternoon
-      unless otherwise noted"; a link, not an asset, since this URL's
-      content changes between releases (a checksum would fail for every
-      reader after the next release). See versions tracked via this
-      collection's own ETag field in collection.json instead.
+      unless otherwise noted". This is a link and not an asset, because
+      the content at this URL changes between releases. The
+      `msha:mines_etag` field in collection.json records the ETag of the
+      file this release uses.
   - key: source-prodq
     rel: related
     href: https://arlweb.msha.gov/OpenGovernmentData/DataSets/MinesProdQuarterly.zip
@@ -77,8 +69,8 @@ source_links:
     description: >-
       Quarterly employee count, hours worked and coal production by mine
       and subunit, rolled up into this collection's employment_production
-      related table. A link, not an asset: MSHA refreshes this file on the
-      same weekly cadence as Mines.zip above.
+      related table. A link, not an asset, for the same reason as
+      Mines.zip above.
   - key: source-prody
     rel: related
     href: https://arlweb.msha.gov/OpenGovernmentData/DataSets/MinesProdYearly.zip
@@ -86,18 +78,16 @@ source_links:
     title: Employment/production data set, yearly
     description: >-
       Annual coal production by mine and subunit, rolled up into this
-      collection's employment_production related table. This file's own
-      live column header does not match its definition file (see
-      AGENTS.md); this builder reads the live header. A link, not an
-      asset, for the same reason as MinesProdQuarterly.zip above.
+      collection's employment_production related table. A link, not an
+      asset, for the same reason as Mines.zip above.
   - key: source-accidents
     rel: related
     href: https://arlweb.msha.gov/OpenGovernmentData/DataSets/Accidents.zip
     type: application/zip
     title: Accident Injuries data set
     description: >-
-      One row per reported accident/injury/illness since 2000, rolled up
-      into this collection's safety related table (accident, fatality and
+      One row per reported accident, injury or illness, rolled up into
+      this collection's safety related table (accident, fatality and
       injury counts per mine). A link, not an asset, for the same reason
       as Mines.zip above.
   - key: source-violations
@@ -108,11 +98,10 @@ source_links:
     description: >-
       One row per citation/order. MSHA's own OGIMSHA.asp page describes
       this data set as "violations issued as a result of MSHA inspections
-      conducted beginning on 1/1/2000"; the live file's own measured start
-      year differs from that claim (see AGENTS.md). Rolled up into this
-      collection's safety related table (violation counts and the
-      violation-rate style's numerator per mine). A link, not an asset,
-      for the same reason as Mines.zip above.
+      conducted beginning on 1/1/2000". AGENTS.md states the earliest
+      year measured in the file. Rolled up into this collection's safety
+      related table. A link, not an asset, for the same reason as
+      Mines.zip above.
 links:
   - rel: related
     href: https://parquetry.geomermaids.com/census/catalog/catalog.json
@@ -122,14 +111,14 @@ links:
     href: https://www.eia.gov/coal/data.php
     type: text/html
     title: >-
-      EIA coal production by mine ("Detailed data from the EIA-7A and the
-      U.S. Mine Safety and Health Administration"), joins on mine_id
+      EIA coal data ("Detailed data from the EIA-7A and the U.S. Mine
+      Safety and Health Administration"), with a numeric MSHA ID column
   - rel: related
     href: https://github.com/portolan-sdi/portolan-data/issues/47
     type: text/html
     title: >-
-      Global-scale mining polygons (Maus v2) — proposed Portolan registry
-      entry for worldwide mine-area polygons
+      portolan-data issue 47, "Dataset: Global-scale mining polygons
+      (Maus v2)"
   - rel: related
     href: https://arlweb.msha.gov/opengovernmentdata/ogimsha-instructions.asp
     type: text/html

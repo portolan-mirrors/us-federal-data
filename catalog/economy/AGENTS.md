@@ -3,25 +3,31 @@
 Guidance for AI agents working with this sub-catalog of [US Federal
 Data](../AGENTS.md).
 
-**Every claim here is either quoted from a source or measured from the
-data.** A collection's own `AGENTS.md` carries its join keys, quirks and
-tested queries; this file stays about the sub-catalog as a whole.
-
-## What this sub-catalog holds
-
-County- and area-level economic statistics from the Bureau of Labor
-Statistics and the Bureau of Economic Analysis.
+**Every claim here is quoted from a source, measured from the data, or
+true of the builder code.** A collection's own `AGENTS.md` carries its
+join keys, quirks and tested queries. This file covers the sub-catalog as
+a whole.
 
 ## Collections
 
-- [`bea_regional_accounts`](bea_regional_accounts/AGENTS.md): BEA
-  county/state/region GDP and personal income, long-format, with
-  TIGER-joined county and state copies, PMTiles and map styles. See
-  its own `AGENTS.md` for the GeoFIPS crosswalk and tested queries.
-- [`qcew_county`](qcew_county/AGENTS.md): BLS QCEW annual
-  averages for 2015-2025, Hive-partitioned by year, with TIGER-joined
-  county and state copies, PMTiles and map styles. See its own
-  `AGENTS.md` for the Connecticut boundary change and tested queries.
+- [`bea_regional_accounts`](bea_regional_accounts/AGENTS.md): BEA GDP and
+  personal income for counties, states, BEA regions and the nation, in
+  long format. Its assets include county and state copies joined to TIGER
+  geometry and a crosswalk for BEA's combined area codes.
+- [`qcew_county`](qcew_county/AGENTS.md): BLS QCEW annual averages by
+  county, Hive-partitioned by year. `qcew:first_year` and
+  `qcew:latest_year` in its `collection.json` give the range. Its assets
+  include county and state copies joined to TIGER geometry.
 
-See the [root AGENTS.md](../AGENTS.md) for the catalog's conventions:
-GEOID joins, the pinned TIGER vintage, and the NULL suppression rule.
+## Joining the collections
+
+Both tables carry `geoid` and `year`. Each row of `bea_regional_accounts`
+also carries a `geo_level`, so filter to `geo_level = 'county'` before a
+county join. `qcew_county` repeats a county at more than one aggregation
+level, so filter on `agglvl_code` as its guide describes. Both collections change
+Connecticut's area codes inside their series, and each guide gives the
+measured switch year.
+
+See the [root AGENTS.md](../AGENTS.md) for the catalog's conventions: join
+keys, the TIGER vintage, reason columns for NULL values and partitioned
+collections.

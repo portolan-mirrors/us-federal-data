@@ -1,6 +1,6 @@
-# Authored facts for defense/mirta_installations. Never hand-type a measured
-# number (row count, extent, join coverage) here: tools/build_mirta.py
-# injects those into collection.json, README.md and AGENTS.md at build time.
+# Authored facts for defense/mirta_installations. Do not type a measured
+# number here. tools/build_mirta.py measures the data and writes the numbers
+# to collection.json, README.md and AGENTS.md.
 source_name: DoD Military Installations, Ranges and Training Areas (MIRTA)
 source_page: https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html
 tagline: >-
@@ -8,42 +8,34 @@ tagline: >-
   service component, operational status and joint-base flag.
 suggested_uses:
   - >-
-    DMDC's Defense Workforce reports
-    (https://dwp.dmdc.osd.mil/dwp/app/dod-data-reports/workforce-reports)
-    publish active-duty and reserve personnel counts by state; a planner
-    combining a state's personnel total with this collection's
-    installation points for that state gets a per-site starting point for
-    local economic-impact and housing-demand analysis, since MIRTA itself
-    carries no personnel counts.
+    The [dataset proposal](https://github.com/portolan-sdi/portolan-data/issues/99) names the
+    users of MIRTA: "Planners, land-use and environmental researchers,
+    local governments near bases, and journalists use it."
   - >-
-    This catalog's own proposal issue, portolan-sdi/portolan-data#99,
-    describes this dataset's audience as "planners, land-use and
-    environmental researchers, local governments near bases, and
-    journalists" -- the issue author's own sentence, not a quote from
-    HIFLD; land-use and community planning near a base is the suggested
-    use this catalog can attest to directly from that issue.
+    The [same proposal](https://github.com/portolan-sdi/portolan-data/issues/99) names a
+    companion source for personnel: "The Defense Manpower Data Center
+    publishes personnel by state, which could be a companion table."
 license: other
 license_title: Public domain (US government work)
 license_url: https://www.usa.gov/publicdomain/label/1.0/
 license_note: >-
-  The FeatureServer this catalog mirrors (owner usace_crrel_als, item
-  fc0f38c5a19a46dbacd92f2fb823ef8c on arcgis.com) carries no license
-  override of its own; the service's root-level copyright text ("DOD
-  Components") identifies it as DoD Components' work -- layers 0 and 1
-  themselves carry no copyrightText of their own. A live data.gov search
-  turns up no entry for this dataset; a separate data.gov record for the
-  companion US DOT/BTS National Transportation Atlas Database "Military
-  Bases" layer carries a CC0 1.0 designation, consistent with
-  public-domain treatment but not itself a statement about this dataset.
-  This catalog's own proposal issue (portolan-sdi/portolan-data#99) says
-  a separate Esri-hosted copy of this dataset -- the Department of
-  Homeland Security's HIFLD Open portal's "MIRTA DoD Sites" item --
-  applied HIFLD Open's standard CC BY 4.0 license overlay instead of a
-  plain public-domain mark, and that the government later decommissioned
-  that HIFLD Open item; no readable source gives an exact decommission
-  date, so none is stated here. This catalog mirrors the DISDI-run
-  FeatureServer, not the HIFLD Open copy, and does not inherit that CC BY
-  4.0 term.
+  Sources for the license, each read on 2026-12-08.
+  [Section 105 of title 17 of the US Code](https://www.law.cornell.edu/uscode/text/17/105)
+  says: "Copyright protection under this title is not available for any
+  work of the United States Government". The
+  [service metadata](https://services7.arcgis.com/n1YM8pTrFmm7L4hs/ArcGIS/rest/services/mirta/FeatureServer?f=json)
+  gives "DOD Components" as the copyright text. The
+  [ArcGIS Online item](https://www.arcgis.com/sharing/rest/content/items/fc0f38c5a19a46dbacd92f2fb823ef8c?f=json)
+  of the service has an empty `licenseInfo` field. The
+  [dataset proposal](https://github.com/portolan-sdi/portolan-data/issues/99) says: "US
+  Government work. The Esri-hosted copy states CC BY 4.0." This catalog
+  did not find a CC BY 4.0 statement on the item that it mirrors. A
+  data.gov search for the dataset title found the record
+  ["Military Bases"](https://catalog.data.gov/dataset/military-bases-0d6ee)
+  of the National Transportation Atlas Database. That record is a
+  different publication, and it names
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) as its
+  license.
 attribution: U.S. Department of Defense, Defense Installation Spatial Data Infrastructure (DISDI) Program
 citation: >-
   U.S. Department of Defense, Defense Installation Spatial Data
@@ -52,11 +44,13 @@ citation: >-
 providers:
   - name: Defense Installation Spatial Data Infrastructure (DISDI) Program
     description: >-
-      A program within the Office of the Assistant Secretary of Defense
-      for Energy, Installations, and Environment. Compiles MIRTA from
-      source data the four Military Service Component headquarters
-      provide, and publishes it as the authoritative public point and
-      boundary layer for DoD installations, ranges and training areas.
+      The producer of MIRTA. The metadata of the feature service says that
+      the dataset "was created from source data provided by the four
+      Military Service Component headquarters and was compiled by the
+      Defense Installation Spatial Data Infrastructure (DISDI) Program
+      within the Office of the Deputy Under Secretary of Defense for
+      Installations and Environment, Business Enterprise Integration
+      Directorate."
     roles: [producer, licensor]
     url: https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html
 source_links:
@@ -66,62 +60,46 @@ source_links:
     type: application/json
     title: MIRTA FeatureServer, layer 0 (DoD Sites - Point)
     description: >-
-      The live ArcGIS FeatureServer layer this catalog queries at build
-      time. Esri's own REST directory names it "DoD Sites - Point"; this
-      collection is built from every row this layer returns, with no
-      filtering. A link, not an asset: a checksum of a live query endpoint
-      would fail the moment DISDI updates the service, and this catalog
-      does not mirror the service itself, only its data.
+      The ArcGIS FeatureServer layer that the builder reads. The service
+      names the layer "DoD Sites - Point". The collection holds each row that
+      the layer returns.
   - key: source-release-notes
     rel: related
     href: https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/release_notes.pdf
     type: application/pdf
     title: MIRTA release notes
     description: >-
-      DISDI's own release notes for the current MIRTA release, linked
-      from the DISDI program page as "Please examine the release notes to
-      determine if this dataset is suitable for your needs." As of
-      2026-12-04 this link serves a "November 16, 2026" edition
-      documenting the FY2025 DoW Real Property Inventory, even though the
-      DISDI program page that links it still labels the release "(2024)".
+      The release notes that the DISDI program page links. The README
+      quotes them and gives the date on which this catalog read them.
   - key: source-bulk-download
     rel: related
     href: https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/installations_ranges.zip
     type: application/zip
-    title: MIRTA bulk download (as a ZIP, from the page's own "(2024)"-labeled link)
+    title: MIRTA ZIP download on the DISDI program page
     description: >-
-      DISDI's own bulk-download bundle of the same release this catalog
-      queries through the FeatureServer, linked from the DISDI program
-      page under "Geospatial Information for U.S. Military Installations,
-      Ranges, and Training Areas (2024)". A link, not an asset: this
-      catalog holds no cached copy of this zip to checksum honestly.
+      The ZIP file that the DISDI program page links as "Download
+      Geospatial Information for U.S. Military Installations, Ranges, and
+      Training Areas". The builder does not read this file. It reads the
+      feature service.
 links:
   - rel: related
     href: https://parquetry.geomermaids.com/census/catalog/catalog.json
     type: application/json
-    title: US Census TIGER/Line boundaries (county_geoid join target)
-  - rel: related
-    href: https://dwp.dmdc.osd.mil/dwp/app/dod-data-reports/workforce-reports
-    type: text/html
-    title: DMDC Defense Workforce reports (personnel by state; a companion table, not joinable to this collection by any shared key)
+    title: US Census TIGER/Line boundaries (the county polygons for county_geoid)
   - rel: related
     href: https://github.com/portolan-mirrors/us-federal-data/blob/main/catalog/defense/mirta_ranges/README.md
     type: text/markdown
-    title: defense/mirta_ranges (the boundary/polygon half of MIRTA)
+    title: defense/mirta_ranges (the boundary polygons of MIRTA)
 changes_note: >-
-  Changes from the source: snake_case column names; SITEREPORTINGCOMPONENT,
-  SITEOPERATIONALSTATUS, ISJOINTBASE, ISFIRRMASITE and ISCUI values are
-  lowercased before decoding (the raw service mixes casing, for example
-  "No" and "no" for the same value); SITEREPORTINGCOMPONENT and
-  SITEOPERATIONALSTATUS are decoded against the layer's own published
-  domain into derived `component` and `operational_status` columns,
-  joined in at build time rather than hand-transcribed; the three
-  yes/no/tbd flag columns become
-  nullable booleans (`tbd` to NULL). Columns that are blank or
-  constant-"na" on every row of this release (SE_ANNO_CAD_DATA,
-  FEATUREDESCRIPTION, MEDIAID) are dropped, as are MIRTALOCATIONSIDPK
-  (blank on every row despite its "Primary Key Identifier" alias) and
-  SDSID (NULL on all but a handful of rows) -- see AGENTS.md for why
-  neither can serve as the join key to `defense/mirta_ranges`. Columns
-  marked *Derived.* are computed by this catalog; every other value is as
-  published.
+  Changes from the source: the column names are in snake_case. The values
+  of SITEOPERATIONALSTATUS, ISJOINTBASE, ISFIRRMASITE and ISCUI are in
+  lower case, and the values of STATENAMECODE are in upper case. The
+  builder decodes SITEREPORTINGCOMPONENT and SITEOPERATIONALSTATUS with
+  the coded-value domains of FeatureServer layer 0 into the derived
+  `component` and `operational_status` columns. The three yes/no/tbd flag
+  columns are booleans, with `tbd` as NULL. The builder adds
+  `county_geoid` and `state_geoid`. It drops the source columns
+  SE_ANNO_CAD_DATA, FEATUREDESCRIPTION, MEDIAID, MIRTALOCATIONSIDPK and
+  SDSID. [AGENTS.md](AGENTS.md#how-this-file-was-built) gives the number
+  of rows with a value in each dropped column. Columns marked *Derived.*
+  are computed by this catalog. Each other value is as published.

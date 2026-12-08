@@ -1,91 +1,41 @@
 #!/usr/bin/env python3
 """Builder for hazards/fema_disaster_declarations.
 
-FEMA publishes OpenFEMA Disaster Declarations Summaries v2 as a keyless
-REST API (https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2)
-that also offers a full-file download in CSV, JSON or Parquet, refreshed
-roughly every 20 minutes. This builder uses the full-file Parquet download
-(https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries.parquet),
-never the paged API, per the issue's own guidance ("The full dataset is
-small... prefer the full-file... download").
+The source is FEMA's OpenFEMA Disaster Declarations Summaries v2
+(https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2).
+The builder downloads the full-file Parquet
+(https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries.parquet).
+It does not use the paged API.
 
-Two assets ship, per portolan-sdi/portolan-data#94:
+The collection has three data files:
 
-(a) ``fema_disaster_declarations.parquet`` -- the declarations table
-    essentially as FEMA publishes it (snake_case column names, two
-    derived columns: ``county_geoid`` and ``area_scope``), full history
-    since 1953.
-(b) ``fema_disaster_declarations_county_rollup.parquet`` -- a DERIVED
-    county rollup keyed on ``county_geoid``, TIGER geometry pre-joined
-    (the catalog's "middle path" joined copy, same pattern as
-    economy/bea_regional_accounts' county-joined asset): declarations
-    per county since 2000, a last-12-months count, years since the last
-    declaration, the most frequent incident type, and hurricane/flood
-    counts -- each measured both including and excluding the 2020
-    biological (COVID-19) declarations, because COVID-19 was declared in
-    nearly every county at once and would otherwise swamp every other
-    hazard signal (the issue's own point).
+- ``fema_disaster_declarations.parquet``: FEMA's table with snake_case
+  column names and two derived columns, ``county_geoid`` and
+  ``area_scope``.
+- ``fema_disaster_declarations_county_rollup.parquet``: a derived county
+  rollup with TIGER/Line county geometry. It counts distinct disaster
+  numbers per county, with and without ``incident_type = 'Biological'``.
+- ``fema_tiger_crosswalk.parquet``: the hand-made rows of
+  ``CROSSWALK_ROWS``.
 
-Research facts recorded here, each with its source (attested/cited/derived
-per the bootstrap discipline):
+Facts that the code depends on:
 
-- **Attested** (OpenFEMA's own "Fields" table on the dataset page
-  https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2,
-  read at build time): ``fipsCountyCode``'s own description reads, in
-  full, "FIPS three-digit numeric code used to identify counties and
-  county equivalents in the United States, the District of Columbia, US
-  territories, outlying areas of the US and freely associated states.
-  Please note that Indian Reservations are not counties and thus will
-  not have a FIPS county code, please utilize the placeCode field
-  instead. If the designation is made for the entire state, this value
-  will be 000 as multiple (all) counties cannot be entered." Measured in
-  this release: the published description undersells the overload.
-  ``fipsCountyCode='000'``
-  covers *two* structurally different things -- a true statewide
-  declaration (``designatedArea='Statewide'``, ``placeCode='0'``) and a
-  specific tribal/village designated area that simply has no standard
-  county FIPS (a nonzero ``placeCode``, a named area like an Oklahoma
-  Tribal Statistical Area or an Alaska Native Village). This builder
-  tells the two apart by ``designatedArea == 'Statewide'``, not by the
-  ``tribalRequest`` flag: that flag means something narrower (a request
-  submitted directly to the President by a Tribal Nation, independent of
-  a state) and most tribal-area rows do not carry it.
-- **Attested** (the issue itself, and measured): a disaster's county-level
-  rows can repeat the same FIPS code under a different ``designatedArea``
-  -- New England towns under Maine's Somerset County being the largest
-  single case measured in this release, but not the only one (a handful
-  of independent-city-style duplicates elsewhere too). This builder
-  deduplicates by (``disasterNumber``, resolved county geoid) before
-  counting, exactly as the issue asks.
-- **Derived** (measured, this release): a handful of Alaska
-  ``fipsCountyCode`` values are retired census-area codes that FEMA
-  keeps using indefinitely for a Regional Educational Attendance Area or
-  city school district keyed to the old boundary, not just for
-  historical rows before a cutover date (unlike BEA's Connecticut/
-  Wisconsin quirks, which *are* a clean before/after split). Resolved
-  where the name identifies a single current TIGER county-equivalent
-  unambiguously (an RETIRED_AREA_CROSSWALK entry below); left unmatched,
-  counted, and documented where it does not (an REAA whose service area
-  spans more than one current county-equivalent).
-- **Cited** (https://www.bls.gov/cew/classifications/areas/new-2024-connecticut-counties.htm,
-  the Bureau of Labor Statistics' own technical note on the same
-  Connecticut switch BEA's AGENTS.md documents -- OMB approved the move
-  from 8 legacy counties to 9 planning regions in 2022, effective in
-  published data starting with 2024): "There is no direct
-  mapping between the old and new counties." Unlike BEA (whose own
-  Connecticut codes are complementary in time -- legacy counties stop,
-  planning regions start), FEMA keeps using the 8 legacy county codes
-  indefinitely (measured: as late as this release's own most recent
-  Connecticut row), and there is no town-level reassignment this builder
-  can resolve them through. Those rows are kept, counted, and left
-  unmatched against TIGER -- never forced onto an invented crosswalk.
-- **Cited** (https://www.fema.gov/about/openfema/terms-conditions, Citing
-  Data section): the exact citation and no-endorsement wording, copied
-  verbatim into metadata.yaml's ``license_note``/``citation``.
+- ``fipsCountyCode = '000'`` is on two kinds of row. A statewide row has
+  ``designatedArea = 'Statewide'``. Each other ``000`` row names a tribal
+  or village area. ``_derive_scope`` separates them. It does not use
+  ``tribalRequest``, which FEMA defines as a request that a Tribal Nation
+  submits directly to the President.
+- FEMA repeats a county code in one disaster under more than one
+  ``designatedArea``. The rollup counts distinct disaster numbers.
+- FEMA uses some retired Alaska codes. ``CROSSWALK_ROWS`` gives a TIGER
+  GEOID where the designated area names one current county equivalent.
+- FEMA uses the 8 legacy Connecticut county codes. TIGER/Line has the 9
+  planning regions. ``CROSSWALK_ROWS`` gives no target for these codes,
+  so the rollup rows of the planning regions hold only the statewide
+  declarations. ``_measure_docs`` measures this and the docs state it.
 
-Probe type in tools/sources.yaml is "row-count" (weekly cadence); this
-builder's probe() compares the live API's own inline row count against
-``fema:row_count`` last stamped into collection.json.
+The probe type in tools/sources.yaml is "row-count". ``probe()`` compares
+the row count of the live API with ``fema:row_count`` in collection.json.
 """
 from __future__ import annotations
 
@@ -103,7 +53,7 @@ from lib import styles as styles_lib
 from lib import thumbnails as thumb_lib
 from lib import tiger_join as tiger_lib
 from lib import tiles as tiles_lib
-from lib.fedcommon import STAGING, log, now_iso
+from lib.fedcommon import PUBLIC_BASE, STAGING, log, now_iso
 
 SUB_CATALOG = "hazards"
 COLLECTION_ID = "fema_disaster_declarations"
@@ -117,6 +67,129 @@ USER_AGENT = (
 
 STAGE = STAGING / "openfema"
 COLL_DIR = stac_lib.CATALOG / SUB_CATALOG / COLLECTION_ID
+
+# The published URLs that the docs print.
+PUBLIC_COLL = f"{PUBLIC_BASE}/{SUB_CATALOG}/{COLLECTION_ID}"
+DATA_URL = f"{PUBLIC_COLL}/{COLLECTION_ID}.parquet"
+ROLLUP_URL = f"{PUBLIC_COLL}/{COLLECTION_ID}_county_rollup.parquet"
+CROSSWALK_URL = f"{PUBLIC_COLL}/fema_tiger_crosswalk.parquet"
+BEA_COLL_DIR = stac_lib.CATALOG / "economy" / "bea_regional_accounts"
+BEA_DATA_URL = (
+    f"{PUBLIC_BASE}/economy/bea_regional_accounts/bea_regional_accounts.parquet"
+)
+
+# Text that the docs quote from FEMA's dataset page. A plain HTTPS request
+# read the page on 2026-12-08.
+DATASET_PAGE = (
+    "https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2"
+)
+QUOTE_DATASET = (
+    "This dataset lists all official FEMA Disaster Declarations, beginning "
+    "with the first disaster declaration in 1953 and features all three "
+    "disaster declaration types: major disaster, emergency, and fire "
+    "management assistance."
+)
+QUOTE_PARTIAL = (
+    "The dataset includes declared recovery programs and geographic areas "
+    "(county not available before 1964; Fire Management records are "
+    "considered partial due to historical nature of the dataset)."
+)
+# FEMA's description of each field, keyed on the column name of this table.
+FEMA_FIELDS = {
+    "id": "Unique ID assigned to the record",
+    "disaster_number": "Sequentially assigned number used to designate an "
+        "event or incident declared as a disaster.",
+    "fema_declaration_string": "Agency standard method for uniquely "
+        "identifying Stafford Act declarations - Concatenation of "
+        "declaration type, disaster number and state code. Ex: DR-4393-NC",
+    "declaration_type": "Two character code that defines if this is a "
+        "major disaster, fire management, or emergency declaration.",
+    "state": "The name or phrase describing the U.S. state, district, or "
+        "territory",
+    "fips_state_code": "FIPS two-digit numeric code used to identify the "
+        "United States, the District of Columbia, US territories, outlying "
+        "areas of the US and freely associated states",
+    "fips_county_code": "FIPS three-digit numeric code used to identify "
+        "counties and county equivalents in the United States, the District "
+        "of Columbia, US territories, outlying areas of the US and freely "
+        "associated states. Please note that Indian Reservations are not "
+        "counties and thus will not have a FIPS county code, please utilize "
+        "the placeCode field instead. If the designation is made for the "
+        "entire state, this value will be 000 as multiple (all) counties "
+        "cannot be entered.",
+    "place_code": "A unique code system FEMA uses internally to recognize "
+        "locations that takes the numbers '99' + the 3-digit county FIPS "
+        "code. There are some declared locations that dont have recognized "
+        "FIPS county codes in which case we assigned a unique identifier",
+    "designated_area": "The name or phrase describing the geographic area "
+        "that was included in the declaration",
+    "declaration_date": "Date the disaster was declared",
+    "fy_declared": "Fiscal year in which the disaster was declared",
+    "incident_type": "The primary or official type of incident such as fire "
+        "or flood. Secondary incident types may have been designated. See "
+        "the designatedIncidentTypes field.",
+    "declaration_title": "Title for the disaster",
+    "tribal_request": "Denotes that a declaration request was submitted "
+        "directly to the President, independently of a state, by a Tribal "
+        "Nation.",
+    "ih_program_declared": "Denotes whether the Individuals and Households "
+        "program was declared for this disaster.",
+    "ia_program_declared": "Denotes whether the Individual Assistance "
+        "program was declared for this disaster.",
+    "pa_program_declared": "Denotes whether the Public Assistance program "
+        "was declared for this disaster.",
+    "hm_program_declared": "Denotes whether the Hazard Mitigation program "
+        "was declared for this disaster.",
+    "incident_begin_date": "Date the incident itself began",
+    "incident_end_date": "Date the incident itself ended",
+    "disaster_closeout_date": "Date all financial transactions for all "
+        "programs are completed",
+    "declaration_request_number": "Number assigned to the declaration "
+        "request",
+    "declaration_request_date": "The date when the declaration request was "
+        "made",
+    "last_ia_filing_date": "Last date when IA requests can be filed. Data "
+        "available after 1998 only. The date only applies if IA has been "
+        "approved for the disaster.",
+    "incident_id": "Unique identifier for an incident. Incidents are events "
+        "that may or may not become declared disasters.",
+    "region": "Number (1-10) used to represent the FEMA region where the "
+        "disaster occurred.",
+    "designated_incident_types": "A comma-separated list of incident types "
+        "designated for the disaster. The primary incident type is "
+        "described in the incidentType field.",
+    "last_refresh": "Date the record was last updated in the API data store",
+    "hash": "MD5 Hash of the fields and values of the record",
+}
+# FEMA's code list in its description of designatedIncidentTypes.
+QUOTE_INCIDENT_CODES = (
+    "Codes are: 0: Not applicable; 1: Explosion; 2: Straight-Line Winds; "
+    "3: Tidal Wave; 4: Tropical Storm; 5: Winter Storm; 8: Tropical "
+    "Depression; A: Tsunami; B: Biological; C: Coastal Storm; D: Drought; "
+    "E: Earthquake; F: Flood; G: Freezing; H: Hurricane; I: Terrorist; "
+    "J: Typhoon; K: Dam/Levee Break; L: Chemical; M: Mud/Landslide; "
+    "N: Nuclear; O: Severe Ice Storm; P: Fishing Losses; Q: Crop Losses; "
+    "R: Fire; S: Snowstorm; T: Tornado; U: Civil Unrest; V: Volcanic "
+    "Eruption; W: Severe Storm; X: Toxic Substances; Y: Human Cause; "
+    "Z: Other"
+)
+INCIDENT_CODE_MEANINGS = dict(
+    item.split(": ", 1)
+    for item in QUOTE_INCIDENT_CODES.removeprefix("Codes are: ").split("; ")
+)
+
+# Sentences that the docs quote from a BLS page. www.bls.gov answers 403
+# to a script. The sentences are in the Internet Archive copy of the page:
+# https://web.archive.org/web/20261128035457/https://www.bls.gov/cew/classifications/areas/new-2024-connecticut-counties.htm
+BLS_CT_NOTE_URL = (
+    "https://www.bls.gov/cew/classifications/areas/"
+    "new-2024-connecticut-counties.htm"
+)
+QUOTE_CT_REQUEST = (
+    "In 2022, the State of Connecticut requested that The U.S. Census "
+    "Bureau adopt its nine planning regions as county-equivalents."
+)
+QUOTE_CT_MAPPING = "There is no direct mapping between the old and new counties."
 
 COLUMN_RENAME = {
     "id": "id",
@@ -165,15 +238,11 @@ HURRICANE = "Hurricane"
 FLOOD = "Flood"
 BIOLOGICAL = "Biological"
 
-# Alaska retired-code resolutions, measured against this release's own
-# (fips_state_code, fips_county_code, designated_area) combinations -- see
-# this module's docstring. Only a name that identifies one current TIGER
-# county-equivalent unambiguously gets a target; every other combination
-# observed for these four retired codes ships in the crosswalk asset with
-# a NULL target and a reason, never a guess. Connecticut's 8 legacy county
-# codes carry no resolution at all (see CROSSWALK_ROWS below): BLS's own
-# technical note on the 2024 switch states "there is no direct mapping
-# between the old and new counties."
+# The crosswalk rows. A retired Alaska code gets a target only where the
+# designated area names one current TIGER county equivalent. Each other
+# row has a NULL target and a reason. The 8 legacy Connecticut county
+# codes have no target. These rows are published data. Do not change a
+# row without a data rebuild.
 CROSSWALK_ROWS = [
     # (fips_state_code, fips_county_code, designated_area_or_None, quirk,
     #  tiger_geoid_or_None, tiger_name_or_None, note)
@@ -234,16 +303,11 @@ RESOLUTIONS = {
     (r[0], r[1], r[2]): r[4] for r in CROSSWALK_ROWS if r[4] is not None
 }
 
-# Sequential orange-to-red "hazard" ramp, pale to intense, this collection's
-# own hue family -- distinct from every sibling GEOID-table collection's
-# ramp (BEA: blue/green, QCEW: pink-purple, EIA-860M: warm energy colors).
+# The sequential ramp of the count styles, pale orange to dark red.
 HAZARD_SEQUENTIAL = [
     "#fff3e0", "#ffd8a8", "#ffab66", "#f57c20", "#c2410c", "#7f1d1d",
 ]
-# Conventional hazard colors for the categorical "most frequent incident
-# type" style -- a categorical legend needs genuinely distinguishable
-# hues, which a single hue family cannot give 8+ categories; this stays
-# the one style in this collection that is not orange/red.
+# One color per incident type for the categorical style.
 INCIDENT_COLORS = {
     "Severe Storm": "#6b7280", "Hurricane": "#7c3aed", "Flood": "#2563eb",
     "Biological": "#059669", "Fire": "#ea580c", "Snowstorm": "#93c5fd",
@@ -691,98 +755,68 @@ def _style_docs(pmtiles_name: str, breaks: dict) -> dict:
     }
 
 
-def _style_asset_docs(breaks: dict | None = None) -> list:
-    """Style asset docs. ``breaks`` (from ``_measured_breaks``) is optional
-    only so a caller that just needs the file list (e.g. to find the
-    default style's filename) can omit it; every description below is
-    rendered from the measured values in ``breaks``, never hand-typed,
-    because a quantile can collapse (see ``_measured_breaks``'s
-    ``seq_edges``) and change the real bucket count from build to build."""
-    if breaks is None:
-        breaks = {}
+def _style_asset_docs(breaks: dict) -> list:
+    """The style asset entries. Each count in a description comes from
+    ``breaks`` (see ``_measured_breaks``)."""
 
-    def n_buckets(key: str) -> int:
-        edges = breaks.get(key)
-        return len(edges) if edges else 6
-
-    n_incident_occurring = len(breaks.get("occurring_incident_types", []))
-    n_incident_total = len(INCIDENT_COLORS)
-    covid_mode = breaks.get("covid_delta_mode")
-    covid_mode_count = breaks.get("covid_delta_mode_count")
-    covid_total = breaks.get("covid_delta_total")
-    covid_mean = breaks.get("covid_delta_mean")
-    if covid_mode is not None and covid_total:
-        covid_pct = round(100 * covid_mode_count / covid_total, 1)
-        covid_sentence = (
-            f"Compare against the excl-COVID-19 default style: "
-            f"{covid_mode_count:,} of {covid_total:,} counties "
-            f"({covid_pct}%) jump by exactly {covid_mode} declarations "
-            f"(mean +{covid_mean}), because the 2020 biological "
-            "declaration landed as both a DR and an EM number almost "
-            "everywhere -- the distortion this pair is built to make "
-            "visible, not an interesting hazard pattern."
+    occurring = breaks["occurring_incident_types"]
+    n_colored = sum(1 for t in occurring if t in INCIDENT_COLORS)
+    incident_text = (
+        f"One color for each of the {n_colored} incident types that occur "
+        "in the column."
+    )
+    if n_colored < len(occurring):
+        incident_text += (
+            f" {len(occurring) - n_colored} more types share one gray."
         )
-    else:
-        covid_sentence = (
-            "Compare against the excl-COVID-19 default style: most "
-            "counties jump by a measured, not assumed, number of "
-            "declarations when COVID-19 is included."
-        )
-
     return [
         {"file": "declarations-since-2000-excl-biological.json",
          "title": "Declarations since 2000 (excluding COVID-19)",
          "default": True, "description": (
-             "Count of distinct disaster declarations per county since "
-             "2000, excluding the 2020 biological (COVID-19) declarations "
-             "that hit nearly every county at once. Sequential orange-red, "
-             f"{n_buckets('since2000_nb_edges')} buckets at measured "
-             "quantile breaks."
+             "Count of distinct disaster numbers per county since 2000, "
+             "without incident_type 'Biological' "
+             "(declarations_since_2000_excl_biological). Sequential "
+             "orange-red at quantile breaks."
          )},
         {"file": "declarations-since-2000-incl-biological.json",
          "title": "Declarations since 2000 (including COVID-19)",
          "default": False, "description": (
-             f"The same count, including COVID-19. {covid_sentence}"
+             "The same count with incident_type 'Biological' "
+             "(declarations_since_2000). "
+             f"{breaks['covid_delta_mode_count']:,} of "
+             f"{breaks['covid_delta_total']:,} rollup rows are higher by "
+             f"{breaks['covid_delta_mode']} than in the default style."
          )},
         {"file": "most-frequent-hazard.json",
          "title": "Most frequent hazard (excluding COVID-19)",
          "default": False, "description": (
              "Categorical: the incident type with the most distinct "
-             "declarations per county, excluding biological declarations. "
-             f"One color per hazard type that actually occurs: "
-             f"{n_incident_occurring} of {n_incident_total} defined hazard "
-             "colors are measured as some county's top type in this "
-             "release (biological can never appear here by construction); "
-             "unused colors are left out of the style rather than shipped "
-             "as dead legend entries."
+             "disaster numbers per county, without 'Biological' "
+             "(most_frequent_incident_type_excl_biological). "
+             f"{incident_text}"
          )},
         {"file": "years-since-last-declaration.json",
          "title": "Years since last declaration (excluding COVID-19)",
          "default": False, "description": (
-             "Years since each county's most recent non-biological "
-             "declaration, sequential orange-red reversed: counties hit "
-             "most recently are the hottest color. "
-             f"{n_buckets('years_edges')} buckets at measured quantile "
-             "breaks."
+             "Years from the latest declaration of the county to "
+             "fema:as_of, without 'Biological' "
+             "(years_since_last_declaration_excl_biological). Reversed "
+             "orange-red at quantile breaks: the lowest value has the "
+             "darkest color."
          )},
         {"file": "recent-declarations-12mo.json",
          "title": "Declared in the last 12 months (excluding COVID-19)",
          "default": False, "description": (
-             "Count of distinct non-biological declarations in the 12 "
-             "months before this release's own latest record, sequential "
-             f"orange-red, {n_buckets('last12mo_edges')} buckets (most "
-             "counties have 0-2 recent declarations, so several quantiles "
-             "collapse to the same break and are dropped rather than "
-             "shipped as duplicate, MapLibre-invalid stops)."
+             "Count of distinct disaster numbers in the 365 days before "
+             "fema:as_of, without 'Biological' "
+             "(declarations_last_12mo_excl_biological). Sequential "
+             "orange-red at quantile breaks."
          )},
         {"file": "hurricanes-only.json", "title": "Hurricane declarations",
          "default": False, "description": (
-             "Count of distinct Hurricane-type declarations per county, "
-             f"sequential orange-red, {n_buckets('hurricanes_edges')} "
-             "buckets at measured quantile breaks (a collapsed quantile "
-             "is dropped, not shipped as a duplicate stop). Picked over a "
-             "floods-only style for its sharper coastal-band spatial "
-             "story; see AGENTS.md for the measured comparison."
+             "Count of distinct disaster numbers with incident_type "
+             "'Hurricane' per county (hurricanes_count). Sequential "
+             "orange-red at quantile breaks."
          )},
     ]
 
@@ -906,33 +940,8 @@ def build() -> None:
     )
     log(COLLECTION_ID, f"thumbnail rendered from {default_spec['file']}")
 
-    columns = _raw_table_columns(stats)
-    rollup_columns = _rollup_table_columns()
-    crosswalk_columns = [
-        {"name": "fips_state_code", "type": "string",
-         "description": "FEMA's 2-digit state FIPS code for this quirky "
-             "area."},
-        {"name": "fips_county_code", "type": "string",
-         "description": "FEMA's 3-digit county FIPS code, as published "
-             "(the retired Alaska code, or one of Connecticut's 8 legacy "
-             "counties)."},
-        {"name": "designated_area", "type": "string",
-         "description": "FEMA's own designatedArea text this row applies "
-             "to; NULL for a Connecticut row, which applies regardless of "
-             "designatedArea (every Connecticut legacy-county row is "
-             "unmatched, not just some)."},
-        {"name": "quirk", "type": "string",
-         "description": "'ct_legacy_county' or 'ak_retired_code'."},
-        {"name": "tiger_geoid", "type": "string",
-         "description": "The TIGER/Line county-equivalent GEOID this row "
-             "resolves to, or NULL where no single current geoid could be "
-             "identified with confidence."},
-        {"name": "tiger_name", "type": "string",
-         "description": "That TIGER unit's own NAMELSAD, or NULL."},
-        {"name": "note", "type": "string",
-         "description": "Why this row resolves, or does not, with a "
-             "citation."},
-    ]
+    facts = _measure_docs(data_path, rollup_path, crosswalk_df, breaks, as_of)
+    columns = _raw_table_columns(stats, facts)
     vintage_date = stats["date_max"]
 
     extra_assets = {
@@ -940,44 +949,25 @@ def build() -> None:
             crosswalk_path,
             "Connecticut/Alaska-to-TIGER GEOID crosswalk",
             row_count=len(crosswalk_df),
-            description=(
-                "Every Connecticut legacy-county and retired-Alaska-code "
-                "combination this release's own declarations carry, "
-                "mapped to a current TIGER/Line county-equivalent GEOID "
-                "where one can be identified with confidence, NULL "
-                "otherwise. See AGENTS.md for the full reasoning and "
-                "citations."
-            ),
+            description=_crosswalk_asset_description(facts),
             primary_geometry=None, key="crosswalk",
         )[1],
         "county-rollup": stac_lib.data_asset(
             rollup_path,
             "County rollup, joined to TIGER county geometry (GeoParquet)",
             row_count=rollup_stats["n_rollup_counties"],
-            description=(
-                "The derived county rollup (the plan's 'middle path' "
-                "joined copy): declarations since 2000, last-12-months "
-                "count, years since last declaration and most frequent "
-                "hazard, each measured with and without the 2020 "
-                "biological (COVID-19) declarations, one row per TIGER/"
-                "Line county, geometry included. Statewide declarations "
-                "are fanned out to every county in that state; tribal-"
-                "area declarations are excluded (counted in "
-                "fema:tribal_excluded_rows); deduplicated by disaster "
-                "number and resolved county geoid. This is the source "
-                "for this collection's PMTiles and map styles."
-            ),
+            description=_rollup_asset_description(facts),
             primary_geometry="geometry", key="county-rollup",
         )[1],
     }
-    extra_assets["crosswalk"]["table:columns"] = crosswalk_columns
-    extra_assets["county-rollup"]["table:columns"] = rollup_columns
+    extra_assets["crosswalk"]["table:columns"] = _crosswalk_columns()
+    extra_assets["county-rollup"]["table:columns"] = _rollup_table_columns(facts)
 
     stac_lib.write_collection(
         sub_catalog=SUB_CATALOG,
         collection_id=COLLECTION_ID,
         title="FEMA disaster declarations",
-        description=_description(stats, rollup_stats, report),
+        description=_description(stats, facts),
         keywords=[
             "disasters", "emergency management", "FEMA", "OpenFEMA",
             "hazards", "hurricanes", "floods", "wildfires", "COVID-19",
@@ -992,28 +982,14 @@ def build() -> None:
         columns=columns,
         data_path=data_path,
         data_title="FEMA disaster declarations, as published (no geometry)",
-        data_description=(
-            "One row per disaster/county/area, essentially as FEMA "
-            "publishes it, plus two derived columns (county_geoid, "
-            "area_scope). Non-spatial: county_geoid joins to US Census "
-            "TIGER county geometry for area_scope='county' rows only. "
-            "See AGENTS.md for the join, the county-000 overload and "
-            "tested queries."
-        ),
+        data_description=_data_description(),
         primary_geometry=None,
         extra_assets=extra_assets,
         pmtiles_path=pmtiles_path,
         pmtiles_title="FEMA disaster declarations, county rollup PMTiles (layer: counties)",
-        pmtiles_description=(
-            "County rollup, vector-tiled from the TIGER-joined county "
-            "rollup, carrying the properties this collection's six map "
-            "styles use."
-        ),
+        pmtiles_description=_pmtiles_description(),
         styles=_style_asset_docs(breaks),
-        thumbnail_description=(
-            "County choropleth of declarations since 2000 (excluding "
-            "COVID-19), rendered from the TIGER-joined county rollup."
-        ),
+        thumbnail_description=_thumbnail_description(breaks),
         extra_fields={
             "fema:row_count": stats["row_count"],
             "fema:n_disasters": stats["n_disasters"],
@@ -1052,9 +1028,9 @@ def build() -> None:
         },
     )
 
-    body = _readme_body(stats, rollup_stats, report, as_of)
+    body = _readme_body(stats, facts)
     readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    _write_agents_md(stats, rollup_stats, report, crosswalk_df, as_of)
+    _write_agents_md(stats, rollup_stats, crosswalk_df, facts)
 
     _write_versions_current(
         stats, [data_path, crosswalk_path, rollup_path, pmtiles_path],
@@ -1070,43 +1046,238 @@ def build() -> None:
 
 
 def docs() -> None:
-    """Regenerate README.md/AGENTS.md with no network call and no rebuild."""
+    """Regenerate README.md and AGENTS.md with no network call and no rebuild.
+
+    Run: python3 tools/build_fema.py --docs-only
+    """
     coll = json.loads((COLL_DIR / "collection.json").read_text())
-
-    import duckdb
-    con = duckdb.connect()
     data_path = COLL_DIR / f"{COLLECTION_ID}.parquet"
-    df = pd.read_parquet(data_path)
-    stats = _measure(df)
-    as_of = dt.date.fromisoformat(coll["fema:as_of"])
-
     rollup_path = COLL_DIR / f"{COLLECTION_ID}_county_rollup.parquet"
+    stats = _measure(pd.read_parquet(data_path))
+    as_of = dt.date.fromisoformat(coll["fema:as_of"])
     crosswalk_df = _build_crosswalk()
-    report = coll["fema:tiger_join"]["county_rollup"]
+    breaks = _measured_breaks(pd.read_parquet(rollup_path, columns=[
+        "county_geoid", "declarations_since_2000",
+        "declarations_since_2000_excl_biological",
+        "declarations_last_12mo_excl_biological",
+        "years_since_last_declaration_excl_biological",
+        "hurricanes_count", "most_frequent_incident_type_excl_biological",
+    ]))
+    facts = _measure_docs(data_path, rollup_path, crosswalk_df, breaks, as_of)
     rollup_stats = {
         "n_ak_resolved_rows": coll["fema:ak_resolved_rows"],
         "n_statewide_fanout_rows": coll["fema:statewide_fanout_rows"],
         "n_dedup_removed": coll["fema:rollup_dedup_removed"],
-        "n_rollup_counties": con.execute(
-            f"SELECT count(*) FROM read_parquet('{rollup_path}')"
-        ).fetchone()[0],
+        "n_rollup_counties": facts["rollup_rows"],
+    }
+    body = _readme_body(stats, facts)
+    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
+    _write_agents_md(stats, rollup_stats, crosswalk_df, facts)
+    log(COLLECTION_ID, "README.md/AGENTS.md regenerated (docs-only; no network, no rebuild)")
+
+
+def _declared_crs(path: Path) -> tuple[str, str]:
+    """The CRS that a GeoParquet file declares, as (name, 'AUTHORITY:code').
+
+    GeoParquet sets OGC:CRS84 as the CRS of a column that declares none.
+    """
+    import pyarrow.parquet as pq
+
+    geo = json.loads(pq.read_schema(path).metadata[b"geo"])
+    crs = geo["columns"][geo["primary_column"]].get("crs")
+    if crs is None:
+        return "WGS 84", "OGC:CRS84"
+    ident = crs.get("id") or {}
+    return crs.get("name", ""), f"{ident.get('authority')}:{ident.get('code')}"
+
+
+def _run_doc_sql(sql: str) -> list:
+    """Run a documented query on the local copy of the catalog.
+
+    The docs print the published URL. This function replaces that URL
+    prefix with the local directory and runs the same text. A stated
+    result is then the output of the printed query.
+    """
+    import duckdb
+
+    con = duckdb.connect()
+    con.execute("LOAD spatial")
+    try:
+        return con.execute(
+            sql.replace(f"{PUBLIC_BASE}/", f"{stac_lib.CATALOG}/")
+        ).fetchall()
+    finally:
+        con.close()
+
+
+def _measure_docs(
+    data_path: Path, rollup_path: Path, crosswalk_df: pd.DataFrame,
+    breaks: dict, as_of: dt.date,
+) -> dict:
+    """Measure the facts that the published docs state.
+
+    The function reads the local declarations table and the local county
+    rollup. It makes no network call.
+    """
+    import duckdb
+
+    con = duckdb.connect()
+    con.execute("LOAD spatial")
+    con.execute(f"CREATE VIEW d AS SELECT * FROM read_parquet('{data_path}')")
+    con.execute(f"CREATE VIEW r AS SELECT * FROM read_parquet('{rollup_path}')")
+    con.register("x", crosswalk_df)
+    one = lambda sql: con.execute(sql).fetchone()
+    rows = lambda sql: con.execute(sql).fetchall()
+
+    rollup_rows, n_geom, n_codes = one(
+        "SELECT count(*), count(geometry), count(DISTINCT county_geoid) FROM r"
+    )
+    n_states = one("SELECT count(DISTINCT state) FROM d")[0]
+    states_no_tiger = [s for (s,) in rows("""
+        SELECT DISTINCT state FROM d WHERE fips_state_code NOT IN (
+          SELECT left(county_geoid, 2) FROM r WHERE geometry IS NOT NULL)
+        ORDER BY 1
+    """)]
+    (n_statewide_place_other, n_tribal_place_0, n_county_formula,
+     n_county) = one("""
+        SELECT count(*) FILTER (WHERE area_scope = 'statewide' AND place_code != '0'),
+               count(*) FILTER (WHERE area_scope = 'tribal' AND place_code = '0'),
+               count(*) FILTER (WHERE area_scope = 'county'
+                                AND place_code = '99' || fips_county_code),
+               count(*) FILTER (WHERE area_scope = 'county')
+        FROM d
+    """)
+    biological = rows("""
+        SELECT declaration_type, count(DISTINCT disaster_number),
+               min(declaration_date), max(declaration_date)
+        FROM d WHERE incident_type = 'Biological' GROUP BY 1 ORDER BY 1
+    """)
+    n_covid_mismatch = one("""
+        SELECT count(DISTINCT disaster_number) FROM d
+        WHERE (incident_type = 'Biological')
+              != (declaration_title ILIKE '%COVID-19%')
+    """)[0]
+    unmatched = rows("""
+        SELECT d.state, count(DISTINCT d.county_geoid), min(d.county_geoid),
+               max(d.county_geoid), count(*), max(d.declaration_date),
+               list(DISTINCT d.designated_area ORDER BY d.designated_area)
+        FROM d JOIN r ON r.county_geoid = d.county_geoid
+        WHERE r.geometry IS NULL
+        GROUP BY d.state, d.fips_state_code ORDER BY d.fips_state_code
+    """)
+    no_own_rows = rows("""
+        SELECT county_geoid, NAMELSAD, declarations_total, declarations_since_2000
+        FROM r WHERE geometry IS NOT NULL AND county_geoid NOT IN (
+          SELECT county_geoid FROM d WHERE county_geoid IS NOT NULL)
+        ORDER BY 1
+    """)
+    ct_regions = one("""
+        SELECT count(*), min(county_geoid), max(county_geoid),
+               max(declarations_since_2000)
+        FROM r WHERE county_geoid LIKE '09%' AND geometry IS NOT NULL
+    """)
+    ct_legacy = one("""
+        SELECT count(*), min(county_geoid), max(county_geoid),
+               min(declarations_since_2000), max(declarations_since_2000)
+        FROM r WHERE county_geoid LIKE '09%' AND geometry IS NULL
+    """)
+    ct_last, n_ct_rows_with_geometry_code = one("""
+        SELECT max(declaration_date), count(*) FILTER (WHERE county_geoid IN (
+                 SELECT county_geoid FROM r WHERE geometry IS NOT NULL))
+        FROM d WHERE fips_state_code = '09' AND area_scope = 'county'
+    """)
+    n_zero_default = one("""
+        SELECT count(*) FROM r WHERE geometry IS NOT NULL
+          AND declarations_since_2000_excl_biological = 0
+    """)[0]
+    ak = crosswalk_df[crosswalk_df["quirk"] == "ak_retired_code"]
+    ak_codes = sorted(set(ak["fips_state_code"] + ak["fips_county_code"]))
+    ak_list = ", ".join(f"'{c}'" for c in ak_codes)
+    ak_last, n_ak_rows = one(
+        f"SELECT max(declaration_date), count(*) FROM d "
+        f"WHERE county_geoid IN ({ak_list})"
+    )
+    tribal_request = rows("""
+        SELECT area_scope, count(*), count(*) FILTER (WHERE tribal_request)
+        FROM d GROUP BY 1 ORDER BY 1
+    """)
+    dup_states = rows("""
+        WITH g AS (
+          SELECT state, disaster_number, county_geoid, count(*) AS n
+          FROM d WHERE area_scope = 'county'
+          GROUP BY ALL HAVING count(*) > 1)
+        SELECT state, count(*), sum(n - 1) FROM g
+        GROUP BY 1 ORDER BY 3 DESC, 1 LIMIT 3
+    """)
+    dup_top_geoid = one("""
+        SELECT county_geoid FROM d WHERE area_scope = 'county'
+        GROUP BY 1 ORDER BY count(*) - count(DISTINCT disaster_number) DESC, 1
+        LIMIT 1
+    """)[0]
+    incident_codes = rows("""
+        SELECT trim(code), count(*) FROM (
+          SELECT unnest(string_split(designated_incident_types, ',')) AS code
+          FROM d)
+        GROUP BY 1 ORDER BY 2 DESC, 1
+    """)
+    n_incident_codes_null = one(
+        "SELECT count(*) FROM d WHERE designated_incident_types IS NULL"
+    )[0]
+    con.close()
+
+    broken = []
+    if n_codes != rollup_rows:
+        broken.append("county_geoid is not unique in the rollup")
+    if sum(u[1] for u in unmatched) != rollup_rows - n_geom:
+        broken.append("a rollup row with no geometry has no declarations row")
+    if n_statewide_place_other or n_tribal_place_0:
+        broken.append("place_code '0' no longer marks the statewide rows")
+    if n_covid_mismatch:
+        broken.append(
+            f"{n_covid_mismatch} disaster(s) are Biological without COVID-19 "
+            "in the title, or the reverse. The style titles name COVID-19."
+        )
+    if ct_regions[3] != 0 or n_ct_rows_with_geometry_code:
+        broken.append(
+            "a Connecticut code with geometry has declarations since 2000. "
+            "The docs describe a false zero for these rows."
+        )
+    if broken:
+        raise SystemExit("assumption broken: " + " | ".join(broken))
+
+    crs_name, crs_code = _declared_crs(rollup_path)
+    return {
+        "rollup_rows": rollup_rows, "n_geom": n_geom,
+        "n_null_geom": rollup_rows - n_geom, "n_states": n_states,
+        "states_no_tiger": states_no_tiger,
+        "n_county_formula": n_county_formula, "n_county": n_county,
+        "biological": biological, "unmatched": unmatched,
+        "no_own_rows": no_own_rows, "ct_regions": ct_regions,
+        "ct_legacy": ct_legacy, "ct_last": ct_last,
+        "n_zero_default": n_zero_default,
+        "first_break": breaks["since2000_nb_edges"][1][0],
+        "ak_codes": ak_codes, "ak_last": ak_last, "n_ak_rows": n_ak_rows,
+        "n_ak_combos": len(ak),
+        "n_ak_resolved": int(ak["tiger_geoid"].notna().sum()),
+        "n_ct_crosswalk": int((crosswalk_df["quirk"] == "ct_legacy_county").sum()),
+        "tribal_request": tribal_request, "dup_states": dup_states,
+        "dup_top_geoid": dup_top_geoid, "incident_codes": incident_codes,
+        "n_incident_codes_null": n_incident_codes_null,
+        "crs_name": crs_name, "crs_code": crs_code, "as_of": as_of,
+        "breaks": breaks,
     }
 
-    body = _readme_body(stats, rollup_stats, report, as_of)
-    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    _write_agents_md(stats, rollup_stats, report, crosswalk_df, as_of)
-    con.close()
-    log(COLLECTION_ID, "README.md/AGENTS.md regenerated (docs-only; no network, no rebuild)")
+
+def _number(value) -> str:
+    """A break value with no trailing '.0'."""
+    return f"{value:g}"
 
 
 # --- styles-only -------------------------------------------------------------
 def styles_only() -> None:
-    """Rebuild the 6 map styles, the thumbnail, and their collection.json
-    asset entries from the already-written county rollup GeoParquet. No
-    network call, no re-download, no PMTiles rebuild: the styled columns
-    are already in the tiles, only the style JSON (break values, colors),
-    the thumbnail.png rendered from the default style, and the matching
-    collection.json asset descriptions/checksums change.
+    """Rebuild the map styles, the thumbnail and their collection.json
+    entries from the local county rollup. No network call, no PMTiles
+    rebuild.
 
     Run: python3 tools/build_fema.py --styles-only
     """
@@ -1149,81 +1320,41 @@ def styles_only() -> None:
         "asset entries refreshed")
 
 
-def _raw_table_columns(stats: dict) -> list:
-    descriptions = {
-        "id": "FEMA's own UUID for this record.",
-        "disaster_number": "Sequentially assigned number for the declared "
-            "event (FEMA's disasterNumber).",
-        "fema_declaration_string": "FEMA's own unique identifier: "
-            "declarationType-disasterNumber-state, for example DR-4393-NC.",
-        "declaration_type": "Two-character code: DR (major disaster), EM "
-            "(emergency) or FM (fire management).",
-        "state": "FEMA's state/territory/compact-nation postal "
-            "abbreviation (50 states, DC, 5 US territories, and the "
-            "freely-associated Pacific nations FM, MH and PW, none of "
-            "which has TIGER county geometry).",
-        "fips_state_code": "FEMA's 2-digit FIPS state code, as published.",
-        "fips_county_code": "FEMA's 3-digit FIPS county code, as "
-            "published. '000' is overloaded: see area_scope and AGENTS.md.",
-        "place_code": "FEMA's internal location code: '0' for a true "
-            "statewide declaration, '99' + the 3-digit county FIPS for "
-            "most county rows, but a real, distinct place code (not a "
-            f"formula) for every area_scope='tribal' row and for "
-            f"{stats['n_place_code_exceptions']:,} rows measured in this "
-            "release overall -- FEMA's own field guidance says to "
-            "identify a reservation by placeCode, not fipsCountyCode "
-            "(see AGENTS.md).",
-        "designated_area": "FEMA's own name for the designated area: a "
-            "county, a tribal/village area, or the literal text "
-            "'Statewide'.",
-        "county_geoid": "Derived. fips_state_code + fips_county_code, "
-            "kept as published, for area_scope='county' rows only; NULL "
-            "for 'statewide' and 'tribal' rows, which do not name a "
-            "single county. Not resolved against the Alaska/Connecticut "
-            "crosswalk here -- that resolution happens only in the county "
-            "rollup asset; see AGENTS.md.",
-        "area_scope": "Derived. 'county' (a normal county-level row), "
-            "'statewide' (fips_county_code='000', designated_area="
-            "'Statewide') or 'tribal' (fips_county_code='000', every "
-            "other designated_area -- a tribal or village area with no "
-            "standard county FIPS). See AGENTS.md for the measured split.",
-        "declaration_date": "Date the disaster was declared.",
-        "fy_declared": "Fiscal year in which the disaster was declared.",
-        "incident_type": "FEMA's primary incident type (for example "
-            "Hurricane, Flood, Biological). One value per disaster_number "
-            "(measured, this release).",
-        "declaration_title": "FEMA's own title for the disaster.",
-        "tribal_request": "Whether this declaration was requested "
-            "directly by a Tribal Nation, independent of a state. "
-            "Narrower than, and not the same test as, area_scope='tribal' "
-            "-- see AGENTS.md.",
-        "ih_program_declared": "Whether the Individuals and Households "
-            "program was declared.",
-        "ia_program_declared": "Whether Individual Assistance was "
-            "declared.",
-        "pa_program_declared": "Whether Public Assistance was declared.",
-        "hm_program_declared": "Whether Hazard Mitigation was declared.",
-        "incident_begin_date": "Date the incident itself began.",
-        "incident_end_date": "Date the incident itself ended; NULL for an "
-            "ongoing or never-closed incident.",
-        "disaster_closeout_date": "Date all financial transactions for "
-            "every program closed; NULL until closeout.",
-        "declaration_request_number": "FEMA's number for the declaration "
-            "request.",
-        "declaration_request_date": "Date the declaration request was "
-            "made.",
-        "last_ia_filing_date": "Last date Individual Assistance requests "
-            "could be filed; populated for 1998 forward only.",
-        "incident_id": "FEMA's identifier for the underlying incident, "
-            "which may or may not become a declared disaster.",
-        "region": "FEMA region (1-10) where the disaster occurred.",
-        "designated_incident_types": "Comma-separated incident-type codes "
-            "FEMA designated for this area (for example 'H' hurricane, "
-            "'F' flood).",
-        "last_refresh": "Timestamp FEMA last updated this record in the "
-            "API data store (OpenFEMA refreshes roughly every 20 "
-            "minutes).",
-        "hash": "FEMA's own MD5 hash of this record's fields and values.",
+def _incident_code_text(facts: dict) -> str:
+    """The codes that occur in designated_incident_types, with FEMA's meaning."""
+    return "; ".join(
+        f"{code}: {INCIDENT_CODE_MEANINGS.get(code, 'not in FEMA code list')}"
+        for code, _n in facts["incident_codes"]
+    )
+
+
+def _raw_table_columns(stats: dict, facts: dict) -> list:
+    no_tiger = ", ".join(facts["states_no_tiger"])
+    notes = {
+        "disaster_number": "Not unique in this table: one row per "
+            "designated area.",
+        "state": f"{facts['n_states']} distinct values. The county rollup "
+            f"has no row with geometry for {no_tiger}.",
+        "fips_county_code": "'000' is on statewide rows and on tribal-area "
+            "rows. See area_scope.",
+        "place_code": "'0' on each statewide row. '99' + fips_county_code "
+            f"on {facts['n_county_formula']:,} of {facts['n_county']:,} "
+            "county rows.",
+        "incident_type": "One value per disaster_number.",
+        "tribal_request": "Not the test for a tribal area. See area_scope.",
+        "designated_incident_types": f"FEMA's code list gives these "
+            f"meanings for the codes in this table, most frequent first: "
+            f"{_incident_code_text(facts)}. NULL on "
+            f"{facts['n_incident_codes_null']:,} rows.",
+    }
+    derived = {
+        "county_geoid": "Derived. fips_state_code + fips_county_code where "
+            "area_scope = 'county', else NULL. FEMA's code as published: "
+            "the crosswalk asset is not applied here.",
+        "area_scope": "Derived. 'county' (fips_county_code is not '000'), "
+            "'statewide' (fips_county_code '000' and designated_area "
+            "'Statewide') or 'tribal' (fips_county_code '000' and another "
+            "designated_area).",
     }
     type_map = {
         "id": "string", "disaster_number": "int16",
@@ -1244,58 +1375,67 @@ def _raw_table_columns(stats: dict) -> list:
         "designated_incident_types": "string", "last_refresh": "timestamp",
         "hash": "string",
     }
+
+    def describe(name: str) -> str:
+        if name in derived:
+            return derived[name]
+        text = f"FEMA: \"{FEMA_FIELDS[name]}\""
+        return f"{text} {notes[name]}" if name in notes else text
+
     return [
-        {"name": name, "type": type_map[name], "description": descriptions[name]}
+        {"name": name, "type": type_map[name], "description": describe(name)}
         for name in RAW_COLUMN_ORDER
     ]
 
 
-def _rollup_table_columns() -> list:
+def _rollup_table_columns(facts: dict) -> list:
+    vintage = tiger_lib.tiger_vintage()
+    crs = f"{facts['crs_name']} ({facts['crs_code']})"
     descriptions = {
-        "county_geoid": f"TIGER/Line {tiger_lib.tiger_vintage()} county-"
-            "equivalent GEOID. Resolved from the raw declarations' own "
-            "county_geoid: Alaska retired codes resolved where possible "
-            "(see the crosswalk asset), everything else kept as "
-            "published, including Connecticut's unresolvable legacy "
-            "counties (see AGENTS.md).",
-        "declarations_total": "Derived. Distinct disaster_number count, "
-            "all history, deduplicated and with statewide declarations "
-            "fanned out to every county in that state.",
-        "declarations_total_excl_biological": "Derived. Same, excluding "
-            "Biological (COVID-19) declarations.",
-        "declarations_since_2000": "Derived. Distinct disaster_number "
-            "count, declaration_date 2000-01-01 or later.",
-        "declarations_since_2000_excl_biological": "Derived. Same, "
-            "excluding Biological declarations. This collection's default "
-            "map style.",
-        "declarations_last_12mo": "Derived. Distinct disaster_number "
-            "count in the 12 months before fema:as_of (this release's own "
-            "latest lastRefresh date, not wall-clock build time).",
-        "declarations_last_12mo_excl_biological": "Derived. Same, "
-            "excluding Biological declarations.",
-        "last_declaration_date": "Derived. Latest declaration_date, all "
-            "incident types.",
+        "county_geoid": "County code, unique in this file. It is the "
+            "county_geoid of the declarations table, or the tiger_geoid of "
+            "the crosswalk asset where the crosswalk has one. A statewide "
+            f"declaration adds each TIGER/Line {vintage} county GEOID of "
+            "the state.",
+        "declarations_total": "Derived. Count of distinct disaster_number, "
+            "all dates. A statewide declaration counts for each county of "
+            "the state. Tribal-area rows are not counted.",
+        "declarations_total_excl_biological": "Derived. The same count "
+            "without incident_type 'Biological'.",
+        "declarations_since_2000": "Derived. Count of distinct "
+            "disaster_number with declaration_date on or after 2000-01-01.",
+        "declarations_since_2000_excl_biological": "Derived. The same "
+            "count without incident_type 'Biological'. The default map "
+            "style uses this column.",
+        "declarations_last_12mo": "Derived. Count of distinct "
+            "disaster_number with declaration_date in the 365 days before "
+            f"fema:as_of ({facts['as_of'].isoformat()}), the latest "
+            "last_refresh date of the declarations table.",
+        "declarations_last_12mo_excl_biological": "Derived. The same count "
+            "without incident_type 'Biological'.",
+        "last_declaration_date": "Derived. Latest declaration_date.",
         "last_declaration_date_excl_biological": "Derived. Latest "
-            "declaration_date, excluding Biological declarations.",
-        "years_since_last_declaration": "Derived. "
-            "(fema:as_of - last_declaration_date) / 365.25.",
-        "years_since_last_declaration_excl_biological": "Derived. Same, "
-            "using last_declaration_date_excl_biological.",
+            "declaration_date without incident_type 'Biological'.",
+        "years_since_last_declaration": "Derived. Days from "
+            "last_declaration_date to fema:as_of, divided by 365.25, 2 "
+            "decimals.",
+        "years_since_last_declaration_excl_biological": "Derived. The same "
+            "value from last_declaration_date_excl_biological.",
         "most_frequent_incident_type": "Derived. The incident_type with "
-            "the most distinct disaster_numbers for this county, all "
-            "history, ties broken alphabetically.",
-        "most_frequent_incident_type_excl_biological": "Derived. Same, "
-            "excluding Biological declarations. This collection's default "
-            "categorical style.",
-        "hurricanes_count": "Derived. Distinct disaster_number count "
-            "where incident_type = 'Hurricane'.",
-        "floods_count": "Derived. Distinct disaster_number count where "
-            "incident_type = 'Flood'.",
-        "NAMELSAD": f"TIGER/Line {tiger_lib.tiger_vintage()}'s own county "
-            "name and legal/statistical area description, carried along "
-            "by the join.",
-        "geometry": f"Derived. TIGER/Line {tiger_lib.tiger_vintage()} "
-            "polygon geometry (OGC:CRS84), joined on county_geoid.",
+            "the most distinct disaster_number values. The first type in "
+            "alphabetical order wins a tie.",
+        "most_frequent_incident_type_excl_biological": "Derived. The same "
+            "value without incident_type 'Biological'.",
+        "hurricanes_count": "Derived. Count of distinct disaster_number "
+            "with incident_type 'Hurricane'.",
+        "floods_count": "Derived. Count of distinct disaster_number with "
+            "incident_type 'Flood'.",
+        "NAMELSAD": f"The NAMELSAD of the TIGER/Line {vintage} county "
+            "feature.",
+        "geometry": f"Derived. TIGER/Line {vintage} county polygon, joined "
+            f"on county_geoid. The file declares the CRS as {crs}. NULL on "
+            f"{facts['n_null_geom']} rows, where TIGER/Line {vintage} has "
+            "no county with the code.",
         "bbox": "Derived. GeoParquet 1.1 bounding-box covering column.",
     }
     type_map = {
@@ -1312,54 +1452,131 @@ def _rollup_table_columns() -> list:
         "most_frequent_incident_type": "string",
         "most_frequent_incident_type_excl_biological": "string",
         "hurricanes_count": "int64", "floods_count": "int64",
-        "NAMELSAD": "string",
+        "NAMELSAD": "string", "geometry": "geometry", "bbox": "struct",
     }
-    order = [
-        "county_geoid", "declarations_total", "declarations_total_excl_biological",
-        "declarations_since_2000", "declarations_since_2000_excl_biological",
-        "declarations_last_12mo", "declarations_last_12mo_excl_biological",
-        "last_declaration_date", "last_declaration_date_excl_biological",
-        "years_since_last_declaration", "years_since_last_declaration_excl_biological",
-        "most_frequent_incident_type", "most_frequent_incident_type_excl_biological",
-        "hurricanes_count", "floods_count", "NAMELSAD",
-    ]
-    cols = [
+    return [
         {"name": name, "type": type_map[name], "description": descriptions[name]}
-        for name in order
+        for name in type_map
     ]
-    cols.append({"name": "geometry", "type": "geometry",
-                 "description": descriptions["geometry"]})
-    cols.append({"name": "bbox", "type": "struct",
-                 "description": descriptions["bbox"]})
-    return cols
 
 
-def _description(stats: dict, rollup_stats: dict, report: dict) -> str:
+def _crosswalk_columns() -> list:
+    return [
+        {"name": "fips_state_code", "type": "string",
+         "description": "FEMA's fips_state_code."},
+        {"name": "fips_county_code", "type": "string",
+         "description": "FEMA's fips_county_code: a retired Alaska code or "
+             "a Connecticut legacy county code."},
+        {"name": "designated_area", "type": "string",
+         "description": "FEMA's designated_area that the row applies to. "
+             "NULL on a Connecticut row, which applies to each "
+             "designated_area of the code."},
+        {"name": "quirk", "type": "string",
+         "description": "'ct_legacy_county' or 'ak_retired_code'."},
+        {"name": "tiger_geoid", "type": "string",
+         "description": "The TIGER/Line county GEOID that the county "
+             "rollup uses for the row. NULL where the builder sets none."},
+        {"name": "tiger_name", "type": "string",
+         "description": "The name of that TIGER county, or NULL."},
+        {"name": "note", "type": "string",
+         "description": "The reason that the builder's author wrote for "
+             "the row. It is not FEMA text."},
+    ]
+
+
+def _data_description() -> str:
+    return (
+        "FEMA's table with snake_case column names and two derived "
+        "columns, county_geoid and area_scope. No geometry."
+    )
+
+
+def _crosswalk_asset_description(facts: dict) -> str:
+    return (
+        f"{facts['n_ct_crosswalk']} Connecticut legacy county codes and "
+        f"{facts['n_ak_combos']} combinations of a retired Alaska code and "
+        f"a designated_area. {facts['n_ak_resolved']} Alaska rows have a "
+        "tiger_geoid, which the county rollup uses. Each other row has a "
+        "NULL tiger_geoid."
+    )
+
+
+def _rollup_asset_description(facts: dict) -> str:
+    return (
+        "Derived. One row per county code: counts of distinct disaster "
+        "numbers (all dates, since 2000, last 365 days), the latest "
+        "declaration date and the most frequent incident type, each with "
+        "and without incident_type 'Biological', plus Hurricane and Flood "
+        "counts. A statewide declaration counts for each TIGER county of "
+        "the state. Tribal-area rows (area_scope = 'tribal') are not "
+        f"counted. {facts['rollup_rows']:,} rows, {facts['n_geom']:,} with "
+        f"TIGER/Line {tiger_lib.tiger_vintage()} county geometry. The "
+        f"geometry column declares {facts['crs_name']} "
+        f"({facts['crs_code']}). Source of the PMTiles and of the map "
+        "styles."
+    )
+
+
+def _pmtiles_description() -> str:
+    return (
+        "Vector tiles of the county rollup rows that have geometry, with "
+        "the properties that the map styles use."
+    )
+
+
+def _thumbnail_description(breaks: dict) -> str:
+    default = next(s for s in _style_asset_docs(breaks) if s["default"])
+    return (
+        f"County choropleth rendered from the default style, "
+        f"\"{default['title']}\", and the county rollup."
+    )
+
+
+def _description(stats: dict, facts: dict) -> str:
     body = (
-        f"Every federal disaster, emergency and fire-management "
-        f"declaration since 1953 from FEMA's [OpenFEMA Disaster "
-        f"Declarations Summaries v2]"
-        f"(https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2): "
-        f"{stats['row_count']:,} rows, {stats['n_disasters']:,} distinct "
-        f"disasters, {stats['date_min'].isoformat()} through "
-        f"{stats['date_max'].isoformat()}. A derived county rollup, "
-        f"keyed on county_geoid and TIGER-joined "
-        f"({report['matched']:,}/{report['df_rows']:,} counties "
-        f"matched), counts declarations per county since 2000, in the "
-        f"last 12 months, and by hazard type, each measured with and "
-        f"without the 2020 biological (COVID-19) declarations that hit "
-        f"nearly every county at once. Read [AGENTS.md](AGENTS.md) for "
-        f"the county-000 overload (statewide vs. tribal), the New "
-        f"England duplicate-row dedup, and the Connecticut/Alaska "
-        f"geoid quirks. A declaration is an administrative act, not a "
-        f"measure of damage."
+        f"FEMA's [OpenFEMA Disaster Declarations Summaries v2]"
+        f"({DATASET_PAGE}): {stats['row_count']:,} rows, "
+        f"{stats['n_disasters']:,} distinct disaster numbers, declaration "
+        f"dates {stats['date_min'].isoformat()} to "
+        f"{stats['date_max'].isoformat()}. FEMA's dataset page says: "
+        f"\"{QUOTE_DATASET}\" The collection adds a derived county rollup "
+        f"({facts['rollup_rows']:,} rows, {facts['n_geom']:,} with "
+        f"[us-census-tiger]({tiger_catalog_url()}) county geometry) that "
+        f"counts declarations with and without the Biological incident "
+        f"type, and a crosswalk for retired Alaska codes. Read "
+        f"[AGENTS.md](AGENTS.md) for the `000` county code, the duplicate "
+        f"county rows, the codes with no TIGER county, the false zero on "
+        f"Connecticut and the CRS of the rollup."
     )
     return meta_lib.render_description(
         meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID), body,
     )
 
 
-def _readme_body(stats: dict, rollup_stats: dict, report: dict, as_of: dt.date) -> str:
+def _bea_latest_year() -> int:
+    """The last year of the BEA collection's temporal extent."""
+    coll = json.loads((BEA_COLL_DIR / "collection.json").read_text())
+    return int(coll["extent"]["temporal"]["interval"][0][1][:4])
+
+
+def _connecticut_text(facts: dict) -> str:
+    n_regions, region_lo, region_hi, _max = facts["ct_regions"]
+    n_legacy, legacy_lo, legacy_hi, legacy_min, legacy_max = facts["ct_legacy"]
+    return (
+        f"The rollup has {n_regions} Connecticut rows with geometry "
+        f"(`{region_lo}` to `{region_hi}`). Each has "
+        f"`declarations_since_2000 = 0`, and the default style draws a "
+        f"value below {_number(facts['first_break'])} in its lowest class. "
+        f"That 0 is false. FEMA's Connecticut county rows use other codes "
+        f"(`{legacy_lo}` to `{legacy_hi}`): {n_legacy} rollup rows with no "
+        f"geometry and a `declarations_since_2000` of {legacy_min} to "
+        f"{legacy_max}. The latest of FEMA's Connecticut county rows has "
+        f"the declaration date {facts['ct_last'].isoformat()}. For a "
+        f"Connecticut count, read the rows with no geometry."
+    )
+
+
+def _readme_body(stats: dict, facts: dict) -> str:
     decl_type_rows = "\n".join(
         f"| `{t}` | {c:,} |" for t, c in stats["by_declaration_type"].items()
     )
@@ -1369,83 +1586,70 @@ def _readme_body(stats: dict, rollup_stats: dict, report: dict, as_of: dt.date) 
             stats["by_incident_type"].items(), key=lambda kv: -kv[1]
         )[:10]
     )
-    data_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        f"{SUB_CATALOG}/{COLLECTION_ID}/{COLLECTION_ID}.parquet"
+    top_sql = f"""SELECT county_geoid, NAMELSAD, declarations_since_2000_excl_biological
+FROM read_parquet('{ROLLUP_URL}')
+ORDER BY declarations_since_2000_excl_biological DESC, county_geoid
+LIMIT 5;"""
+    top_result = ", ".join(
+        f"{name} (`{geoid}`) {n}" for geoid, name, n in _run_doc_sql(top_sql)
     )
-    rollup_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        f"{SUB_CATALOG}/{COLLECTION_ID}/{COLLECTION_ID}_county_rollup.parquet"
-    )
+    bea_year = _bea_latest_year()
+    no_tiger = ", ".join(f"`{s}`" for s in facts["states_no_tiger"])
     return f"""
-Every federal disaster, emergency and fire-management declaration since
-1953, from FEMA's [OpenFEMA Disaster Declarations Summaries v2](https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2):
+FEMA's [OpenFEMA Disaster Declarations Summaries v2]({DATASET_PAGE}):
 **{stats['row_count']:,} rows**, **{stats['n_disasters']:,} distinct
-disasters**, **{stats['date_min'].isoformat()}** through
-**{stats['date_max'].isoformat()}**. FEMA's [OpenFEMA API
-documentation](https://www.fema.gov/about/openfema/api) and [how a
-disaster gets declared](https://www.fema.gov/disaster/how-declared) (the
-Stafford Act process) describe the program this data records. Read
-[AGENTS.md](AGENTS.md) for the county-000 overload, the New England
-duplicate-row dedup, and the Connecticut/Alaska geoid quirks.
+disaster numbers**, declaration dates **{stats['date_min'].isoformat()}**
+to **{stats['date_max'].isoformat()}**. FEMA's dataset page says:
+"{QUOTE_DATASET}" The collection adds a derived county rollup with
+geometry and a crosswalk for retired Alaska codes. Read
+[AGENTS.md](AGENTS.md) before a count or a join. It covers the `000`
+county code, the duplicate county rows, the codes with no TIGER county
+and the CRS of the rollup.
 
-**A declaration is an administrative act, not a measure of damage.** It
-records that a program was authorized for an area, not how much damage
-that area took; see Limitations below.
+## What a row is
 
-## Declaration types
+One row per disaster number and designated area. FEMA describes
+`declaration_type` as: "{FEMA_FIELDS['declaration_type']}"
 
-| Type | Count |
+| `declaration_type` | Rows |
 |---|---:|
 {decl_type_rows}
 
-## Top 10 incident types (measured)
+## Top 10 incident types
 
-Ranked by area-rows (one row per disaster/designated-area, FEMA's own
-granularity); the distinct-disaster count differs because one disaster
-can name many areas. Fire leads by distinct disasters
-({stats['by_incident_type_disasters'].get('Fire', 0):,}) despite ranking
-lower here, because a fire declaration typically names few areas per
-disaster while a storm or hurricane names many.
+Sorted by rows. One disaster number can have many rows, so the two
+counts differ.
 
-| Incident type | Area-rows | Distinct disasters |
+| `incident_type` | Rows | Distinct disaster numbers |
 |---|---:|---:|
 {incident_rows}
 
-Full distribution in `fema:by_incident_type` in
-[collection.json](collection.json).
+`fema:by_incident_type` in [collection.json](collection.json) has each
+type.
 
-## The county-000 overload
+## `fips_county_code = '000'`
 
-FEMA's own field description for `fipsCountyCode` says it will be "000"
-for a statewide designation and separately warns that "Indian
-Reservations are not counties and thus will not have a FIPS county
-code" (use `placeCode` instead) -- but that undersells the overload:
-{stats['by_scope'].get('statewide', 0):,}
-rows are a true statewide declaration (`designated_area = 'Statewide'`),
-and {stats['by_scope'].get('tribal', 0):,} more share the same `000` code for a
-tribal or village area that simply has no standard county FIPS. This
-collection tells them apart with a derived `area_scope` column
-('county', 'statewide' or 'tribal') rather than trusting `000` alone, and
-the county rollup fans a statewide row out to every county in that state
-while excluding tribal rows entirely (counted, not guessed at).
+`000` is on {stats['by_scope'].get('statewide', 0):,} rows with
+`designated_area = 'Statewide'` and on
+{stats['by_scope'].get('tribal', 0):,} rows with another
+`designated_area`. The derived `area_scope` column separates them:
+`county`, `statewide` or `tribal`. `county_geoid` is NULL on `statewide`
+and `tribal` rows.
 {readme_lib.claim_check(
     "fema-county-000-split",
     f"SELECT fips_county_code, area_scope, designated_area, count(*) FROM "
-    f"read_parquet('{data_url}') WHERE (fips_county_code = '000' AND "
-    "area_scope NOT IN ('statewide', 'tribal')) OR (fips_county_code != "
-    "'000' AND area_scope IN ('statewide', 'tribal')) GROUP BY 1, 2, 3 "
-    "LIMIT 10;",
+    f"read_parquet('{DATA_URL}') WHERE (fips_county_code = '000') != "
+    "(area_scope IN ('statewide', 'tribal')) OR (area_scope = 'statewide') "
+    "!= (fips_county_code = '000' AND designated_area = 'Statewide') "
+    "GROUP BY 1, 2, 3 LIMIT 10;",
 )}
 {readme_lib.claim_check(
     "fema-county-geoid-null-for-noncounty",
     f"SELECT disaster_number, designated_area, area_scope, county_geoid "
-    f"FROM read_parquet('{data_url}') WHERE (area_scope != 'county' AND "
+    f"FROM read_parquet('{DATA_URL}') WHERE (area_scope != 'county' AND "
     "county_geoid IS NOT NULL) OR (area_scope = 'county' AND county_geoid "
     "IS NULL) LIMIT 10;",
 )}
-See
-AGENTS.md for the full reasoning.
 
 ## Quick Start
 
@@ -1453,7 +1657,7 @@ AGENTS.md for the full reasoning.
 INSTALL httpfs; LOAD httpfs;
 SELECT disaster_number, declaration_title, incident_type, declaration_date,
        state, designated_area
-FROM read_parquet('{data_url}')
+FROM read_parquet('{DATA_URL}')
 WHERE incident_type = 'Hurricane'
 ORDER BY declaration_date DESC
 LIMIT 10;
@@ -1461,55 +1665,50 @@ LIMIT 10;
 
 ## County rollup and map
 
-The derived county rollup (`{COLLECTION_ID}_county_rollup.parquet`,
-{rollup_stats['n_rollup_counties']:,} counties, TIGER/Line
-{tiger_lib.tiger_vintage()} geometry joined) counts declarations since
-2000, in the last 12 months, years since the last declaration, and the
-most frequent hazard type -- each measured **with and without** the 2020
-biological (COVID-19) declarations, because COVID-19 was declared in
-nearly every county at once and would otherwise swamp every other hazard
-signal. It also backs this collection's PMTiles and six named map styles
-(declarations since 2000, excluding and including COVID-19 as a
-deliberate before/after pair; most frequent hazard; years since last
-declaration; recent 12-month activity; and hurricane declarations) --
-open it in the data browser (link at the top of this page) to switch
-between them.
+`{COLLECTION_ID}_county_rollup.parquet` has {facts['rollup_rows']:,}
+rows, one per county code. {facts['n_geom']:,} rows have TIGER/Line
+{tiger_lib.tiger_vintage()} county geometry. The file counts distinct
+disaster numbers per county, with and without
+`incident_type = 'Biological'`. A statewide declaration counts for each
+TIGER county of the state. Rows with `area_scope = 'tribal'` are not
+counted. The geometry column declares {facts['crs_name']}
+({facts['crs_code']}), not OGC:CRS84. The rollup is the source of the
+PMTiles and of the map styles in the table below.
 
 ```sql
-SELECT county_geoid, declarations_since_2000_excl_biological
-FROM read_parquet('{rollup_url}')
-ORDER BY declarations_since_2000_excl_biological DESC
-LIMIT 10;
+{top_sql}
 ```
+
+Result: {top_result}.
+
+**Connecticut shows a false zero on the map.** {_connecticut_text(facts)}
+{readme_lib.claim_check(
+    "fema-connecticut-rows-with-geometry-are-zero",
+    f"SELECT county_geoid, declarations_since_2000 FROM "
+    f"read_parquet('{ROLLUP_URL}') WHERE county_geoid LIKE '09%' AND "
+    "(geometry IS NULL) = (declarations_since_2000 = 0) LIMIT 10;",
+)}
 
 ## Suggested uses
 
 {meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID))}
 
-Beyond those attested uses: mapping which counties are declared most
-often and by what hazard; tracking years since a county's last
-declaration as a crude recency signal; or joining the county rollup to
-economy/bea_regional_accounts or health/places_county for a
-hazard-frequency-against-income or hazard-frequency-against-health
-comparison, as the next section shows.
-
-## Declaration frequency joined to county income
+## Declarations joined to county income
 
 [`economy/bea_regional_accounts`](../../economy/bea_regional_accounts/README.md)
-and [`economy/qcew_county`](../../economy/qcew_county/README.md) both share
-`county_geoid`/`geoid`. **Run this yourself** against the published
-URLs; it is not pre-computed here.
+has per capita personal income by county code. Read both agent guides
+before a join on the code.
 
 ```sql
 WITH hazards AS (
   SELECT county_geoid, declarations_since_2000_excl_biological
-  FROM read_parquet('{rollup_url}')
+  FROM read_parquet('{ROLLUP_URL}')
 ),
 income AS (
   SELECT geoid, value AS per_capita_income
-  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet')
+  FROM read_parquet('{BEA_DATA_URL}')
   WHERE "table" = 'CAINC1' AND line_code = '3' AND geo_level = 'county'
-    AND year = 2025
+    AND year = {bea_year}
 )
 SELECT h.county_geoid, h.declarations_since_2000_excl_biological, i.per_capita_income
 FROM hazards h JOIN income i ON i.geoid = h.county_geoid
@@ -1519,264 +1718,268 @@ LIMIT 10;
 
 ## Limitations
 
-A declaration is an administrative act -- a program was authorized for
-an area -- not a measure of physical damage, deaths or dollars lost; two
-counties with the same declaration count can have taken very different
-damage. FEMA's own designated-area list changes shape over time
-(renamed boroughs, retired census areas, a state's own county
-reorganization), and this collection's county_geoid resolves only the
-cases AGENTS.md documents with a citation; everything else is left
-unmatched rather than guessed at. The freely-associated Pacific nations
-(FM, MH, PW) receive declarations too but have no TIGER county geometry
-at all, so they never appear on the map, only in the raw declarations
-table.
-
-**Connecticut is a hole in the default map.** {report['unmatched_df']['count']:,}
-county_geoid(s) measured this build never match a TIGER county and so
-never render on the county rollup map, only in the raw declarations
-table: all 8 Connecticut legacy counties (`09001`-`09015`, no
-resolution exists -- see AGENTS.md), the unresolved Alaska retired-area
-combinations, the old Shannon County, SD code (now Oglala Lakota
-County) and the old Bedford City, VA code (now part of Bedford County),
-and the Pacific compact-nation codes (FM, MH, PW). If your map looks
-empty over Connecticut, this is why; join on `county_geoid` against the
-raw declarations table, not the map, for a complete Connecticut count.
+- The table records declarations and the programs declared. It has no
+  column for damage, cost or deaths.
+- FEMA's dataset page says: "{QUOTE_PARTIAL}"
+- {facts['n_null_geom']} rollup rows have a code with no TIGER/Line
+  {tiger_lib.tiger_vintage()} county and a NULL geometry. AGENTS.md lists
+  them by state.
+- The rollup has no row with geometry for the `state` values
+  {no_tiger}.
 """.strip()
 
 
+def _unmatched_rows(facts: dict) -> str:
+    lines = []
+    for state, n, lo, hi, n_rows, last, areas in facts["unmatched"]:
+        codes = f"`{lo}`" if lo == hi else f"`{lo}` to `{hi}`"
+        names = (
+            ", ".join(areas) if len(areas) <= 2 else f"{len(areas)} names"
+        )
+        lines.append(
+            f"| `{state}` | {n} | {codes} | {n_rows:,} | {last.isoformat()} "
+            f"| {names} |"
+        )
+    return "\n".join(lines)
+
+
 def _write_agents_md(
-    stats: dict, rollup_stats: dict, report: dict, crosswalk_df: pd.DataFrame,
-    as_of: dt.date,
+    stats: dict, rollup_stats: dict, crosswalk_df: pd.DataFrame, facts: dict,
 ) -> None:
-    data_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        f"{SUB_CATALOG}/{COLLECTION_ID}/{COLLECTION_ID}.parquet"
+    vintage = tiger_lib.tiger_vintage()
+    scope_rows = "\n".join(
+        f"| `{scope}` | {n:,} | {n_request:,} |"
+        for scope, n, n_request in facts["tribal_request"]
     )
-    rollup_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        f"{SUB_CATALOG}/{COLLECTION_ID}/{COLLECTION_ID}_county_rollup.parquet"
+    dup_text = ", ".join(
+        f"`{state}` {groups:,} groups and {int(extra):,} rows"
+        for state, groups, extra in facts["dup_states"]
     )
-    crosswalk_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        f"{SUB_CATALOG}/{COLLECTION_ID}/fema_tiger_crosswalk.parquet"
+    dup_sql = f"""SELECT count(*) AS n_rows, count(DISTINCT disaster_number) AS declarations
+FROM read_parquet('{DATA_URL}')
+WHERE county_geoid = '{facts['dup_top_geoid']}';"""
+    dup_rows, dup_declarations = _run_doc_sql(dup_sql)[0]
+    bio_total = sum(n for _t, n, _a, _b in facts["biological"])
+    bio_types = " and ".join(
+        f"{n} `{t}`" for t, n, _a, _b in facts["biological"]
     )
-
-    ak_rows = crosswalk_df[crosswalk_df["quirk"] == "ak_retired_code"]
-    ct_rows = crosswalk_df[crosswalk_df["quirk"] == "ct_legacy_county"]
-    n_resolved = int((ak_rows["tiger_geoid"].notna()).sum())
-    n_unresolved = int(len(ak_rows) - n_resolved)
-
+    bio_first = min(a for _t, _n, a, _b in facts["biological"])
+    bio_last = max(b for _t, _n, _a, b in facts["biological"])
+    delta_sql = f"""SELECT declarations_since_2000 - declarations_since_2000_excl_biological
+         AS biological_declarations,
+       count(*) AS rollup_rows
+FROM read_parquet('{ROLLUP_URL}')
+GROUP BY 1 ORDER BY 1;"""
+    delta_rows = "\n".join(
+        f"| {delta} | {n:,} |" for delta, n in _run_doc_sql(delta_sql)
+    )
+    no_own_rows = "\n".join(
+        f"| `{geoid}` | {name} | {total} | {since} |"
+        for geoid, name, total, since in facts["no_own_rows"]
+    )
+    ak_codes = ", ".join(f"`{c}`" for c in facts["ak_codes"])
+    no_tiger = ", ".join(f"`{s}`" for s in facts["states_no_tiger"])
+    crs_checks = "\n".join([
+        readme_lib.claim_check(
+            "fema-rollup-declared-crs",
+            f"SELECT DISTINCT ST_CRS(geometry) AS crs FROM "
+            f"read_parquet('{ROLLUP_URL}') WHERE ST_CRS(geometry) != "
+            f"'{facts['crs_code']}';",
+        ),
+        readme_lib.claim_check(
+            "fema-setcrs-keeps-coordinates",
+            f"SELECT county_geoid FROM read_parquet('{ROLLUP_URL}') WHERE "
+            "ST_AsWKB(geometry) != ST_AsWKB(ST_SetCRS(geometry, "
+            "'OGC:CRS84')) LIMIT 10;",
+        ),
+    ])
     text = f"""# Agent guide: FEMA disaster declarations
 
-Declarations table essentially as published ({stats['row_count']:,} rows,
-{stats['n_disasters']:,} distinct disasters, {stats['date_min'].isoformat()}
-through {stats['date_max'].isoformat()}), plus a derived county rollup.
-Public domain (US government work); OpenFEMA asks for a specific citation
-and disclaimer -- see metadata.yaml and the README footer.
+FEMA's OpenFEMA Disaster Declarations Summaries v2 table, a derived
+county rollup with geometry and a crosswalk for retired Alaska codes.
+Row counts and the date range are in [collection.json](collection.json).
 
-Declarations: `{data_url}`
-County rollup: `{rollup_url}`
-Crosswalk: `{crosswalk_url}`
+| File | URL |
+|---|---|
+| Declarations, no geometry | `{DATA_URL}` |
+| County rollup, with geometry | `{ROLLUP_URL}` |
+| Crosswalk | `{CROSSWALK_URL}` |
 
 ## Keys
 
 | Column | Use |
 |---|---|
-| `disaster_number` | FEMA's own sequential disaster id. Not unique alone: a disaster has one row per designated area. |
-| `county_geoid` (declarations table) | fips_state_code+fips_county_code, as published, for `area_scope='county'` rows only. NULL for 'statewide'/'tribal'. Not resolved against the Alaska/Connecticut crosswalk -- see below. |
-| `county_geoid` (county rollup) | [us-census-tiger]({tiger_catalog_url()}) county GEOID, Alaska retired codes resolved where the crosswalk asset has a target, everything else (including Connecticut) kept as published and therefore unmatched if TIGER has no such code. |
-| `disaster_number` + resolved county geoid | Unique in the county rollup's own dedup step (see "New England and duplicate rows" below). |
+| `disaster_number` | FEMA's number of the declaration. Not unique in the declarations table: one row per designated area. |
+| `area_scope` | Derived: `county`, `statewide` or `tribal`. |
+| `county_geoid` (declarations) | `fips_state_code` + `fips_county_code` where `area_scope = 'county'`, else NULL. It is FEMA's code, and it is not always a [us-census-tiger]({tiger_catalog_url()}) county GEOID. |
+| `county_geoid` (rollup) | Unique. The same code, or the crosswalk's `tiger_geoid` where the crosswalk has one. |
 
-## The county-000 overload: statewide vs. tribal
+## `fips_county_code = '000'`: statewide or tribal
 
-OpenFEMA's own field description for `fipsCountyCode` reads, in full:
-"FIPS three-digit numeric code used to identify counties and county
-equivalents in the United States, the District of Columbia, US
-territories, outlying areas of the US and freely associated states.
-Please note that Indian Reservations are not counties and thus will
-not have a FIPS county code, please utilize the placeCode field
-instead. If the designation is made for the entire state, this value
-will be 000 as multiple (all) counties cannot be entered." But that
-undersells the overload: measured against this release, `000` covers
-two structurally different things:
+FEMA describes `fipsCountyCode` as: "{FEMA_FIELDS['fips_county_code']}"
 
-- **Statewide** ({stats['by_scope'].get('statewide', 0):,} rows,
-  {stats['n_statewide_disasters']:,} distinct disasters): `designated_area`
-  is the literal text `'Statewide'`, and `place_code` is `'0'`.
-- **Tribal/village area** ({stats['by_scope'].get('tribal', 0):,} rows): every
-  other `000` row. `designated_area` names a specific tribal statistical
-  area, Alaska Native village, or similar (for example an Oklahoma Tribal
-  Statistical Area or an Alaska Native Village Statistical Area), with a
-  nonzero `place_code` -- it is not a state-wide designation at all, it
-  simply has no standard county FIPS.
+In this table `000` is on two kinds of row. A `statewide` row has
+`designated_area = 'Statewide'` and `place_code = '0'`. A `tribal` row
+has another `designated_area` and another `place_code`.
 
-**The `tribal_request` boolean is a different, narrower thing.** Measured,
-this release: {stats['n_tribal_request_true']:,} rows carry
-`tribal_request = true` catalog-wide, and only
-{stats['n_tribal_request_true_in_tribal_scope']:,} of the
-{stats['by_scope'].get('tribal', 0):,} `area_scope = 'tribal'` rows do --
-most tribal-area rows do not carry it, because it flags a declaration
-request submitted directly to the President by a Tribal Nation,
-independent of a state, not every row whose area happens to be a tribal
-or village area. Do not use `tribal_request` to detect a tribal-area row;
-use `area_scope = 'tribal'` (derived here from the `designated_area`
-pattern above).
+| `area_scope` | Rows | Rows with `tribal_request` |
+|---|---:|---:|
+{scope_rows}
 
-This collection's county rollup excludes every `area_scope = 'tribal'`
-row (there is no single TIGER county it belongs to) and fans every
-`area_scope = 'statewide'` row out to every TIGER county in that state
-({rollup_stats['n_statewide_fanout_rows']:,} fanned rows measured, this
-build) before deduplicating by disaster number.
+`tribal_request` is not the test for a tribal area. FEMA describes it
+as: "{FEMA_FIELDS['tribal_request']}" Use `area_scope = 'tribal'`.
+{readme_lib.claim_check(
+    "fema-place-code-0-marks-statewide",
+    f"SELECT area_scope, place_code, count(*) FROM "
+    f"read_parquet('{DATA_URL}') WHERE (area_scope = 'statewide') != "
+    "(place_code = '0') GROUP BY 1, 2 LIMIT 10;",
+)}
 
-## New England and duplicate rows
+## Duplicate county rows
 
-FEMA repeats a disaster's county-level row under a different
-`designated_area` when more than one named place shares the same FIPS
-county code -- the issue's own example is New England towns, and the
-largest single case measured in this release is Maine's unorganized
-townships, all sharing Somerset County's FIPS code. Measured, this
-release: {stats['ne_group_count']:,} (disaster_number, state, county) group(s)
-repeat under more than one `designated_area`, adding {stats['ne_extra_rows']:,}
-extra rows beyond one-row-per-group. The county rollup's own dedup step
-(`DISTINCT disaster_number, county_geoid`) collapses every one of these
-back to a single count per county per disaster, which is what the issue
-asks for.
-
-## Connecticut and Alaska: resolved and unresolved geoids
-
-Unlike BEA's own Connecticut/Wisconsin quirks (a clean before/after
-split -- see `economy/bea_regional_accounts`'s AGENTS.md), FEMA's quirks
-here are not time-boundaried:
-
-- **Connecticut's 8 legacy counties** ({stats['n_ct_legacy_rows']:,} rows,
-  {stats['n_ct_legacy_disasters']:,} distinct disasters, measured through
-  this release's own latest Connecticut row) are not superseded by
-  planning-region codes in this data at any point -- FEMA keeps using
-  `09001`-`09015` indefinitely. There is no resolution: the US Bureau of
-  Labor Statistics' own technical note on the same Connecticut switch
-  (OMB approved moving from 8 legacy counties to 9 planning regions in
-  2022; it took effect in published data starting with 2024), [New 2024
-  Connecticut counties](https://www.bls.gov/cew/classifications/areas/new-2024-connecticut-counties.htm),
-  states plainly "there is no direct mapping between the old and new
-  counties." These {len(ct_rows)} codes ship in the crosswalk asset with a
-  NULL target, kept and counted, never forced onto an invented mapping.
-- **4 retired Alaska census-area codes** ({len(ak_rows)} (code,
-  designated_area) combinations measured in this release) are not
-  historical-only either: FEMA keeps using them for a Regional
-  Educational Attendance Area or city school district keyed to the old
-  boundary, as late as this release's own most recent Alaska row.
-  {n_resolved} of {len(ak_rows)} combinations resolve to a single current
-  TIGER county-equivalent with confidence (named in the crosswalk asset);
-  {n_unresolved} do not (an REAA whose service area spans more than one
-  current county-equivalent) and are left unmatched. See this module's
-  own docstring in `tools/build_fema.py` for the citation behind each
-  resolved row.
-
-### Measured TIGER join report, county rollup (this build)
-
-{report['matched']:,}/{report['df_rows']:,} rollup rows matched a TIGER
-county GEOID; {report['unmatched_df']['count']} unmatched (examples:
-{', '.join(report['unmatched_df']['examples'][:8])}); {report['unmatched_tiger']['count']}
-TIGER county feature(s) this rollup never references. `WHERE geometry IS
-NOT NULL` before mapping the county-rollup asset, or the unmatched rows
-render as a gap. The freely-associated Pacific nations (FM, MH, PW:
-{stats['n_compact_nation_rows']:,} raw rows measured) are not US states
-or territories and have no TIGER geometry at all. A county-scope row
-for one of them is still built into the rollup like any other county
-row -- it is one of the unmatched geoids counted above (see the
-examples), not dropped. Only a *statewide* declaration for one of them
-would be excluded from the fan-out step specifically (there is no TIGER
-county list for that state to fan out against); the two are different
-places in the pipeline, and neither is an oversight.
-
-## Recipes (all run against this release's output)
-
-Most-declared counties since 2000, excluding COVID-19:
+{stats['ne_group_count']:,} groups of (`disaster_number`, county code)
+have more than one row, each with another `designated_area`. They add
+{stats['ne_extra_rows']:,} rows. The states with the most added rows:
+{dup_text}. Count `DISTINCT disaster_number` per county. Do not count
+rows:
 
 ```sql
-SELECT county_geoid, declarations_since_2000_excl_biological
-FROM read_parquet('{rollup_url}')
-ORDER BY declarations_since_2000_excl_biological DESC
-LIMIT 10;
+{dup_sql}
 ```
 
-The COVID-19 distortion, made visible (every county's count jumps by
-about one declaration when biological declarations are included):
+Result: {dup_rows:,} rows, {dup_declarations:,} declarations.
+
+## How the rollup counts
+
+- It reads the `area_scope = 'county'` rows. It replaces the code with
+  the crosswalk's `tiger_geoid` where the crosswalk has one
+  ({rollup_stats['n_ak_resolved_rows']:,} rows).
+- It adds each `statewide` declaration to each TIGER/Line {vintage}
+  county of the state ({rollup_stats['n_statewide_fanout_rows']:,} added
+  rows).
+- It does not count the `tribal` rows.
+- It counts distinct `disaster_number` per code.
+- `declarations_last_12mo*` and `years_since_last_declaration*` count
+  back from `fema:as_of` = `{facts['as_of'].isoformat()}`, the latest
+  `last_refresh` date of the table.
+
+### Biological declarations
+
+The table has {bio_total} disaster numbers with
+`incident_type = 'Biological'`: {bio_types}, declared
+{bio_first.isoformat()} to {bio_last.isoformat()}. Each has "COVID-19"
+in `declaration_title`, and no other disaster number does. The
+`_excl_biological` columns leave them out. The difference per rollup
+row:
 
 ```sql
-SELECT
-  avg(declarations_since_2000) AS avg_incl_covid,
-  avg(declarations_since_2000_excl_biological) AS avg_excl_covid
-FROM read_parquet('{rollup_url}');
+{delta_sql}
 ```
 
-Resolve a retired Alaska code to its current TIGER county-equivalent:
+Result:
+
+| `biological_declarations` | `rollup_rows` |
+|---:|---:|
+{delta_rows}
+{readme_lib.claim_check(
+    "fema-biological-is-covid-19",
+    f"SELECT DISTINCT disaster_number, incident_type, declaration_title "
+    f"FROM read_parquet('{DATA_URL}') WHERE (incident_type = 'Biological') "
+    "!= (declaration_title ILIKE '%COVID-19%') LIMIT 10;",
+)}
+
+## Codes with no TIGER county
+
+{facts['n_null_geom']} rollup rows have a NULL `geometry`, because
+TIGER/Line {vintage} has no county with their code. Filter
+`geometry IS NOT NULL` before a map. By `state`:
+
+| `state` | Codes | Code range | Rows in the declarations table | Latest `declaration_date` | `designated_area` |
+|---|---:|---|---:|---|---|
+{_unmatched_rows(facts)}
+
+{len(facts['no_own_rows'])} rollup rows with geometry have no county row
+of their code in the declarations table. Their counts come from
+statewide declarations and from the crosswalk only:
+
+| `county_geoid` | `NAMELSAD` | `declarations_total` | `declarations_since_2000` |
+|---|---|---:|---:|
+{no_own_rows}
+
+- **Connecticut.** {_connecticut_text(facts)} The crosswalk has no
+  target for the {facts['n_ct_crosswalk']} legacy codes. BLS's note [New
+  2024 Connecticut Counties]({BLS_CT_NOTE_URL}) says:
+  "{QUOTE_CT_REQUEST}" It also says: "{QUOTE_CT_MAPPING}"
+- **Alaska.** The crosswalk covers {len(facts['ak_codes'])} retired
+  codes ({ak_codes}) in {facts['n_ak_combos']} combinations of code and
+  `designated_area`. {facts['n_ak_resolved']} combinations have a
+  `tiger_geoid`. The rows of the other combinations stay under the
+  retired code. The declarations table has {facts['n_ak_rows']:,} rows
+  with one of these codes, the latest with the declaration date
+  {facts['ak_last'].isoformat()}. The crosswalk's `note` column gives
+  the builder author's reason for each row.
+- **{no_tiger}.** The rollup has no row with geometry for these
+  `state` values.
+{readme_lib.claim_check(
+    "fema-null-geometry-count",
+    f"WITH t AS (SELECT count(*) - count(geometry) AS n FROM "
+    f"read_parquet('{ROLLUP_URL}')) SELECT n FROM t WHERE n != "
+    f"{facts['n_null_geom']};",
+)}
+
+## CRS
+
+The rollup declares {facts['crs_name']} (`{facts['crs_code']}`), not
+OGC:CRS84. DuckDB 1.5 and 2.0 read the column as
+`GEOMETRY('{facts['crs_code']}')`. They read a GeoParquet column with no
+declared CRS as `GEOMETRY('OGC:CRS84')`. `ST_Intersects` between the two
+stops with a Binder Error. `ST_SetCRS(geometry, 'OGC:CRS84')` changes
+the declared CRS and moves no coordinate, and the comparison then runs.
+This query uses it:
+
+```sql
+INSTALL spatial; LOAD spatial;
+SELECT county_geoid, NAMELSAD, ST_CRS(geometry) AS declared_crs
+FROM read_parquet('{ROLLUP_URL}')
+WHERE ST_Contains(ST_SetCRS(geometry, 'OGC:CRS84'),
+                  ST_SetCRS(ST_Point(-118.24, 34.05), 'OGC:CRS84'));
+```
+{crs_checks}
+
+## Recipes
+
+The crosswalk rows that have a target:
 
 ```sql
 SELECT fips_state_code, fips_county_code, designated_area, tiger_geoid, tiger_name, note
-FROM read_parquet('{crosswalk_url}')
-WHERE quirk = 'ak_retired_code' AND tiger_geoid IS NOT NULL;
+FROM read_parquet('{CROSSWALK_URL}')
+WHERE tiger_geoid IS NOT NULL;
 ```
 
-Every tribal-area row for one state (excluded from the county rollup,
-kept in the raw table):
+Tribal-area rows of one state. The rollup does not count them:
 
 ```sql
 SELECT disaster_number, designated_area, declaration_date, incident_type
-FROM read_parquet('{data_url}')
+FROM read_parquet('{DATA_URL}')
 WHERE area_scope = 'tribal' AND fips_state_code = '40'
 ORDER BY declaration_date DESC
 LIMIT 10;
 ```
 
-## Joined copy, PMTiles and styles
-
-`{COLLECTION_ID}_county_rollup.parquet` is the "middle path" joined copy
-(`tools/lib/tiger_join.write_joined_copy`): the rollup joined to TIGER/
-Line {tiger_lib.tiger_vintage()} polygon geometry, measured as of
-`fema:as_of` = `{as_of.isoformat()}` (this release's own latest `lastRefresh`
-date, not wall-clock build time, so "years since" and "last 12 months"
-are reproducible from the data itself). It backs this collection's
-PMTiles (layer `counties`) and its six named map styles, every
-sequential/diverging one a measured-quantile orange-red "hazard" ramp
-(this collection's own hue family, distinct from every sibling GEOID-
-table collection's ramp): declarations since 2000 excluding COVID-19
-(default), the same including COVID-19 (a deliberate before/after pair
-making the distortion visible, not an interesting hazard pattern on its
-own), most frequent hazard excluding COVID-19 (categorical, conventional
-per-hazard colors since one hue family cannot carry 8+ categories),
-years since last declaration excluding COVID-19 (reversed ramp: most
-recently hit = hottest color), the last 12 months excluding COVID-19,
-and hurricane declarations (picked over a floods-only style: both cover
-a similar number of counties measured in this release, but hurricanes
-trace a sharper, more legible coastal-band pattern).
-
 ## How this file was built
 
-`tools/build_fema.py` downloads the OpenFEMA full-file Parquet (never
-the paged API), derives `county_geoid`/`area_scope` on the raw table,
-builds the county rollup by resolving Alaska retired codes where
-possible, fanning statewide rows out to every county in that state,
-excluding tribal rows, deduplicating by (disaster_number, resolved
-county geoid), and aggregating with and without biological declarations,
-then joins the rollup to TIGER/Line {tiger_lib.tiger_vintage()} county
-geometry via `tools/lib/tiger_join.write_joined_copy`.
+`tools/build_fema.py` downloads FEMA's full-file Parquet. It renames the
+columns to snake_case and derives `county_geoid` and `area_scope`. It
+builds the rollup as "How the rollup counts" describes, and joins it to
+TIGER/Line {vintage} county geometry with
+`tools/lib/tiger_join.write_joined_copy`.
 
 ## Related collections
 
-- [us-census-tiger]({tiger_catalog_url()}): the TIGER county geometry
-  `county_geoid` joins to.
-- `economy/bea_regional_accounts` / `economy/qcew_county` (built, same
-  catalog): share `geoid`/`county_geoid` for a hazard-frequency-against-
-  income comparison; see the README's own recipe.
-- FEMA's National Flood Hazard Layer is mirrored elsewhere in the
-  Portolan registry as `fema-nfhl-geoparquet` (search the registry for
-  the current link); this collection covers declared disasters, not
-  mapped flood zones.
-- Other OpenFEMA datasets (Public Assistance funded projects, Individual
-  Assistance, NFIP claims) join on `disaster_number` and county, and are
-  natural future additions to this sub-catalog -- see the issue
-  (portolan-sdi/portolan-data#94) for links.
+- [us-census-tiger]({tiger_catalog_url()}): the source of the county
+  geometry.
+- [`economy/bea_regional_accounts`](../../economy/bea_regional_accounts/AGENTS.md):
+  county income and GDP by `geoid`. This collection's README has a join.
 """
     (COLL_DIR / "AGENTS.md").write_text(text.strip() + "\n")
 

@@ -108,19 +108,60 @@ def claim_check(label: str, sql: str) -> str:
     return f"<!-- claim-check: {label}\n{sql.strip()}\n-->"
 
 
-def schema_table(columns: list) -> str:
+def schema_table(columns: list, families: list | None = None) -> str:
     """A markdown column table (name, type, description) from `table:columns`.
 
     Reads a collection's own ``table:columns`` list straight out of
     ``collection.json``; never a hand-typed copy, so the generated schema
     table in a README cannot drift from the schema the collection was
     actually built with.
+
+    `families` is the optional ``schema_families`` list of a collection's
+    metadata.yaml. Each entry is ``{"suffix", "stem", "description"}``. All
+    columns whose name ends with `suffix` become one row, named
+    ``<stem><suffix>``, at the place of the first of them. The row gives
+    the authored description and the measured count of the columns. Use
+    it for a wide table that repeats one column pattern for many ids, so
+    the README does not print the same row many times. A table with no
+    `families` renders one row for each column, as before.
     """
-    rows = "\n".join(
-        f"| `{c['name']}` | {c['type']} | {c.get('description', '')} |"
-        for c in columns
-    )
-    return f"| Column | Type | Description |\n|---|---|---|\n{rows}\n"
+    families = families or []
+    members: dict[str, list] = {f["suffix"]: [] for f in families}
+    for c in columns:
+        for suffix in members:
+            if c["name"].endswith(suffix):
+                members[suffix].append(c)
+                break
+    rows = []
+    done: set[str] = set()
+    for c in columns:
+        family = next(
+            (f for f in families if c["name"].endswith(f["suffix"])), None
+        )
+        if family is None:
+            rows.append(f"| `{c['name']}` | {c['type']} | {c.get('description', '')} |")
+            continue
+        suffix = family["suffix"]
+        if suffix in done:
+            continue
+        done.add(suffix)
+        group = members[suffix]
+        types = {m["type"] for m in group}
+        if len(types) != 1:
+            raise ValueError(
+                f"schema family {suffix!r} mixes column types: {sorted(types)}"
+            )
+        rows.append(
+            f"| `<{family['stem']}>{suffix}` | {types.pop()} | "
+            f"{family['description'].strip()} {len(group)} columns. |"
+        )
+    table = "| Column | Type | Description |\n|---|---|---|\n" + "\n".join(rows) + "\n"
+    if done:
+        table += (
+            "\nA row with a name in angle brackets stands for one column per "
+            "id. `table:columns` lists each column.\n"
+        )
+    return table
 
 
 def partition_list_expr(base_url: str, year_start: int, year_end: int, filename: str) -> str:
@@ -256,7 +297,7 @@ Row count: {coll['table:row_count']:,} (`table:row_count` in
 
 ## Schema
 
-{schema_table(coll['table:columns'])}
+{schema_table(coll['table:columns'], meta.get('schema_families'))}
 Generated from `table:columns` in [collection.json](collection.json); see
 the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 {style_block}

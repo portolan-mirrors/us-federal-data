@@ -2,93 +2,114 @@
 
 Guidance for AI agents and automated clients working with this catalog.
 
-**One rule survives every edit to this file.** Every claim here is either
-quoted from a source or measured from the data. If you cannot point at
-where a fact came from, it does not belong in this file. An agent acting on
-an invented join key or an invented column name produces a confident wrong
-answer, and nothing downstream catches it.
+**One rule survives every edit to this file.** Every claim here is quoted
+from a source, measured from the data, or true of the code in the
+[source repository](https://github.com/portolan-mirrors/us-federal-data).
+If you cannot point at where a fact came from, it does not belong in this
+file. An agent acting on an invented join key or an invented column name
+produces a confident wrong answer, and nothing downstream catches it.
 
 ## What this catalog holds
 
-US federal statistical and geospatial data, mirrored as GeoParquet and
-PMTiles, organized into eight themed sub-catalogs: `economy/`, `energy/`
-(titled "Energy and minerals"), `health/`, `hazards/`, `education/`,
-`public-lands/`, `transport/` and `defense/`. The public root is
-`https://data.source.coop/portolan-mirrors/us-federal-data/catalog.json`
-(`catalog.publish.yaml`'s `public_base`).
+US federal statistical and geospatial data, mirrored as Parquet, GeoParquet
+and PMTiles in themed sub-catalogs. The public root is
+`https://data.source.coop/portolan-mirrors/us-federal-data/catalog.json`.
 
-Every collection the catalog tree links is published. Each
-sub-catalog's own README lists its collections in a table generated from
-that tree. Read a sub-catalog's `links` for `rel:child` entries to learn
-which collections exist; do not assume one from a name in prose.
+Read the `rel:child` entries in a catalog's `links` to learn which
+sub-catalogs and collections exist. Do not assume one from a name in
+prose. A collection's `table:columns` lists its columns, and
+`table:row_count` gives its row count.
+
+Paths such as `tools/` and `tests/` in this file are in the source
+repository. They are not published with the catalog.
 
 ## Where facts live
 
-Three homes, never a fourth. Authored facts (producer, license, citation,
-the tagline and suggested uses) live in a collection's own
-`.portolan/metadata.yaml`, gated by `tests/test_no_data_numbers.py`
-against a hand-typed measured number. Measured facts (row counts, extents,
-column stats) are stamped into that collection's `collection.json` at
-build time, for example `eia860m:extracted`. Method narrative (how a
-builder produced the file, the exact commands run) lives in that
-collection's own `AGENTS.md`. A new collection's builder writes to these
-three places and nowhere else.
+- Authored facts live in a collection's `.portolan/metadata.yaml`, in the
+  source repository. These are the producer, license, citation, tagline
+  and suggested uses. `tests/test_no_data_numbers.py` rejects a
+  comma-grouped number or a percentage in that file.
+- Measured facts live in a collection's `collection.json`, written by its
+  builder. Examples are `table:row_count`, `extent` and namespaced fields
+  such as `eia860m:extracted`.
+- Method, join keys and quirks live in a collection's own `AGENTS.md`.
 
 ## Join keys
 
-Once a GEOID-keyed collection lands, it carries one of these columns, per
-the plan's design and `tools/lib/tiger_join.py`:
+These lists come from `table:columns` in each `collection.json`. Read a
+collection's own `AGENTS.md` for which side of a join is unique and for
+its measured unmatched rows.
 
-- `geoid` — joins one-to-one to a Census TIGER/Line feature at that
-  collection's own geography (county, tract, place or ZCTA).
-- `county_geoid` — joins many-to-one to a county, for a collection reported
-  at a finer geography or as an event (a disaster declaration, a mine).
-- `cbsa_geoid` — joins many-to-one to a Core-Based Statistical Area, for a
-  collection reported at the metro level (BEA's metro series).
+- `geoid` is in `economy/qcew_county`, `economy/bea_regional_accounts` and
+  the `health/places_*` collections. It identifies the row's own area. In
+  BEA it is the BEA GeoFIPS code, which also covers states, regions and
+  the nation. The BEA `AGENTS.md` lists the codes that match no TIGER
+  county.
+- `county_geoid` is in `defense/mirta_installations`,
+  `education/ipeds_institutions`, `energy/msha_mines`,
+  `hazards/fema_disaster_declarations`, `health/places_tract`,
+  `transport/faa_airports` and `transport/usace_ports`.
+- `county_geoid` is also in a crosswalk asset of `public-lands/nps_parks`
+  and of `transport/faf5_zones`, not in their main tables.
+- `cbsa_geoid` is in `education/ipeds_institutions` only. It is the
+  Core-Based Statistical Area code that the IPEDS directory reports, and
+  it is NULL for some institutions.
+- `defense/mirta_ranges`, `energy/eia860m_generators`,
+  `transport/faf5_flows` and `transport/faf5_network` have no column with
+  `geoid` in its name.
 
-Every GEOID join in this catalog uses one pinned TIGER/Line vintage, read
-from `tiger_vintage` in `tools/sources.yaml` (this repository), not
-hand-typed per collection. `tools/lib/tiger_join.py` reads that value at
-build time. The same vintage
-is the one
-[us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json)
-and
+The builders read TIGER/Line geometry through `tools/lib/tiger_join.py`.
+That module reads one vintage, `tiger_vintage` in `tools/sources.yaml`,
+and finds the matching `tiger-<vintage>-*` sub-catalog of
+[us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json).
+Collections that record a join report in `collection.json` give the
+vintage there, for example `tiger_vintage` inside `msha:tiger_join`.
 [us-census-catalog](https://data.source.coop/portolan-mirrors/us-census-catalog/catalog.json)
-pin, so a join across all three catalogs never silently crosses a
-boundary-vintage line. A collection's own `AGENTS.md`
-states which side of its join is unique and the unmatched-row count,
-measured against the published files.
+lists the us-census-tiger layer and vintage for each of its geographies in
+its own `AGENTS.md`. Compare that vintage with `tiger_vintage` before you
+join across catalogs.
 
-## Suppression: NULL, never 0
+## Suppression: NULL and reason columns
 
-A withheld value is always NULL in this catalog, never a source's own
-zero-filled placeholder. This rule is universal: `tools/lib/nulls.py`'s
-`assert_no_zero_filled` runs during every build to make sure a literal
-`0` in a suppression-eligible column is always a real measured zero.
+Only the economy collections carry a column that says why a value is
+NULL. Its name differs between them:
 
-Where the source itself publishes a disclosure flag alongside the
-withheld value (BLS QCEW, BEA regional accounts), this catalog nulls the
-value from that flag via `suppress_to_null` and adds a sibling
-`<column>_suppressed` column giving the withholding reason, so a query
-can tell "withheld" apart from "not applicable." A query that `GROUP BY`s
-or averages such a column without checking its `_suppressed` sibling for
-NULLs is reading right past that reason. Not every source publishes a
-flag to carry over: CDC PLACES' small-sample rule leaves a withheld
-estimate blank in the source file with no accompanying flag, so
-`health/places_county` (and the other three PLACES geographies) cast
-that blank straight to NULL and ship no `_suppressed` column at all — see
-its own AGENTS.md. Check a collection's own AGENTS.md before assuming a
-`_suppressed` sibling exists.
+- `economy/bea_regional_accounts` has `value_suppressed_reason` for its
+  `value` column. `tools/build_bea.py` calls `suppress_to_null` in
+  `tools/lib/nulls.py` to write both.
+- `economy/qcew_county` has `value_suppressed`, `lq_suppressed` and
+  `oty_suppressed`. Each covers its own group of value columns.
+  `tools/build_qcew.py` writes them from the BLS disclosure flags.
+
+In both, a literal `0` also occurs in the value columns of rows that have
+no reason set. This query measures that for BEA, and returns a NULL
+`value` only with a reason:
+
+```sql
+SELECT value_suppressed_reason IS NOT NULL AS has_reason,
+       count(*) FILTER (WHERE value IS NULL) AS null_values,
+       count(*) FILTER (WHERE value = 0) AS zero_values
+FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet')
+GROUP BY has_reason;
+```
+
+No other collection has a column with `suppress` in its name. Read a
+collection's own `AGENTS.md` for what a NULL means there before you
+filter or average.
+`assert_no_zero_filled` in `tools/lib/nulls.py` is not called by any
+builder. The BEA and QCEW builders state why in their docstrings.
 
 ## Partitioned collections: HTTPS does not glob
 
-A collection published as Hive `year=YYYY/` partitions (`economy/qcew_county`
-is the first) cannot be read with a `year=*` wildcard over plain HTTPS:
-HTTPS offers no directory listing, so DuckDB requests the literal `*`
-path and gets a 404, not an expansion. Every published recipe that reads
-"every partition" instead builds the list of partition URLs explicitly
-with `generate_series` + `list_transform`, and reads `year` back out of
-each one with `hive_partitioning = true`:
+`economy/qcew_county` and `transport/faf5_flows` are published as Hive
+`year=YYYY/` partitions. Each carries `partition:keys` in its
+`collection.json` and lists one asset for each partition with the
+`year-partition` role.
+
+DuckDB rejects a `year=*` wildcard in an HTTPS URL. On DuckDB 1.5.6 and
+2.0.1 the error is "Globs (`*`) for generic HTTP file is are not
+supported." Build the list of partition URLs instead, and read `year`
+back with `hive_partitioning = true`:
 
 ```sql
 SELECT year, count(*) AS rows
@@ -102,28 +123,36 @@ FROM read_parquet(
 GROUP BY year ORDER BY year;
 ```
 
-`tools/lib/readme.py`'s `partition_list_expr` and `partition_glob_query`
-render exactly this idiom; a builder for a new partitioned collection
-calls one of those, so a later collection's docs copy the helper, not a
-hand-typed copy of this SQL that can quietly drift from what actually
-works against plain HTTPS. See `economy/qcew_county`'s own README and
-AGENTS.md for both forms in use.
+The year bounds in this example are `qcew:first_year` and
+`qcew:latest_year` from the collection's `collection.json` when this file
+was written. Read them again before you reuse the query. The years of
+`transport/faf5_flows` are not contiguous, so its `AGENTS.md` passes a
+literal list of years in place of `generate_series`.
+
+The wildcard works on object storage. Use the `partition:glob` value from
+`collection.json` with the Source Cooperative endpoint:
+
+```sql
+SET s3_endpoint = 'data.source.coop';
+SET s3_url_style = 'path';
+SELECT year, count(*) AS rows
+FROM read_parquet('s3://portolan-mirrors/us-federal-data/economy/qcew_county/year=*/qcew_county.parquet')
+GROUP BY year ORDER BY year;
+```
 
 ## Quirks that produce silently wrong answers
 
-Each collection's own `AGENTS.md` carries its quirks (a non-WGS84
-projection, a renamed column, inconsistent casing); this
-file stays about conventions that hold across the whole catalog. See
-[`energy/eia860m_generators`'s AGENTS.md](energy/eia860m_generators/AGENTS.md)
-for the first example: preliminary-data revisions, a status column whose
-code set depends on another column, and rows with no coordinates. Both
-economy collections carry a Connecticut quirk: the state replaced its
-eight counties with nine planning regions, and each source switched on
-its own date.
+Each collection's own `AGENTS.md` carries its quirks. These span
+collections:
+
+- `economy/qcew_county` and `economy/bea_regional_accounts` both change
+  Connecticut's area codes from legacy counties to planning regions inside
+  their series. Each `AGENTS.md` gives the measured switch year and which
+  codes join to TIGER.
+- `transport/faf5_network` stores the FAF zone code without its leading
+  zero. See the [transport AGENTS.md](transport/AGENTS.md).
 
 ## Structure
 
-Assets and structural links resolve relative to the object that carries
-them. Only the root `catalog.json` carries a `self` link; a sub-catalog or
-collection's location is tracked by whoever is reading it, not hardcoded,
-so the catalog can be mirrored or moved without rewriting every file.
+The `root`, `parent` and `child` links and the hrefs of published assets
+are relative paths. Only the root `catalog.json` carries a `self` link.

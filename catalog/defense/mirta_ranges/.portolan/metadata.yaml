@@ -1,6 +1,6 @@
-# Authored facts for defense/mirta_ranges. Never hand-type a measured
-# number (row count, extent, area) here: tools/build_mirta.py injects those
-# into collection.json, README.md and AGENTS.md at build time.
+# Authored facts for defense/mirta_ranges. Do not type a measured number
+# here. tools/build_mirta.py measures the data and writes the numbers to
+# collection.json, README.md and AGENTS.md.
 source_name: DoD Military Installations, Ranges and Training Areas (MIRTA)
 source_page: https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html
 tagline: >-
@@ -8,49 +8,16 @@ tagline: >-
   service component, operational status and joint-base flag.
 suggested_uses:
   - >-
-    This catalog's own proposal issue, portolan-sdi/portolan-data#99,
-    describes this dataset's audience as "planners, land-use and
-    environmental researchers, local governments near bases, and
-    journalists" -- the issue author's own sentence, not a quote from
-    HIFLD; overlaying these boundaries on other land-use or environmental
-    layers near a base is the suggested use this catalog can attest to
-    directly from that issue.
-  - >-
-    DISDI's own program page states MIRTA depicts "major installations,
-    ranges and training areas" at a national scale, and its release
-    notes say this data set "is intended for use at mapping scales
-    between 1:50000 and 1:3000000" (its own two scale ratios, written
-    here with no thousands separator, so this file's own check for a
-    hand-typed measured number does not misread a scale ratio as a
-    measured count) and
-    that, "for this reason, boundaries in this data set may not
-    perfectly align with DoW site boundaries depicted in other federal
-    data sources"; a journalist or researcher mapping the footprint of
-    the large Western test and training ranges (Nevada, White Sands, the
-    Barry M. Goldwater range) is exactly the national-scale use the
-    source itself describes, not a parcel-level one.
+    The [dataset proposal](https://github.com/portolan-sdi/portolan-data/issues/99) names the
+    users of MIRTA: "Planners, land-use and environmental researchers,
+    local governments near bases, and journalists use it."
 license: other
 license_title: Public domain (US government work)
 license_url: https://www.usa.gov/publicdomain/label/1.0/
 license_note: >-
-  The FeatureServer this catalog mirrors (owner usace_crrel_als, item
-  fc0f38c5a19a46dbacd92f2fb823ef8c on arcgis.com) carries no license
-  override of its own; the service's root-level copyright text ("DOD
-  Components") identifies it as DoD Components' work -- layers 0 and 1
-  themselves carry no copyrightText of their own. A live data.gov search
-  turns up no entry for this dataset; a separate data.gov record for the
-  companion US DOT/BTS National Transportation Atlas Database "Military
-  Bases" layer carries a CC0 1.0 designation, consistent with
-  public-domain treatment but not itself a statement about this dataset.
-  This catalog's own proposal issue (portolan-sdi/portolan-data#99) says
-  a separate Esri-hosted copy of this dataset -- the Department of
-  Homeland Security's HIFLD Open portal's "MIRTA DoD Sites" item --
-  applied HIFLD Open's standard CC BY 4.0 license overlay instead of a
-  plain public-domain mark, and that the government later decommissioned
-  that HIFLD Open item; no readable source gives an exact decommission
-  date, so none is stated here. This catalog mirrors the DISDI-run
-  FeatureServer, not the HIFLD Open copy, and does not inherit that CC BY
-  4.0 term.
+  The license sources are the same for both MIRTA collections. The
+  [`mirta_installations` README](../mirta_installations/README.md#source-and-license)
+  quotes them.
 attribution: U.S. Department of Defense, Defense Installation Spatial Data Infrastructure (DISDI) Program
 citation: >-
   U.S. Department of Defense, Defense Installation Spatial Data
@@ -59,11 +26,13 @@ citation: >-
 providers:
   - name: Defense Installation Spatial Data Infrastructure (DISDI) Program
     description: >-
-      A program within the Office of the Assistant Secretary of Defense
-      for Energy, Installations, and Environment. Compiles MIRTA from
-      source data the four Military Service Component headquarters
-      provide, and publishes it as the authoritative public point and
-      boundary layer for DoD installations, ranges and training areas.
+      The producer of MIRTA. The metadata of the feature service says that
+      the dataset "was created from source data provided by the four
+      Military Service Component headquarters and was compiled by the
+      Defense Installation Spatial Data Infrastructure (DISDI) Program
+      within the Office of the Deputy Under Secretary of Defense for
+      Installations and Environment, Business Enterprise Integration
+      Directorate."
     roles: [producer, licensor]
     url: https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html
 source_links:
@@ -73,65 +42,44 @@ source_links:
     type: application/json
     title: MIRTA FeatureServer, layer 1 (DoD Sites - Boundary)
     description: >-
-      The live ArcGIS FeatureServer layer this catalog queries at build
-      time. Esri's own REST directory names it "DoD Sites - Boundary";
-      this collection is built from every row this layer returns, with no
-      filtering. A link, not an asset: a checksum of a live query endpoint
-      would fail the moment DISDI updates the service, and this catalog
-      does not mirror the service itself, only its data.
+      The ArcGIS FeatureServer layer that the builder reads. The service
+      names the layer "DoD Sites - Boundary". The collection holds each row that
+      the layer returns.
   - key: source-release-notes
     rel: related
     href: https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/release_notes.pdf
     type: application/pdf
     title: MIRTA release notes
     description: >-
-      DISDI's own release notes for the current MIRTA release, linked
-      from the DISDI program page as "Please examine the release notes to
-      determine if this dataset is suitable for your needs." States that
-      point and boundary locations "are intended for planning purposes
-      only, and do not necessarily represent the legal or surveyed land
-      parcel boundaries." As of 2026-12-04 this link serves a "November
-      16, 2026" edition documenting the FY2025 DoW Real Property
-      Inventory, even though the DISDI program page that links it still
-      labels the release "(2024)".
+      The release notes that the DISDI program page links. The README
+      quotes them and gives the date on which this catalog read them.
   - key: source-bulk-download
     rel: related
     href: https://www.acq.osd.mil/eie/imr/rpid/disdi/Downloads/installations_ranges.zip
     type: application/zip
-    title: MIRTA bulk download (as a ZIP, from the page's own "(2024)"-labeled link)
+    title: MIRTA ZIP download on the DISDI program page
     description: >-
-      DISDI's own bulk-download bundle of the same release this catalog
-      queries through the FeatureServer, linked from the DISDI program
-      page under "Geospatial Information for U.S. Military Installations,
-      Ranges, and Training Areas (2024)". A link, not an asset: this
-      catalog holds no cached copy of this zip to checksum honestly.
+      The ZIP file that the DISDI program page links as "Download
+      Geospatial Information for U.S. Military Installations, Ranges, and
+      Training Areas". The builder does not read this file. It reads the
+      feature service.
 links:
   - rel: related
     href: https://parquetry.geomermaids.com/census/catalog/catalog.json
     type: application/json
-    title: US Census TIGER/Line boundaries (county/state overlay target; no per-row county_geoid on this collection -- see AGENTS.md)
+    title: US Census TIGER/Line boundaries (the county polygons for the county recipe in AGENTS.md)
   - rel: related
     href: https://github.com/portolan-mirrors/us-federal-data/blob/main/catalog/defense/mirta_installations/README.md
     type: text/markdown
-    title: defense/mirta_installations (the point half of MIRTA)
+    title: defense/mirta_installations (the point locations of MIRTA)
 changes_note: >-
-  Changes from the source: snake_case column names; SITEREPORTINGCOMPONENT,
-  SITEOPERATIONALSTATUS, ISJOINTBASE, ISFIRRMASITE and ISCUI values are
-  lowercased before decoding (the raw service mixes casing, for example
-  "No" and "no" for the same value); SITEREPORTINGCOMPONENT and
-  SITEOPERATIONALSTATUS are decoded against the point layer's own
-  published domain (which this builder also uses to decode the boundary
-  layer -- see AGENTS.md) into derived `component` and
-  `operational_status` columns, joined in at build time rather than
-  hand-transcribed; the three yes/no/tbd flag columns become
-  nullable booleans (`tbd` to NULL). A derived `area_km2` replaces the
-  source's own Shape__Area/Shape__Length (computed in the service's
-  storage spatial reference, degrees, not a usable area unit); invalid
-  polygons are repaired (a buffer(0)) before area is computed and before
-  the file is written. Columns that are blank or constant-"na" on every
-  row of this release (SE_ANNO_CAD_DATA, FEATUREDESCRIPTION, MEDIAID) are
-  dropped, as are MIRTALOCATIONSIDPK (blank on every row despite its
-  "Primary Key Identifier" alias) and SDSID (NULL on nearly every row) --
-  see AGENTS.md for why neither can serve as the join key to
-  `defense/mirta_installations`. Columns marked *Derived.* are computed by
-  this catalog; every other value is as published.
+  Changes from the source: the builder makes the same changes to the
+  shared columns as in
+  [`mirta_installations`](../mirta_installations/README.md#source-and-license),
+  and it decodes this layer with the coded-value domains of layer 0,
+  because layer 1 publishes none. It adds no county column. It repairs
+  invalid polygons with a zero-width buffer, adds the derived `area_km2`,
+  and drops the source columns Shape__Area and Shape__Length.
+  [AGENTS.md](AGENTS.md#how-this-file-was-built) gives the number of rows
+  with a value in each dropped column. Columns marked *Derived.* are
+  computed by this catalog. Each other value is as published.

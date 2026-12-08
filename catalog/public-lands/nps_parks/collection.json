@@ -9,7 +9,7 @@
   ],
   "id": "public-lands/nps_parks",
   "title": "NPS park units, boundaries and visits",
-  "description": "Every National Park Service unit's legislated boundary (437 polygons, 429 distinct unit codes, 8 codes covering 2 polygons each — see AGENTS.md), from the [NPS Land Resources Division's boundary and tract data service](https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer), paired with a monthly [NPS Visitor Use Statistics](https://www.nps.gov/subjects/socialscience/visitor-use-statistics.htm) table (193,696 rows, 1979-2025) and a joined copy carrying each unit's 2025 recreation visits, 10-year visit change and peak visitation month alongside its polygon. Boundaries are the unit's legislated extent, not a record of NPS land ownership (inholdings exist inside most units; see AGENTS.md and the linked tract layer). Visit-counting methods differ by unit type, so a cross-type comparison of recreation visits is rough, per NPS's own program description. Read the [AGENTS.md](AGENTS.md) guide for the unit_code join key, the county crosswalk and tested queries. Source: NPS Land Resources Division boundaries and NPS Visitor Use Statistics (https://irma.nps.gov/Stats/). License: Public domain (US government work).",
+  "description": "National Park Service unit boundaries (437 polygons, 429 distinct unit codes, 8 codes covering 2 polygons each; see AGENTS.md), from the [NPS Land Resources Division's boundary and tract data service](https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer), paired with a monthly [NPS Visitor Use Statistics](https://www.nps.gov/subjects/socialscience/visitor-use-statistics.htm) table (193,696 rows, 1979-2025) and a joined copy carrying each unit's 2025 recreation visits, 10-year visit change and peak visitation month alongside its polygon. Boundaries are the unit's legislated extent, not a record of NPS land ownership (see AGENTS.md and the linked tract layer). Visit-counting methods differ between units, so a comparison of recreation visits across units is rough. Read the [AGENTS.md](AGENTS.md) guide for the unit_code join key, the county crosswalk and tested queries. Source: NPS Land Resources Division Boundary and Tract Data Service (https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "national parks",
@@ -25,7 +25,7 @@
   "providers": [
     {
       "name": "National Park Service",
-      "description": "Federal agency within the Department of the Interior. The Land Resources Division (LRD) compiles and maintains unit boundary and tract (land ownership) data; the NPS Social Science Program's IRMA Stats office compiles and publishes monthly recreation-visit counts submitted by every park unit.",
+      "description": "The Land Resources Division creates the unit boundary and tract data. The NPS Social Science Program coordinates the collection of visitor use statistics, published through IRMA Stats.",
       "roles": [
         "producer",
         "licensor"
@@ -69,12 +69,12 @@
     {
       "name": "objectid",
       "type": "int64",
-      "description": "ArcGIS feature id for this row in the source service. Not a stable long-term key across a future NPS re-publish of the service; use area_id."
+      "description": "ArcGIS feature id for this row in the source service. Use area_id as the key."
     },
     {
       "name": "area_id",
       "type": "int64",
-      "description": "NPS Land Resources Division's own stable identifier for one polygon (sub-area) in this boundary layer. Primary key for a row in this table. `unit_code` is NOT unique: 8 unit codes each cover 2 rows, one per legally distinct sub-area sharing that administrative code (see AGENTS.md)."
+      "description": "The source service's AreaID field, one value for each polygon in this boundary layer. Unique: the primary key for a row in this table. `unit_code` is NOT unique: 8 unit codes each cover 2 rows with different unit_type values (see AGENTS.md)."
     },
     {
       "name": "unit_code",
@@ -99,17 +99,17 @@
     {
       "name": "state",
       "type": "string",
-      "description": "State(s)/territory postal code(s), exactly as NPS publishes it: usually one code, sometimes hyphen-joined for a multi-state unit (for example 'ID-MT-WY'), and for at least one long linear unit a free-text direction instead of a clean list (the Appalachian National Scenic Trail's own row reads 'ME TO GA'). Do not split on '-' and assume every token is a 2-letter code without checking."
+      "description": "State text as NPS publishes it, not a clean code list. 381 rows hold one two-letter code and 43 hold a hyphen-joined list (for example 'ID-MT-WY'). The other values in this release are: 'CA 3/', 'CO 1/', 'CT TO MA', 'FL 5/', 'FL 6/', 'GUAM', 'MD-VA 2/', 'ME TO GA 4/', 'NMI', 'NY TO ND', 'SAMOA', 'VA TO NY', 'WA 1/'. The service gives no description of the field or of the trailing 'N/' marks."
     },
     {
       "name": "region",
       "type": "string",
-      "description": "NPS regional office code (for example IMR, PWR, NCR, AKR)."
+      "description": "NPS region code as the service publishes it: AKR (23), IMR (87), MWR (65), NCR (37), NER (88), PWR (64), SER (73). The service gives no decode and this catalog adds none."
     },
     {
       "name": "status",
       "type": "string",
-      "description": "NPS Land Resources Division's own Status field: 'Official' or 'Legacy', measured at 421/16 across 437 rows in this release. The service's own field metadata gives no definition of the distinction; see AGENTS.md."
+      "description": "NPS Land Resources Division's own Status field: 'Official' on 421 rows and 'Legacy' on 16 of 437 in this release. The service's own field metadata gives no definition of the distinction; see AGENTS.md."
     },
     {
       "name": "date_edit",
@@ -119,17 +119,17 @@
     {
       "name": "metadata_url",
       "type": "string",
-      "description": "Per-polygon FGDC metadata XML, linked from the source service's own METADATA field. Measured: this URL's host (landsnet.nps.gov) did not resolve from outside NPS's network during this collection's own research (DNS failure); kept as-published, not verified reachable."
+      "description": "The source service's own METADATA field, a URL for each polygon. The host is landsnet.nps.gov on each row. That host did not resolve in a DNS lookup on 2026-12-08. Kept as published."
     },
     {
       "name": "irma_reference",
       "type": "string",
-      "description": "Link to the IRMA DataStore download page for this boundary release (the same reference nearly every feature in the source service points to)."
+      "description": "The source service's own IRMAReference field, an IRMA DataStore URL. 1 distinct value(s) in this release."
     },
     {
       "name": "area_km2",
       "type": "float64",
-      "description": "Derived. Geodesic area in square kilometers (pyproj, WGS84 ellipsoid), computed from this row's own geometry — not an NPS-supplied acreage figure, and not a planar/projected approximation (this collection's polygons span Guam to Puerto Rico, too wide a longitude range for one low-distortion projected CRS)."
+      "description": "Derived. Geodesic area in square kilometers (pyproj, WGS84 ellipsoid), computed from this row's own geometry. It is not an NPS-supplied acreage figure and not a planar approximation."
     },
     {
       "name": "area_acres",
@@ -139,7 +139,7 @@
     {
       "name": "geometry",
       "type": "geometry",
-      "description": "Derived. Polygon/multipolygon (WKB, OGC:CRS84), reprojected from the source service's own custom CRS (Esri wkid 104145) at fetch time. Checked for an antimeridian-crossing ring after reprojection (none found in this release; see AGENTS.md)."
+      "description": "Derived. Polygon/multipolygon (WKB, OGC:CRS84), reprojected from the source service's own custom CRS (Esri wkid 104145) at fetch time. No polygon's bounding box spans the antimeridian in this release."
     },
     {
       "name": "bbox",
@@ -165,7 +165,7 @@
       "href": "./nps_parks_latest.pmtiles",
       "type": "application/vnd.pmtiles",
       "title": "NPS park units, latest visits, PMTiles (layer: parks)",
-      "description": "Vector tiles of the joined copy (boundaries plus latest-year visits metrics), carrying the properties this collection's 5 map styles use.",
+      "description": "Vector tiles of the joined copy (boundaries plus latest-year visits metrics), carrying the properties this collection's map styles use.",
       "roles": [
         "visual"
       ],
@@ -179,7 +179,7 @@
       "href": "./styles/unit-type.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Unit type",
-      "description": "Categorical by NPS's own unit-type designation (national park, monument, historic site and more; 22 measured in this release), green/teal/olive hues.",
+      "description": "Categorical by NPS's own unit-type designation (22 distinct values in this release), green/teal/olive hues.",
       "roles": [
         "style",
         "default"
@@ -224,7 +224,7 @@
       "href": "./styles/area.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Unit area (log scale)",
-      "description": "Sequential green, 6 buckets at measured quantile breaks of log10(area_km2) — a linear scale would show almost every unit as the smallest bucket next to Wrangell-St Elias. The PMTiles carry a tiling-only `area_km2_log10` property (log10 of the GeoParquet's own area_km2, not a separately published column) for this one style's paint expression.",
+      "description": "Sequential green, 6 buckets at measured quantile breaks of log10(area_km2). The PMTiles carry a tiling-only `area_km2_log10` property (log10 of the GeoParquet's own area_km2, not a separately published column) for this one style's paint expression.",
       "roles": [
         "style"
       ],
@@ -251,7 +251,7 @@
       ],
       "file:size": 830645,
       "file:checksum": "12207b1a041a7365bc1cc6a93ca89f496e4168bf3e2bfd950cca7303b805df7adb07",
-      "description": "One row per unit code, year and month, 1979-2025. Non-spatial: joins to the boundary and joined-copy tables on unit_code. See AGENTS.md for the 8 units with no boundary polygon that live only here.",
+      "description": "One row per unit code, year and month, 1979-2025. Non-spatial: joins to the boundary and joined-copy tables on unit_code. See AGENTS.md for the 8 units with no boundary polygon that are only in this table.",
       "table:row_count": 193696,
       "table:columns": [
         {
@@ -277,12 +277,12 @@
         {
           "name": "recreation_visitors",
           "type": "int64",
-          "description": "Monthly recreation visits, as NPS Stats defines and each unit reports them. Counting method differs by unit type (road counters, ticket/permit sales, sampled estimates); cross-type comparisons are rough (see AGENTS.md)."
+          "description": "Monthly recreation visits, as the NPS Stats service reports them. Counting methods differ between units (see AGENTS.md)."
         },
         {
           "name": "non_recreation_visitors",
           "type": "int64",
-          "description": "Monthly non-recreation visits (for example through-traffic on a road that crosses a unit without stopping), as NPS Stats reports them."
+          "description": "Monthly non-recreation visits, as the NPS Stats service reports them."
         }
       ]
     },
@@ -295,14 +295,14 @@
       ],
       "file:size": 33441749,
       "file:checksum": "122052caa890d5655b5ff59b287884f2ad5c880bff7ffb8410f0f37987ed01f3f232",
-      "description": "The 'joined copy' the issue asked for: every boundary polygon plus its unit's 2025 recreation visits, 10-year visit change and peak visitation month. This is what this collection's PMTiles and every map style are built from.",
+      "description": "The joined copy: each boundary polygon plus its unit's 2025 recreation visits, 10-year visit change and peak visitation month. The PMTiles and the map styles are built from this table.",
       "table:primary_geometry": "geometry",
       "table:row_count": 437,
       "table:columns": [
         {
           "name": "unit_code",
           "type": "string",
-          "description": "See the boundary table. NOT unique here either: this is the joined copy at the boundary table's own grain (437 rows), so an 8 split unit's 2 polygons both carry the same unit-level visits metrics, repeated."
+          "description": "See the boundary table. NOT unique here either: this is the joined copy at the boundary table's own grain (437 rows), so the 2 polygons of each of the 8 split units both carry the same unit-level visits metrics."
         },
         {
           "name": "unit_name",
@@ -347,7 +347,7 @@
         {
           "name": "visits_latest_year",
           "type": "float64",
-          "description": "Derived. Sum of recreation_visitors for 2025, the latest year with data at build time, across whatever months are on file for that unit (12 most years). NULL where a unit has zero rows for this year (see AGENTS.md's no-visits-data unit list) — a unit that reported but had zero visitors would show 0, not NULL; this is a row-presence check, not a suppression rule."
+          "description": "Derived. Sum of recreation_visitors for 2025, the latest year with data at build time, across the months on file for that unit. NULL where a unit has no row for this year (34 rows). A unit with rows that sum to zero shows 0 (1 row(s))."
         },
         {
           "name": "visits_baseline_year",
@@ -366,8 +366,8 @@
         },
         {
           "name": "peak_month",
-          "type": "int32",
-          "description": "Derived. The calendar month (1-12) with the highest total recreation_visitors summed over the trailing 10 years ending 2025. A tie keeps the lower month number. NULL where a unit's recreation_visitors are zero in every one of those months."
+          "type": "float64",
+          "description": "Derived. The calendar month (1-12) with the highest total recreation_visitors summed over the trailing 10 years ending 2025. A tie keeps the lower month number. NULL where the unit has no row in those years or its rows sum to zero (34 rows). The file stores the column as a float because of the NULLs."
         },
         {
           "name": "peak_month_name",
@@ -395,13 +395,13 @@
       ],
       "file:size": 23873,
       "file:checksum": "1220eaadde3f80be78b4ed5a9d12b5b3b513e403d0a25cad3adadb4d1545211b6f57",
-      "description": "Every unit/county pair with a geodesic overlap of at least 0.01 km2 between this unit's dissolved boundary and TIGER/Line 2026 counties, with the overlap area and share. Many rows per unit_code; see AGENTS.md for why this is a crosswalk and not a county_geoid column.",
+      "description": "Each unit/county pair with a geodesic overlap of at least 0.01 km2 between this unit's dissolved boundary and TIGER/Line 2026 counties, with the overlap area and share. Many rows per unit_code; see AGENTS.md for why this is a crosswalk and not a county_geoid column.",
       "table:row_count": 862,
       "table:columns": [
         {
           "name": "unit_code",
           "type": "string",
-          "description": "NPS's 4-letter alpha unit code. Many rows per code where a unit's boundary spans more than one county (most units: measured mean of just over 2 counties per unit in this release)."
+          "description": "NPS's 4-letter alpha unit code. One row for each county that the unit's boundary overlaps: 158 of the 401 units in this table have more than one row (median 1, maximum 90 for APPA). 28 unit codes in the boundary table have no row here."
         },
         {
           "name": "county_geoid",
@@ -421,7 +421,7 @@
         {
           "name": "overlap_share_of_unit",
           "type": "float64",
-          "description": "Derived. overlap_area_km2 divided by this unit's own total area_km2 (from the dissolved boundary, which for an 8 split unit sums both its polygons' area, unlike the per-polygon area_km2 in the boundary and joined-copy tables). The county with the highest share for a unit_code is its 'primary' county."
+          "description": "Derived. overlap_area_km2 divided by this unit's own total area_km2 (from the dissolved boundary, which for a split unit sums the area of both polygons, unlike the per-polygon area_km2 in the boundary and joined-copy tables)."
         }
       ]
     }
@@ -452,9 +452,9 @@
     },
     {
       "rel": "via",
-      "href": "https://irma.nps.gov/Stats/",
+      "href": "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer",
       "type": "text/html",
-      "title": "NPS Land Resources Division boundaries and NPS Visitor Use Statistics (original source)"
+      "title": "NPS Land Resources Division Boundary and Tract Data Service (original source)"
     },
     {
       "rel": "license",
@@ -502,7 +502,7 @@
       "rel": "related",
       "href": "https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-data-overview",
       "type": "text/html",
-      "title": "USGS Protected Areas Database (PAD-US) — all federal/state/local protected land, a natural companion to this NPS-only collection"
+      "title": "USGS Protected Areas Database (PAD-US) data overview"
     },
     {
       "rel": "pmtiles",
@@ -518,21 +518,28 @@
       "href": "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/2",
       "type": "application/json",
       "title": "NPS Land Resources Division Boundary and Tract Data Service, boundary layer (ArcGIS FeatureServer)",
-      "description": "The authoritative, live ArcGIS FeatureServer this collection's polygons are queried from (layer 2, `nps_boundary`). Also download the same data directly from NPS at https://irma.nps.gov/DataStore/DownloadFile/757730 (the same reference every feature's own `irma_reference` field points to). A link, not an asset: it is a live queryable service, not a static file, and NPS can revise any unit's boundary at any time."
+      "description": "The layer this collection's polygons are queried from (layer 2, `nps_boundary`). Each feature's `irma_reference` field holds an IRMA DataStore URL, https://irma.nps.gov/DataStore/DownloadFile/757730. A link, not an asset: it is a live queryable service, not a static file."
     },
     {
       "rel": "related",
       "href": "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/1",
       "type": "application/json",
       "title": "NPS Land Resources Division Boundary and Tract Data Service, tract (ownership) layer",
-      "description": "The same ArcGIS service's tract-level land-ownership layer (`nps_tracts`; see this collection's own collection.json for the measured feature count), showing fee/easement/ inholding status parcel by parcel inside and outside each unit's boundary. Not mirrored by this collection (out of scope: an order of magnitude more rows than the boundary layer, at a different grain); linked here because it is the authoritative answer to \"does NPS own this parcel inside the boundary\", which this collection's boundary polygons alone cannot answer. See AGENTS.md's \"boundary is not ownership\" quirk."
+      "description": "The same ArcGIS service's tract layer (`nps_tracts`). The `nps:tract_layer_feature_count` field in collection.json holds its feature count at build time. This collection does not mirror it. See the \"Boundary is not ownership\" quirk in AGENTS.md."
+    },
+    {
+      "rel": "related",
+      "href": "https://irma.nps.gov/Stats/",
+      "type": "text/html",
+      "title": "NPS Visitor Use Statistics (IRMA Stats), source of the visits table",
+      "description": "The NPS Stats site for visitor use statistics. The visits table and the visits columns of the joined copy come from its REST service, linked next."
     },
     {
       "rel": "related",
       "href": "https://irmaservices.nps.gov/v3/rest/stats/help",
       "type": "text/html",
-      "title": "NPS IRMA Stats REST service, operations list",
-      "description": "The help page of the live REST service this collection's visits table is built from. The build calls its `visitation` operation (`/v3/rest/stats/visitation?startYear=YYYY&endYear=YYYY`, XML, no working per-unit filter — see AGENTS.md); that path answers HTTP 500 without those parameters. Human-facing reports at https://irma.nps.gov/Stats/."
+      "title": "NPS IRMA Stats REST service, operations list (API of the visits table)",
+      "description": "The help page of the REST service this collection's visits table is built from. The build calls its `visitation` operation (`/v3/rest/stats/visitation?startYear=YYYY&endYear=YYYY`, XML) for all units. The operation also takes a `unitCodes` filter. It answered HTTP 500 with no year parameter on 2026-12-08."
     }
   ],
   "table:primary_geometry": "geometry",

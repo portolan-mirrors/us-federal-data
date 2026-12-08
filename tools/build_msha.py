@@ -24,41 +24,22 @@ discipline (attested/cited/derived):
   Mines.txt, fetched 2026-12-04): LONGITUDE is "denoting the mine location
   shown in the following format: XXX.XXXXXX (3.6)" and LATITUDE "xx.xxxxxx
   (2.6)" — i.e. plain decimal degrees, not a packed DMS integer.
-- **Derived** (measured against the live October-vintage Mines.txt, 92,144
-  rows): every non-blank LONGITUDE/LATITUDE value parses directly as a
-  float (`try_cast` never failed); no value's magnitude or digit pattern
-  matches a packed DDDMMSS encoding. The portolan-data#96 issue's "packed
-  DMS coordinates" quirk was checked against this release and is **not
-  present** — this builder still defends against a missing longitude minus
-  sign (measured 0 affected rows this release: every non-blank longitude
-  already carries one) by flipping the sign of any positive longitude
-  outside Guam/the Northern Mariana Islands (the only two MSHA states in
-  the Eastern hemisphere, and measured to have zero mines with coordinates
-  in this release).
-- **Derived** (measured): 63 rows carry an impossible value (|longitude| >
-  180 or |latitude| > 90) — all 63 are the identical pair `(-180.999,
-  90.9997)`/`(-180.998888, 90.999722)` in West Virginia, clearly a fixed
-  "unknown location" sentinel rather than a real coordinate. A second,
-  larger class of bad coordinates was found by cross-checking: this
-  builder spatial-joins every in-range point to US Census TIGER counties
-  (`lib.tiger_join.spatial_join`, which also derives `state_geoid`) and
-  compares the resulting state to MINES.STATE, MSHA's own reported state.
-  1,074 rows land in a *different* state than MSHA reports for that mine
-  (for example a mine MSHA lists in Alabama whose coordinate lands in
-  Florida or Kentucky), and 717 more land outside every US state polygon
-  entirely (several hundred share the exact coordinate pair
-  `(-95, 9.833333)`, which is open ocean off Central America, referenced
-  from 16 different states' mines — another shared sentinel, not a real
-  place). All 1,854 rows (63 + 1,074 + 717) keep their row in the table;
-  their `geometry`/`county_geoid`/`state_geoid` are set NULL and they are
-  excluded from the PMTiles, the same policy as a mine with no coordinate
-  at all.
+- **Derived** (the builder measures each count at build time and logs it).
+  Each non-blank LONGITUDE and LATITUDE value parses as a decimal float.
+  The builder changes the sign of a positive longitude outside Guam and
+  the Northern Mariana Islands. It sets to NULL a coordinate with
+  |longitude| > 180 or |latitude| > 90.
+- **Derived** (the builder measures each count at build time). The builder
+  joins each in-range point to US Census TIGER counties
+  (`lib.tiger_join.spatial_join`). It compares the state of the county to
+  MINES.STATE. A point in a different state, or outside each state polygon,
+  keeps its row. The builder sets its `geometry`, `county_geoid` and
+  `state_geoid` to NULL. The PMTiles do not hold these rows. AGENTS.md
+  states the counts.
 - **Attested** (Mines_Definition_File.txt for `MINES`, `MINE_ID`): "It is a
   unique primary key to join to the Inspections, Mine Address, Accidents,
-  Annual Employ/Prod and Qrtly Employ/Prod tables" — every MINE_ID in every
-  file checked here is already a 7-character zero-padded string; this
-  builder still zero-pads defensively (measured 0 rows needed it) per the
-  portolan-data#96 issue's explicit instruction.
+  Annual Employ/Prod and Qrtly Employ/Prod tables". The builder pads each
+  MINE_ID with zeros to 7 characters and counts the rows that needed it.
 - **Derived** (measured): MinesProdYearly.txt's live header does **not**
   match its own `MineSProdYearly_Definition_File.txt` — the file ships
   `CALENDAR_YR`, `ANNUAL_HRS`, `ANNUAL_COAL_PROD`, `AVG_ANNUAL_EMPL`,
@@ -116,6 +97,40 @@ USER_AGENT = (
 
 STAGE = STAGING / "msha"
 COLL_DIR = stac_lib.CATALOG / SUB_CATALOG / COLLECTION_ID
+
+DATA_URL = (
+    "https://data.source.coop/portolan-mirrors/us-federal-data/"
+    "energy/msha_mines/msha_mines.parquet"
+)
+EMP_PROD_URL = DATA_URL.replace(
+    "msha_mines.parquet", "msha_mines_employment_production.parquet",
+)
+SAFETY_URL = DATA_URL.replace("msha_mines.parquet", "msha_mines_safety.parquet")
+
+# 30 CFR 50.1 sets the 200,000-hour base for MSHA injury incidence rates.
+# Fetched 2026-12-08 from the eCFR renderer API.
+CFR_50_1_URL = "https://www.ecfr.gov/current/title-30/section-50.1"
+CFR_50_1_QUOTE = (
+    "MSHA will develop rates of injury occurrence (incident rates or IR), "
+    "on the basis of 200,000 hours of employee exposure (equivalent to 100 "
+    "employees working 2,000 hours per year)."
+)
+# 30 CFR 57.22003 defines the mine gas categories. Fetched 2026-12-08.
+CFR_57_22003_URL = "https://www.ecfr.gov/current/title-30/section-57.22003"
+
+# The tile arguments. build() gives them to tylertoo, and AGENTS.md prints
+# the same command.
+TILE_LAYER = "mines"
+TILE_NAME = "MSHA mines"
+TILE_DESCRIPTION = "US mines regulated by MSHA: active, intermittent and abandoned"
+TILE_ATTRIBUTION = "MSHA Mine Data Retrieval System (public domain)"
+TILE_PROPERTIES = [
+    "mine_id", "current_mine_name", "coal_metal_ind", "current_mine_type",
+    "current_mine_status", "commodity_group", "state", "county_geoid",
+    "state_geoid", "no_employees", "current_operator_name",
+    "latest_quarter_avg_employees", "latest_year_coal_tons",
+    "violation_rate_per_200k_hours",
+]
 
 ZIPS = {
     "mines": ("Mines.zip", "Mines.txt"),
@@ -485,35 +500,91 @@ def probe() -> bool:
 
 
 def docs() -> None:
-    """Regenerate README.md with no network call and no data rebuild.
+    """Regenerate README.md and AGENTS.md with no network call and no data
+    rebuild. The function measures the three published files and reads the
+    release facts that build() records in collection.json.
 
     Run: python3 tools/build_msha.py --docs-only
     """
     coll = json.loads((COLL_DIR / "collection.json").read_text())
-    data_path = COLL_DIR / f"{COLLECTION_ID}.parquet"
+    con = _docs_connection()
+    measured = _measure(con)
+    body = _readme_body(measured, coll)
+    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
+    _write_agents_md(measured, coll, con)
+    con.close()
+    log(COLLECTION_ID, "README.md and AGENTS.md regenerated (docs-only; no network, no rebuild)")
 
+
+def _docs_connection():
+    """A DuckDB connection with the views `t` (mine points), `e`
+    (employment_production) and `s` (safety) on the published files."""
     import duckdb
     con = duckdb.connect()
     con.execute("INSTALL spatial; LOAD spatial;")
-    con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{data_path}')")
-    status_counts = con.execute(
-        "SELECT current_mine_status, count(*) FROM t GROUP BY 1 ORDER BY 2 DESC"
-    ).fetchall()
-    commodity_counts = con.execute(
-        "SELECT commodity_group, count(*) FROM t "
-        "WHERE current_mine_status = 'Active' GROUP BY 1 ORDER BY 2 DESC"
-    ).fetchall()
-    row_count = con.execute("SELECT count(*) FROM t").fetchone()[0]
-    n_no_coords = con.execute("SELECT count(*) FROM t WHERE geometry IS NULL").fetchone()[0]
-    bbox_row = con.execute(
-        "SELECT min(ST_X(geometry)), min(ST_Y(geometry)), "
-        "max(ST_X(geometry)), max(ST_Y(geometry)) FROM t WHERE geometry IS NOT NULL"
-    ).fetchone()
-    con.close()
+    for view, suffix in (("t", ""), ("e", "_employment_production"), ("s", "_safety")):
+        path = COLL_DIR / f"{COLLECTION_ID}{suffix}.parquet"
+        con.execute(f"CREATE VIEW {view} AS SELECT * FROM read_parquet('{path}')")
+    return con
 
-    body = _readme_body(row_count, status_counts, commodity_counts, n_no_coords, bbox_row, coll)
-    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    log(COLLECTION_ID, "README.md regenerated (docs-only; no network, no rebuild)")
+
+def _measure(con) -> dict:
+    """The facts that the docs and the column descriptions state, measured
+    from the published files."""
+    one = lambda sql: con.execute(sql).fetchone()[0]  # noqa: E731
+    return {
+        "row_count": one("SELECT count(*) FROM t"),
+        "status_counts": con.execute(
+            "SELECT current_mine_status, count(*) FROM t GROUP BY 1 ORDER BY 2 DESC"
+        ).fetchall(),
+        "commodity_counts": con.execute(
+            "SELECT commodity_group, count(*) FROM t "
+            "WHERE current_mine_status = 'Active' GROUP BY 1 ORDER BY 2 DESC"
+        ).fetchall(),
+        "mine_types": [r[0] for r in con.execute(
+            "SELECT current_mine_type FROM t WHERE current_mine_type IS NOT NULL "
+            "GROUP BY 1 ORDER BY count(*) DESC"
+        ).fetchall()],
+        "n_no_geom": one("SELECT count(*) FROM t WHERE geometry IS NULL"),
+        "bbox": con.execute(
+            "SELECT min(ST_X(geometry)), min(ST_Y(geometry)), "
+            "max(ST_X(geometry)), max(ST_Y(geometry)) FROM t WHERE geometry IS NOT NULL"
+        ).fetchone(),
+        "n_fips_both": one(
+            "SELECT count(*) FROM t WHERE county_geoid IS NOT NULL "
+            "AND fips_cnty_cd IS NOT NULL"
+        ),
+        "n_fips_equal": one(
+            "SELECT count(*) FROM t WHERE right(county_geoid, 3) = lpad(fips_cnty_cd, 3, '0')"
+        ),
+        "gas_categories": con.execute(
+            "SELECT mine_gas_category_cd, count(*) FROM t "
+            "WHERE mine_gas_category_cd IS NOT NULL GROUP BY 1 ORDER BY 1"
+        ).fetchall(),
+        "n_gas_null": one("SELECT count(*) FROM t WHERE mine_gas_category_cd IS NULL"),
+        "n_points_quarter": one(
+            "SELECT count(*) FROM t WHERE latest_quarter_avg_employees IS NOT NULL"
+        ),
+        "n_points_coal": one("SELECT count(*) FROM t WHERE latest_year_coal_tons IS NOT NULL"),
+        "n_points_rate": one(
+            "SELECT count(*) FROM t WHERE violation_rate_per_200k_hours IS NOT NULL"
+        ),
+        "n_emp_rows": one("SELECT count(*) FROM e"),
+        "n_emp_quarter_null": one(
+            "SELECT count(*) FROM e WHERE latest_quarter_avg_employees IS NULL"
+        ),
+        "n_emp_coal": one("SELECT count(*) FROM e WHERE latest_year_coal_tons IS NOT NULL"),
+        "n_emp_coal_zero": one("SELECT count(*) FROM e WHERE latest_year_coal_tons = 0"),
+        "n_safety_rows": one("SELECT count(*) FROM s"),
+        "n_safety_no_events": one(
+            "SELECT count(*) FROM s WHERE accidents_total = 0 AND violations_total = 0"
+        ),
+        "n_hours_null": one("SELECT count(*) FROM s WHERE hours_worked_trailing IS NULL"),
+        "n_hours_zero": one("SELECT count(*) FROM s WHERE hours_worked_trailing = 0"),
+        "n_rate_null": one(
+            "SELECT count(*) FROM s WHERE violation_rate_per_200k_hours IS NULL"
+        ),
+    }
 
 
 def build() -> None:
@@ -613,7 +684,6 @@ def build() -> None:
     joined.loc[bad_coord, "geometry"] = None
     joined.loc[bad_coord, "county_geoid"] = None
     joined.loc[bad_coord, "state_geoid"] = None
-    n_bad_coord = int(bad_coord.sum())
 
     mines = gpd.GeoDataFrame(joined, geometry="geometry", crs="EPSG:4326")
     # Internal MSHA assessment-control bookkeeping number, not a mine fact.
@@ -638,13 +708,6 @@ def build() -> None:
     con.execute("INSTALL spatial; LOAD spatial;")
     con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{final_parquet}')")
     row_count = con.execute("SELECT count(*) FROM t").fetchone()[0]
-    status_counts = con.execute(
-        "SELECT current_mine_status, count(*) FROM t GROUP BY 1 ORDER BY 2 DESC"
-    ).fetchall()
-    commodity_counts = con.execute(
-        "SELECT commodity_group, count(*) FROM t "
-        "WHERE current_mine_status = 'Active' GROUP BY 1 ORDER BY 2 DESC"
-    ).fetchall()
     n_no_geom = con.execute("SELECT count(*) FROM t WHERE geometry IS NULL").fetchone()[0]
     bbox_row = con.execute(
         "SELECT min(ST_X(geometry)), min(ST_Y(geometry)), "
@@ -663,19 +726,12 @@ def build() -> None:
     ).fetchone()[0]
 
     pmtiles_path = COLL_DIR / f"{COLLECTION_ID}.pmtiles"
-    include_props = [
-        "mine_id", "current_mine_name", "coal_metal_ind", "current_mine_type",
-        "current_mine_status", "commodity_group", "state", "county_geoid",
-        "state_geoid", "no_employees", "current_operator_name",
-        "latest_quarter_avg_employees", "latest_year_coal_tons",
-        "violation_rate_per_200k_hours",
-    ]
     tile_stats = tiles_lib.tylertoo(
         final_parquet, pmtiles_path,
-        layer="mines", name="MSHA mines",
-        description="US mines regulated by MSHA: active, intermittent and abandoned",
-        attribution="MSHA Mine Data Retrieval System (public domain)",
-        include=include_props,
+        layer=TILE_LAYER, name=TILE_NAME,
+        description=TILE_DESCRIPTION,
+        attribution=TILE_ATTRIBUTION,
+        include=TILE_PROPERTIES,
     )
     log(COLLECTION_ID, f"tylertoo: {tile_stats}")
 
@@ -688,52 +744,50 @@ def build() -> None:
     data_path = COLL_DIR / final_parquet.name
 
     definitions = parse_definition_file(_definition_path("mines"))
-    # tiger_join.spatial_join's own "matched" count (join_report["matched"])
-    # is measured before this builder's state-plausibility check nulls a
-    # further n_bad_coord rows (a county match whose state disagrees with
-    # MSHA's own `state`, or no match at all) -- the shipped, post-nulling
-    # count is measured directly off the final `mines` frame instead of
-    # recomputed by subtraction, so it can never drift from what actually
-    # got written.
+    # The count of rows with a county GEOID comes from the final frame. The
+    # join report counts its matches before the state check removes rows.
     county_geoid_populated = int(mines["county_geoid"].notna().sum())
+    release = {
+        "latest_quarter": quarter_label,
+        "latest_full_year": latest_full_year,
+        "trailing_start_year": trailing_start_year,
+        "accident_years": list(acc_year_range),
+        "violation_years": list(vio_year_range),
+        "no_coordinates": facts["no_coordinates"],
+        "out_of_range": facts["out_of_range"],
+        "mine_id_padded": facts["mine_id_padded"],
+        "longitude_sign_fixed": facts["longitude_sign_fixed"],
+        "state_mismatch": n_mismatch,
+        "outside_state_polygons": n_unmatched,
+    }
+    con.execute(f"CREATE VIEW e AS SELECT * FROM read_parquet('{emp_prod_path}')")
+    con.execute(f"CREATE VIEW s AS SELECT * FROM read_parquet('{safety_path}')")
+    measured = _measure(con)
     columns = _table_columns(
-        mines, definitions, n_bad_coord, facts, join_report, county_geoid_populated,
+        mines, definitions, release, measured, join_report, county_geoid_populated,
     )
 
     emp_key, emp_asset = stac_lib.data_asset(
         emp_prod_path,
-        f"Employment and production, latest quarter ({quarter_label}) and "
-        f"latest full year ({latest_full_year})",
+        f"Employment and production, {quarter_label} and {latest_full_year}",
         row_count=len(emp_prod), primary_geometry=None,
         key="employment_production",
-        description=(
-            "One row per mine with employment/production data on file: "
-            f"latest reported quarter ({quarter_label}) employee count, "
-            "hours worked and coal production, plus the latest full "
-            f"calendar year's ({latest_full_year}) total coal production. "
-            "Joins to the mine points on mine_id."
-        ),
+        description=_employment_production_description(release),
     )
+    emp_asset["table:columns"] = _employment_production_columns(release, measured)
     safety_key, safety_asset = stac_lib.data_asset(
         safety_path,
         "Accident and violation counts, rolled up per mine",
         row_count=len(safety), primary_geometry=None, key="safety",
-        description=(
-            "One row per mine with an accident or violation on file: "
-            "all-time accident/fatality/injury and violation counts, plus "
-            "trailing-3-calendar-year counts and a violations- and "
-            "injuries-per-200,000-hours rate (OSHA's incidence-rate "
-            "convention; NULL where trailing hours are 0 or unreported, "
-            "never a divide-by-zero 0). Joins to the mine points on "
-            "mine_id."
-        ),
+        description=_safety_description(release),
     )
+    safety_asset["table:columns"] = _safety_columns(release, measured)
 
     stac_lib.write_collection(
         sub_catalog=SUB_CATALOG,
         collection_id=COLLECTION_ID,
         title="MSHA mines",
-        description=_description(row_count, status_counts, commodity_counts),
+        description=_description(measured, release),
         keywords=[
             "mining", "coal", "metal", "stone", "sand and gravel", "MSHA",
             "mine safety", "mine health", "mineral extraction", "quarries",
@@ -748,57 +802,22 @@ def build() -> None:
         data_path=data_path,
         data_title="MSHA mines, GeoParquet (points)",
         data_description=(
-            "One row per mine MSHA regulates, every status, with point "
-            "geometry in OGC:CRS84 where a usable coordinate exists. Query "
-            "it in place over HTTP range requests with DuckDB; see "
+            "One row per mine in MSHA's Mines data set, every status, with "
+            "point geometry in OGC:CRS84 where a usable coordinate exists. "
+            "Query it in place over HTTP range requests with DuckDB; see "
             "AGENTS.md for tested recipes."
         ),
         pmtiles_path=pmtiles_path,
         pmtiles_title="MSHA mines, PMTiles (layer: mines)",
         pmtiles_description=(
             "Vector tiles of the mines that carry usable point geometry, "
-            "with the attributes the styles use."
+            f"with {len(TILE_PROPERTIES)} of the table's attributes."
         ),
         thumbnail_description=(
             "Continental US preview rendered from the default Status "
             "style, one dot per mine colored by current mine status."
         ),
-        styles=[
-            {"file": "status.json", "title": "Status", "default": True,
-             "description": (
-                 "Every mine, categorical by current status (active, "
-                 "intermittent, abandoned, abandoned and sealed, "
-                 "temporarily idled, nonproducing, new mine). Abandoned "
-                 "mines show the full extent of historic US mining "
-                 "regions, not just today's active footprint."
-             )},
-            {"file": "commodity.json", "title": "Commodity (active)",
-             "default": False, "description": (
-                 "Active mines only, categorical by commodity group (coal, "
-                 "metal, nonmetal, stone/sand/gravel), derived from MSHA's "
-                 "own PRIMARY_CANVASS industry-group text."
-             )},
-            {"file": "employment.json", "title": "Employment", "default": False,
-             "description": (
-                 f"Mines with a reported {quarter_label} employee count, "
-                 "circle radius scaled to that count."
-             )},
-            {"file": "coal-production.json", "title": "Coal production",
-             "default": False, "description": (
-                 f"Coal mines with reported {latest_full_year} production, "
-                 "circle radius scaled to tons produced that year — the "
-                 "Powder River Basin's giant surface mines dominate the "
-                 "scale."
-             )},
-            {"file": "safety-rate.json", "title": "Safety (violation rate)",
-             "default": False, "description": (
-                 "Mines with a computable rate: violations per 200,000 "
-                 "hours worked (OSHA's incidence-rate convention) over "
-                 f"the trailing 3 calendar years ({trailing_start_year}-"
-                 f"{acc_year_range[1]}), sequential ramp from measured "
-                 "quantile breaks."
-             )},
-        ],
+        styles=_style_entries(release),
         extra_fields={
             "msha:mines_etag": mines_zip_etag(),
             "msha:extracted": now_iso(),
@@ -809,22 +828,17 @@ def build() -> None:
             # is measured straight off the shipped file, after that check.
             "msha:county_geoid_matched_before_plausibility": join_report["matched"],
             "msha:county_geoid_populated": county_geoid_populated,
+            # docs() reads these facts. The published files do not hold them.
+            "msha:release_facts": release,
         },
         extra_assets={emp_key: emp_asset, safety_key: safety_asset},
     )
 
     thumb_lib.render_default_thumbnail(COLL_DIR, data_path, COLL_DIR / "thumbnail.png")
 
-    body = _readme_body(
-        row_count, status_counts, commodity_counts, n_no_geom, bbox_row,
-        json.loads((COLL_DIR / "collection.json").read_text()),
-    )
-    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    _write_agents_md(
-        row_count, status_counts, n_no_geom, facts, join_report, n_mismatch,
-        n_unmatched, quarter_label, latest_full_year, trailing_start_year,
-        acc_year_range, vio_year_range, con,
-    )
+    coll = json.loads((COLL_DIR / "collection.json").read_text())
+    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, _readme_body(measured, coll))
+    _write_agents_md(measured, coll, con)
 
     touched = stac_lib.regenerate_links()
     log(COLLECTION_ID, f"regenerated child links in {len(touched)} catalog.json file(s)")
@@ -940,83 +954,126 @@ def _style_docs(pmtiles_name: str, rate_edges: list, latest_full_year: int) -> d
 
 
 # --- Schema / description / README / AGENTS.md ---------------------------
+def _rate_note() -> str:
+    """The source of the 200,000-hour base, in one sentence."""
+    return (
+        "The 200,000-hour base is the one 30 CFR 50.1 sets for MSHA "
+        f"injury incidence rates ({CFR_50_1_URL})."
+    )
+
+
+def _derived_descriptions(
+    release: dict, measured: dict, join_report: dict, county_geoid_populated: int,
+) -> dict:
+    """Descriptions of the columns that this catalog derives. build() and
+    the docs use the same text."""
+    quarter = release["latest_quarter"]
+    year = release["latest_full_year"]
+    rows = measured["row_count"]
+    n_bad_coord = release["state_mismatch"] + release["outside_state_polygons"]
+    return {
+        "commodity_group": (
+            "Derived. coal / metal / nonmetal / stone_sand_gravel, "
+            "from MSHA's own primary_canvass industry-group text."
+        ),
+        "county_geoid": (
+            "Derived. US Census county GEOID from a point-in-polygon "
+            "spatial join against TIGER/Line county polygons "
+            f"(tools/lib/tiger_join.spatial_join; vintage "
+            f"{join_report['tiger_vintage']}). "
+            f"{join_report['matched']:,}/{join_report['points']:,} "
+            "point(s) matched by the join itself; this catalog's "
+            "state-plausibility check (see AGENTS.md) then nulls a "
+            "further mismatch or out-of-polygon match, leaving "
+            f"{county_geoid_populated:,}/{join_report['points']:,} "
+            "point(s) with a populated county_geoid in this file. NULL "
+            "where `geometry` is NULL."
+        ),
+        "state_geoid": (
+            "Derived. US Census state GEOID, the first two characters "
+            "of county_geoid. NULL where `geometry` is NULL."
+        ),
+        "latest_quarter_avg_employees": (
+            "Derived. Average employee count summed across subunits for "
+            f"{quarter}, the latest quarter in the whole of "
+            "MinesProdQuarterly.txt. It is not the mine's own latest "
+            "report. NULL where the mine has no row for that quarter: "
+            f"{measured['n_points_quarter']:,} of {rows:,} rows hold a "
+            "value. Copied from the employment_production table."
+        ),
+        "latest_year_coal_tons": (
+            f"Derived. Coal tons summed across subunits for {year}, the "
+            "calendar year before the latest year in MinesProdYearly.txt. "
+            "NULL where the mine has no row with a coal value for that "
+            f"year: {measured['n_points_coal']:,} of {rows:,} rows hold a "
+            "value, and many of the values are 0 (see AGENTS.md). Copied "
+            "from the employment_production table."
+        ),
+        "violation_rate_per_200k_hours": (
+            "Derived. Violations per 200,000 hours worked over the "
+            f"calendar years {release['trailing_start_year']} to "
+            f"{release['violation_years'][1]}, copied from the safety "
+            "table. NULL where the hours worked in those years are 0 or "
+            f"absent: {measured['n_points_rate']:,} of {rows:,} rows hold "
+            f"a value. {_rate_note()}"
+        ),
+        "geometry": (
+            "Derived. Point (WKB, OGC:CRS84) built from the source's own "
+            "latitude/longitude. NULL for a mine with no coordinate on "
+            f"file ({release['no_coordinates']:,} this release), an "
+            f"impossible coordinate ({release['out_of_range']:,}), or a "
+            "coordinate this catalog's state cross-check found implausible "
+            f"({n_bad_coord:,} land in a different "
+            "state than MSHA reports or outside every US state polygon). "
+            "Excluded from the PMTiles in every case."
+        ),
+        "bbox": (
+            "Derived. GeoParquet 1.1 bounding-box covering column (xmin, "
+            "ymin, xmax, ymax); for a point it repeats the coordinates."
+        ),
+    }
+
+
+def _appended_notes(release: dict, measured: dict) -> dict:
+    """Notes that this catalog adds after MSHA's own column description."""
+    gas = ", ".join(f"{v} ({n:,})" for v, n in measured["gas_categories"])
+    return {
+        "mine_id": " Zero-padded to 7 characters (measured "
+            f"{release['mine_id_padded']} row(s) needed it this release).",
+        "fips_cnty_cd": " This is MSHA's county code. For a Census join "
+            "use county_geoid, which comes from a spatial join. The last "
+            "three digits of county_geoid equal this code on "
+            f"{measured['n_fips_equal']:,} of the "
+            f"{measured['n_fips_both']:,} rows that hold both.",
+        "fips_cnty_nm": " This is MSHA's county name text. For a Census "
+            "join use county_geoid, which comes from a spatial join.",
+        "mine_gas_category_cd": " This catalog carries MSHA's codes with "
+            f"no decode. Values in this release: {gas}. NULL on "
+            f"{measured['n_gas_null']:,} rows. 30 CFR 57.22003 "
+            f"({CFR_57_22003_URL}) defines the categories and "
+            "subcategories.",
+    }
+
+
 def _table_columns(
-    mines, definitions: dict, n_bad_coord: int, facts: dict, join_report: dict,
+    mines, definitions: dict, release: dict, measured: dict, join_report: dict,
     county_geoid_populated: int,
 ) -> list:
     """`table:columns` entries. Source-column descriptions are MSHA's own
-    attested FIELD_DESCRIPTION text from Mines_Definition_File.txt
-    (`definitions`); derived columns are hand-described and marked
-    "Derived."."""
-    derived_notes = {
-        "mine_id": " Zero-padded to 7 characters (measured "
-            f"{facts['mine_id_padded']} row(s) needed it this release).",
-        "fips_cnty_cd": " This is MSHA's own county code, not a Census "
-            "FIPS code string match target; use county_geoid instead "
-            "(a measured spatial join, not this publisher field).",
-        "fips_cnty_nm": " This is MSHA's own county name text, inconsistent "
-            "across rows; use county_geoid instead (a measured spatial "
-            "join, not this publisher field).",
-    }
+    FIELD_DESCRIPTION text from Mines_Definition_File.txt (`definitions`).
+    The derived columns use `_derived_descriptions`."""
+    derived = _derived_descriptions(release, measured, join_report, county_geoid_populated)
+    notes = _appended_notes(release, measured)
     cols = []
     for name in mines.columns:
-        # Raw latitude/longitude are dropped before this function ever
-        # sees `mines` (see the caller) -- they never reach the published
-        # file, so there is no description to carry for them here.
+        # build() drops the raw latitude and longitude before this call.
         if name in ("geometry", "bbox"):
             continue
         desc = definitions.get(name, "")
-        if name in derived_notes:
-            desc = (desc + derived_notes[name]).strip()
-        if name == "commodity_group":
-            desc = (
-                "Derived. coal / metal / nonmetal / stone_sand_gravel, "
-                "from MSHA's own primary_canvass industry-group text."
-            )
-        if name == "county_geoid":
-            desc = (
-                "Derived. US Census county GEOID from a point-in-polygon "
-                "spatial join against TIGER/Line county polygons "
-                f"(tools/lib/tiger_join.spatial_join; vintage "
-                f"{join_report['tiger_vintage']}). "
-                f"{join_report['matched']:,}/{join_report['points']:,} "
-                "point(s) matched by the join itself; this catalog's "
-                "state-plausibility check (see AGENTS.md) then nulls a "
-                "further mismatch or out-of-polygon match, leaving "
-                f"{county_geoid_populated:,}/{join_report['points']:,} "
-                "point(s) with a populated county_geoid in this file. NULL "
-                "where `geometry` is NULL."
-            )
-        if name == "state_geoid":
-            desc = (
-                "Derived. US Census state GEOID, the first two characters "
-                "of county_geoid. NULL where `geometry` is NULL."
-            )
-        if name == "latest_quarter_avg_employees":
-            desc = (
-                "Derived. Average employee count summed across subunits "
-                "for this mine's most recently reported quarter in "
-                "MinesProdQuarterly.txt. Duplicated from the "
-                "employment_production related table so the default "
-                "point styles can size by it directly. NULL where no "
-                "quarter has been reported for this mine."
-            )
-        if name == "latest_year_coal_tons":
-            desc = (
-                "Derived. Total coal tons from MinesProdYearly.txt for "
-                "this mine's latest full calendar year. Duplicated from "
-                "the employment_production related table for the Coal "
-                "production point style. NULL for a non-coal mine or one "
-                "with no coal production reported that year."
-            )
-        if name == "violation_rate_per_200k_hours":
-            desc = (
-                "Derived. Violations per 200,000 hours worked (OSHA's "
-                "incidence-rate convention) over the trailing 3 calendar "
-                "years, from the safety related table. Duplicated here "
-                "for the Safety point style. NULL where trailing hours "
-                "worked are 0 or unreported, never a divide-by-zero 0."
-            )
+        if name in notes:
+            desc = (desc + notes[name]).strip()
+        if name in derived:
+            desc = derived[name]
         dtype = str(mines[name].dtype)
         type_map = {
             "object": "string", "Int64": "int64", "int64": "int64",
@@ -1030,43 +1087,160 @@ def _table_columns(
             "name": name, "type": col_type,
             "description": desc or f"MSHA's own {name} column.",
         })
-    cols.append({
-        "name": "geometry", "type": "geometry",
-        "description": (
-            "Derived. Point (WKB, OGC:CRS84) built from the source's own "
-            "latitude/longitude. NULL for a mine with no coordinate on "
-            f"file ({facts['no_coordinates']:,} this release), an "
-            f"impossible coordinate ({facts['out_of_range']:,}), or a "
-            "coordinate this catalog's state cross-check found implausible "
-            f"({n_bad_coord:,} land in a different "
-            "state than MSHA reports or outside every US state polygon). "
-            "Excluded from the PMTiles in every case."
-        ),
-    })
-    cols.append({
-        "name": "bbox", "type": "struct",
-        "description": (
-            "Derived. GeoParquet 1.1 bounding-box covering column (xmin, "
-            "ymin, xmax, ymax); for a point it repeats the coordinates."
-        ),
-    })
+    cols.append({"name": "geometry", "type": "geometry",
+                 "description": derived["geometry"]})
+    cols.append({"name": "bbox", "type": "struct", "description": derived["bbox"]})
     return cols
 
 
-def _description(row_count: int, status_counts: list, commodity_counts: list) -> str:
-    status_str = ", ".join(f"{c:,} {s}" for s, c in status_counts)
+def _employment_production_description(release: dict) -> str:
+    return (
+        "One row per mine found in MinesProdQuarterly.txt or "
+        "MinesProdYearly.txt: employee count, hours worked and coal "
+        f"production for {release['latest_quarter']}, the latest quarter "
+        "in the quarterly file, plus coal production for "
+        f"{release['latest_full_year']}. Not a time series. Joins to the "
+        "mine points on mine_id."
+    )
+
+
+def _safety_description(release: dict) -> str:
+    return (
+        "One row per mine found in MinesProdQuarterly.txt, Accidents.txt "
+        "or Violations.txt: accident, fatality, injury and violation "
+        "counts over the whole of each file, plus counts for the calendar "
+        f"years {release['trailing_start_year']} to "
+        f"{release['violation_years'][1]} and violations and injuries per "
+        "200,000 hours worked in those years. A rate is NULL where those "
+        "hours are 0 or absent. Joins to the mine points on mine_id."
+    )
+
+
+def _employment_production_columns(release: dict, measured: dict) -> list:
+    """`table:columns` of the employment_production asset."""
+    quarter = release["latest_quarter"]
+    year = release["latest_full_year"]
+    rows = measured["n_emp_rows"]
+    return [
+        {"name": "mine_id", "type": "string", "description":
+            "MSHA's 7-character mine identifier. Unique in this table. "
+            "Joins to the mine points and to the safety table."},
+        {"name": "latest_quarter_avg_employees", "type": "float64", "description":
+            f"Average employee count summed across subunits for {quarter}, "
+            "the latest quarter in the whole of MinesProdQuarterly.txt. It "
+            "is not the mine's own latest report. NULL where the mine has "
+            f"no row for that quarter ({measured['n_emp_quarter_null']:,} "
+            f"of {rows:,} rows)."},
+        {"name": "latest_quarter_hours_worked", "type": "float64", "description":
+            f"Hours worked summed across subunits for {quarter}. NULL on "
+            "the same rows as latest_quarter_avg_employees."},
+        {"name": "latest_quarter_coal_tons", "type": "float64", "description":
+            f"Coal tons summed across subunits for {quarter}. NULL on the "
+            "same rows as latest_quarter_avg_employees."},
+        {"name": "latest_year_coal_tons", "type": "float64", "description":
+            f"Coal tons summed across subunits for {year}, the calendar "
+            "year before the latest year in MinesProdYearly.txt. NULL "
+            "where the mine has no row with a coal value for that year. "
+            f"{measured['n_emp_coal']:,} rows hold a value, and "
+            f"{measured['n_emp_coal_zero']:,} of those values are 0."},
+    ]
+
+
+def _safety_columns(release: dict, measured: dict) -> list:
+    """`table:columns` of the safety asset."""
+    start = release["trailing_start_year"]
+    acc0, acc1 = release["accident_years"]
+    vio0, vio1 = release["violation_years"]
+    rows = measured["n_safety_rows"]
+    return [
+        {"name": "mine_id", "type": "string", "description":
+            "MSHA's 7-character mine identifier. Unique in this table. "
+            "Joins to the mine points and to the employment_production "
+            "table."},
+        {"name": "hours_worked_trailing", "type": "float64", "description":
+            f"Hours worked summed over the calendar years {start} to "
+            f"{vio1} in MinesProdQuarterly.txt, through "
+            f"{release['latest_quarter']}. The denominator of both rate "
+            f"columns. 0 on {measured['n_hours_zero']:,} of {rows:,} rows "
+            f"and NULL on {measured['n_hours_null']:,}, where the mine is "
+            "not in the quarterly file."},
+        {"name": "accidents_total", "type": "int64", "description":
+            f"Count of rows in Accidents.txt for the mine ({acc0} to {acc1})."},
+        {"name": "fatalities_total", "type": "int64", "description":
+            "Count of Accidents.txt rows with DEGREE_INJURY_CD = '01'."},
+        {"name": "injuries_total", "type": "int64", "description":
+            "Sum of NO_INJURIES across the mine's Accidents.txt rows."},
+        {"name": "accidents_trailing", "type": "int64", "description":
+            f"Count of Accidents.txt rows with CAL_YR from {start} on."},
+        {"name": "injuries_trailing", "type": "int64", "description":
+            f"Sum of NO_INJURIES across Accidents.txt rows with CAL_YR from {start} on."},
+        {"name": "violations_total", "type": "int64", "description":
+            f"Count of rows in Violations.txt for the mine ({vio0} to {vio1})."},
+        {"name": "violations_sig_sub_total", "type": "int64", "description":
+            "Count of Violations.txt rows with SIG_SUB = 'Y'."},
+        {"name": "violations_trailing", "type": "int64", "description":
+            f"Count of Violations.txt rows with CAL_YR from {start} on."},
+        {"name": "violation_rate_per_200k_hours", "type": "float64", "description":
+            "violations_trailing * 200,000 / hours_worked_trailing. NULL "
+            "where hours_worked_trailing is 0 or NULL "
+            f"({measured['n_rate_null']:,} of {rows:,} rows). {_rate_note()}"},
+        {"name": "injury_rate_per_200k_hours", "type": "float64", "description":
+            "injuries_trailing * 200,000 / hours_worked_trailing. NULL on "
+            "the same rows as violation_rate_per_200k_hours."},
+    ]
+
+
+def _style_entries(release: dict) -> list:
+    """The style list that build() gives to write_collection."""
+    return [
+        {"file": "status.json", "title": "Status", "default": True,
+         "description": (
+             "Every mine with a point, categorical by MSHA's current mine "
+             "status."
+         )},
+        {"file": "commodity.json", "title": "Commodity (active)",
+         "default": False, "description": (
+             "Active mines only, categorical by commodity group (coal, "
+             "metal, nonmetal, stone/sand/gravel), derived from MSHA's "
+             "own PRIMARY_CANVASS industry-group text."
+         )},
+        {"file": "employment.json", "title": "Employment", "default": False,
+         "description": (
+             f"Mines with a reported {release['latest_quarter']} employee "
+             "count, circle radius scaled to that count."
+         )},
+        {"file": "coal-production.json", "title": "Coal production",
+         "default": False, "description": (
+             f"Mines with a {release['latest_full_year']} coal production "
+             "value, circle radius scaled to the tons produced that year."
+         )},
+        {"file": "safety-rate.json", "title": "Safety (violation rate)",
+         "default": False, "description": (
+             "Mines with a computable rate: violations per 200,000 hours "
+             f"worked over the calendar years {release['trailing_start_year']}"
+             f" to {release['violation_years'][1]}, sequential ramp from "
+             "measured quantile breaks."
+         )},
+    ]
+
+
+def _description(measured: dict, release: dict) -> str:
+    status_str = ", ".join(f"{c:,} {s}" for s, c in measured["status_counts"])
     commodity_str = ", ".join(
-        f"{c:,} {s or 'with no commodity_group'}" for s, c in commodity_counts
+        f"{c:,} {s or 'with no commodity_group'}"
+        for s, c in measured["commodity_counts"]
     )
     body = (
-        f"Every mine the US Mine Safety and Health Administration (MSHA) "
-        f"regulates, active and historical: {row_count:,} mines ({status_str}), "
-        f"as points with status, commodity, operator and type (surface, "
-        f"underground or facility). Active mines break down by commodity "
-        f"group as {commodity_str}. Two related tables, joined on mine_id: "
-        f"employment_production (one row per mine, latest reported quarter "
-        f"and latest full calendar year, not a time series) and safety "
-        f"(one row per mine, rolled-up accident and violation counts). Read "
+        f"Coal and metal/non-metal mines from the Mines data set of the US "
+        f"Mine Safety and Health Administration (MSHA): "
+        f"{measured['row_count']:,} mines ({status_str}), "
+        f"as points with status, commodity, operator and type "
+        f"({', '.join(measured['mine_types'])}). Active mines break down by "
+        f"commodity group as {commodity_str}. Two related tables, joined on "
+        f"mine_id: employment_production (one row per mine, figures for "
+        f"{release['latest_quarter']} and {release['latest_full_year']}, "
+        f"not a time series) and safety (one row per mine, rolled-up "
+        f"accident and violation counts). Read "
         f"the [AGENTS.md](AGENTS.md) guide for join keys and coordinate "
         f"quirks."
     )
@@ -1075,36 +1249,52 @@ def _description(row_count: int, status_counts: list, commodity_counts: list) ->
     )
 
 
-def _readme_body(
-    row_count: int, status_counts: list, commodity_counts: list,
-    n_no_geom: int, bbox: tuple, coll: dict,
-) -> str:
-    status_rows = "\n".join(f"| {s} | {c:,} |" for s, c in status_counts)
-    commodity_rows = "\n".join(f"| {s} | {c:,} |" for s, c in commodity_counts)
+def _readme_body(measured: dict, coll: dict) -> str:
+    release = coll["msha:release_facts"]
+    row_count = measured["row_count"]
+    n_no_geom = measured["n_no_geom"]
+    bbox = measured["bbox"]
+    status_rows = "\n".join(f"| {s} | {c:,} |" for s, c in measured["status_counts"])
+    commodity_rows = "\n".join(
+        f"| {s or 'NULL'} | {c:,} |" for s, c in measured["commodity_counts"]
+    )
+    emp_table = readme_lib.schema_table(
+        coll["assets"]["employment_production"]["table:columns"]
+    )
+    safety_table = readme_lib.schema_table(coll["assets"]["safety"]["table:columns"])
+    row_count_check = readme_lib.claim_check(
+        "msha-row-count",
+        f"SELECT count(*) AS n FROM read_parquet('{DATA_URL}') HAVING n != {row_count};",
+    )
+    quarter_null_check = readme_lib.claim_check(
+        "msha-latest-quarter-null-count",
+        f"SELECT count(*) AS n FROM read_parquet('{EMP_PROD_URL}') WHERE "
+        f"latest_quarter_avg_employees IS NULL HAVING n != "
+        f"{measured['n_emp_quarter_null']};",
+    )
     return f"""
-Every mine the US Mine Safety and Health Administration
-([MSHA](https://www.msha.gov/)) regulates, from its
-[Mine Data Retrieval System open-data page](https://arlweb.msha.gov/OpenGovernmentData/OGIMSHA.asp):
-**{row_count:,} mines**, active and historical, as points with status,
-commodity, operator, type (surface, underground or facility) and
-coordinates where MSHA reports one. Two related tables, joined on
-`mine_id` and schema'd below: `employment_production` (one row per mine,
-latest reported quarter and latest full calendar year — not a time
-series) and `safety` (one row per mine, rolled-up accident and violation
-counts). Read the [AGENTS.md](AGENTS.md) guide for join keys, the
-coordinate-plausibility checks this catalog applies, and tested queries.
+Coal and metal/non-metal mines from the Mines data set on the
+[open-data page](https://arlweb.msha.gov/OpenGovernmentData/OGIMSHA.asp)
+of the US Mine Safety and Health Administration
+([MSHA](https://www.msha.gov/)). That page states: "The Mine dataset lists
+all Coal and Metal/Non-Metal mines under MSHA's jurisdiction since
+1/1/1970." This release holds **{row_count:,} mines** as points with
+status, commodity, operator, type ({', '.join(measured['mine_types'])})
+and coordinates where MSHA reports a usable one. Two related tables join
+on `mine_id`: `employment_production` and `safety`. Read the
+[AGENTS.md](AGENTS.md) guide for join keys, the coordinate checks this
+catalog applies, and tested queries.
+{row_count_check}
 
 ## What a row is
 
-One row per mine, with `status` taken directly from MSHA's own
-`current_mine_status` column (not derived — `commodity_group` below is
-this catalog's own derived field):
+One row per mine. The status is MSHA's own `current_mine_status` column:
 
 | Status | Mines |
 |---|---:|
 {status_rows}
 
-Active mines by derived `commodity_group`:
+Active mines by `commodity_group`, which this catalog derives:
 
 | Commodity | Active mines |
 |---|---:|
@@ -1112,55 +1302,39 @@ Active mines by derived `commodity_group`:
 
 ## Related tables
 
-`employment_production`, one row per mine with employment/production data
-on file (the latest reported quarter and the latest full calendar year
-only, not a time series):
+`employment_production` has one row per mine found in
+MinesProdQuarterly.txt or MinesProdYearly.txt. It holds figures for
+{release['latest_quarter']}, the latest quarter in the quarterly file,
+and for {release['latest_full_year']}. It is not a time series, and a
+`latest_quarter_*` value is NULL where the mine has no row for that
+quarter.
+{quarter_null_check}
 
-| Column | Type | Description |
-|---|---|---|
-| `mine_id` | string | MSHA's own 7-character mine identifier. Joins to the mine points and to `safety`. |
-| `latest_quarter_avg_employees` | float64 | Average employee count summed across subunits for this mine's most recently reported quarter (MinesProdQuarterly.txt). NULL if no quarter has been reported for this mine. |
-| `latest_quarter_hours_worked` | float64 | Hours worked summed across subunits for that same latest reported quarter. |
-| `latest_quarter_coal_tons` | float64 | Coal tons produced, summed across subunits, for that same latest reported quarter. |
-| `latest_year_coal_tons` | float64 | Total coal tons from MinesProdYearly.txt for this mine's latest full calendar year (the prior calendar year, measured to have a complete set of quarterly reports behind it). NULL for a non-coal mine or one with no coal production reported that year. |
+{emp_table}
 
-`safety`, one row per mine with an accident or violation on file (rolled-up
-totals, not a time series):
+`safety` has one row per mine found in MinesProdQuarterly.txt,
+Accidents.txt or Violations.txt. {measured['n_safety_no_events']:,} of
+its {measured['n_safety_rows']:,} rows have no accident and no violation.
 
-| Column | Type | Description |
-|---|---|---|
-| `mine_id` | string | MSHA's own 7-character mine identifier. Joins to the mine points and to `employment_production`. |
-| `hours_worked_trailing` | float64 | Hours worked summed over the trailing 3 calendar years (MinesProdQuarterly.txt); the denominator for both rate columns below. |
-| `accidents_total` | int64 | All-time accident/injury/illness report count since Accidents.txt's own start year (see AGENTS.md). |
-| `fatalities_total` | int64 | All-time count of accidents MSHA coded as a fatality (DEGREE_INJURY_CD='01'). |
-| `injuries_total` | int64 | All-time sum of reported injury counts across every accident report. |
-| `accidents_trailing` | int64 | Accident report count over the trailing 3 calendar years. |
-| `injuries_trailing` | int64 | Injury count over the trailing 3 calendar years. |
-| `violations_total` | int64 | All-time citation/order count since Violations.txt's own start year (see AGENTS.md for why that differs from MSHA's own stated start year). |
-| `violations_sig_sub_total` | int64 | All-time count of violations MSHA flagged "significant and substantial" (SIG_SUB='Y'). |
-| `violations_trailing` | int64 | Violation count over the trailing 3 calendar years. |
-| `violation_rate_per_200k_hours` | float64 | violations_trailing * 200,000 / hours_worked_trailing (OSHA's incidence-rate convention). NULL where hours_worked_trailing is 0 or unreported, never a divide-by-zero 0. |
-| `injury_rate_per_200k_hours` | float64 | injuries_trailing * 200,000 / hours_worked_trailing (same convention). NULL under the same condition. |
+{safety_table}
 
 ## Coverage
 
-{n_no_geom:,} mine(s) in this release have no usable point geometry (no
-coordinate on file, an impossible coordinate, or one this catalog's own
-state cross-check found implausible — see AGENTS.md); all stay in the
-GeoParquet with NULL geometry, excluded from the PMTiles. The spatial
+{n_no_geom:,} mine(s) in this release have no usable point geometry: no
+coordinate on file, an impossible coordinate, or a coordinate that this
+catalog's state cross-check rejects (see AGENTS.md). They stay in the
+GeoParquet with NULL geometry and are absent from the PMTiles. The spatial
 extent measured from the data is
 [{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (lon/lat).
 {readme_lib.claim_check(
     "msha-no-geom-count",
-    "SELECT count(*) AS n FROM read_parquet("
-    "'https://data.source.coop/portolan-mirrors/us-federal-data/energy/"
-    f"msha_mines/msha_mines.parquet') WHERE geometry IS NULL HAVING n != {n_no_geom};",
+    f"SELECT count(*) AS n FROM read_parquet('{DATA_URL}') "
+    f"WHERE geometry IS NULL HAVING n != {n_no_geom};",
 )}
 {readme_lib.claim_check(
     "msha-no-impossible-coordinate",
     "SELECT mine_id, ST_X(geometry) AS lon, ST_Y(geometry) AS lat FROM "
-    "read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/"
-    "energy/msha_mines/msha_mines.parquet') WHERE geometry IS NOT NULL AND "
+    f"read_parquet('{DATA_URL}') WHERE geometry IS NOT NULL AND "
     "(ST_X(geometry) < -180 OR ST_X(geometry) > 180 OR ST_Y(geometry) < -90 "
     "OR ST_Y(geometry) > 90) LIMIT 10;",
 )}
@@ -1170,7 +1344,7 @@ extent measured from the data is
 ```sql
 INSTALL spatial; LOAD spatial;
 SELECT mine_id, current_mine_name, current_mine_status, commodity_group, state
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/energy/msha_mines/msha_mines.parquet')
+FROM read_parquet('{DATA_URL}')
 LIMIT 10;
 ```
 
@@ -1178,7 +1352,7 @@ LIMIT 10;
 
 ```sql
 SELECT state, commodity_group, count(*) AS mines
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/energy/msha_mines/msha_mines.parquet')
+FROM read_parquet('{DATA_URL}')
 WHERE current_mine_status = 'Active'
 GROUP BY state, commodity_group
 ORDER BY mines DESC
@@ -1190,38 +1364,30 @@ LIMIT 10;
 {meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID))}
 
 Beyond those attested uses: mapping active mines by commodity near a
-county or watershed; joining the safety table's violation/injury rates to
-identify high-risk operations; joining `county_geoid` to other
-GEOID-keyed collections in this catalog (for example `economy/qcew_county`'s
-mining-sector county employment) for a local economic-impact picture.
+county; ranking mines by the safety table's violation or injury rate;
+joining `county_geoid` to another county-GEOID-keyed collection in this
+catalog, for example `economy/qcew_county`.
 
 ## Limitations
 
-MSHA's own coordinates carry real errors (see AGENTS.md for the measured
-counts this catalog nulls out rather than mapping); a mine with NULL
-geometry is still a real regulated mine, just one this catalog cannot
-place on a map this release. `fips_cnty_cd`/`fips_cnty_nm` are MSHA's own,
-inconsistent county text — use `county_geoid` (measured by spatial join)
-for any Census-anchored join. Employment, production, accident and
-violation figures reflect what has been reported to MSHA as of this
-extraction and are not re-verified by this catalog.
+This catalog sets a coordinate to NULL where it fails a check (see
+AGENTS.md for the counts), so a mine with NULL geometry is in the table
+but not on the map. `fips_cnty_cd` and `fips_cnty_nm` are MSHA's own
+county code and name: use `county_geoid`, which comes from a spatial
+join, for a Census join. The `latest_quarter_*` columns hold one
+quarter, {release['latest_quarter']}, and are NULL for a mine with no
+row in it. This catalog does not verify the employment, production,
+accident and violation figures that operators report to MSHA.
 """.strip()
 
 
-def _write_agents_md(
-    row_count: int, status_counts: list, n_no_geom: int, facts: dict,
-    join_report: dict, n_mismatch: int, n_unmatched: int, quarter_label: str,
-    latest_full_year: int, trailing_start_year: int, acc_year_range: tuple,
-    vio_year_range: tuple, con,
-) -> None:
-    data_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        "energy/msha_mines/msha_mines.parquet"
-    )
-    emp_prod_url = data_url.replace(
-        "msha_mines.parquet", "msha_mines_employment_production.parquet",
-    )
-    safety_url = data_url.replace("msha_mines.parquet", "msha_mines_safety.parquet")
+def _write_agents_md(measured: dict, coll: dict, con) -> None:
+    release = coll["msha:release_facts"]
+    join_report = coll["msha:tiger_join"]
+    row_count = measured["row_count"]
+    acc0, acc1 = release["accident_years"]
+    vio0, vio1 = release["violation_years"]
+    start = release["trailing_start_year"]
 
     top_coal = con.execute(
         "SELECT current_mine_name, state, latest_year_coal_tons FROM t "
@@ -1231,100 +1397,120 @@ def _write_agents_md(
     top_coal_rows = "\n".join(
         f"| {n} | {s} | {t:,.0f} |" for n, s, t in top_coal
     )
-    active_by_commodity = con.execute(
-        "SELECT commodity_group, count(*) FROM t WHERE current_mine_status='Active' "
-        "GROUP BY 1 ORDER BY 2 DESC"
-    ).fetchall()
-    active_rows = "\n".join(f"| {c} | {n:,} |" for c, n in active_by_commodity)
+    active_rows = "\n".join(
+        f"| {c or 'NULL'} | {n:,} |" for c, n in measured["commodity_counts"]
+    )
+    gas = ", ".join(f"`{v}` ({n:,})" for v, n in measured["gas_categories"])
+    tile_command = " ".join(
+        ["tylertoo tiles msha_mines.parquet msha_mines.pmtiles",
+         f"--layer-name {TILE_LAYER} --max-zoom auto:12",
+         f'--name "{TILE_NAME}" --description "{TILE_DESCRIPTION}"',
+         f'--attribution "{TILE_ATTRIBUTION}"',
+         " ".join(tiles_lib.TILING_DEFAULTS["point"]["flags"])]
+        + [f"--include-property {prop}" for prop in TILE_PROPERTIES]
+    )
+    key_check = readme_lib.claim_check(
+        "msha-mine-id-unique",
+        f"SELECT mine_id FROM read_parquet('{DATA_URL}') GROUP BY 1 "
+        "HAVING count(*) > 1 LIMIT 5;",
+    )
+    related_key_check = readme_lib.claim_check(
+        "msha-related-tables-join-to-points",
+        f"SELECT mine_id FROM read_parquet('{EMP_PROD_URL}') WHERE mine_id "
+        f"NOT IN (SELECT mine_id FROM read_parquet('{DATA_URL}')) UNION ALL "
+        f"SELECT mine_id FROM read_parquet('{SAFETY_URL}') WHERE mine_id "
+        f"NOT IN (SELECT mine_id FROM read_parquet('{DATA_URL}')) LIMIT 5;",
+    )
+    rate_null_check = readme_lib.claim_check(
+        "msha-rate-null-where-no-hours",
+        f"SELECT mine_id FROM read_parquet('{SAFETY_URL}') WHERE "
+        "(coalesce(hours_worked_trailing, 0) > 0) != "
+        "(violation_rate_per_200k_hours IS NOT NULL) LIMIT 5;",
+    )
+    fips_check = readme_lib.claim_check(
+        "msha-fips-code-agreement",
+        f"SELECT count(*) AS n FROM read_parquet('{DATA_URL}') WHERE "
+        "right(county_geoid, 3) = lpad(fips_cnty_cd, 3, '0') "
+        f"HAVING n != {measured['n_fips_equal']};",
+    )
 
     text = f"""# Agent guide: MSHA mines
 
-Points, one row per mine MSHA regulates ({row_count:,} rows), plus two
-related tables joined on `mine_id`. GeoParquet 1.1, WKB point geometry in
-OGC:CRS84 (longitude, latitude) where usable, a `bbox` covering column,
-Hilbert-sorted, zstd. Public domain.
+Points, one row per mine in MSHA's Mines data set, plus two related tables
+joined on `mine_id`. GeoParquet 1.1, WKB point geometry in OGC:CRS84
+(longitude, latitude) where usable, a `bbox` covering column, zstd.
 
-Data: `{data_url}`
-Employment/production: `{emp_prod_url}`
-Safety: `{safety_url}`
+Data: `{DATA_URL}`
+Employment/production: `{EMP_PROD_URL}`
+Safety: `{SAFETY_URL}`
 
 ## Keys
 
 | Column | Use |
 |---|---|
-| `mine_id` | MSHA's own 7-character mine identifier, zero-padded. Joins the three files in this collection to each other, and to EIA's coal-production-by-mine file (`coalpublic<year>.xlsx` at https://www.eia.gov/coal/data.php, EIA's own label: "Detailed data from the EIA-7A and the U.S. Mine Safety and Health Administration"). |
-| `county_geoid` | US Census county GEOID, derived by this catalog via `tools/lib/tiger_join.spatial_join` (point-in-polygon against TIGER/Line county polygons), **not** MSHA's own `fips_cnty_cd`/`fips_cnty_nm`. Joins to any county-GEOID-keyed collection in this catalog, for example `economy/qcew_county`. |
+| `mine_id` | MSHA's 7-character mine identifier, text with leading zeros. Unique in each of the three files, and each `mine_id` in the two related tables is in the points file. EIA's coal production files, linked from https://www.eia.gov/coal/data.php under "Detailed data from the EIA-7A and the U.S. Mine Safety and Health Administration", carry the identifier in a numeric `MSHA ID` column: left-pad it to 7 characters before a join. This catalog does not mirror those files. |
+| `county_geoid` | US Census county GEOID, derived by this catalog via `tools/lib/tiger_join.spatial_join` (point-in-polygon against TIGER/Line county polygons), **not** MSHA's own `fips_cnty_cd`/`fips_cnty_nm`. Joins to a county-GEOID-keyed collection in this catalog, for example `economy/qcew_county`. |
 | `state_geoid` | US Census state GEOID, the first two characters of `county_geoid`. |
+{key_check}
+{related_key_check}
 
 ## Quirks a query will hit
 
-- MSHA's own coordinates are not clean. Measured against this release's
-  Mines.txt ({facts['no_coordinates']:,} of {row_count:,} mines have no
-  coordinate at all): {facts['out_of_range']:,} row(s) carry an impossible
-  value (`|longitude| > 180` or `|latitude| > 90`) — all of them the
-  identical sentinel pair `(-180.999, 90.9997)`/`(-180.998888,
-  90.999722)` in West Virginia. A further {n_mismatch:,} row(s) have an
-  in-range coordinate that lands in a *different* US state than MSHA's
-  own `state` column reports for that mine, and {n_unmatched:,} more land
-  outside every US state polygon entirely (several hundred share the
-  identical pair `(-95, 9.833333)`, which is open ocean off Central
-  America, referenced from 16 different states' mines — another shared
-  sentinel). This catalog finds both classes by spatial-joining every
-  in-range point to TIGER counties
-  (`tiger_join.spatial_join`, vintage {join_report['tiger_vintage']}) and
-  comparing the resulting state to MSHA's own `state` column; every row in
-  all three classes keeps its row in the table with `geometry`,
-  `county_geoid` and `state_geoid` set NULL, and is absent from the
-  PMTiles. {n_no_geom:,} mines total have no usable geometry this release.
-- The portolan-data#96 issue's "packed DMS coordinates" quirk was checked
-  against this release's Mines.txt and is **not present**: every non-blank
-  longitude/latitude parses directly as a decimal float, matching
-  Mines_Definition_File.txt's own documented "XXX.XXXXXX (3.6)" format. A
-  missing longitude minus sign was also checked and found in 0 rows this
-  release (every non-blank longitude outside Guam/the Northern Mariana
-  Islands already carries one); this builder still defends against both
-  for a future release.
-- `fips_cnty_cd`/`fips_cnty_nm` are MSHA's own county code/name text, not
-  a Census FIPS join target — use `county_geoid` instead.
-- MinesProdYearly.txt's live column header does **not** match its own
-  `MineSProdYearly_Definition_File.txt` (it ships `CALENDAR_YR`,
-  `ANNUAL_HRS`, `ANNUAL_COAL_PROD`, `AVG_ANNUAL_EMPL` where the
-  definition file documents `CAL_YR`, `ANNUAL_HOURS`,
-  `ANNUAL_COAL_PRODUCTION`, `AVG_EMPLOYEE_CNT`). Not relevant once you are
-  reading this catalog's own published columns, but relevant if you go
-  back to MSHA's own files directly.
-- `employment_production.latest_quarter_*` reflects MSHA's most recently
-  reported quarter, **{quarter_label}** — read as "most recent reported",
-  not "most recent complete": MSHA accepts late reports, so an even more
-  recent quarter may still be filling in on MSHA's own site.
-  `latest_year_coal_tons` uses the last calendar year measured to have a
-  full set of quarterly reports behind it, **{latest_full_year}**.
+- MSHA's coordinates need checks. In this release's Mines.txt,
+  {release['no_coordinates']:,} of {row_count:,} mines have no coordinate
+  and {release['out_of_range']:,} carry an impossible value
+  (`|longitude| > 180` or `|latitude| > 90`). A further
+  {release['state_mismatch']:,} have an in-range coordinate in a different
+  US state than MSHA's `state` column reports, and
+  {release['outside_state_polygons']:,} are outside each US state polygon.
+  This catalog finds the last two classes with a spatial join of each
+  in-range point to TIGER counties (`tiger_join.spatial_join`, vintage
+  {join_report['tiger_vintage']}). Rows in all four classes stay in the
+  table with `geometry`, `county_geoid` and `state_geoid` set NULL, and
+  are absent from the PMTiles: {measured['n_no_geom']:,} mines in total.
+  The published file does not carry MSHA's latitude and longitude columns.
+- `fips_cnty_cd`/`fips_cnty_nm` are MSHA's own county code and name. The
+  last three digits of `county_geoid` equal `fips_cnty_cd` on
+  {measured['n_fips_equal']:,} of the {measured['n_fips_both']:,} rows
+  that hold both, so use `county_geoid` for a Census join.
+- The `latest_quarter_*` columns hold figures for one quarter,
+  **{release['latest_quarter']}**, the latest quarter in the whole of
+  MinesProdQuarterly.txt. They are not each mine's own latest report. A
+  mine with no row for that quarter has NULL:
+  {measured['n_emp_quarter_null']:,} of the {measured['n_emp_rows']:,}
+  `employment_production` rows, and all but
+  {measured['n_points_quarter']:,} of the {row_count:,} points.
+- `latest_year_coal_tons` holds **{release['latest_full_year']}**, the
+  calendar year before the latest year in MinesProdYearly.txt. A value is
+  not proof of a coal mine: {measured['n_emp_coal_zero']:,} of the
+  {measured['n_emp_coal']:,} values in `employment_production` are 0.
+  Filter on `latest_year_coal_tons > 0` or `coal_metal_ind = 'C'`.
 - `safety.violation_rate_per_200k_hours` and `injury_rate_per_200k_hours`
-  use OSHA's own incidence-rate convention (count x 200,000 / hours
-  worked, where 200,000 is 100 full-time employees at 2,000 hours/year),
-  over the trailing 3 calendar years ({trailing_start_year}-
-  {acc_year_range[1]}, the last partial). Both are NULL, never 0, where
-  trailing hours worked are 0 or unreported — a mine with NULL hours is
-  not provably "safe", it is unmeasurable.
-- Accidents.txt covers {acc_year_range[0]}-{acc_year_range[1]};
-  Violations.txt covers {vio_year_range[0]}-{vio_year_range[1]}. Neither
-  reaches as far back as every mine's own history, so `accidents_total`/
-  `violations_total` in the safety table are "since the respective file's
-  own start year", not "since the mine opened".
-- MSHA's own OGIMSHA.asp page describes the Violations data set as
-  "violations issued as a result of MSHA inspections conducted beginning
-  on 1/1/2000" -- this builder follows that wording in
-  `.portolan/metadata.yaml`. The live file measures differently: the
-  earliest `CAL_YR` in this release's Violations.txt is
-  {vio_year_range[0]}, not 2000. This builder uses the file's own measured
-  range for `violations_total`/`vio_year_range` above (what the data
-  actually contains); the source page's claim is recorded here, not used
-  for a stamp.
-- Every file here is Windows-1252 encoded (not UTF-8) with a quote-only-
-  if-non-empty, no-escaping pipe format; several free-text columns carry
-  a literal unescaped `"`. This catalog's own published GeoParquet/Parquet
-  files are plain UTF-8 — this only matters if you go back to MSHA's raw
-  files directly (see `tools/build_msha.py`'s module docstring).
+  are count x 200,000 / hours worked over the calendar years {start} to
+  {vio1} (hours through {release['latest_quarter']}).
+  [30 CFR 50.1]({CFR_50_1_URL}) sets the base for injury rates:
+  "{CFR_50_1_QUOTE}" The violation rate applies the same base to
+  violations and is this catalog's own measure. Both rates are NULL
+  where the hours are 0 or absent
+  ({measured['n_rate_null']:,} of {measured['n_safety_rows']:,} rows).
+- `safety` is not a list of mines with an accident or a violation:
+  {measured['n_safety_no_events']:,} of its rows have 0 in both
+  `accidents_total` and `violations_total`.
+- Accidents.txt covers {acc0}-{acc1} and Violations.txt covers
+  {vio0}-{vio1} (`CAL_YR`). `accidents_total` and `violations_total`
+  count from those years, not from the start of each mine. MSHA's page
+  describes the Violations data set as "violations issued as a result of
+  MSHA inspections conducted beginning on 1/1/2000", but the earliest
+  `CAL_YR` in this release's file is {vio0}.
+- `mine_gas_category_cd` holds MSHA's codes with no decode: {gas}, NULL on
+  {measured['n_gas_null']:,} rows.
+  [30 CFR 57.22003]({CFR_57_22003_URL}) defines the categories and
+  subcategories.
+- Geometry is OGC:CRS84, so coordinates are degrees. Use
+  `ST_Distance_Sphere` for metres, after `SET geometry_always_xy = true;`
+  as in the recipe below.
+{rate_null_check}
+{fips_check}
 
 ## Recipes (all run against this release's output)
 
@@ -1332,7 +1518,7 @@ Active mines by commodity group:
 
 ```sql
 SELECT commodity_group, count(*) AS mines
-FROM read_parquet('{data_url}')
+FROM read_parquet('{DATA_URL}')
 WHERE current_mine_status = 'Active'
 GROUP BY 1 ORDER BY 2 DESC;
 ```
@@ -1343,28 +1529,28 @@ Result:
 |---|---:|
 {active_rows}
 
-Top 5 coal producers, {latest_full_year}:
+Top 5 coal producers, {release['latest_full_year']}:
 
 ```sql
 SELECT current_mine_name, state, latest_year_coal_tons
-FROM read_parquet('{data_url}')
+FROM read_parquet('{DATA_URL}')
 WHERE latest_year_coal_tons IS NOT NULL
 ORDER BY latest_year_coal_tons DESC LIMIT 5;
 ```
 
 Result:
 
-| Mine | State | {latest_full_year} tons |
+| Mine | State | {release['latest_full_year']} tons |
 |---|---|---:|
 {top_coal_rows}
 
-Join mine points to the safety table for a violation-rate map:
+Join mine points to the safety table, highest violation rates first:
 
 ```sql
 INSTALL spatial; LOAD spatial;
 SELECT m.mine_id, m.current_mine_name, m.state, s.violation_rate_per_200k_hours
-FROM read_parquet('{data_url}') m
-JOIN read_parquet('{safety_url}') s USING (mine_id)
+FROM read_parquet('{DATA_URL}') m
+JOIN read_parquet('{SAFETY_URL}') s USING (mine_id)
 WHERE s.violation_rate_per_200k_hours IS NOT NULL
 ORDER BY s.violation_rate_per_200k_hours DESC
 LIMIT 10;
@@ -1377,7 +1563,7 @@ INSTALL spatial; LOAD spatial;
 SET geometry_always_xy = true;
 SELECT current_mine_name, commodity_group,
        round(ST_Distance_Sphere(geometry, ST_Point(-104.99, 39.74)) / 1000, 1) AS km
-FROM read_parquet('{data_url}')
+FROM read_parquet('{DATA_URL}')
 WHERE bbox.xmin BETWEEN -106 AND -104 AND bbox.ymin BETWEEN 38.7 AND 40.7
   AND ST_Distance_Sphere(geometry, ST_Point(-104.99, 39.74)) < 50000
 ORDER BY km;
@@ -1387,27 +1573,27 @@ ORDER BY km;
 
 `tools/build_msha.py` downloads Mines.zip, MinesProdQuarterly.zip,
 MinesProdYearly.zip, Accidents.zip and Violations.zip from MSHA's Open
-Government Data page, decodes each (cp1252, quote-only-if-non-empty, no
-escaping — see the module docstring), builds point geometry from the
-mines table's own latitude/longitude after the sign-fix and plausibility
-checks above, spatial-joins to TIGER counties for `county_geoid`/
-`state_geoid` (`tools/lib/tiger_join.spatial_join`), then runs
+Government Data page and decodes each as Windows-1252 pipe-delimited
+text. It builds point geometry from the mines table's latitude and
+longitude after the checks above, changes the sign of a positive
+longitude outside Guam and the Northern Mariana Islands
+({release['longitude_sign_fixed']:,} row(s) in this release), joins the
+points to TIGER counties for `county_geoid` and `state_geoid`
+(`tools/lib/tiger_join.spatial_join`), then runs
 `gpio sort hilbert --add-bbox --geoparquet-version 1.1 --compression
 zstd`. Tiling:
 
 ```
-tylertoo tiles msha_mines.parquet msha_mines.pmtiles --layer-name mines --max-zoom auto:12 --name "MSHA mines" --description "US mines regulated by MSHA: active, intermittent and abandoned" --attribution "MSHA Mine Data Retrieval System (public domain)" --no-density-drop --point-thinning 1 --include-property mine_id --include-property current_mine_name --include-property coal_metal_ind --include-property current_mine_type --include-property current_mine_status --include-property commodity_group --include-property state --include-property county_geoid --include-property state_geoid --include-property no_employees --include-property current_operator_name --include-property latest_quarter_avg_employees --include-property latest_year_coal_tons --include-property violation_rate_per_200k_hours
+{tile_command}
 ```
 
 ## Related collections
 
-- Planned, not yet built in this catalog: EIA's coal-production-by-mine
-  file (joins on `mine_id`).
-- [Global-scale mining polygons (Maus v2)](https://github.com/portolan-sdi/portolan-data/issues/47):
-  a proposed registry entry for worldwide mine-area polygons; this
-  collection is US point locations by regulatory status, not polygons.
 - [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json):
   the source of `county_geoid`/`state_geoid`.
+- [portolan-data issue 47](https://github.com/portolan-sdi/portolan-data/issues/47),
+  "Dataset: Global-scale mining polygons (Maus v2)": mine-area polygons.
+  This collection holds US point locations, not polygons.
 """
     (COLL_DIR / "AGENTS.md").write_text(text.strip() + "\n")
 

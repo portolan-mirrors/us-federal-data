@@ -6,7 +6,7 @@
   ],
   "id": "us-federal-education",
   "title": "Education",
-  "description": "Mirrors the National Center for Education Statistics' [Integrated Postsecondary Education Data System (IPEDS)](https://nces.ed.gov/ipeds/use-the-data), the federal government's core collection of data on colleges, universities, and technical and vocational institutions that participate in federal student aid programs. `ipeds_institutions` (point geometry, county/state GEOIDs from a spatial join) carries each institution's location, sector, Carnegie classification and size, joined from IPEDS's own directory, 12-month enrollment, completions and graduation-rate files.",
+  "description": "Mirrors the National Center for Education Statistics' [Integrated Postsecondary Education Data System (IPEDS)](https://nces.ed.gov/ipeds/use-the-data). `ipeds_institutions` holds one point for each institution in the IPEDS directory file. It includes institutions that do not participate in Title IV federal student aid, which `title_iv_participant` marks as false. Each row carries location, sector, Carnegie classification, 12-month enrollment, completions and a graduation rate, joined on `UNITID` from the IPEDS files that the collection's README names. It also carries county and state GEOIDs from a spatial join.",
   "links": [
     {
       "rel": "root",

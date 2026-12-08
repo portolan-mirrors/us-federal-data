@@ -1,29 +1,28 @@
 # Agent guide: FAF5 flows
 
-Geometry-free table, 34,728,018 rows, Hive-partitioned as `year=YYYY/`
-(base year 2017, annual estimates through 2024,
-decadal forecasts to 2050). Parquet (no geometry
-column), zstd. Two derived zone-centroid line GeoParquet/PMTiles assets
-ship alongside the main table (see README). Public domain (US government
-work by inference; see this collection's own `.portolan/metadata.yaml`).
+A Parquet table with no geometry, one file for each year:
 
-One year is one file:
-`https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/year=2024/faf5_flows.parquet`
+`https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/year=YYYY/faf5_flows.parquet`
 
-Every year in one query (HTTPS cannot glob, so build the list):
+The years are 2017 to 2024, then 2030 to 2050 in 5-year steps. Each partition has 2,671,386 rows.
+
+## Read all years
+
+HTTPS cannot expand a `year=*` path, so the query lists the files:
 
 ```sql
-SELECT year, count(*) FROM read_parquet(list_transform([2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2030, 2035, 2040, 2045, 2050], lambda y: 'https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows' || '/year=' || y || '/faf5_flows.parquet'), hive_partitioning = true) GROUP BY year ORDER BY year;
+SELECT year, count(*) AS rows FROM read_parquet(list_transform([2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2030, 2035, 2040, 2045, 2050], lambda y: 'https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows' || '/year=' || y || '/faf5_flows.parquet'), hive_partitioning = true) GROUP BY year ORDER BY year;
 ```
 
-On object storage (`s3://`, `gs://`, `az://`), `partition:glob` expands
-directly, no list needed. Anonymous access to this catalog's own bucket
-needs the Source Cooperative gateway's endpoint, not AWS's default one:
+Result: 13 rows, one for each year. `rows` is 2,671,386 for each year.
+
+On object storage the `partition:glob` pattern expands. This bucket
+needs the Source Cooperative endpoint:
 
 ```sql
 SET s3_endpoint = 'data.source.coop';
 SET s3_url_style = 'path';
-SELECT year, count(*)
+SELECT year, count(*) AS rows
 FROM read_parquet('s3://portolan-mirrors/us-federal-data/transport/faf5_flows/year=*/faf5_flows.parquet')
 GROUP BY year ORDER BY year;
 ```
@@ -32,113 +31,121 @@ GROUP BY year ORDER BY year;
 
 | Column | Use |
 |---|---|
-| `dms_orig` / `dms_dest` | Domestic FAF5 zone codes. Join to `faf5_zones.faf_zone`. For an import, `dms_orig` is the US entry region (not the true foreign origin -- see `fr_orig`); for an export, `dms_dest` is the US exit region. |
-| `fr_orig` / `fr_dest` | Foreign zone codes (801-808), populated only on an import/export row respectively. No join target in this catalog: `faf5_zones`' `foreign-zones` asset carries their names but no geometry. |
-| `sctg2` + `dms_mode` + `trade_type` + `dist_band` | Together identify the row's commodity/mode/trade/distance slice; all four are coded, decoded into sibling `_description` columns. |
-| `year` | The Hive partition key. |
+| `dms_orig`, `dms_dest` | Domestic zone codes. Join to `faf_zone` in `faf5_zones`. All codes in the 2024 partition are in `faf5_zones`. |
+| `fr_orig`, `fr_dest` | Foreign zone codes. The `foreign-zones` asset of `faf5_zones` names them. It has no geometry. |
+| `sctg2`, `dms_mode`, `trade_type`, `dist_band` | Codes. Each has a `_description` column with the text. |
+| `year` | Partition key. Each file stores it as int32. DuckDB returns BIGINT when `hive_partitioning` is on. |
 
 ## Quirks a query will hit
 
-- **`dms_orig`/`dms_dest` are not always a true origin/destination.**
-  Per ORNL's own data dictionary: for an import, `dms_orig` is "the US
-  entry region where an import enters United States," not the shipment's
-  real starting point (that's `fr_orig`, a foreign zone). Grouping by
-  `dms_orig` to get "outbound freight by zone" (as `faf5_zones`' joined
-  copy does) therefore counts an import's entry leg as if it originated
-  there -- a defensible convention this catalog documents, not a FAF5
-  definition.
-- **No route, only start/end zones**, except in `faf5_network`'s
-  highway assignment, which is the only FAF5 product in this catalog
-  that carries an actual path.
-- **`current_value` has real, non-withheld gaps.** It exists only for
-  [2018, 2019, 2020, 2021, 2022, 2023, 2024]; every one of the 2017 base-year
-  and [2030, 2035, 2040, 2045, 2050] forecast-year rows (measured: all
-  2,671,386 base-year rows) carries NULL `current_value` because
-  FAF5 itself publishes no nominal-dollar figure for those years, not
-  because a value was suppressed.
-- **Zero vs. NULL**: this builder calls no suppression/NULL-ing routine
-  (`tools/lib/nulls.py`) because FAF5 is a model output with no
-  disclosure-avoidance codes of the kind BLS QCEW or CDC PLACES use; a
-  real zero flow and a cell with no modeled flow are not distinguished
-  by FAF5 itself, and this builder passes that through unchanged.
-- The two derived line assets (`faf5_top_flows`, `faf5_pipeline_crude`)
-  are restricted to `trade_type = 1` (purely domestic) because their
-  line endpoints are zone *points*, and the 8 foreign zones carry no
-  point geometry in this catalog.
-- **SCTG2 12 (gravel) changed mode mid-series.** ORNL's own FAF5.7.1
-  release note states this release "reassigns foreign flows of gravel
-  (SCTG 12) from pipeline to Other/Unknown or Truck mode; previously,
-  small amounts of foreign gravel flows appeared as pipeline shipments
-  based on how they were originally coded in administrative records"
-  ([faf.ornl.gov/faf5/VersionDescription.aspx](https://faf.ornl.gov/faf5/VersionDescription.aspx)).
-  A `dms_mode` trend for gravel that straddles this release reflects a
-  recoding, not a real shift in how foreign gravel moves.
+- The 2024 partition has 522,752 rows with `trade_type` 1, 1,100,664 rows with `trade_type` 2 and 1,047,970 rows with `trade_type` 3. A sum that does not filter
+  `trade_type` mixes domestic, import and export rows.
+- On an import row, `dms_orig` is the zone where the goods enter the
+  United States. On an export row, `dms_dest` is the zone where they
+  leave. The README Schema table quotes the definitions.
+- Zero is a common value. In the 2024 partition, `value` is 0 on
+  979,636 of 2,671,386 rows and `tons` is 0 on
+  980,582 rows. No row has a NULL `tons`, `value` or `tmiles`.
+- `current_value` is NULL on all rows of 2017, 2030, 2035, 2040, 2045 and 2050. It is not NULL on all rows of 2018 to 2024.
+- The [version history](https://faf.ornl.gov/faf5/VersionDescription.aspx) states for this release: "Reassigns foreign flows of gravel (SCTG 12) from pipeline to Other/Unknown or Truck mode; previously, small amounts of foreign gravel flows appeared as pipeline shipments based on how they were originally coded in administrative records."
+- The line assets hold pairs of different zones only. The README
+  section "Line assets" gives the counts.
 
-## Measured
+## Recipes
 
-- 2024's highest-value mode (domestic flows only) is
-  mode 1 (Truck), $11,097,519M.
-- 500 lines in the top-flows asset; 1030 lines
-  in the crude-petroleum-pipeline asset.
-
-## Recipes (all run against this release's output)
-
-Commodity totals for one year:
+Commodity totals for 2024, million 2017-constant dollars and
+thousand tons:
 
 ```sql
-SELECT sctg2_description, sum(value) AS value_m, sum(tons) AS tons_k
+SELECT sctg2, sctg2_description, round(sum(value)) AS value_m, round(sum(tons)) AS tons_k
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/year=2024/faf5_flows.parquet')
-GROUP BY 1 ORDER BY value_m DESC LIMIT 10;
+GROUP BY 1, 2 ORDER BY value_m DESC LIMIT 5;
 ```
 
-Mode share of value, domestic flows only:
+Result:
+
+| sctg2 | sctg2_description | value_m | tons_k |
+|---|---|---:|---:|
+| 35 | Electronics | 1,936,013 | 107,703 |
+| 36 | Motorized vehicles | 1,608,308 | 226,286 |
+| 21 | Pharmaceuticals | 1,585,408 | 39,056 |
+| 43 | Mixed freight | 1,517,637 | 433,832 |
+| 34 | Machinery | 1,148,261 | 132,117 |
+
+Value by mode for 2024, domestic rows only:
 
 ```sql
-SELECT dms_mode_description, round(sum(value)) AS value_m
+SELECT dms_mode, dms_mode_description, round(sum(value)) AS value_m
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/year=2024/faf5_flows.parquet')
 WHERE trade_type = 1
-GROUP BY 1 ORDER BY value_m DESC;
+GROUP BY 1, 2 ORDER BY value_m DESC;
 ```
 
-Growth of one commodity from 2024 to 2050
-(two partitions, unioned):
+Result:
+
+| dms_mode | dms_mode_description | value_m |
+|---|---|---:|
+| 1 | Truck | 11,097,519 |
+| 5 | Multiple modes & mail | 2,381,555 |
+| 6 | Pipeline | 940,381 |
+| 2 | Rail | 226,136 |
+| 3 | Water | 178,413 |
+| 4 | Air (include truck-air) | 155,078 |
+| 7 | Other and unknown | 1,479 |
+
+Crude petroleum value in 2024 and 2050:
 
 ```sql
-SELECT year, sum(value) AS value_m
+SELECT year, round(sum(value)) AS value_m
 FROM read_parquet([
   'https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/year=2024/faf5_flows.parquet',
   'https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/year=2050/faf5_flows.parquet'
-])
+], hive_partitioning = true)
 WHERE sctg2 = '16'
 GROUP BY 1 ORDER BY 1;
 ```
 
-The top-flows line asset:
+Result:
+
+| year | value_m |
+|---|---:|
+| 2024 | 410,050 |
+| 2050 | 379,033 |
+
+The largest rows of the top-flows line asset:
 
 ```sql
 INSTALL spatial; LOAD spatial;
-SELECT orig_zone_name, dest_zone_name, dominant_mode_description, value
+SELECT orig_zone_name, dest_zone_name, dominant_mode_description, round(value) AS value_m
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/faf5_top_flows.parquet')
 ORDER BY value DESC LIMIT 5;
 ```
 
-## How this file was built
+Result:
 
-`tools/build_faf5.py` loads the FAF5.7.1 regional-database CSV into
-DuckDB with explicit `VARCHAR` types on every zone-code column (a
-zero-padded code like `"011"` or `"020"` would otherwise be read as a
-bare integer, losing its leading zero), decodes every code column from
-ORNL's own FAF5_metadata.xlsx, and writes one `year=YYYY/faf5_flows.parquet`
-per year via DuckDB `COPY ... ORDER BY dms_orig, dms_dest, sctg2,
-dms_mode`. The two line assets build a LineString between each pair's
-`faf5_zones.intptlat`/`intptlon` internal points, then run `gpio sort
-hilbert --add-bbox --geoparquet-version 1.1 --compression zstd` the same
-as every other geometry asset in this catalog.
+| orig_zone_name | dest_zone_name | dominant_mode_description | value_m |
+|---|---|---|---:|
+| New York-Newark, NY-NJ-CT-PA  CFS Area (NJ Part) | New York-Newark, NY-NJ-CT-PA  CFS Area (NY Part) | Truck | 52,438 |
+| Remainder of Texas | Houston-The Woodlands, TX  CFS Area | Truck | 40,979 |
+| Dallas-Fort Worth, TX-OK  CFS Area (TX Part) | Remainder of Texas | Truck | 39,828 |
+| Los Angeles-Long Beach, CA  CFS Area | San Diego-Carlsbad, CA  CFS Area | Truck | 37,738 |
+| Sacramento-Roseville, CA  CFS Area | San Jose-San Francisco-Oakland, CA  CFS Area | Truck | 33,967 |
+
+## How the files are built
+
+`tools/build_faf5.py` reads the FAF5.7.1 regional database CSV
+with DuckDB. It reads each zone code column as text, so a code keeps
+its leading zero. It writes one row for each CSV row and year and adds
+the `_description` columns from FAF5_metadata.xlsx. Each
+`year=YYYY/faf5_flows.parquet` file has the row order `dms_orig,
+dms_dest, sctg2, dms_mode`. For a line asset the builder sums the
+domestic rows by zone pair, removes the pairs with the same origin and
+destination zone, and makes a LineString between the two zone points.
+`gpio sort hilbert --add-bbox --geoparquet-version 1.1 --compression
+zstd` writes each line file.
 
 ## Related collections
 
-- `transport/faf5_zones` (built, same catalog): the zone geometry
-  `dms_orig`/`dms_dest` join to, and the source of the two line assets'
-  endpoint coordinates.
-- `transport/faf5_network` (built, same catalog): FHWA's truck-tonnage
-  assignment of (a subset of) this same freight to actual highway links.
+- `transport/faf5_zones`: the zone polygons and the zone points.
+- `transport/faf5_network`: the highway network with assigned truck
+  tonnage.

@@ -1,42 +1,25 @@
-# Authored facts for transport/faf5_zones. Never hand-type a measured
-# number (row count, coverage percent, vintage) here: tools/build_faf5.py
-# injects those into collection.json, README.md and AGENTS.md at build
-# time.
+# Authored facts for transport/faf5_zones. Do not type a measured number
+# here. tools/build_faf5.py measures the data and writes the numbers into
+# collection.json, README.md and AGENTS.md.
 source_name: FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Regions
-source_page: https://faf.ornl.gov/faf5/
+source_page: https://www.arcgis.com/home/item.html?id=539fdab88ee74e38b28959494965ace2
 tagline: >-
-  The 132 domestic zones FAF5's origin-destination freight flows are keyed
-  to: metro CFS areas and state remainders, carried over unchanged from the
-  2017 Commodity Flow Survey geography.
-suggested_uses:
-  - >-
-    Minnesota's statewide freight plan states "the freight forecast for
-    this freight plan is based on Federal Highway Administration's (FHWA)
-    Freight Analysis Framework (FAF)" and that "FAF 5 data is used to
-    estimate the freight tonnage and value by mode in Minnesota by 2050 and
-    is the primary data utilized for the freight forecasts in this plan"
-    ([MinnesotaGO Statewide Freight
-    Plan](https://www.dot.state.mn.us/minnesotago/freight/4-forecasts.html)).
-  - >-
-    FHWA and BTS describe FAF itself as integrating "data from a variety
-    of sources to create a comprehensive picture of freight movement among
-    states and major metropolitan areas by all modes of transportation,"
-    the zone geometry every FAF5 flow and network collection in this
-    catalog is built around
-    ([faf.ornl.gov/faf5](https://faf.ornl.gov/faf5/)).
+  The domestic zones of the Freight Analysis Framework, version 5: the
+  origin and destination areas of its freight flows, as polygons with a
+  county crosswalk.
 license: other
 license_title: Public domain (US government work)
 license_url: https://www.arcgis.com/home/item.html?id=539fdab88ee74e38b28959494965ace2
 license_note: >-
-  The National Transportation Atlas Database (NTAD) item for this layer
-  states: "This NTAD dataset is a work of the United States government as
-  defined in 17 U.S.C. § 101 and as such are not protected by any U.S.
-  copyrights. This work is available for unrestricted public use." The
-  same item's accessInformation field asks for "Acknowledgment of the
-  Federal Highway Administration (FHWA), the US Census Bureau, the Office
-  Of Management and Budget (OMB), and the Bureau of Transportation
-  Statistics (BTS) [distributor]," which this collection's attribution
-  line follows.
+  The [NTAD item record](https://www.arcgis.com/sharing/rest/content/items/539fdab88ee74e38b28959494965ace2?f=json)
+  for this layer states: "This NTAD dataset is a work of the United States
+  government as defined in 17 U.S.C. § 101 and as such are not protected
+  by any U.S. copyrights. This work is available for unrestricted public
+  use." The accessInformation field of
+  the same record reads: "Acknowledgment of the Federal Highway Administration (FHWA), the US
+  Census Bureau, the Office Of Management and Budget (OMB), and the Bureau
+  of Transportation Statistics (BTS) [distributor]." The attribution line of this collection
+  follows it.
 attribution: >-
   Federal Highway Administration (FHWA), US Census Bureau, Office of
   Management and Budget (OMB), and Bureau of Transportation Statistics
@@ -50,87 +33,63 @@ providers:
   - name: Bureau of Transportation Statistics
     description: >-
       Statistical agency of the US Department of Transportation. Publishes
-      FAF5's zone geometry through the National Transportation Atlas
-      Database (NTAD), with the Federal Highway Administration as a
-      partner agency and Oak Ridge National Laboratory as the technical
-      developer.
+      the FAF5 Regions layer in the National Transportation Atlas Database
+      (NTAD).
     roles: [producer, licensor]
     url: https://www.bts.gov/
   - name: Oak Ridge National Laboratory
     description: >-
-      Developed FAF5 for BTS and FHWA, hosts the regional database
-      download and the FAF5 Data Tabulation Tool.
+      Hosts the FAF5 program page, the regional database download and the
+      code tables.
     roles: [producer]
     url: https://faf.ornl.gov/faf5/
 source_assets:
   - key: source-metadata-workbook
     href: https://faf.ornl.gov/faf5/data/FAF5_metadata.xlsx
     type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
-    title: FAF5_metadata.xlsx (official domestic/foreign zone code lists)
+    title: FAF5_metadata.xlsx (domestic and foreign zone code lists)
     roles: [metadata]
     local_path: staging/faf5/FAF5_metadata.xlsx
     description: >-
-      ORNL's own workbook giving the "FAF Zone (Domestic)" and "FAF Zone
-      (Foreign)" code -> name lookups this collection decodes at build
-      time, plus the SCTG2, Mode, Trade Type and Distance Band tables
-      faf5_flows uses.
+      The workbook with the "FAF Zone (Domestic)" and "FAF Zone (Foreign)"
+      sheets. The builder reads the zone names from it.
 source_links:
-  - key: source-regions-service
+  - key: source-program-page
     rel: related
-    href: https://www.arcgis.com/home/item.html?id=539fdab88ee74e38b28959494965ace2
+    href: https://faf.ornl.gov/faf5/
     type: text/html
-    title: NTAD Freight Analysis Framework (FAF5) Regions (ArcGIS Feature Service item page)
+    title: FAF5 program page (Oak Ridge National Laboratory)
     description: >-
-      The live ArcGIS Online feature service this collection's 132
-      domestic zone polygons were queried from. A link, not an asset: an
-      item page, not a downloadable file this catalog holds a cached
-      copy of.
+      The program page. It links the regional database, the code tables
+      and the version history.
   - key: source-user-guide
     rel: related
     href: https://www.bts.gov/sites/bts.dot.gov/files/2021-02/FAF5-User-Guide.pdf
     type: application/pdf
-    title: FAF5 User Guide
-    description: >-
-      BTS's narrative guide to the FAF5 program and its data products. A
-      link, not an asset: this catalog holds no cached copy to checksum
-      honestly.
+    title: FAF5 User Guide (PDF)
 links:
   - rel: related
     href: https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/collection.json
     type: application/json
-    title: transport/faf5_flows (the zone-to-zone flow table these zones key)
+    title: transport/faf5_flows (the flow table that uses these zone codes)
   - rel: related
     href: https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/collection.json
     type: application/json
-    title: transport/faf5_network (FAF5 highway network with assigned truck flows)
+    title: transport/faf5_network (the FAF5 highway network with assigned truck tonnage)
   - rel: related
     href: https://parquetry.geomermaids.com/census/catalog/catalog.json
     type: application/json
-    title: US Census TIGER/Line boundaries (crosswalk target; counties)
+    title: US Census TIGER/Line boundaries (the county layer of the crosswalk)
   - rel: related
     href: https://www.bts.gov/faf/county
     type: text/html
-    title: >-
-      BTS's own FAF5 Experimental County-Level Estimates (county-level
-      flow estimates, not the crosswalk; this builder could not fetch
-      it; see AGENTS.md)
+    title: BTS FAF5 Experimental County-Level Estimates
 changes_note: >-
-  Changes from the source: the 132 domestic zone polygons are queried
-  as-is from BTS's live NTAD ArcGIS feature service (`FAF_Zone` renamed
-  `faf_zone`; display names decoded from ORNL's own FAF5_metadata.xlsx
-  "FAF Zone (Domestic)" sheet rather than the service's own name fields,
-  and a stray `_x000D_` carriage-return artifact in that sheet's one
-  Wisconsin row is stripped). The 8 foreign zones (countries/continents
-  FAF5 assigns import/export flows to or from) ship as a second,
-  geometry-free reference asset: ORNL/FHWA publish no shape for them in
-  any FAF5 distribution this builder found. The `county_geoid` crosswalk
-  asset joins two official tables: the Census Bureau's county-to-CFS-area
-  list and ORNL's CFS-area-to-FAF5-zone key. Only Connecticut's planning
-  regions, which those tables predate, take a spatial largest-overlap
-  fallback against TIGER/Line counties at the pinned vintage. The
-  zone-to-county crosswalk section above gives the method and the
-  measured split between the two; the limitations section covers
-  Puerto Rico, the US Virgin Islands and the other territories, which
-  FAF5's domestic zone geometry does not cover at all. Columns marked
-  *Derived.* are computed by this catalog; every other value is as BTS
-  published it.
+  Changes from the source: the zone polygons come from the NTAD Regions
+  feature service. `FAF_Zone` becomes `faf_zone` and the other NTAD
+  columns get snake_case names. The zone names come from the "FAF Zone
+  (Domestic)" sheet of FAF5_metadata.xlsx, and the builder removes the
+  text `_x000D_` from a name. The foreign zone codes ship as a table
+  with no geometry. The county crosswalk and the flows-joined copy are
+  derived assets. Columns marked *Derived.* are computed by this
+  catalog; every other value is as BTS published it.

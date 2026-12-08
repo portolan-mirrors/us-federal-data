@@ -3,29 +3,33 @@
 # tools/build_qcew.py injects those into collection.json, README.md and
 # AGENTS.md at build time.
 source_name: BLS Quarterly Census of Employment and Wages (QCEW)
-source_page: https://www.bls.gov/cew/
+source_page: https://www.bls.gov/cew/downloadable-data-files.htm
 tagline: >-
   County establishments, employment and wages by NAICS sector and
-  ownership, from BLS's quarterly census covering more than 95 percent of
-  US jobs.
+  ownership, from the annual averages of the BLS Quarterly Census of
+  Employment and Wages.
 suggested_uses:
   - >-
-    The Federal Reserve Bank of St. Louis built
-    [thousands of regional average-weekly-wage series in
-    FRED](https://fred.stlouisfed.org/news/2016/09/fred-adds-3382-regional-weekly-wages-series)
-    directly from this same QCEW series, split by metro area and by
-    private versus federal/state/local government ownership.
+    The Federal Reserve Bank of St. Louis publishes QCEW wage series in
+    FRED. Its
+    [announcement](https://fred.stlouisfed.org/news/2016/09/fred-adds-3382-regional-weekly-wages-series)
+    says: "This dataset represents average weekly wages for each
+    metropolitan statistical area including a breakdown by private
+    establishments and federal, state, and local government
+    establishments."
   - >-
-    The Federal Reserve Bank of New York's [early-benchmarked employment
-    program](https://www.newyorkfed.org/research/regional_economy/early-benchmarked-employment)
-    uses QCEW's quarterly releases to update its regional jobs estimates for
-    New York State, New Jersey, Puerto Rico and the US Virgin Islands ahead
-    of BLS's own annual benchmark revision, which only lands once a year.
+    The Federal Reserve Bank of New York uses QCEW in its [Early
+    Benchmarked Employment
+    Data](https://www.newyorkfed.org/research/regional_economy/early-benchmarked-employment).
+    That page says: "Once per year in March, the CES employment data are
+    benchmarked to the Quarterly Census of Employment and Wages (QCEW)
+    data, a different employment series that captures nearly a full count
+    of jobs but is released with a six-month lag."
   - >-
-    BLS's own Current Employment Statistics (CES) monthly jobs estimate is
-    benchmarked annually to QCEW, because QCEW is a near-complete count
-    built from unemployment-insurance tax records rather than a survey
-    sample.
+    BLS's [QCEW overview](https://www.bls.gov/cew/overview.htm) says: "The
+    QCEW data are used as the benchmark source for employment by the
+    Current Employment Statistics (CES) program and the Occupational
+    Employment and Wage Statistics (OEWS) program."
 license: other
 license_title: Public domain (US government work)
 license_url: https://www.bls.gov/bls/linksite.htm
@@ -36,9 +40,7 @@ license_note: >-
   except for previously copyrighted photographs and illustrations. You are
   free to use our public domain material without specific permission,
   although we do ask that you cite the Bureau of Labor Statistics as the
-  source." STAC has no SPDX identifier for a US-government-work
-  dedication, so `license` is `other` with this link, the same choice this
-  catalog makes for EIA-860M.
+  source." The STAC `license` field is `other`, with this link.
 attribution: U.S. Bureau of Labor Statistics, Quarterly Census of Employment and Wages (QCEW)
 citation: >-
   U.S. Bureau of Labor Statistics, Quarterly Census of Employment and
@@ -46,12 +48,10 @@ citation: >-
 providers:
   - name: U.S. Bureau of Labor Statistics
     description: >-
-      Federal statistical agency within the Department of Labor. QCEW is
-      built from administrative unemployment-insurance tax records that
-      state workforce agencies file with BLS every quarter, covering
-      "more than 95 percent of U.S. jobs" (BLS's own description of the
-      program) by county, metropolitan area, state and nation, by
-      industry and ownership sector.
+      Produces the Quarterly Census of Employment and Wages. BLS's QCEW
+      overview page says the program "publishes a quarterly count of
+      employment and wages reported by employers covering more than 95
+      percent of U.S. jobs".
     roles: [producer, licensor]
     url: https://www.bls.gov/cew/
 source_assets:
@@ -83,8 +83,8 @@ source_assets:
     local_path: staging/qcew/agglevel_titles.csv
     description: >-
       BLS's own agglvl_code -> agglvl_title lookup, the file this
-      collection's filter to county-level aggregation levels (70, 71, 74)
-      is checked against at build time.
+      collection's derived agglvl_title column is decoded from at build
+      time.
   - key: source-area-titles
     href: https://data.bls.gov/cew/doc/titles/area/area_titles.csv
     type: text/csv
@@ -117,6 +117,10 @@ source_links:
     title: BLS Handbook of Methods, QCEW chapter
 links:
   - rel: related
+    href: https://www.bls.gov/cew/
+    type: text/html
+    title: QCEW program page
+  - rel: related
     href: https://parquetry.geomermaids.com/census/catalog/catalog.json
     type: application/json
     title: US Census TIGER/Line boundaries (geoid join target; counties and states)
@@ -127,15 +131,13 @@ links:
   - rel: related
     href: https://www.bls.gov/cew/about-data/downloadable-file-layouts/quarterly/naics-based-quarterly-layout.htm
     type: text/html
-    title: QCEW quarterly (not annual-average) file layout, for a future quarterly refresh
+    title: QCEW quarterly file layout (this collection holds annual averages only)
 changes_note: >-
-  Changes from the source: BLS's 11 separate annual single-file CSVs
-  (2015-2025) are combined into one table, filtered to county-level rows
-  only (aggregation levels 70, 71 and 74: county totals, county by
-  ownership, and county by NAICS sector by ownership; 6-digit NAICS detail
-  is not carried, per this catalog's sector-depth scope decision), and
-  BLS's per-state "999 - Unknown Or Undefined" placeholder rows are
-  dropped (they are not a real county and have no GEOID to join).
+  Changes from the source: BLS's annual single-file CSVs (one per year)
+  are combined into one table and filtered to aggregation levels 70, 71
+  and 74 (county totals, county by ownership, and county by NAICS sector
+  by ownership). Rows with an area code that ends in 999 ("Unknown Or
+  Undefined" in BLS's area titles) are dropped.
   `area_fips` is renamed `geoid`; `own_code`/`industry_code`/`agglvl_code`
   are decoded into sibling `_title` columns from BLS's own published code
   lists, joined at build time rather than hand-transcribed.

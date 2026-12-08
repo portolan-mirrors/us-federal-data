@@ -2,68 +2,54 @@
 
 [Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/collection.json) · [Source repository](https://github.com/portolan-mirrors/us-federal-data) · [Report a problem](https://github.com/portolan-mirrors/us-federal-data/issues) · [Hosting repository](https://source.coop/portolan-mirrors/us-federal-data)
 
-FHWA/BTS's [Freight Analysis Framework, version 5](https://faf.ornl.gov/faf5/)
-(FAF5) regional database: zone-to-zone freight tons, value and ton-miles
-by [SCTG2](https://www.census.gov/programs-surveys/cfs/technical-documentation/commodity-codes.2012.html)
-commodity, mode, trade type and distance band. **FAF5 is a model, not an
-observed count** -- read every number here as an estimate. Base year
-**2017**, annual estimates through **2024**,
-decadal forecasts to **2050**: **34,728,018 rows**
-total, Hive-partitioned by `year`. Read the [AGENTS.md](AGENTS.md) guide
-for the partition-list idiom (plain HTTPS cannot glob a `year=*` path)
-and this collection's zone-code and units quirks.
+The regional database of the [Freight Analysis Framework, version
+5](https://faf.ornl.gov/faf5/) (FAF5), release FAF5.7.1. The [program
+page](https://faf.ornl.gov/faf5/) states that FAF5 "provides estimates for tonnage
+(unit: thousand tons), value (unit: million dollars), and ton-miles
+(unit: million ton-miles) by origin-destination pair of FAF regions,
+commodity type, and mode". The table has 34,728,018 rows and
+no geometry, in 13 Hive `year` partitions:
+2017 to 2024, then 2030 to 2050 in 5-year steps. Each partition has 2,671,386 rows. The [agent guide](AGENTS.md)
+has the keys, the quirks and tested queries.
 <!-- claim-check: faf5-flows-row-count
 WITH t AS (SELECT count(*) AS n FROM read_parquet(list_transform([2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2030, 2035, 2040, 2045, 2050], lambda y: 'https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows' || '/year=' || y || '/faf5_flows.parquet'), hive_partitioning = true)) SELECT n FROM t WHERE n != 34728018;
 -->
 
 ## What a row is
 
-One row per origin/destination/commodity/mode/trade-type/distance-band
-combination, per year:
+One row gives the tons, value and ton-miles for one year and one
+combination of the zone, [SCTG2](https://www.census.gov/programs-surveys/cfs/technical-documentation/commodity-codes.2012.html) commodity, mode, trade
+type and distance band columns.
 
-| Year | Rows |
-|---|---:|
-| 2017 | 2,671,386 |
-| 2018 | 2,671,386 |
-| 2019 | 2,671,386 |
-| 2020 | 2,671,386 |
-| 2021 | 2,671,386 |
-| 2022 | 2,671,386 |
-| 2023 | 2,671,386 |
-| 2024 | 2,671,386 |
-| 2030 | 2,671,386 |
-| 2035 | 2,671,386 |
-| 2040 | 2,671,386 |
-| 2045 | 2,671,386 |
-| 2050 | 2,671,386 |
+## Line assets
 
-## Top flows and crude petroleum by pipeline
+Two GeoParquet files hold lines for the domestic flows (`trade_type`
+1) of 2024. Each line joins the (`intptlon`, `intptlat`)
+points of two zones in `faf5_zones`. A line is not a route.
 
-Two derived lines-between-zone-centroids assets ship on this collection
-rather than as their own: `faf5_top_flows.parquet`/`.pmtiles` (the top
-500 domestic zone pairs by value, 2024, colored by
-dominant mode: **500 lines**) and
-`faf5_pipeline_crude.parquet`/`.pmtiles` (every domestic crude-petroleum
-pipeline flow, not top-N limited: **1030 lines**). They live here
-rather than as a fourth collection because they are a display
-transformation of this exact table (zone-centroid lines, not a new
-source), and rather than as an asset of `faf5_zones` because the lines
-and their dominant-mode/value columns come entirely from this
-collection's own rows, not from the zones themselves. Both are restricted
-to domestic flows (`trade_type=1`): an import or export line would need
-to touch a foreign zone's point, and FAF5 publishes no geometry for the
-8 foreign zones (see `faf5_zones`' Limitations).
+- `faf5_top_flows.parquet`. The 500 pairs of different zones with the largest domestic value in 2024, out of 17,224. A pair with the same origin and destination zone has no line: 125 of the 500 largest domestic pairs are such pairs.
+- `faf5_pipeline_crude.parquet`. All 1,030 pairs of different zones with a domestic crude petroleum (`sctg2` 16) pipeline (`dms_mode` 6) value above 0 in 2024. The 30 pairs with the same origin and destination zone have no line.
+<!-- claim-check: faf5-flows-line-asset-rows
+SELECT * FROM (SELECT (SELECT count(*) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/faf5_top_flows.parquet')) AS top_rows, (SELECT count(*) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/faf5_top_flows.parquet') WHERE dms_orig = dms_dest) AS top_same_zone, (SELECT count(*) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/faf5_pipeline_crude.parquet')) AS pipe_rows, (SELECT count(*) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/faf5_pipeline_crude.parquet') WHERE dms_orig = dms_dest) AS pipe_same_zone) WHERE top_rows != 500 OR top_same_zone != 0 OR pipe_rows != 1030 OR pipe_same_zone != 0;
+-->
+<!-- claim-check: faf5-flows-domestic-pairs
+WITH pairs AS (SELECT dms_orig, dms_dest, sum(value) AS v FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/year=2024/faf5_flows.parquet') WHERE trade_type = 1 GROUP BY 1, 2 HAVING sum(value) > 0), ranked AS (SELECT *, row_number() OVER (ORDER BY v DESC) AS rn FROM pairs) SELECT count(*) AS pairs, count(*) FILTER (WHERE dms_orig = dms_dest) AS same_zone, count(*) FILTER (WHERE dms_orig = dms_dest AND rn <= 500) AS same_zone_top FROM ranked HAVING pairs != 17356 OR same_zone != 132 OR same_zone_top != 125;
+-->
+<!-- claim-check: faf5-flows-crude-pipeline-pairs
+WITH pairs AS (SELECT dms_orig, dms_dest, sum(value) AS v FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/year=2024/faf5_flows.parquet') WHERE trade_type = 1 AND sctg2 = '16' AND dms_mode = 6 GROUP BY 1, 2 HAVING sum(value) > 0), ranked AS (SELECT *, row_number() OVER (ORDER BY v DESC) AS rn FROM pairs) SELECT count(*) AS pairs, count(*) FILTER (WHERE dms_orig = dms_dest) AS same_zone, count(*) FILTER (WHERE dms_orig = dms_dest AND rn <= 500) AS same_zone_top FROM ranked HAVING pairs != 1060 OR same_zone != 30;
+-->
 
 ## Quick Start
 
 ```sql
--- HTTPS cannot glob a year=* path; this reads one partition.
 SELECT dms_orig, dms_dest, sctg2_description, dms_mode_description, value
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows/year=2024/faf5_flows.parquet')
 ORDER BY value DESC LIMIT 10;
 ```
 
-## Every year in one query
+## All years in one query
+
+HTTPS cannot expand a `year=*` path, so the query lists the files.
 
 ```sql
 SELECT year, count(*) AS rows
@@ -79,29 +65,25 @@ GROUP BY year ORDER BY year;
 
 ## Suggested uses
 
-- Minnesota's statewide freight plan states "the freight forecast for this freight plan is based on Federal Highway Administration's (FHWA) Freight Analysis Framework (FAF)" and that "FAF 5 data is used to estimate the freight tonnage and value by mode in Minnesota by 2050 and is the primary data utilized for the freight forecasts in this plan" ([MinnesotaGO Statewide Freight Plan](https://www.dot.state.mn.us/minnesotago/freight/4-forecasts.html)).
-- FHWA and BTS describe FAF as integrating "data from a variety of sources to create a comprehensive picture of freight movement among states and major metropolitan areas by all modes of transportation," which is this exact regional database ([faf.ornl.gov/faf5](https://faf.ornl.gov/faf5/)).
-
-Beyond those attested uses: tracking a commodity's or mode's growth from
-2024 to the 2050 forecast; joining `dms_orig`/`dms_dest`
-to `faf5_zones` for mapping; joining the `faf5_zones` crosswalk's
-`county_geoid` through to `economy/qcew_county` or
-`economy/bea_regional_accounts` to compare freight flow against the
-local economy at the zone level (run the join locally; no live
-cross-catalog join is published).
+- The MinnesotaGO Statewide Freight Plan states: "FAF 5 data is used to estimate the freight tonnage and value by mode in Minnesota by 2050 and is the primary data utilized for the freight forecasts in this plan." ([Freight Forecasts](https://www.dot.state.mn.us/minnesotago/freight/4-forecasts.html))
+- Map a flow: join `dms_orig` or `dms_dest` to `faf_zone` in
+  `faf5_zones`.
+- Compare a commodity or a mode between 2024 and
+  2050.
 
 ## Limitations
 
-**Modeled, not observed**: FAF5 estimates flows from a mix of surveys
-(the Commodity Flow Survey foremost), administrative records and
-economic models; it is not a census of actual shipments. The data gives
-start and end zones, not routes -- `faf5_network`'s truck assignment is
-the one FAF5 product in this catalog that does carry a route. `tons` is
-thousand tons (ORNL's own label; not stated as short tons) and
-`value`/`current_value` are million dollars, as
-published; `current_value` (nominal dollars) does not exist for
-2017 or any forecast year in this release, which is a gap in
-what FAF5 itself publishes, not a withheld value.
+- The values are estimates. The [program page](https://faf.ornl.gov/faf5/) states:
+  "The FAF integrates data from a variety of sources. Starting with
+  data from the Commodity Flow Survey (CFS) and international trade
+  data from the Census Bureau, FAF incorporates data from agriculture,
+  extraction, utility, construction, service, and other sectors."
+- The [version history](https://faf.ornl.gov/faf5/VersionDescription.aspx) describes this release under "Version 5.7.1 (Aug 15, 2025)": "Revised version of the 2024 preliminary annual estimates and final annual estimates for 2018 through 2023."
+- A row has an origin zone and a destination zone. It has no route.
+- On an import row, `dms_orig` is the zone where the goods enter the
+  United States. On an export row, `dms_dest` is the zone where they
+  leave. The Schema table quotes the definitions.
+- `current_value` is NULL on all rows of 2017, 2030, 2035, 2040, 2045 and 2050.
 
 ## Files
 
@@ -120,27 +102,27 @@ Row count: 34,728,018 (`table:row_count` in
 
 | Column | Type | Description |
 |---|---|---|
-| `dms_orig` | string | FAF region (or, for an import, the US entry region) where the domestic portion of the shipment begins. Joins to faf5_zones.faf_zone. |
-| `dms_dest` | string | FAF region (or, for an export, the US exit region) where the domestic portion of the shipment ends. Joins to faf5_zones.faf_zone. |
-| `fr_orig` | string | Foreign region of shipment origin (codes 801-808), populated only for imports (trade_type=2). NULL for domestic and export rows. |
-| `fr_dest` | string | Foreign region of shipment destination, populated only for exports (trade_type=3). NULL otherwise. |
-| `sctg2` | string | 2-digit Standard Classification of Transported Goods code. |
-| `sctg2_description` | string | Derived. sctg2 decoded from ORNL's own FAF5_metadata.xlsx. |
-| `dms_mode` | int32 | Mode used between the domestic origin and destination (1 Truck, 2 Rail, 3 Water, 4 Air, 5 Multiple modes & mail, 6 Pipeline, 7 Other and unknown, 8 No domestic mode). |
-| `dms_mode_description` | string | Derived. dms_mode decoded. |
-| `fr_inmode` | int32 | Mode used between the foreign origin and the US entry region, for an import. NULL otherwise. |
-| `fr_inmode_description` | string | Derived. fr_inmode decoded. |
-| `fr_outmode` | int32 | Mode used between the US exit region and the foreign destination, for an export. NULL otherwise. |
-| `fr_outmode_description` | string | Derived. fr_outmode decoded. |
-| `trade_type` | int32 | 1 domestic, 2 import, 3 export. |
-| `trade_type_description` | string | Derived. trade_type decoded. |
-| `dist_band` | int32 | Distance band of the domestic portion of the shipment (1-8; see dist_band_description for the mile ranges). |
-| `dist_band_description` | string | Derived. dist_band decoded. |
-| `year` | int64 | The Hive partition key: 2017-2024 (annual estimates) or 2030/2035/2040/2045/2050 (decadal forecasts). |
-| `tons` | double | Total weight shipped, thousand tons, ORNL's own unit and label (its FAF5_metadata.xlsx data dictionary says "Thousand Tons", not "short tons"; this builder does not assume the US short ton ORNL never states). |
-| `value` | double | Total value, million 2017-constant dollars. |
-| `current_value` | double | Total value, million nominal (current-year) dollars. NULL for 2017 and every forecast year: FAF5 does not publish a nominal-dollar figure for the base year or any forecast year -- not a withheld value. |
-| `tmiles` | double | Total ton-miles, million ton-miles. US domestic portion only; for a foreign trade the distance is measured to/from the border, coastal zone, or (for air) the last/first US airport. |
+| `dms_orig` | string | FAF5 data dictionary: "FAF region or state where a freight movement begins the domestic portion of shipment. For imports, this is the US entry region where an import enters United States." Joins to `faf_zone` in faf5_zones. |
+| `dms_dest` | string | FAF5 data dictionary: "FAF region or state where a freight movement ends the domestic portion of shipment. For exports, this is the US exit region where an export leaves United States." Joins to `faf_zone` in faf5_zones. |
+| `fr_orig` | string | FAF5 data dictionary: "Foreign region of shipment origin". In the 2024 partition it is not NULL on all rows with trade_type 2 and NULL on all other rows. The codes are in the foreign-zones asset of faf5_zones. |
+| `fr_dest` | string | FAF5 data dictionary: "Foreign region of shipment destination". In the 2024 partition it is not NULL on all rows with trade_type 3 and NULL on all other rows. |
+| `sctg2` | string | FAF5 data dictionary: "2-digit level of the Standard Classification of Transported Goods (SCTG)". 42 codes in the 2024 partition. |
+| `sctg2_description` | string | Derived. Text for sctg2 from the "Commodity (SCTG2)" sheet of FAF5_metadata.xlsx. |
+| `dms_mode` | int32 | FAF5 data dictionary: "Mode used between domestic origins and destinations". Codes from the "Mode" sheet of FAF5_metadata.xlsx: 1 Truck, 2 Rail, 3 Water, 4 Air (include truck-air), 5 Multiple modes & mail, 6 Pipeline, 7 Other and unknown, 8 No domestic mode. |
+| `dms_mode_description` | string | Derived. Text for dms_mode from the "Mode" sheet of FAF5_metadata.xlsx. |
+| `fr_inmode` | int32 | FAF5 data dictionary: "Mode used between a foreign region and the US entry region for the imported goods". Same codes as dms_mode. In the 2024 partition it is not NULL on all rows with trade_type 2 and NULL on all other rows. |
+| `fr_inmode_description` | string | Derived. Text for fr_inmode from the same sheet. |
+| `fr_outmode` | int32 | FAF5 data dictionary: "Mode used between the US exit region and foreign region for the exported goods". Same codes as dms_mode. In the 2024 partition it is not NULL on all rows with trade_type 3 and NULL on all other rows. |
+| `fr_outmode_description` | string | Derived. Text for fr_outmode from the same sheet. |
+| `trade_type` | int32 | FAF5 data dictionary: "Type of trade (domestic, import, and export)". Codes: 1 Domestic flows, 2 Import flows, 3 Export flows. |
+| `trade_type_description` | string | Derived. Text for trade_type from the "Trade Type" sheet of FAF5_metadata.xlsx. |
+| `dist_band` | int32 | FAF5 data dictionary: "Distance range for the average weighted distance of shipments." Codes from the "Distance Band" sheet of FAF5_metadata.xlsx: 1 "Below 100", 2 "100 - 249", 3 "250 - 499", 4 "500 - 749", 5 "750 - 999", 6 "1,000 - 1,499", 7 "1,500 - 2,000", 8 "Over 2,000". |
+| `dist_band_description` | string | Derived. Text for dist_band from the same sheet. |
+| `year` | int32 | Partition key, equal to the `year=` directory name. Each file stores it as int32. DuckDB returns BIGINT when `hive_partitioning` is on. |
+| `tons` | double | FAF5 data dictionary: "Total weight of commodities shipped (unit: Thousand Tons)". |
+| `value` | double | FAF5 data dictionary: "Total value (in 2017 constant dollar) of commodities shipped (unit: Million Dollars)". |
+| `current_value` | double | FAF5 data dictionary: "Total value (in current dollar of each year) of commodities shipped (unit: Million Dollars)". Not NULL on all rows of 2018 to 2024. NULL on all rows of 2017, 2030, 2035, 2040, 2045 and 2050. |
+| `tmiles` | double | FAF5 data dictionary: "Total ton-miles of commodities shipped (unit: Million Ton-miles)". "The distance miles were estimated for the US domestic portion only." |
 
 Generated from `table:columns` in [collection.json](collection.json); see
 the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
@@ -149,23 +131,24 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 
 | Style | What it shows |
 |---|---|
-| Top flows by mode (default) | The top 500 domestic zone-to-zone flows by value (2024), drawn as lines between zone internal points, colored by each pair's dominant mode and widened by value. |
-| Crude petroleum by pipeline | Every domestic crude-petroleum (SCTG2 16) pipeline flow (2024), not limited to a top-N cutoff. |
+| Top flows by mode (default) | Lines between zone points for the 500 pairs of different zones with the largest domestic value in 2024. Color is the dominant mode. Width is the value. |
+| Crude petroleum by pipeline | Lines for the 1,030 pairs of different zones with a domestic crude petroleum pipeline value above 0 in 2024. Width is the value. |
 
 ## Source and license
 
 Producer: [Bureau of Transportation Statistics](https://www.bts.gov/), [Oak Ridge National Laboratory](https://faf.ornl.gov/faf5/).
 Original source: [FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Regional Database](https://faf.ornl.gov/faf5/).
 - [FAF5.7.1 regional database (CSV)](https://faf.ornl.gov/faf5/Data/Download_Files/FAF5.7.1.zip)
-- [FAF5_metadata.xlsx (data dictionary and official code lists)](https://faf.ornl.gov/faf5/data/FAF5_metadata.xlsx)
-- [FAF5 User Guide](https://www.bts.gov/sites/bts.dot.gov/files/2021-02/FAF5-User-Guide.pdf)
-- [Census Bureau Standard Classification of Transported Goods (SCTG) commodity codes](https://www.census.gov/programs-surveys/cfs/technical-documentation/commodity-codes.2012.html)
+- [FAF5_metadata.xlsx (data dictionary and code lists)](https://faf.ornl.gov/faf5/data/FAF5_metadata.xlsx)
+- [FAF5 version history](https://faf.ornl.gov/faf5/VersionDescription.aspx)
+- [FAF5 User Guide (PDF)](https://www.bts.gov/sites/bts.dot.gov/files/2021-02/FAF5-User-Guide.pdf)
+- [Census Bureau Commodity Flow Survey commodity codes](https://www.census.gov/programs-surveys/cfs/technical-documentation/commodity-codes.2012.html)
 
-License: [Public domain (US government work)](https://www.usa.gov/government-copyright). faf.ornl.gov carries no separate copyright notice on the regional database download itself; this builder treats it as a US-government work (17 U.S.C. 105), the same basis this catalog uses for every other federal statistical source, and the basis BTS states explicitly for the sibling `faf5_zones` and `faf5_network` NTAD layers built from the same FAF5 program ("This NTAD dataset is a work of the United States government ... available for unrestricted public use").
+License: [Public domain (US government work)](https://www.usa.gov/government-copyright). The FAF5 program page has no license statement for the regional database. This catalog treats the database as a work of the US government (17 U.S.C. 105). The [NTAD item record](https://www.arcgis.com/sharing/rest/content/items/539fdab88ee74e38b28959494965ace2?f=json) for the FAF5 Regions layer of the same program states: "This NTAD dataset is a work of the United States government as defined in 17 U.S.C. § 101 and as such are not protected by any U.S. copyrights. This work is available for unrestricted public use."
 
 Attribution: *U.S. Department of Transportation, Bureau of Transportation Statistics and Federal Highway Administration, Freight Analysis Framework, version 5*
 
 Cite as: *U.S. Department of Transportation, Bureau of Transportation Statistics and Federal Highway Administration, Freight Analysis Framework, version 5 (FAF5), regional database. https://faf.ornl.gov/faf5/*
 
-Changes from the source: the one wide FAF5.7.1 CSV (one row per origin/destination/commodity/mode/trade-type/distance-band combination, with a `tons_YYYY`/`value_YYYY`/`current_value_YYYY`/ `tmiles_YYYY` column per year) is reshaped into a long table, one row per combination per year, and partitioned by year as Hive `year=YYYY` directories (base year 2017, annual estimates 2018-2024, decadal forecasts 2030/2035/2040/2045/2050). `current_value` (nominal dollars) only exists for 2018-2024 in the source and is NULL for 2017 and every forecast year, which is a source gap, not a withheld value. `sctg2`/`dms_mode`/`fr_inmode`/`fr_outmode`/`trade_type`/`dist_band` are decoded into sibling `_description` columns from ORNL's own FAF5_metadata.xlsx code tables, joined at build time rather than hand-transcribed; the code columns themselves are kept verbatim. Columns marked *Derived.* are computed by this catalog; every other value is as BTS/FHWA published it.
+Changes from the source: the source is one wide CSV with a `tons_YYYY`, `value_YYYY`, `current_value_YYYY` and `tmiles_YYYY` column for each year. This catalog writes one row for each CSV row and year, in one Hive `year=YYYY` partition for each year. The source has a `current_value` column for some years only, and the other years hold NULL. The `_description` columns hold the text of each code from the FAF5_metadata.xlsx code tables. The code columns keep the source values. Columns marked *Derived.* are computed by this catalog; every other value is as BTS and FHWA published it.
 The producer does not endorse this mirror.

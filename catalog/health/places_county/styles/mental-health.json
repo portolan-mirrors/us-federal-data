@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Mental health: frequent mental distress",
   "metadata": {
-    "portolan:collection": "health/places_county"
+    "portolan:collection": "health/places_county",
+    "description": "Cyan fill by `mhlth_adjprev`, the age-adjusted prevalence of frequent mental distress, in quantile classes. Grey: no estimate."
   },
   "sources": {
     "places_county": {

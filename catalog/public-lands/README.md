@@ -6,17 +6,19 @@ Part of the [US Federal Data catalog](../README.md).
 [Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/public-lands/catalog.json) · [Source repository](https://github.com/portolan-mirrors/us-federal-data) · [Report a problem](https://github.com/portolan-mirrors/us-federal-data/issues) · [Hosting repository](https://source.coop/portolan-mirrors/us-federal-data)
 <!-- generated:nav:end -->
 
-Mirrors National Park Service data served through [NPS IRMA, the Integrated Resource Management Applications data store](https://irma.nps.gov/DataStore/): park unit boundaries from the [NPS Land Resources Division's boundary and tract data service](https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer) paired with monthly recreation-visit counts from [NPS Visitor Use Statistics](https://www.nps.gov/subjects/socialscience/visitor-use-statistics.htm) ([IRMA Stats](https://irma.nps.gov/Stats/)). The one collection, `nps_parks`, pairs polygon boundaries with a visits table asset and a joined copy carrying each unit's latest-year visits; see its own [AGENTS.md](nps_parks/AGENTS.md) for the unit_code join key, the county crosswalk and every quirk. NPS boundaries are administrative (legislated), not a record of land ownership — the collection's own AGENTS.md says so plainly, quoting NPS's own service description.
+Mirrors National Park Service boundaries and visit counts. Unit boundaries come from the [NPS Land Resources Division boundary and tract data service](https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer). Monthly recreation-visit counts come from NPS Visitor Use Statistics ([IRMA Stats](https://irma.nps.gov/Stats/)). `nps_parks` holds boundary polygons, a visits table, a copy of the polygons with each unit's latest-year visits and a unit-to-county crosswalk. Some units have visits and no boundary, and some have a boundary and no visits. The collection's [AGENTS.md](nps_parks/AGENTS.md) counts both and gives the `unit_code` join key. The same guide quotes the NPS statement that a boundary is not a record of land ownership.
 
 ## Collections
+
+`tools/lib/stac.py` in the
+[source repository](https://github.com/portolan-mirrors/us-federal-data)
+generates this table from each collection's data and `collection.json`.
 
 <!-- generated:collections-table:start -->
 | Collection | Geometry | Rows | Description | Browser |
 |---|---|---:|---|---|
-| [`nps_parks`](nps_parks/README.md) | multipolygon, polygon | 437 | Every National Park Service unit's legislated boundary, paired with its monthly recreation-visit history back to 1979. | [Open](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/collection.json) |
+| [`nps_parks`](nps_parks/README.md) | multipolygon, polygon | 437 | National Park Service unit boundaries from the Land Resources Division, with monthly recreation visits from NPS Visitor Use Statistics. | [Open](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/collection.json) |
 <!-- generated:collections-table:end -->
 
-See [`nps_parks`](nps_parks/README.md) for the collection's full schema
-and map styles, and the [catalog AGENTS.md](../AGENTS.md) for the
-conventions it follows, and the [repository](https://github.com/portolan-mirrors/us-federal-data)
-for build status.
+See this sub-catalog's [AGENTS.md](AGENTS.md) for its agent guide, and
+the [catalog AGENTS.md](../AGENTS.md) for catalog-wide conventions.

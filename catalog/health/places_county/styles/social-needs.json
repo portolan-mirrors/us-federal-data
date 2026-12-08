@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Social needs: food insecurity",
   "metadata": {
-    "portolan:collection": "health/places_county"
+    "portolan:collection": "health/places_county",
+    "description": "Turquoise fill by `foodinsecu_adjprev`, the age-adjusted prevalence of food insecurity in the past 12 months, in quantile classes. Grey: no estimate."
   },
   "sources": {
     "places_county": {

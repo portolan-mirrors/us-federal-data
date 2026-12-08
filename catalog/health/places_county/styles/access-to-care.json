@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Access to care: uninsured (18-64)",
   "metadata": {
-    "portolan:collection": "health/places_county"
+    "portolan:collection": "health/places_county",
+    "description": "Teal-green fill by `access2_adjprev`, the age-adjusted prevalence of current lack of health insurance among adults aged 18-64, in quantile classes. Grey: no estimate."
   },
   "sources": {
     "places_county": {

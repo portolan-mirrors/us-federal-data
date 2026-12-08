@@ -6,7 +6,7 @@
   ],
   "id": "us-federal-economy",
   "title": "Economy",
-  "description": "Mirrors county- and area-level economic statistics from two federal statistical agencies. The [Bureau of Labor Statistics Quarterly Census of Employment and Wages (QCEW)](https://www.bls.gov/cew/downloadable-data-files.htm) counts establishments, employment and wages by county and industry every quarter, with cells below a disclosure threshold suppressed rather than estimated. The [Bureau of Economic Analysis regional accounts](https://apps.bea.gov/regional/downloadzip.htm) publish personal income, GDP by county and metro area, and other regional measures, revised in full on each annual release. Both join to US Census TIGER/Line county geometry on their county FIPS codes. The two collections are `qcew_county` (BLS QCEW, county, quarterly) and `bea_regional_accounts` (BEA regional accounts, county and metro, annual).",
+  "description": "Economic statistics from the Bureau of Labor Statistics and the Bureau of Economic Analysis. `qcew_county` holds annual averages from the [Quarterly Census of Employment and Wages (QCEW)](https://www.bls.gov/cew/): establishments, employment and wages by county, ownership and NAICS sector. `bea_regional_accounts` holds annual GDP and personal income from the [BEA regional accounts](https://apps.bea.gov/regional/downloadzip.htm) for counties, states, BEA regions and the nation. Both carry a `geoid` column that joins to US Census TIGER/Line county geometry, with the exceptions that each collection's `AGENTS.md` lists.",
   "links": [
     {
       "rel": "root",

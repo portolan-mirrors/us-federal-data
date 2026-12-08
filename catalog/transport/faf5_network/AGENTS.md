@@ -1,113 +1,146 @@
 # Agent guide: FAF5 network
 
-Lines, 487,394 links, FAF5 highway network with FHWA's assigned
-truck tonnage for 2017, 2022 and 2050 joined on. GeoParquet 1.1,
-OGC:CRS84, Hilbert-sorted, zstd. Public domain.
+`https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/faf5_network.parquet`
 
-Data: `https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/faf5_network.parquet`
+GeoParquet 1.1 in OGC:CRS84, 487,394 links, one row for each
+link.
 
 ## Keys
 
 | Column | Use |
 |---|---|
-| `link_id` | FAF5 Model network link ID. Primary key; this builder's own join key between NTAD's network-link geometry and FHWA's assignment-results CSVs. |
-| `faf_zone` | The zone this link's FAFZONE attribute names, joining to `faf5_zones.faf_zone`. 1758 link(s) carry no `faf_zone` value at all (measured). |
+| `link_id` | NTAD `ID`. Primary key. The assignment tables join to it. |
+| `faf_zone` | Zone code. In this release 83,285 links hold a code with no leading zero, so join on `lpad(faf_zone, 3, '0')`. The README section "Join to the zones" gives the counts. NULL on 1,758 links. |
+
+## Codes
+
+The README Schema table gives the code tables of `direction`, `class_code`, `functional_class`, `facility_type`, `nhs_code`, `strahnet_code`, `truck_restriction`, `toll_type`. They come
+from the [BTS data dictionary](https://doi.org/10.21949/1529027) for the layer.
+The table also lists the values in the file that the dictionary does
+not define.
+
+## Tonnage and trips
+
+For each model year (2017, 2022 and 2050) the file has `ab_`, `ba_` and `tot_`
+columns for tons and for trips. The data dictionary in the [assignment
+results zip](https://www.arcgis.com/home/item.html?id=9343414b46794fb8be9867db2d1ccb75) states:
+"Note that all tons are in annual thousands of units and all trips are daily total truck trips." It defines `ab` and `ba` as the "AB
+Topology Direction" and the "BA Topology Direction".
+
+| Model year | `tot_tons` not NULL | `tot_tons` = 0 | `ab_tons` = 0 | `ba_tons` = 0 |
+|---|---:|---:|---:|---:|
+| 2017 | 316,070 | 53 | 7,987 | 215,277 |
+| 2022 | 315,895 | 58 | 7,979 | 215,169 |
+| 2050 | 315,895 | 43 | 7,964 | 215,167 |
 
 ## Quirks a query will hit
 
-- **A link with NULL tonnage almost certainly carries no truck volume**,
-  not a withheld one: FAF5's highway assignment is a model output with no
-  disclosure-avoidance codes, so this builder calls no
-  `tools/lib/nulls.py` routine. 316,070 of 487,394 links
-  carry a value for at least one of the three years joined on; the rest
-  are local/collector roads and similar links FHWA's own assignment does
-  not route truck volume onto.
-- **Only three model years, not four.** FHWA's own "FAF 5 Assignment
-  Flow Tables Data Dictionary" describes results "for 2017, 2022, 2030,
-  and 2050"; the download this builder actually fetched carries only
-  2017, 2022 and 2050 folders. Do not assume a 2030 column exists.
-- **Two different "2050" files exist in the source download**
-  ("...Commodity 2050.csv" and "...Commodity_2050Base.csv"); this
-  builder used "...2050Base" because its file-modification date
-  (2022-04-05) is 12 days later than the other's (2022-03-24). This
-  catalog could not determine which file FHWA considers canonical.
-- **No per-commodity detail here.** FHWA's own assignment download
-  carries a 12-commodity-group breakdown and separate
-  domestic/import/export and single-unit/combination-unit tables for
-  every year; this collection keeps only the "Total Truck Flows...All"
-  (every trade type, every truck class, combined) tons/trips columns.
-  Join `faf_zone` through to `faf5_flows` for SCTG2-level commodity
-  detail.
-- `nhs_code`/`strahnet_code` are kept as NTAD's own raw codes, not
-  decoded: no verified NHS/STRAHNET sub-code table was found while
-  building this collection.
-- **"CENTROID CONNECTOR" is not a real road.** `class_code` 50 marks the
-  model network's own link from a FAF5 zone's traffic centroid to the
-  real network; its tonnage is the zone's whole loaded traffic, not one
-  street's. Several rank above every named road in the heaviest-tonnage
-  query below for exactly this reason.
+- NULL and 0 are different. A NULL means that the assignment table of
+  that year gives no value for the link. The table above counts the
+  links with a value of 0.
+- 3,795 links have `class_code` 50, which the BTS data
+  dictionary names "Centroid Connector". 7 of the 10
+  links with the largest `tot_tons_2022` have this class. Filter with
+  `class_code != 50` to leave them out.
+- `road_name` can be NULL.
+- The file has no column for 2030 and no commodity detail. The README
+  section "Limitations" gives the scope.
 
-## Measured: heaviest tonnage growth, 2017 to 2050
+## Recipes
 
-| Road | State | Growth (thousand tons) |
-|---|---|---:|
-| CENTROID CONNECTOR | TX | 78,475 |
-| None | TX | 78,475 |
-| CLINTON DR | TX | 77,280 |
-| CLINTON DR | TX | 77,280 |
-| CENTROID CONNECTOR | TX | 73,088 |
-
-## Recipes (all run against this release's output)
-
-Heaviest 2022 truck-tonnage links:
+Heaviest links in 2022, thousand tons:
 
 ```sql
-SELECT road_name, state, tot_tons_2022
+INSTALL spatial; LOAD spatial;
+SELECT link_id, road_name, state, round(tot_tons_2022) AS tons_k
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/faf5_network.parquet')
-WHERE tot_tons_2022 IS NOT NULL
-ORDER BY tot_tons_2022 DESC LIMIT 10;
+WHERE class_code != 50
+ORDER BY tot_tons_2022 DESC NULLS LAST, link_id LIMIT 5;
 ```
 
-Links with no assigned truck volume in any year (functional-class check):
+Result:
+
+| link_id | road_name | state | tons_k |
+|---|---|---|---:|
+| 1845289 | NY 304 | NY | 96,273 |
+| 222526 | S CENTINELA AVE | CA | 87,243 |
+| 222528 | S CENTINELA AVE | CA | 85,603 |
+| 633911 | NULL | TX | 82,258 |
+| 633880 | CLINTON DR | TX | 81,012 |
+
+Links with no tonnage value in any year, by class:
 
 ```sql
-SELECT class_description, count(*)
+INSTALL spatial; LOAD spatial;
+SELECT class_description, count(*) AS links
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/faf5_network.parquet')
 WHERE tot_tons_2017 IS NULL AND tot_tons_2022 IS NULL AND tot_tons_2050 IS NULL
-GROUP BY 1 ORDER BY 2 DESC LIMIT 10;
+GROUP BY 1 ORDER BY links DESC, 1 LIMIT 5;
 ```
 
-Every link in one FAF5 zone, joined to that zone's name:
+Result:
+
+| class_description | links |
+|---|---:|
+| Ramp | 76,230 |
+| Arterial or Major Collector | 72,905 |
+| Frontage/Service Road | 6,367 |
+| Other Controlled Access Highway | 5,611 |
+| System Ramp | 4,333 |
+
+Largest growth from 2017 to 2050, thousand tons:
 
 ```sql
-SELECT link_id, road_name, tot_tons_2022
+INSTALL spatial; LOAD spatial;
+SELECT link_id, road_name, state, round(tonnage_growth_2017_2050) AS growth_k
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/faf5_network.parquet')
-WHERE faf_zone = '129'
-ORDER BY tot_tons_2022 DESC NULLS LAST LIMIT 10;
+WHERE class_code != 50
+ORDER BY tonnage_growth_2017_2050 DESC NULLS LAST, link_id LIMIT 5;
 ```
 
-## How this file was built
+Result:
 
-`tools/build_faf5.py` pages BTS's live NTAD "Network Links" ArcGIS
-feature service by `objectIds` (1000 ids per request; the service's own
-paging limit is 2000) rather than by `resultOffset`, because an
-`ORDER BY OBJECTID` offset page took roughly 30x longer per request
-under load than the equivalent `objectIds` query (measured directly
-while building this collection). FHWA's own truck-tonnage assignment
-(three separate "Total Truck Flows by Commodity" CSVs, one per model
-year) is read with DuckDB and left-joined onto the network geometry on
-`link_id`/`ID`, then the whole table runs through `gpio sort hilbert
---add-bbox --geoparquet-version 1.1 --compression zstd`, same as every
-other geometry asset in this catalog. The default style's thumbnail
-uses this collection's own `styles/truck-tonnage.json`, rendered by
-`tools/lib/thumbnails.py` after this build added `line-color` support to
-that module (see its own doc comment for why: this is the catalog's
-first line-geometry collection to need a lib-rendered thumbnail).
+| link_id | road_name | state | growth_k |
+|---|---|---|---:|
+| 633911 | NULL | TX | 78,475 |
+| 633880 | CLINTON DR | TX | 77,280 |
+| 633907 | CLINTON DR | TX | 77,280 |
+| 633874 | I 610 | TX | 69,079 |
+| 634168 | I 610 | TX | 69,079 |
+
+Heaviest links of one zone, with the zone name from `faf5_zones`:
+
+```sql
+INSTALL spatial; LOAD spatial;
+SELECT n.link_id, n.road_name, z.faf_zone_name, round(n.tot_tons_2022) AS tons_k
+FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/faf5_network.parquet') n
+JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/faf5_zones.parquet') z
+  ON z.faf_zone = lpad(n.faf_zone, 3, '0')
+WHERE z.faf_zone = '011' AND n.class_code != 50
+ORDER BY n.tot_tons_2022 DESC NULLS LAST, n.link_id LIMIT 5;
+```
+
+Result:
+
+| link_id | road_name | faf_zone_name | tons_k |
+|---|---|---|---:|
+| 708887 | I 20 | Birmingham-Hoover-Talladega, AL  CFS Area | 31,372 |
+| 708889 | I 20 | Birmingham-Hoover-Talladega, AL  CFS Area | 31,372 |
+| 708896 | I 20 | Birmingham-Hoover-Talladega, AL  CFS Area | 31,372 |
+| 58635 | I 20 | Birmingham-Hoover-Talladega, AL  CFS Area | 30,867 |
+| 58637 | I 20 | Birmingham-Hoover-Talladega, AL  CFS Area | 30,867 |
+
+## How the file is built
+
+`tools/build_faf5.py` reads the object IDs of the NTAD Network Links
+feature service and requests the features by object ID. For each model
+year it reads the `All` tons and trips columns of the `FAF5 Total Truck
+Flows by Commodity` CSV file and joins them to the links on `ID`, with
+a left join. `gpio sort hilbert --add-bbox --geoparquet-version 1.1
+--compression zstd` writes the file.
 
 ## Related collections
 
-- `transport/faf5_zones` (built, same catalog): the zone geometry
-  `faf_zone` joins to.
-- `transport/faf5_flows` (built, same catalog): SCTG2 commodity-level
-  detail for the same freight this network's truck tonnage represents a
-  routed assignment of.
+- `transport/faf5_zones`: the zones that `faf_zone` names.
+- `transport/faf5_flows`: the flows between zones, by commodity and
+  mode.

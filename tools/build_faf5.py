@@ -1,134 +1,48 @@
 #!/usr/bin/env python3
 """Builder for transport/faf5_zones, transport/faf5_flows, transport/faf5_network.
 
-One builder, three collections, because all three come from one FAF5
-release and share its zone geography: FHWA/BTS Freight Analysis
-Framework, version 5 (FAF5), produced by Oak Ridge National Laboratory
-(ORNL). Source: https://faf.ornl.gov/faf5/
+One builder makes three collections. All three come from the Freight
+Analysis Framework, version 5 (FAF5), and share its zone codes.
 
-Research facts recorded here, each with its source, per the bootstrap
-discipline (attested/cited/derived):
+Sources. Each line gives where the fact was read.
 
-- **Attested** (https://faf.ornl.gov/faf5/, fetched 2026-12-04): "The
-  Freight Analysis Framework (FAF) creates a comprehensive picture of
-  freight movement among states and major metropolitan areas by all
-  modes of transportation." Produced by "the Bureau of Transportation
+- ORNL program page, https://faf.ornl.gov/faf5/. It links the regional
+  database zip, FAF5_metadata.xlsx and the CFS-area-to-zone key. It
+  states: "The FAF is produced by the Bureau of Transportation
   Statistics (BTS) with support from the Federal Highway Administration
   (FHWA)."
-- **Attested** (the live regional-database download link on that page,
-  discovered by this builder's own `current_release()`, fetched
-  2026-12-04): the release is FAF5.7.1
-  (`Data/Download_Files/FAF5.7.1.zip`); the CSV inside it is dated
-  2025-08-07.
-- **Attested** (`FAF5.7.1.csv` itself, measured): one wide row per
-  origin/destination/commodity/mode/trade-type/distance-band
-  combination, with a `tons_YYYY`/`value_YYYY`/`tmiles_YYYY` column for
-  2017, 2018-2024 and 2030/2035/2040/2045/2050, plus
-  `current_value_YYYY` for 2018-2024 only (no `current_value` column for
-  2017 or any forecast year in this release -- not a withheld value,
-  the source simply does not publish a nominal-dollar figure for the
-  base year or a forecast year).
-- **Attested** (`FAF5_metadata.xlsx`'s own "Data Dictionary" sheet,
-  ORNL's own data dictionary): "tons" is "Total weight of commodities
-  shipped (unit: Thousand Tons)"; "value" is "Total value (in 2017
-  constant dollar) of commodities shipped (unit: Million Dollars)";
-  "tmiles" is "Total ton-miles of commodities shipped (unit: Million
-  Ton-miles)"; "current_value" is "Total value (in current dollar of
-  each year) of commodities shipped (unit: Million Dollars)".
-- **Cited** (the same workbook's "Commodity (SCTG2)", "Mode", "Trade
-  Type" and "Distance Band" sheets): the exact code -> description
-  tables this builder decodes `sctg2`, `dms_mode`/`fr_inmode`/
-  `fr_outmode`, `trade_type` and `dist_band` from at build time, joined
-  in rather than hand-transcribed. 41 SCTG2 codes (01-41 plus 43; no 42,
-  no 99) and 8 mode codes (1 Truck, 2 Rail, 3 Water, 4 Air, 5 Multiple
-  modes & mail, 6 Pipeline, 7 Other and unknown, 8 No domestic mode).
-- **Cited** (the same workbook's "FAF Zone (Domestic)" and "FAF Zone
-  (Foreign)" sheets): 132 domestic zone codes (011-560) with a Short and
-  Long Description each, and 8 foreign zone codes (801-808: Canada,
-  Mexico, Rest of Americas, Europe, Africa, SW & Central Asia, Eastern
-  Asia, SE Asia & Oceania). One row ("559", Wisconsin) carries a stray
-  `_x000D_` carriage-return artifact in its Long Description, stripped
-  by this builder's `_clean()`.
-- **Attested** (the NTAD "Freight Analysis Framework (FAF5) Regions"
-  ArcGIS item description, fetched 2026-12-04): "created from 2017 base
-  year data... the 2017 Commodity Flow Survey (CFS) contains 132 zones...
-  directly carried over to geography definitions for FAF (Version 5)."
-  This is the zone geography's actual vintage; the build plan's "2023
-  OMB delineations" assumption is a correction this builder makes --
-  FAF5's domestic zones are 2017 CFS-area based (themselves built on
-  OMB's Metropolitan/Consolidated Statistical Area definitions in effect
-  for the 2017 Commodity Flow Survey), not a 2023 delineation. Confirmed
-  independently against ORNL's own older `2017_CFS_Metro_Areas_with_FAF`
-  shapefile (132 features, same schema, dated 2021): no FAF5 distribution
-  this builder found carries any later-than-2017 zone boundary revision.
-- **Derived** (measured, this builder's own `build_county_crosswalk()`):
-  an exact, publisher-authored `county_geoid` crosswalk is composed from
-  two official tables -- the Census Bureau's own county-to-CFS-area list
-  (`list2022.xlsx`, sheet `CFSAreas`, column `CFS17_AREA`) and ORNL's
-  own CFS-area-code-to-FAF5-zone-id key (`CFS area code - FAF5 zone
-  id.xlsx`, both linked from the live FAF5 page) -- for 3,135 of 3,144
-  counties. BTS's "FAF5 Experimental County-Level Estimates" product
-  (https://www.bts.gov/faf/county) is a different product (county-level
-  flow *estimates*, not a zone-membership table); its download page
-  returns HTTP 403 to every automated client, a site-wide bot block,
-  not evidence that no official crosswalk exists. The remaining 9
-  counties -- Connecticut's planning regions, which post-date the
-  2017-CFS-based official tables -- fall back to a spatial
-  largest-overlap derivation (every TIGER/Line county's zone is the
-  FAF5 zone polygon it overlaps most by area, in the EPSG:6933 world
-  equal-area projection), also computed for every other county as a
-  validation cross-check: measured, the official and spatial methods
-  agree on all 3,135 counties both cover. The 91 TIGER counties with
-  zero spatial overlap and no official-table row are Puerto Rico
-  (72xxx, 78 municipios), the US Virgin Islands (78xxx, 3), American
-  Samoa (60xxx, 5), Guam (66010) and the Northern Mariana Islands
-  (69xxx, 4) -- FAF5's domestic zone geometry does not cover any US
-  territory outside the 50 states and DC. See faf5_zones/AGENTS.md for
-  the measured low-confidence (<90% spatial coverage) rows -- 17 of 18
-  are Florida coastal counties whose TIGER polygon includes water area
-  the FAF5 zone excludes, not a genuine zone ambiguity (confirmed by
-  the official-table agreement above); the 18th is the one Connecticut
-  spatial-fallback row below 90%.
-- **Attested** (NTAD ArcGIS item JSON for the Regions, Network Links and
-  Highway Assignment Results layers, fetched directly, 2026-12-04):
-  licenseInfo on all three reads "This NTAD dataset is a work of the
-  United States government as defined in 17 U.S.C. § 101 and as such
-  are not protected by any U.S. copyrights. This work is available for
-  unrestricted public use," and accessInformation asks for
-  "Acknowledgment of the Federal Highway Administration (FHWA), the US
-  Census Bureau, the Office Of Management and Budget (OMB), and the
-  Bureau of Transportation Statistics (BTS) [distributor]." The
-  regional-database CSV hosted directly on faf.ornl.gov carries no
-  on-page license statement this builder found; it is treated as public
-  domain by the same US-government-work basis (17 U.S.C. 105), corroborated
-  by the identical statement on the two NTAD layers from the same FAF5
-  program.
-- **Attested** (the "FAF 5 Assignment Flow Tables Data Dictionary.pdf"
-  bundled inside the highway-assignment-results download): "all tons are
-  in annual thousands of units and all trips are daily total truck
-  trips." Each model year's "Total Truck Flows by Commodity" CSV carries
-  one row per network link `ID`, with `AB`/`BA`/`TOT` (topology-direction)
-  Tons and Trips columns for "All" trucks, plus a 12-commodity-group
-  breakdown this builder does not carry (SCTG2 detail lives in
-  faf5_flows, not here). Measured: this builder's downloaded assignment
-  package carries results for 2017, 2022 and 2050 only (the dictionary's
-  generic text also names 2030, which this specific download does not
-  include). For 2050, the package carries two files,
-  "...Commodity 2050.csv" (file-modified 2022-03-24) and
-  "...Commodity_2050Base.csv" (file-modified 2022-04-05, 12 days later);
-  this builder uses the later "...2050Base" file. This catalog could not
-  determine which file FHWA considers canonical.
-- **Derived** (measured): the live NTAD "Network Links" feature service
-  carries 487,394 link features; the "Total Truck Flows by Commodity"
-  assignment tables carry fewer distinct link IDs than that (not every
-  network link is part of FHWA's truck-assignable network), so a link
-  absent from a given year's assignment table keeps NULL tonnage/trips
-  for that year -- never a modeled zero.
+- Regional database zip. `current_release()` reads its link from the
+  program page. The CSV holds one row for each origin, destination,
+  commodity, mode, trade type and distance band. It has `tons_YYYY`,
+  `value_YYYY` and `tmiles_YYYY` columns for each year in ALL_YEARS and
+  `current_value_YYYY` columns for CURRENT_VALUE_YEARS only.
+- FAF5_metadata.xlsx. The "Data Dictionary" sheet defines each CSV
+  field and its unit. The other sheets hold the code tables for zones,
+  commodities, modes, trade types and distance bands. This builder
+  reads the tables at build time.
+- NTAD ArcGIS items for Regions, Network Links and Highway Network
+  Assignments (ITEM_RECORD gives the record URL). The records hold the
+  descriptions and the license text that the metadata.yaml files quote.
+- BTS data dictionary for the Network Links layer,
+  NETWORK_DICTIONARY_URL. It defines each field and its codes.
+- Assignment results zip, ASSIGNMENT_DATA_URL. It holds the folders
+  2017, 2022 and 2050. The 2050 folder holds two total-truck-flow CSVs:
+  "... Commodity 2050.csv" and "..._2050Base.csv". This builder reads
+  the "_2050Base" file. The data dictionary PDF in the zip names the
+  year suffixes "(17, 22, 30, 50Base)".
+- County crosswalk. `build_county_crosswalk()` joins the Census Bureau
+  county list (CENSUS_CFS_AREAS_XLSX_URL) to the ORNL key
+  (CFS_FAF_ZONE_XLSX_URL). A county with no row in the list gets the
+  zone polygon that covers most of its area. The function returns the
+  counts that the docs show.
 
-Probe type in tools/sources.yaml is "manual"; `probe()` reads the live
-regional-database download link off faf.ornl.gov's own homepage and
-compares the release version embedded in its filename (e.g. "5.7.1")
-against this collection's own versions.json.
+The docs state only values that this builder measures from the built
+files, or text that a source above gives. `docs()` regenerates all
+generated text with no rebuild of the data.
+
+Probe type in tools/sources.yaml is "manual". `probe()` reads the
+release label from the zip link on the program page and compares it
+with versions.json.
 """
 from __future__ import annotations
 
@@ -149,7 +63,9 @@ from lib import thumbnails as thumb_lib
 from lib import tiger_join as tiger_lib
 from lib import tiles as tiles_lib
 from lib import versions as versions_lib
-from lib.fedcommon import PUBLIC_BASE, S3_BASE, STAGING, checksum, log, now_iso
+from lib.fedcommon import (
+    HOST_PROVIDER, PUBLIC_BASE, S3_BASE, STAGING, checksum, log, now_iso,
+)
 
 SUB_CATALOG = "transport"
 ZONES_ID = "faf5_zones"
@@ -179,6 +95,22 @@ USER_AGENT = (
     "portolan-mirrors-us-federal-data "
     "(+https://github.com/portolan-mirrors/us-federal-data)"
 )
+VERSION_PAGE = f"{ORNL_HOME}VersionDescription.aspx"
+SCTG_PAGE = (
+    "https://www.census.gov/programs-surveys/cfs/technical-documentation/"
+    "commodity-codes.2012.html"
+)
+# NTAD ArcGIS items. ITEM_PAGE is the page for a person. ITEM_RECORD is
+# the JSON record that holds the description and the license text.
+ITEM_PAGE = "https://www.arcgis.com/home/item.html?id={}"
+ITEM_RECORD = "https://www.arcgis.com/sharing/rest/content/items/{}?f=json"
+REGIONS_ITEM = "539fdab88ee74e38b28959494965ace2"
+NETWORK_ITEM = "b33d6a096bb94ca6b5cf5d96bf68a682"
+ASSIGNMENT_ITEM = "9343414b46794fb8be9867db2d1ccb75"
+# BTS data dictionary workbook for the Network Links layer. The DOI
+# redirects to the workbook.
+NETWORK_DICTIONARY_URL = "https://doi.org/10.21949/1529027"
+NETWORK_DICTIONARY_FILE = "Freight_Analysis_Framework_Network_Links.xlsx"
 
 ANNUAL_YEARS = list(range(2017, 2025))
 FORECAST_YEARS = [2030, 2035, 2040, 2045, 2050]
@@ -233,13 +165,9 @@ MODE_COLORS = [
 GROWTH_NEG_COLORS = ["#4a0a3d", "#8c3b78", "#c98fc2"]
 GROWTH_POS_COLORS = ["#c7f0e8", "#5fc9b8", "#0b6e5f"]
 
-# Sequential plum-to-teal ramp for faf5_zones' own 2050 growth style,
-# whose growth_pct_2050 never goes negative (measured, this release: min
-# +0.5, max +145.1) -- see _measure_zone_breaks for why this is
-# sequential rather than GROWTH_NEG_COLORS/GROWTH_POS_COLORS' zero-
-# anchored diverging ramp. Five of that same six-color family, dropping
-# the palest teal (GROWTH_POS_COLORS[0]) to keep each step visually
-# distinct.
+# Sequential plum-to-teal ramp for the 2050 growth style of faf5_zones.
+# The ramp uses five of the six growth colors. `_zones_style_specs`
+# states the measured range of growth_pct_2050.
 GROWTH_SEQUENTIAL_COLORS = ["#4a0a3d", "#8c3b78", "#c98fc2", "#5fc9b8", "#0b6e5f"]
 
 # Hand-picked categorical palette for "dominant outbound commodity by
@@ -295,14 +223,12 @@ def _download(url: str, dest: Path) -> Path:
 
 
 def current_release() -> tuple[str, str]:
-    """(release label e.g. "5.7.1", absolute regional-database CSV zip URL).
+    """(release label, URL of the regional database CSV zip).
 
-    Discovered by reading the live faf.ornl.gov homepage for its own
-    "Data/Download_Files/FAF5.<version>.zip" link -- the exact-match
-    pattern (nothing between the version and ".zip") excludes every
-    sibling download on the same page (the Access-database, state-level,
-    high/low-forecast and 2018-2024-only variants all carry an extra
-    "_suffix" before ".zip").
+    The label is the text between "FAF5." and ".zip" in the link on the
+    program page, for example "7.1" for FAF5.7.1.zip. The pattern
+    matches only a link with no text between the version and ".zip".
+    The other downloads on the page have a suffix there.
     """
     html = _fetch(ORNL_HOME).decode("utf-8", errors="replace")
     match = re.search(r'href="(Data/Download_Files/FAF5\.(\d+\.\d+)\.zip)"', html)
@@ -382,6 +308,139 @@ def decode_zone_name(code, decode: dict) -> str | None:
     if code in decode["domestic_zone_long"]:
         return decode["domestic_zone_long"][code]
     return decode["foreign_zone"].get(code)
+
+
+def load_flow_dictionary(xlsx_path: Path) -> dict[str, list]:
+    """``{field: [line, ...]}`` from the "Data Dictionary" sheet of
+    FAF5_metadata.xlsx. The first line of a description is the
+    definition of the field."""
+    import openpyxl
+
+    wb = openpyxl.load_workbook(xlsx_path, read_only=True, data_only=True)
+    out = {}
+    for row in wb["Data Dictionary"].iter_rows(values_only=True):
+        field, text = (list(row) + [None, None])[:2]
+        if field and text and str(field).strip() != "Field":
+            lines = [re.sub(r"\s+", " ", line).strip() for line in _clean(text).splitlines()]
+            out[str(field).strip()] = [line for line in lines if line]
+    return out
+
+
+def load_network_dictionary() -> dict:
+    """``{NTAD field: {"definition", "unit", "codes": {value: text}}}``
+    from the BTS data dictionary workbook for the Network Links layer."""
+    import openpyxl
+
+    path = _download(NETWORK_DICTIONARY_URL, STAGE / NETWORK_DICTIONARY_FILE)
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    rows = list(wb["FAF_Network_Links"].iter_rows(values_only=True))
+    idx = {name: i for i, name in enumerate(rows[0]) if name}
+    out: dict = {}
+    field = None
+    for row in rows[1:]:
+        if row[idx["ATTRLABL"]]:
+            field = str(row[idx["ATTRLABL"]]).strip()
+            out[field] = {
+                "definition": _clean(row[idx["ATTRDEF"]]),
+                "unit": _clean(row[idx["ATTRUNIT"]]), "codes": {},
+            }
+        value, text = row[idx["EDOMV"]], row[idx["EDOMVD"]]
+        if field and value is not None and text:
+            out[field]["codes"][_code(value)] = _clean(text)
+    return out
+
+
+# --- Doc helpers --------------------------------------------------------
+def _doc_sql_rows(con, sql: str) -> list:
+    """Run a published query on the local copy of the catalog. The docs
+    print the rows as the result of that query."""
+    return con.execute(sql.replace(PUBLIC_BASE, stac_lib.CATALOG.as_posix())).fetchall()
+
+
+def _md_table(header: list, rows: list, align: str | None = None) -> str:
+    """A markdown table. `align` holds one character for each column:
+    "l" for left or "r" for right."""
+    align = align or "l" * len(header)
+    rule = "|" + "|".join("---:" if a == "r" else "---" for a in align) + "|"
+    lines = ["| " + " | ".join(str(h) for h in header) + " |", rule]
+    lines += ["| " + " | ".join(str(c) for c in row) + " |" for row in rows]
+    return "\n".join(lines)
+
+
+def _count(n: int, noun: str) -> str:
+    """"1 row" or "2 rows", with a thousands separator."""
+    return f"{n:,} {noun}" + ("" if n == 1 else "s")
+
+
+def _code(value) -> str:
+    """A code value as the data dictionary writes it: 1.0 becomes "1"."""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
+
+
+def _join_words(items: list) -> str:
+    """"a", "a and b" or "a, b and c"."""
+    items = [str(i) for i in items]
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _refresh_collection_json(collection_id: str, text: dict, extra_fields: dict | None = None) -> None:
+    """Write the generated text and the metadata.yaml facts into an
+    existing collection.json. The data fields stay as they are: sizes,
+    checksums, row counts, extent and `updated`.
+
+    `text` has the shape that the `_<collection>_text` functions return.
+    The asset and link order is the order that
+    ``lib.stac.write_collection`` gives a full build.
+    """
+    meta = meta_lib.load_metadata(SUB_CATALOG, collection_id)
+    path = stac_lib.CATALOG / SUB_CATALOG / collection_id / "collection.json"
+    doc = json.loads(path.read_text())
+
+    doc["description"] = text["description"]
+    doc["license"] = meta["license"]
+    doc["attribution"] = meta["attribution"]
+    doc["providers"] = [*meta["providers"], HOST_PROVIDER]
+    doc["table:columns"] = text["columns"]
+    if "partition_keys" in text:
+        doc["partition:keys"] = text["partition_keys"]
+    doc.update(extra_fields or {})
+
+    asset_text = dict(text["assets"])
+    for style in text.get("styles", []):
+        asset_text["style-" + Path(style["file"]).stem] = {
+            "title": style["title"], "description": style["description"],
+        }
+    old = {k: a for k, a in doc["assets"].items() if not k.startswith("source-")}
+    for key, fields in asset_text.items():
+        old[key].update(fields)
+    source_assets, source_links = stac_lib.source_asset_links(meta)
+    first = [k for k in old if k in ("data", "pmtiles", "thumbnail") or k.startswith("style-")]
+    doc["assets"] = {
+        **{k: old[k] for k in first},
+        **source_assets,
+        **{k: a for k, a in old.items() if k not in first},
+    }
+
+    by_rel: dict = {}
+    for link in doc["links"]:
+        by_rel.setdefault(link["rel"], []).append(link)
+    pmtiles_links = by_rel.get("pmtiles", [])
+    for link in pmtiles_links:
+        link["title"] = doc["assets"]["pmtiles"]["title"]
+    doc["links"] = [
+        *by_rel["root"], *by_rel["parent"], *by_rel["describedby"], *by_rel["agents"],
+        {"rel": "via", "href": meta["source_page"], "type": "text/html",
+         "title": f"{meta['source_name']} (original source)"},
+        {"rel": "license", "href": meta["license_url"], "type": "text/html",
+         "title": meta["license_title"]},
+        *stac_lib.nav_contract_links(f"{SUB_CATALOG}/{collection_id}/collection.json"),
+        *source_links, *meta.get("links", []), *pmtiles_links,
+    ]
+    path.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
 
 
 # ======================================================================
@@ -478,29 +537,16 @@ def _load_census_cfs_areas(xlsx_path: Path) -> list[tuple[str, str, str, int | N
 
 
 def build_official_crosswalk() -> dict[str, str]:
-    """``{county_geoid: faf_zone}``, the exact whole-county mapping
-    composed from two publisher-authored tables: Census's own CFSAreas
-    county list (`CENSUS_CFS_AREAS_XLSX_URL`) gives each county's 2017
-    CFS metro-area code (`CFS17_AREA`); ORNL's own CFS-area-code-to-FAF5-
-    zone-id key (`CFS_FAF_ZONE_XLSX_URL`) gives the FAF5 zone that code
-    maps to. See module docstring's "Derived" note: this replaces an
-    earlier, purely spatial largest-overlap derivation, now used only as
-    a fallback (and a validation cross-check) in `build_county_crosswalk`
-    below.
+    """``{county_geoid: faf_zone}`` from two published tables.
 
-    Composing through `CFS17_AREA` rather than reading Census's own
-    `CFS07_DDESTGEO` column directly matters: measured, the two disagree
-    on 264 of 3148 rows (mostly counties whose metro-area membership
-    changed between the 2007 and 2017 CFS revisions, e.g. Windham County,
-    CT); FAF5's own zone geometry is 2017-CFS-based (module docstring),
-    so `CFS17_AREA` is the correct vintage to key through, not 2007's.
+    The Census Bureau county list (`CENSUS_CFS_AREAS_XLSX_URL`) gives
+    the 2017 CFS area code of each county in column `CFS17_AREA`. The
+    ORNL key (`CFS_FAF_ZONE_XLSX_URL`) gives the FAF5 zone of each area
+    code.
 
-    Alaska's two newest census areas (Chugach and Copper River, split
-    from Valdez-Cordova in 2019, after this county list's `CFS17_AREA`
-    column was last populated) carry no `CFS17_AREA` at all; Alaska is a
-    single FAF5 zone statewide (020, "Remainder of Alaska" -- there is no
-    other Alaska zone to confuse them with), so both are assigned 020
-    directly rather than left unmatched.
+    An Alaska row with no `CFS17_AREA` gets zone 020, because all Alaska
+    rows of the ORNL key have zone 020. `crosswalk_report_extras`
+    counts these rows.
     """
     zone_lookup = _load_cfs_zone_table(
         _download(CFS_FAF_ZONE_XLSX_URL, STAGE / "cfs_area_code_faf5_zone_id.xlsx")
@@ -521,18 +567,15 @@ def build_official_crosswalk() -> dict[str, str]:
 
 
 def build_county_crosswalk(zones_gdf) -> tuple[pd.DataFrame, dict]:
-    """(crosswalk, report): one row per TIGER county, preferring the
-    exact official zone `build_official_crosswalk` composes from Census's
-    and ORNL's own published tables, and falling back to a spatial
-    largest-overlap derivation only where no official row exists --
-    Connecticut's 9 planning regions, which post-date the 2017-CFS-based
-    official table (see module docstring and the Connecticut quirk in
-    faf5_zones/AGENTS.md). The spatial overlap is still computed for
-    every county (official or not) and kept as `coverage_pct`, both to
-    power that fallback and to validate the official table: measured,
-    every one of the 3135 counties covered by both methods agrees on the
-    winning zone -- the strongest evidence this builder has that neither
-    derivation is wrong.
+    """(crosswalk, report): one row for each TIGER/Line county that has
+    a zone.
+
+    The zone comes from `build_official_crosswalk` when that mapping has
+    the county. If not, the zone is the zone polygon that covers the
+    largest part of the county area. The function computes that polygon
+    for each county and stores the covered percent as `coverage_pct`.
+    The report counts the counties where the two methods agree and
+    where they disagree.
     """
     import geopandas as gpd
 
@@ -602,7 +645,38 @@ def build_county_crosswalk(zones_gdf) -> tuple[pd.DataFrame, dict]:
         ].values.tolist(),
         "zones_used": int(crosswalk["faf_zone"].nunique()),
     }
+    report.update(crosswalk_report_extras(set(crosswalk["county_geoid"])))
     return crosswalk, report
+
+
+def crosswalk_report_extras(crosswalk_geoids: set) -> dict:
+    """Two more entries for the crosswalk report.
+
+    `unmatched_by_state` counts the TIGER/Line counties with no crosswalk
+    row, by state FIPS code. `alaska_default_count` counts the crosswalk
+    counties that get zone 020 because the county list gives no 2017
+    area code.
+    """
+    import pyarrow.parquet as pq
+
+    tiger = pq.read_table(
+        tiger_lib.cached_geometry_path("county"), columns=["GEOID"],
+    ).column("GEOID").to_pylist()
+    unmatched: dict[str, int] = {}
+    for geoid in tiger:
+        if geoid not in crosswalk_geoids:
+            unmatched[geoid[:2]] = unmatched.get(geoid[:2], 0) + 1
+    census_rows = _load_census_cfs_areas(
+        _download(CENSUS_CFS_AREAS_XLSX_URL, STAGE / "census_cfs_list2022.xlsx")
+    )
+    alaska = sum(
+        1 for geoid, _name, st, area in census_rows
+        if area is None and st == "02" and geoid in crosswalk_geoids
+    )
+    return {
+        "unmatched_by_state": dict(sorted(unmatched.items())),
+        "alaska_default_count": alaska,
+    }
 
 
 def _measure_zone_breaks(con) -> dict:
@@ -620,17 +694,9 @@ def _measure_zone_breaks(con) -> dict:
         "outbound_value_latest", (0.2, 0.4, 0.6, 0.8),
         ["#fde0ef", "#f1b6da", "#de77ae", "#c51b7d", "#8e0152"],
     )
-    # Zone growth_pct_2050 measures zero negative zones (min +0.5, max
-    # +145.1, this release) -- every zone's outbound value grows by 2050,
-    # so a zero-anchored diverging ramp (`styles_lib.diverging_edges`,
-    # built for a series with a real negative side -- see
-    # `_measure_network_breaks` below, which does have one) would spend
-    # most of its "shrinking" plum half on positive values with no zone
-    # to paint "growing" teal at all below the first quantile. A plain
-    # sequential ramp over this series' own measured quantiles is the
-    # honest one; GROWTH_SEQUENTIAL_COLORS keeps the same plum-to-teal
-    # family as the network's diverging styles even though this one
-    # never diverges.
+    # The growth style uses quantile breaks and a sequential ramp. A
+    # diverging ramp with its center at zero needs negative values.
+    # `_zones_style_specs` states how many zones have one.
     growth_edges, growth_breaks = quantile_edges(
         "growth_pct_2050", (0.2, 0.4, 0.6, 0.8), GROWTH_SEQUENTIAL_COLORS,
     )
@@ -687,30 +753,243 @@ def _zones_style_docs(pmtiles_name: str, stats: dict) -> dict:
     }
 
 
-def _zones_style_specs(latest_year: int) -> list:
+def _measure_zones(con, latest_year: int, report: dict) -> dict:
+    """Measure the published faf5_zones files. The docs show these values.
+
+    `con` is a DuckDB connection with the spatial extension loaded.
+    """
+    zones = f"read_parquet('{(ZONES_DIR / 'faf5_zones.parquet').as_posix()}')"
+    joined = f"read_parquet('{(ZONES_DIR / 'faf5_zones_flows_joined.parquet').as_posix()}')"
+    xwalk = f"read_parquet('{(ZONES_DIR / 'faf5_zones_county_crosswalk.parquet').as_posix()}')"
+    foreign = f"read_parquet('{(ZONES_DIR / 'faf5_foreign_zones.parquet').as_posix()}')"
+
+    (n_zones, zone_min, zone_max, n_small_area, n_point_inside, n_same_name) = con.execute(
+        f"SELECT count(*), min(faf_zone), max(faf_zone), "
+        f"count(*) FILTER (WHERE {ZONE_AREA_TEST}), "
+        f"count(*) FILTER (WHERE {ZONE_POINT_TEST}), "
+        f"count(*) FILTER (WHERE cfs_area_name = faf_zone_name) FROM {zones}"
+    ).fetchone()
+    n_sample_same_zone, n_sample_absent = con.execute(
+        f"SELECT count(*) FILTER (WHERE c.faf_zone = z.faf_zone), "
+        f"count(*) FILTER (WHERE c.county_geoid IS NULL) FROM {zones} z "
+        f"LEFT JOIN {xwalk} c ON c.county_geoid = z.sample_county_geoid"
+    ).fetchone()
+    antimeridian = [r[0] for r in con.execute(
+        f"SELECT faf_zone FROM {zones} WHERE bbox.xmin < -170 AND bbox.xmax > 170 ORDER BY 1"
+    ).fetchall()]
+    growth_min, growth_max, n_decline = con.execute(
+        f"SELECT min(growth_pct_2050), max(growth_pct_2050), "
+        f"count(*) FILTER (WHERE growth_pct_2050 < 0) FROM {joined}"
+    ).fetchone()
+    source_counts = dict(con.execute(
+        f"SELECT crosswalk_source, count(*) FROM {xwalk} GROUP BY 1"
+    ).fetchall())
+    low = con.execute(
+        f"SELECT crosswalk_source, substr(county_geoid, 1, 2), count(*) FROM {xwalk} "
+        f"WHERE coverage_pct < 90 GROUP BY 1, 2 ORDER BY 1, 2"
+    ).fetchall()
+    lowest = con.execute(
+        f"SELECT county_geoid, county_name, coverage_pct FROM {xwalk} ORDER BY coverage_pct LIMIT 1"
+    ).fetchone()
+    fallback_states = [r[0] for r in con.execute(
+        f"SELECT DISTINCT substr(county_geoid, 1, 2) FROM {xwalk} "
+        f"WHERE crosswalk_source = 'spatial-fallback' ORDER BY 1"
+    ).fetchall()]
+    foreign_rows = con.execute(f"SELECT faf_zone, faf_zone_name FROM {foreign} ORDER BY 1").fetchall()
+    n_foreign_polygons = con.execute(
+        f"SELECT count(*) FROM {zones} WHERE faf_zone IN (SELECT faf_zone FROM {foreign})"
+    ).fetchone()[0]
+    bbox = con.execute(
+        f"SELECT min(bbox.xmin), min(bbox.ymin), max(bbox.xmax), max(bbox.ymax) FROM {zones}"
+    ).fetchone()
+    return {
+        "row_count": n_zones, "latest_year": latest_year, "report": report,
+        "zone_min": zone_min, "zone_max": zone_max,
+        "n_small_area": n_small_area, "n_point_inside": n_point_inside,
+        "n_same_name": n_same_name,
+        "n_sample_same_zone": n_sample_same_zone, "n_sample_absent": n_sample_absent,
+        "antimeridian": antimeridian,
+        "growth_min": growth_min, "growth_max": growth_max, "n_decline": n_decline,
+        "n_official": source_counts.get("official", 0),
+        "n_fallback": source_counts.get("spatial-fallback", 0),
+        "n_crosswalk": sum(source_counts.values()),
+        "low": low, "n_low": sum(r[2] for r in low), "lowest": lowest,
+        "fallback_states": fallback_states,
+        "foreign_rows": foreign_rows, "n_foreign_polygons": n_foreign_polygons,
+        "bbox": list(bbox),
+    }
+
+
+# SQL tests on the faf5_zones table. The measure function and the claim
+# checks in the README use the same text.
+ZONE_AREA_TEST = (
+    "land_area_sqm + water_area_sqm < 0.5 * "
+    "ST_Area(ST_Transform(geometry, 'EPSG:4326', 'EPSG:6933', always_xy := true))"
+)
+ZONE_POINT_TEST = "ST_Contains(geometry, ST_Point(intptlon, intptlat))"
+
+# State FIPS codes of the areas that have counties in TIGER/Line and no
+# FAF5 zone. The docs show a name only for a code that the build measures.
+TERRITORY_NAMES = {
+    "60": "American Samoa", "66": "Guam", "69": "the Northern Mariana Islands",
+    "72": "Puerto Rico", "78": "the US Virgin Islands",
+}
+
+CROSSWALK_SECTION = 'README section "Zone-to-county crosswalk"'
+
+
+def _crosswalk_counts(m: dict) -> str:
+    """The one-line count statement that each crosswalk description uses."""
+    return (
+        f"{m['n_official']:,} rows from two published tables and "
+        f"{m['n_fallback']:,} rows from a spatial fallback"
+    )
+
+
+def _foreign_list(m: dict) -> str:
+    return ", ".join(f"{code} {name}" for code, name in m["foreign_rows"])
+
+
+def _zones_style_specs(m: dict) -> list:
+    year = m["latest_year"]
+    classes = "in five classes with breaks at the 20th, 40th, 60th and 80th percentiles"
+    if m["n_decline"] == 0:
+        growth_sign = "No zone has a negative value."
+    else:
+        growth_sign = f"{m['n_decline']} zones have a negative value."
     return [
         {"file": "outbound-value.json", "title": "Outbound freight value",
          "default": True, "description": (
-             f"Sequential plum/magenta fill by total outbound freight "
-             f"value ({latest_year}, every mode and commodity, domestic "
-             "plus import/export legs that begin their domestic portion "
-             "in this zone)."
+             f"Fill from pale pink to dark magenta by `outbound_value_latest` "
+             f"({year}), {classes}."
          )},
         {"file": "growth-2050.json", "title": "Growth to 2050",
          "default": False, "description": (
-             "Sequential fill by percent growth in outbound freight "
-             f"value, {latest_year}→2050 -- plum (least growth) to "
-             "teal (most), on this release's own measured quantiles. "
-             "Every zone grows by 2050 in this release (measured: no "
-             "zone's value declines), so this is a sequential ramp, not "
-             "a zero-anchored diverging one."
+             f"Fill from plum to teal by `growth_pct_2050`, the percent change in "
+             f"outbound value from {year} to {LATEST_FORECAST_YEAR}, {classes}. "
+             f"The values run from {m['growth_min']:+.1f} to {m['growth_max']:+.1f}. "
+             f"{growth_sign}"
          )},
         {"file": "dominant-commodity.json", "title": "Dominant outbound commodity",
          "default": False, "description": (
-             f"Categorical fill by each zone's highest-value outbound "
-             f"SCTG2 commodity in {latest_year}."
+             f"One color for each `dominant_commodity_code`, the SCTG2 commodity "
+             f"with the largest outbound value in {year}."
          )},
     ]
+
+
+def _zones_columns(m: dict) -> list:
+    n = m["row_count"]
+    return [
+        {"name": "faf_zone", "type": "string", "description": f"FAF5 domestic zone code, 3 characters ({m['zone_min']} to {m['zone_max']}). Primary key."},
+        {"name": "faf_zone_name", "type": "string", "description": "Long description of the zone from the \"FAF Zone (Domestic)\" sheet of FAF5_metadata.xlsx."},
+        {"name": "faf_zone_name_short", "type": "string", "description": "Short description from the same sheet."},
+        {"name": "cfs_area_name", "type": "string", "description": f"NTAD `CFS17_NAME`. It equals faf_zone_name for {m['n_same_name']} of {n} zones."},
+        {"name": "sample_county_geoid", "type": "string", "description": f"NTAD `GEOID`. It is one value for each zone, not the list of counties in the zone. The crosswalk asset has a county with this GEOID in this zone for {m['n_sample_same_zone']} of {n} zones and no row with this GEOID for {m['n_sample_absent']}."},
+        {"name": "land_area_sqm", "type": "int64", "description": f"NTAD `ALAND`, square meters. It is not the land area of the zone: land_area_sqm + water_area_sqm is less than half of the polygon area for {m['n_small_area']} of {n} zones."},
+        {"name": "water_area_sqm", "type": "int64", "description": "NTAD `AWATER`, square meters. The caution on land_area_sqm applies."},
+        {"name": "intptlat", "type": "double", "description": f"NTAD `INTPTLAT`, decimal degrees. The point (intptlon, intptlat) is inside the zone polygon for {m['n_point_inside']} of {n} zones. The faf5_flows line assets use it as a line end."},
+        {"name": "intptlon", "type": "double", "description": "NTAD `INTPTLON`, decimal degrees."},
+        {"name": "geometry", "type": "geometry", "description": "Zone polygon, OGC:CRS84, from the NTAD feature service."},
+        {"name": "bbox", "type": "struct", "description": "Derived. GeoParquet 1.1 bounding-box covering column."},
+    ]
+
+
+def _zones_joined_columns(m: dict) -> list:
+    """Columns of faf5_zones_flows_joined.parquet, in file order."""
+    year = m["latest_year"]
+    scope = (
+        "all faf5_flows rows with `dms_orig` equal to this zone: domestic, "
+        "import and export rows together"
+    )
+    derived = [
+        {"name": "outbound_value_latest", "type": "double", "description": f"Derived. Sum of `value` for {year} over {scope}. Million 2017-constant dollars."},
+        {"name": "outbound_tons_latest", "type": "double", "description": f"Derived. Sum of `tons` for {year} over the same rows. Thousand tons."},
+        {"name": "outbound_value_2050", "type": "double", "description": f"Derived. Sum of `value` for {LATEST_FORECAST_YEAR} over the same rows. Million 2017-constant dollars."},
+        {"name": "dominant_commodity_code", "type": "string", "description": f"Derived. The `sctg2` code with the largest {year} `value` sum in those rows."},
+        {"name": "dominant_commodity_name", "type": "string", "description": "Derived. The `sctg2_description` of that code."},
+        {"name": "growth_pct_2050", "type": "double", "description": "Derived. Percent change from outbound_value_latest to outbound_value_2050, one decimal."},
+    ]
+    base = _zones_columns(m)
+    return [c for c in base if c["name"] != "bbox"] + derived + [base[-1]]
+
+
+def _zones_text(m: dict) -> dict:
+    """All generated text of faf5_zones/collection.json."""
+    r = m["report"]
+    n = m["row_count"]
+    year = m["latest_year"]
+    description = meta_lib.render_description(
+        meta_lib.load_metadata(SUB_CATALOG, ZONES_ID),
+        f"The {n} domestic zones of the [Freight Analysis Framework, version 5]"
+        f"({ORNL_HOME}) (FAF5), as polygons. Three more assets ship with them. "
+        f"A county crosswalk gives a zone for {m['n_crosswalk']:,} of "
+        f"{r['n_counties']:,} TIGER/Line counties ({_crosswalk_counts(m)}). A "
+        f"table names the {len(m['foreign_rows'])} foreign zone codes, with no "
+        f"geometry. A flows-joined copy of the polygons adds outbound value and "
+        f"tons for {year}, outbound value for {LATEST_FORECAST_YEAR} and the "
+        f"dominant commodity, which the map styles use. The [agent guide]"
+        f"(AGENTS.md) has the join keys and the quirks."
+    )
+    assets = {
+        "data": {
+            "title": "FAF5 domestic zones, GeoParquet (polygons)",
+            "description": (
+                f"The {n} domestic zones: code, names and the NTAD attribute "
+                "columns. The flow columns are on the data-flows-joined asset."
+            ),
+        },
+        "pmtiles": {
+            "title": "FAF5 zones (flows-joined), PMTiles (layer: zones)",
+            "description": (
+                "Vector tiles of the data-flows-joined asset. The three map "
+                "styles read their properties from these tiles."
+            ),
+        },
+        "thumbnail": {
+            "description": "The zones in the default style, outbound freight value.",
+        },
+        "foreign-zones": {
+            "title": "FAF5 foreign zone codes (no geometry)",
+            "description": (
+                f"The {len(m['foreign_rows'])} foreign zone codes in faf5_flows "
+                f"`fr_orig` and `fr_dest`: {_foreign_list(m)}."
+            ),
+            "table:columns": [
+                {"name": "faf_zone", "type": "string", "description": "FAF5 foreign zone code, 3 characters."},
+                {"name": "faf_zone_name", "type": "string", "description": "Description from the \"FAF Zone (Foreign)\" sheet of FAF5_metadata.xlsx."},
+            ],
+        },
+        "crosswalk": {
+            "title": "County-to-zone crosswalk",
+            "description": (
+                f"One row for each TIGER/Line county that has a zone: "
+                f"{_crosswalk_counts(m)}. The {CROSSWALK_SECTION} gives the method."
+            ),
+            "table:columns": [
+                {"name": "county_geoid", "type": "string", "description": "TIGER/Line county GEOID, 5 characters. One row for each value."},
+                {"name": "county_name", "type": "string", "description": "TIGER/Line `NAMELSAD`."},
+                {"name": "faf_zone", "type": "string", "description": "The zone of this county. Joins to `faf_zone` on the zone assets."},
+                {"name": "faf_zone_name", "type": "string", "description": "Long description of that zone."},
+                {"name": "crosswalk_source", "type": "string", "description": f"Derived. \"official\": the zone comes from the two published tables. \"spatial-fallback\": the zone is the polygon that covers most of the county. The {CROSSWALK_SECTION} gives the method."},
+                {"name": "coverage_pct", "type": "double", "description": "Derived. Percent of the county area inside the zone polygon that covers most of the county, from EPSG:6933 areas, one decimal."},
+            ],
+        },
+        "data-flows-joined": {
+            "title": "FAF5 zones with outbound flow totals (GeoParquet)",
+            "description": (
+                f"The same {n} polygons with six derived columns: outbound "
+                f"value and tons for {year}, outbound value for "
+                f"{LATEST_FORECAST_YEAR}, percent growth and the dominant "
+                "commodity. The PMTiles and the map styles come from this file."
+            ),
+            "table:columns": _zones_joined_columns(m),
+        },
+    }
+    return {
+        "description": description, "columns": _zones_columns(m),
+        "styles": _zones_style_specs(m), "assets": assets,
+    }
 
 
 def build_zones(decode: dict, flow_aggregates: pd.DataFrame, latest_year: int) -> dict:
@@ -729,14 +1008,14 @@ def build_zones(decode: dict, flow_aggregates: pd.DataFrame, latest_year: int) -
     foreign = build_foreign_zone_table(decode)
     foreign_parquet = STAGE / "faf5_foreign_zones.parquet"
     foreign.to_parquet(foreign_parquet, index=False)
-    log(ZONES_ID, f"{len(foreign)} foreign zone reference rows (no geometry published by ORNL/FHWA)")
+    log(ZONES_ID, f"{len(foreign)} foreign zone reference rows")
 
     crosswalk, crosswalk_report = build_county_crosswalk(zones)
     crosswalk_parquet = STAGE / "faf5_zones_county_crosswalk.parquet"
     crosswalk.to_parquet(crosswalk_parquet, index=False)
     log(ZONES_ID, f"county crosswalk: {crosswalk_report['matched']}/{crosswalk_report['n_counties']} "
-        f"counties matched a zone; {crosswalk_report['unmatched_count']} unmatched "
-        f"(territories); {crosswalk_report['low_confidence_count']} low-confidence (<90%)")
+        f"counties have a zone; {crosswalk_report['unmatched_count']} have none; "
+        f"{crosswalk_report['low_confidence_count']} below 90% coverage")
 
     joined = zones.merge(flow_aggregates, on="faf_zone", how="left")
     joined_unsorted = STAGE / "faf5_zones_flows_joined_unsorted.parquet"
@@ -769,7 +1048,6 @@ def build_zones(decode: dict, flow_aggregates: pd.DataFrame, latest_year: int) -
 
     style_docs = _zones_style_docs(pmtiles_path.name, stats)
     styles_lib.write_style_files(ZONES_DIR, style_docs)
-    style_specs = _zones_style_specs(latest_year)
 
     import shutil
     shutil.copy2(zones_parquet, ZONES_DIR / zones_parquet.name)
@@ -781,6 +1059,12 @@ def build_zones(decode: dict, flow_aggregates: pd.DataFrame, latest_year: int) -
     crosswalk_path = ZONES_DIR / crosswalk_parquet.name
     joined_path = ZONES_DIR / joined_parquet.name
 
+    # The measure step reads the files that the copy step above put in
+    # the collection directory.
+    m = _measure_zones(con, latest_year, crosswalk_report)
+    text = _zones_text(m)
+    style_specs = text["styles"]
+
     default_spec = next(s for s in style_specs if s["default"])
     thumb_path = ZONES_DIR / "thumbnail.png"
     thumb_lib.render_thumbnail(ZONES_DIR / "styles" / default_spec["file"], joined_path, thumb_path)
@@ -788,81 +1072,38 @@ def build_zones(decode: dict, flow_aggregates: pd.DataFrame, latest_year: int) -
 
     row_count = len(zones)
     bbox = list(zones.total_bounds)
-    n_low = crosswalk_report["low_confidence_count"]
+
+    def extra(key: str, path: Path, rows: int, geometry: str | None) -> dict:
+        asset = stac_lib.data_asset(
+            path, text["assets"][key]["title"], row_count=rows,
+            primary_geometry=geometry, key=key,
+            description=text["assets"][key]["description"],
+        )[1]
+        asset["table:columns"] = text["assets"][key]["table:columns"]
+        return asset
 
     extra_assets = {
-        "foreign-zones": stac_lib.data_asset(
-            foreign_path, "FAF5 foreign zone reference (no geometry)",
-            row_count=len(foreign), primary_geometry=None, key="foreign-zones",
-            description=(
-                "The 8 foreign region codes (801-808) FAF5 assigns "
-                "import/export flows to or from. ORNL/FHWA publish no "
-                "polygon for these; see README Limitations."
-            ),
-        )[1],
-        "crosswalk": stac_lib.data_asset(
-            crosswalk_path, "County-to-zone crosswalk (official, spatial fallback for Connecticut)",
-            row_count=len(crosswalk), primary_geometry=None, key="crosswalk",
-            description=(
-                "One row per TIGER/Line county, giving the FAF5 zone it "
-                "belongs to. Composed from two publisher-authored tables "
-                "(Census's county-to-CFS-area list and ORNL's own "
-                "CFS-area-to-FAF5-zone-id key) for every county that "
-                "table covers; falls back to a spatial largest-overlap "
-                "derivation, kept in `coverage_pct`, only for "
-                "Connecticut's 9 planning regions, which post-date that "
-                "table. See AGENTS.md."
-            ),
-        )[1],
-        "data-flows-joined": stac_lib.data_asset(
-            joined_path, "FAF5 zones joined to outbound-flow aggregates (GeoParquet)",
-            row_count=row_count,
-            description=(
-                "The same 132 zones with outbound freight value/tons "
-                f"({latest_year}), the 2050 forecast and derived growth "
-                "percent, and the dominant outbound commodity -- the "
-                "source this collection's PMTiles and map styles are "
-                "built from."
-            ),
-        )[1],
+        "foreign-zones": extra("foreign-zones", foreign_path, len(foreign), None),
+        "crosswalk": extra("crosswalk", crosswalk_path, len(crosswalk), None),
+        "data-flows-joined": extra("data-flows-joined", joined_path, row_count, "geometry"),
     }
-    extra_assets["foreign-zones"]["table:columns"] = [
-        {"name": "faf_zone", "type": "string", "description": "3-digit FAF5 foreign zone code (801-808)."},
-        {"name": "faf_zone_name", "type": "string", "description": "Official FAF5 foreign zone name."},
-    ]
-    extra_assets["crosswalk"]["table:columns"] = [
-        {"name": "county_geoid", "type": "string", "description": "5-digit TIGER/Line county GEOID."},
-        {"name": "county_name", "type": "string", "description": "TIGER/Line county NAMELSAD."},
-        {"name": "faf_zone", "type": "string", "description": "The FAF5 domestic zone this county belongs to, per `crosswalk_source`."},
-        {"name": "faf_zone_name", "type": "string", "description": "That zone's official long name."},
-        {"name": "crosswalk_source", "type": "string", "description": "Derived. \"official\" (composed from Census's and ORNL's own published tables) or \"spatial-fallback\" (Connecticut's 9 planning regions only; see AGENTS.md)."},
-        {"name": "coverage_pct", "type": "double", "description": "Derived. The winning zone's share of the county's own area by spatial overlap, 0-100 -- always computed, used as the zone for `spatial-fallback` rows and as a validation cross-check for `official` rows."},
-    ]
 
     stac_lib.write_collection(
         sub_catalog=SUB_CATALOG, collection_id=ZONES_ID,
         title="FAF5 zones",
-        description=_zones_description(row_count, latest_year, crosswalk_report),
+        description=text["description"],
         keywords=["freight", "FAF5", "zones", "CFS areas", "transportation", "logistics", "crosswalk"],
         bbox=bbox,
         temporal=("2017-01-01T00:00:00Z", None),
         row_count=row_count,
-        columns=_zones_columns(n_low),
+        columns=text["columns"],
         data_path=data_path,
-        data_title="FAF5 domestic zones, GeoParquet (polygons)",
-        data_description=(
-            "The 132 domestic zones alone: id, official name and area. "
-            "No flow-derived columns; see the data-flows-joined asset for "
-            "the columns the map styles use."
-        ),
+        data_title=text["assets"]["data"]["title"],
+        data_description=text["assets"]["data"]["description"],
         pmtiles_path=pmtiles_path,
-        pmtiles_title="FAF5 zones (flows-joined), PMTiles (layer: zones)",
-        pmtiles_description=(
-            "Vector tiles of the zones-flows-joined copy, carrying the "
-            "outbound value/tons, 2050 growth and dominant-commodity "
-            "properties the three named styles use."
-        ),
-        thumbnail_description="US zones shaded by outbound freight value, the default style.",
+        pmtiles_title=text["assets"]["pmtiles"]["title"],
+        pmtiles_description=text["assets"]["pmtiles"]["description"],
+        thumbnail_description=text["assets"]["thumbnail"]["description"],
         styles=style_specs,
         extra_assets=extra_assets,
         extra_fields={
@@ -871,9 +1112,8 @@ def build_zones(decode: dict, flow_aggregates: pd.DataFrame, latest_year: int) -
         },
     )
 
-    body = _zones_readme_body(row_count, latest_year, crosswalk_report, bbox)
-    readme_lib.write_readme(SUB_CATALOG, ZONES_ID, body)
-    _write_zones_agents_md(row_count, latest_year, crosswalk_report, con)
+    readme_lib.write_readme(SUB_CATALOG, ZONES_ID, _zones_readme_body(m))
+    _write_zones_agents_md(m, con)
     con.close()
     log(ZONES_ID, "build complete: zones + crosswalk + foreign reference + flows-joined + 3 styles + docs")
     return {
@@ -882,305 +1122,272 @@ def build_zones(decode: dict, flow_aggregates: pd.DataFrame, latest_year: int) -
     }
 
 
-def _zones_columns(n_low: int) -> list:
-    return [
-        {"name": "faf_zone", "type": "string", "description": "3-digit FAF5 domestic zone code (011-560). Primary key."},
-        {"name": "faf_zone_name", "type": "string", "description": "Official FAF5 long name, decoded from ORNL's FAF5_metadata.xlsx."},
-        {"name": "faf_zone_name_short", "type": "string", "description": "Official FAF5 short name, same source."},
-        {"name": "cfs_area_name", "type": "string", "description": "The 2017 Commodity Flow Survey area name NTAD's own service carries (informational; faf_zone_name is the decoded official name)."},
-        {"name": "sample_county_geoid", "type": "string", "description": "One representative TIGER county GEOID NTAD's own service carries per zone -- not a full membership list. See the crosswalk asset for every county in this zone."},
-        {"name": "land_area_sqm", "type": "int64", "description": "Land area, square meters, as NTAD publishes it (its own ALAND field)."},
-        {"name": "water_area_sqm", "type": "int64", "description": "Water area, square meters (AWATER)."},
-        {"name": "intptlat", "type": "double", "description": "Zone internal point latitude, as NTAD publishes it. Used by faf5_flows' top-flows line assets as the zone's representative point."},
-        {"name": "intptlon", "type": "double", "description": "Zone internal point longitude."},
-        {"name": "geometry", "type": "geometry", "description": "Zone polygon, OGC:CRS84, as published by NTAD's live feature service."},
-        {"name": "bbox", "type": "struct", "description": "Derived. GeoParquet 1.1 bounding-box covering column."},
-    ]
+def _zones_readme_body(m: dict) -> str:
+    r = m["report"]
+    n = m["row_count"]
+    data_url = f"{PUBLIC_BASE}/{SUB_CATALOG}/{ZONES_ID}"
+    crosswalk_url = f"{data_url}/faf5_zones_county_crosswalk.parquet"
+    zones_url = f"{data_url}/faf5_zones.parquet"
+    item_record = ITEM_RECORD.format(REGIONS_ITEM)
 
-
-def _zones_description(row_count: int, latest_year: int, crosswalk_report: dict) -> str:
-    body = (
-        f"The {row_count} domestic zones of the FHWA/BTS [Freight "
-        f"Analysis Framework, version 5](https://faf.ornl.gov/faf5/) "
-        f"(FAF5): metro Commodity Flow Survey areas and state remainders, "
-        f"carried over unchanged from the 2017 CFS geography. A "
-        f"`county_geoid` crosswalk ({crosswalk_report['official_count']} "
-        f"counties from publisher-authored tables, "
-        f"{crosswalk_report['spatial_fallback_count']} Connecticut "
-        f"planning regions from a spatial fallback; "
-        f"{crosswalk_report['matched']}/{crosswalk_report['n_counties']} "
-        f"TIGER counties matched overall) and a geometry-free foreign-zone "
-        f"reference table (8 codes FAF5 uses for import/export origins "
-        f"and destinations) ship as additional assets. A flows-joined "
-        f"copy carries outbound freight value/tons ({latest_year}), a "
-        f"2050 growth forecast and each zone's dominant outbound "
-        f"commodity, the columns the three named map styles use. Read "
-        f"the [AGENTS.md](AGENTS.md) guide for the crosswalk's measured "
-        f"coverage and the territories it does not reach."
-    )
-    return meta_lib.render_description(meta_lib.load_metadata(SUB_CATALOG, ZONES_ID), body)
-
-
-def _zones_readme_body(row_count: int, latest_year: int, crosswalk_report: dict, bbox: list) -> str:
-    low_rows = "\n".join(
-        f"| {geoid} | {name} | {zone} | {pct}% |"
-        for geoid, name, zone, pct in crosswalk_report["low_confidence_examples"]
-    )
-    crosswalk_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        "transport/faf5_zones/faf5_zones_county_crosswalk.parquet"
-    )
-    crosswalk_matched_check = readme_lib.claim_check(
+    matched_check = readme_lib.claim_check(
         "faf5-zones-crosswalk-matched",
         f"SELECT count(*) AS n FROM read_parquet('{crosswalk_url}') "
-        f"HAVING n != {crosswalk_report['matched']};",
+        f"HAVING n != {m['n_crosswalk']};",
     )
-    crosswalk_source_check = readme_lib.claim_check(
+    source_check = readme_lib.claim_check(
         "faf5-zones-crosswalk-source-split",
         "SELECT crosswalk_source, count(*) AS n FROM "
         f"read_parquet('{crosswalk_url}') GROUP BY crosswalk_source "
-        f"HAVING (crosswalk_source = 'official' AND n != {crosswalk_report['official_count']}) "
-        "OR (crosswalk_source = 'spatial-fallback' AND n != "
-        f"{crosswalk_report['spatial_fallback_count']});",
+        f"HAVING (crosswalk_source = 'official' AND n != {m['n_official']}) "
+        f"OR (crosswalk_source = 'spatial-fallback' AND n != {m['n_fallback']});",
     )
+    low_check = readme_lib.claim_check(
+        "faf5-zones-crosswalk-low-coverage",
+        f"SELECT count(*) AS n FROM read_parquet('{crosswalk_url}') "
+        f"WHERE coverage_pct < 90 HAVING n != {m['n_low']};",
+    )
+    area_check = readme_lib.claim_check(
+        "faf5-zones-area-and-point-columns",
+        "INSTALL spatial; LOAD spatial; "
+        f"SELECT count(*) FILTER (WHERE {ZONE_AREA_TEST}) AS small, "
+        f"count(*) FILTER (WHERE {ZONE_POINT_TEST}) AS inside "
+        f"FROM read_parquet('{zones_url}') "
+        f"HAVING small != {m['n_small_area']} OR inside != {m['n_point_inside']};",
+    )
+
+    fallback_where = (
+        f"All {m['n_fallback']} have state FIPS code {_join_words(m['fallback_states'])}."
+        if m["n_fallback"] else ""
+    )
+    alaska = (
+        f" For {_count(r['alaska_default_count'], 'Alaska row')} the county "
+        "list gives no 2017 area code. The builder gives zone 020 and the "
+        "`official` label."
+        if r.get("alaska_default_count") else ""
+    )
+    low_parts = _join_words([
+        f"{_count(count, 'row')} with `{source}` and state FIPS code {state}"
+        for source, state, count in m["low"]
+    ])
+    lowest_geoid, lowest_name, lowest_pct = m["lowest"]
+    unmatched_parts = _join_words([
+        f"{count} in {TERRITORY_NAMES.get(state, 'state FIPS ' + state)}"
+        for state, count in sorted(r.get("unmatched_by_state", {}).items())
+    ])
+    unmatched_where = f": {unmatched_parts}" if unmatched_parts else ""
+    if m["n_foreign_polygons"] == 0:
+        foreign_geometry = (
+            "The NTAD Regions layer has no polygon for these codes, so the "
+            "`foreign-zones` asset is a table with no geometry."
+        )
+    else:
+        foreign_geometry = "The `foreign-zones` asset is a table with no geometry."
+    antimeridian = (
+        f" Zone {_join_words(m['antimeridian'])} has vertices on both sides of the "
+        "antimeridian, so the box covers almost all longitudes."
+        if m["antimeridian"] else ""
+    )
+    bbox = m["bbox"]
+
     return f"""
-The {row_count} domestic zones of the FHWA/BTS [Freight Analysis
-Framework, version 5](https://faf.ornl.gov/faf5/) (FAF5): metro
-[Commodity Flow Survey](https://www.census.gov/programs-surveys/cfs.html)
-areas and state remainders. The National Transportation Atlas Database
-(NTAD) item for this layer states the geometry was "created from 2017
-base year data" and that "the 2017 Commodity Flow Survey (CFS) contains
-132 zones... directly carried over to geography definitions for FAF
-(Version 5)" -- these boundaries have not changed since the 2017 CFS,
-regardless of which FAF5.x release the flow tables in this catalog come
-from. `faf5_flows`' `dms_orig`/`dms_dest` and `faf5_network`'s `faf_zone`
-column both key to this collection's `faf_zone`.
+The {n} domestic zones of the [Freight Analysis Framework, version
+5]({ORNL_HOME}) (FAF5), with a county crosswalk, a table of the foreign
+zone codes and a copy that adds outbound flow totals. The [NTAD item
+record]({item_record}) for the layer states: "The 2017 Commodity Flow
+Survey (CFS) contains 132 zones for U.S. domestic regions, which are
+directly carried over to the geography definitions for the FAF
+(Version 5) Regions." `faf_zone` is the join key for `faf5_flows`. The
+`faf5_network` guide gives the join for that collection. The [agent
+guide](AGENTS.md) has the keys, the quirks and tested queries.
 
 ## Zone-to-county crosswalk
 
-BTS's "FAF5 Experimental County-Level Estimates" product
-(https://www.bts.gov/faf/county) is a different product (county-level
-flow *estimates*, not a zone membership table) and its own download
-page 403s every automated client, not just this builder's -- a
-site-wide bot block, not evidence that no official crosswalk exists.
-An official crosswalk does: the `crosswalk` asset is composed from two
-publisher-authored tables -- the Census Bureau's own county-to-CFS-area
-list and ORNL's own CFS-area-to-FAF5-zone-id key (both linked from
-AGENTS.md) -- for every county those tables cover, falling back to a
-spatial largest-overlap derivation only for Connecticut's 9 planning
-regions (post-2017 geography the 2017-CFS-based official tables cannot
-resolve; see Limitations). Measured: **{crosswalk_report['official_count']}**
-counties from the official tables and
-**{crosswalk_report['spatial_fallback_count']}** from the spatial
-fallback, **{crosswalk_report['matched']}/{crosswalk_report['n_counties']}**
-TIGER counties matched overall; the **{crosswalk_report['unmatched_count']}**
-unmatched counties are entirely outside FAF5's domestic zone geometry
-(Puerto Rico, the US Virgin Islands, American Samoa, Guam and the
-Northern Mariana Islands -- see Limitations). Validation: every one of
-the **{crosswalk_report['agree_count']}** counties both methods cover
-agree on the winning zone ({crosswalk_report['disagree_count']}
-disagreements). **{crosswalk_report['low_confidence_count']}** counties'
-official zone has under 90% *spatial* coverage -- the 10 lowest:
+The `crosswalk` asset gives one zone for each of {m['n_crosswalk']:,}
+TIGER/Line counties. `crosswalk_source` tells how the builder found the
+zone.
 
-| County | Name | Zone | Coverage |
-|---|---|---|---:|
-{low_rows}
+- `official`, {m['n_official']:,} rows. The builder joins two published
+  tables. The Census Bureau [county list]({CENSUS_CFS_AREAS_XLSX_URL})
+  (sheet `CFSAreas`, column `CFS17_AREA`) gives the 2017 CFS area code
+  of each county. The ORNL [CFS area to FAF5 zone
+  key]({CFS_FAF_ZONE_XLSX_URL}) gives the zone of each area code.{alaska}
+- `spatial-fallback`, {m['n_fallback']:,} rows. The county list has no
+  row for the county. The builder takes the zone polygon that covers
+  the largest part of the county area. {fallback_where} No published
+  table supports these rows.
 
-Low coverage here does not mean a wrong zone: 17 of these 18 are
-Florida coastal counties whose TIGER polygon includes water area the
-FAF5 zone polygon excludes, diluting the coverage percentage without
-changing which zone is correct -- confirmed, since all 17 are official
-rows that also agree with the spatial method. The 18th is the one
-Connecticut spatial-fallback row below 90%.
-{crosswalk_matched_check}
-{crosswalk_source_check}
+`coverage_pct` is the percent of the county area inside that polygon.
+During the build, the builder also found the largest-overlap polygon
+for each `official` row. It was the same zone for {r['agree_count']:,}
+rows and a different zone for {r['disagree_count']:,}. {m['n_low']}
+rows have a `coverage_pct` below 90: {low_parts}. The lowest is
+{lowest_pct}% ({lowest_name}, {lowest_geoid}). For an `official` row
+the value is a check only, because the zone comes from the tables.
+
+{r['unmatched_count']} of the {r['n_counties']:,} TIGER/Line counties
+have no row{unmatched_where}. They have no row in the county list and
+overlap no zone polygon.
+{matched_check}
+{source_check}
+{low_check}
 
 ## Foreign zones
 
-FAF5 also assigns import/export flows to 8 foreign region codes
-(801-808: Canada, Mexico, Rest of Americas, Europe, Africa, SW & Central
-Asia, Eastern Asia, SE Asia & Oceania). ORNL/FHWA publish no shape for
-these -- they are country/continent aggregates, not zones with
-boundaries -- so they ship as a small geometry-free `foreign-zones`
-reference asset instead of being folded into this collection's polygons.
+`faf5_flows` uses {len(m['foreign_rows'])} foreign zone codes in
+`fr_orig` and `fr_dest`: {_foreign_list(m)}. {foreign_geometry}
 
 ## Quick Start
 
 ```sql
 INSTALL spatial; LOAD spatial;
 SELECT faf_zone, faf_zone_name, outbound_value_latest, growth_pct_2050
-FROM read_parquet('{PUBLIC_BASE}/{SUB_CATALOG}/{ZONES_ID}/faf5_zones_flows_joined.parquet')
+FROM read_parquet('{data_url}/faf5_zones_flows_joined.parquet')
 ORDER BY outbound_value_latest DESC LIMIT 10;
 ```
 
 ## Suggested uses
 
-{meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, ZONES_ID))}
-
-Beyond those attested uses: joining `faf5_flows` origin/destination zone
-codes to real geometry for mapping; joining the `crosswalk` asset's
-`county_geoid` to county-level economic data elsewhere in this catalog
-(`economy/qcew_county`, `economy/bea_regional_accounts`) for a
-freight-vs-economy comparison at the zone level.
+- Draw `faf5_flows` origins and destinations on a map: join `dms_orig`
+  or `dms_dest` to `faf_zone`.
+- Sum county data to zones with the `crosswalk` asset. In this catalog,
+  `economy/qcew_county` has a `geoid` column that its schema joins to
+  the TIGER/Line county GEOID.
 
 ## Limitations
 
-**This is modeled, estimated data, not an observed count** -- true of
-every FAF5 collection in this catalog. **Connecticut** is this
-crosswalk's one genuinely shaky area: Census's and ORNL's own published
-tables enumerate the legacy 8 Connecticut counties (2017-CFS vintage),
-but the TIGER vintage this catalog pins now ships Connecticut's 9
-planning regions instead (effective 2022; the same county-to-region
-switch documented catalog-wide, e.g. `economy/qcew_county`'s AGENTS.md),
-which have no official-table row at all. Those 9 rows fall back to this
-builder's own spatial largest-overlap derivation, which can disagree
-with how FHWA itself would allocate a region spanning parts of more
-than one legacy county. FAF5's domestic zone geometry covers only the 50 states and the District
-of Columbia: Puerto Rico, the US Virgin Islands, American Samoa, Guam
-and the Northern Mariana Islands have no FAF5 zone at all, measured
-directly (every TIGER county in those territories overlaps zero FAF5
-zone polygons). The measured spatial extent is
-[{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (lon/lat);
-Alaska's Aleutian chain crosses the antimeridian, which is why the
-eastern edge of that bbox is {bbox[2]:.2f}, the largest positive
-longitude in the data, rather than -180.
+- The flow columns on the flows-joined asset are FAF5 estimates. See
+  `faf5_flows`.
+- `land_area_sqm` and `water_area_sqm` are not zone areas. Their sum is
+  less than half of the polygon area for {m['n_small_area']} of {n}
+  zones. Compute an area from `geometry`.
+- (`intptlon`, `intptlat`) is inside the zone polygon for
+  {m['n_point_inside']} of {n} zones.
+- The collection bbox is [{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f},
+  {bbox[3]:.4f}] (lon/lat).{antimeridian}
+{area_check}
 """.strip()
 
 
-def _write_zones_agents_md(row_count: int, latest_year: int, crosswalk_report: dict, con) -> None:
+def _write_zones_agents_md(m: dict, con) -> None:
+    r = m["report"]
+    n = m["row_count"]
+    year = m["latest_year"]
     data_url = f"{PUBLIC_BASE}/{SUB_CATALOG}/{ZONES_ID}"
-    top_value = con.execute(
-        "SELECT faf_zone_name, outbound_value_latest FROM z "
-        "WHERE outbound_value_latest IS NOT NULL "
-        "ORDER BY outbound_value_latest DESC LIMIT 5"
-    ).fetchall()
-    top_rows = "\n".join(f"| {name} | {v:,.0f} |" for name, v in top_value)
-    unmatched_rows = "\n".join(f"- {ex}" for ex in crosswalk_report["unmatched_examples"])
+
+    top_sql = (
+        "INSTALL spatial; LOAD spatial;\n"
+        "SELECT faf_zone, faf_zone_name, round(outbound_value_latest) AS value_m\n"
+        f"FROM read_parquet('{data_url}/faf5_zones_flows_joined.parquet')\n"
+        "ORDER BY outbound_value_latest DESC LIMIT 5;"
+    )
+    top_table = _md_table(
+        ["faf_zone", "faf_zone_name", "value_m"],
+        [(z, name, f"{v:,.0f}") for z, name, v in _doc_sql_rows(con, top_sql)], "llr",
+    )
+    example_zone = con.execute(
+        f"SELECT faf_zone FROM read_parquet('{(ZONES_DIR / 'faf5_zones_county_crosswalk.parquet').as_posix()}') "
+        "GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1"
+    ).fetchone()[0]
+    county_sql = (
+        "SELECT county_geoid, county_name, crosswalk_source, coverage_pct\n"
+        f"FROM read_parquet('{data_url}/faf5_zones_county_crosswalk.parquet')\n"
+        f"WHERE faf_zone = '{example_zone}'\n"
+        "ORDER BY county_geoid LIMIT 5;"
+    )
+    join_sql = (
+        "INSTALL spatial; LOAD spatial;\n"
+        "SELECT c.county_geoid, c.faf_zone, z.outbound_value_latest\n"
+        f"FROM read_parquet('{data_url}/faf5_zones_county_crosswalk.parquet') c\n"
+        f"JOIN read_parquet('{data_url}/faf5_zones_flows_joined.parquet') z\n"
+        "  ON c.faf_zone = z.faf_zone\n"
+        "ORDER BY c.county_geoid LIMIT 10;"
+    )
+    derived = [c for c in _zones_joined_columns(m) if c["description"].startswith("Derived.") and c["name"] != "bbox"]
+    derived_table = _md_table(
+        ["Column", "Meaning"],
+        [(f"`{c['name']}`", c["description"].removeprefix("Derived. ")) for c in derived],
+    )
+
     text = f"""# Agent guide: FAF5 zones
 
-Polygons, {row_count} domestic zones, 2017 Commodity Flow Survey
-geography. GeoParquet 1.1, OGC:CRS84, Hilbert-sorted, zstd. Public
-domain.
+| Asset | File |
+|---|---|
+| Zones (polygons) | `{data_url}/faf5_zones.parquet` |
+| Zones with flow totals (polygons) | `{data_url}/faf5_zones_flows_joined.parquet` |
+| County crosswalk (table) | `{data_url}/faf5_zones_county_crosswalk.parquet` |
+| Foreign zone codes (table) | `{data_url}/faf5_foreign_zones.parquet` |
 
-Data: `{data_url}/faf5_zones.parquet`
-Flows-joined (what the map styles use): `{data_url}/faf5_zones_flows_joined.parquet`
-Crosswalk: `{data_url}/faf5_zones_county_crosswalk.parquet`
-Foreign zones (no geometry): `{data_url}/faf5_foreign_zones.parquet`
+The polygon files are GeoParquet 1.1 in OGC:CRS84.
 
 ## Keys
 
 | Column | Use |
 |---|---|
-| `faf_zone` | 3-digit FAF5 domestic zone code. Primary key here; the join target for `faf5_flows.dms_orig`/`dms_dest` and `faf5_network.faf_zone`. |
-| `county_geoid` (crosswalk asset) | 5-digit TIGER/Line county GEOID; joins many-to-one to `faf_zone`, from publisher-authored tables for {crosswalk_report['official_count']} counties and a spatial fallback for Connecticut's {crosswalk_report['spatial_fallback_count']} planning regions (see Quirks). |
+| `faf_zone` | Zone code, 3 characters. Primary key of both polygon files. `faf5_flows.dms_orig` and `dms_dest` join to it. `faf5_network.faf_zone` names the same zones. See that guide for the join. |
+| `county_geoid` (crosswalk) | TIGER/Line county GEOID. One row for each county, many counties for each zone. The README section "Zone-to-county crosswalk" gives the method: {_crosswalk_counts(m)}. |
 
-## Official sources for the crosswalk
+## Derived columns on the flows-joined file
 
-- ORNL's own CFS-area-code-to-FAF5-zone-id key, linked from the live
-  FAF5 page: https://faf.ornl.gov/faf5/data/CFS%20area%20code%20-%20FAF5%20zone%20id.xlsx
-- The Census Bureau's own county-to-CFS-metro-area list (sheet
-  `CFSAreas`, columns `CFS17_AREA` composed with the key above):
-  https://www2.census.gov/programs-surveys/cfs/technical-documentation/geographies/list2022.xlsx
-
-BTS's "FAF5 Experimental County-Level Estimates" product
-(https://www.bts.gov/faf/county) is a different product (county-level
-flow *estimates*) and its download page 403s every automated client --
-a site-wide bot block, not evidence no official crosswalk exists.
+{derived_table}
 
 ## Quirks a query will hit
 
-- **Connecticut is the one genuinely shaky spot.** The official tables
-  above enumerate the legacy 8 Connecticut counties (2017-CFS vintage);
-  the TIGER vintage this catalog pins ships Connecticut's 9 planning
-  regions instead (effective 2022 -- the same quirk documented
-  catalog-wide, e.g. `economy/qcew_county`'s AGENTS.md). Those 9 rows
-  have no official-table row and fall back to this builder's own
-  spatial largest-overlap derivation (`crosswalk_source =
-  'spatial-fallback'`).
-- **No territory coverage.** {crosswalk_report['unmatched_count']} TIGER
-  counties overlap zero FAF5 zone polygons (20 shown of
-  {crosswalk_report['unmatched_count']}):
-{unmatched_rows}
-- **{crosswalk_report['low_confidence_count']} counties'** zone has
-  under 90% *spatial* coverage (measured against `coverage_pct`), 17 of
-  them Florida coastal counties whose TIGER polygon includes water area
-  the FAF5 zone polygon excludes -- low coverage there does not mean a
-  wrong zone: every one of those 17 is an `official`-sourced row that
-  also agrees with the spatial method. The 18th is the one Connecticut
-  `spatial-fallback` row below 90%, which has no official source to
-  cross-check against.
-- `outbound_value_latest`/`outbound_tons_latest`/`growth_pct_2050`/
-  `dominant_commodity_code` live only on the **flows-joined** asset, not
-  the plain `faf5_zones.parquet`; they are this builder's own aggregate
-  of `faf5_flows`, summed across every commodity and mode with
-  `dms_orig` equal to this zone (which includes the entry leg of an
-  import and the domestic leg of an export, not only purely domestic
-  trade_type=1 flows) -- a derived convention, not a FAF5-published
-  column.
-- The 8 foreign zone codes (801-808) never appear in this collection's
-  polygon data at all; they are a separate, geometry-free reference
-  table.
+- The flow columns are on `faf5_zones_flows_joined.parquet` only.
+  `faf5_zones.parquet` does not have them.
+- The outbound totals include import and export rows. For an import,
+  `dms_orig` is the zone where the goods enter the United States (see
+  the `faf5_flows` guide).
+- `crosswalk_source = 'spatial-fallback'` marks the {m['n_fallback']}
+  rows with no published table behind them.
+- {r['unmatched_count']} TIGER/Line counties have no crosswalk row. The
+  README section "Zone-to-county crosswalk" lists them by area.
+- `land_area_sqm` and `water_area_sqm` are not zone areas. The README
+  section "Limitations" gives the measured counts.
+- The foreign zone codes are not in the polygon files.
 
-## Recipes (all run against this release's output)
+## Recipes
 
-Top zones by outbound freight value:
+Top zones by outbound freight value, {year}, million 2017-constant
+dollars:
 
 ```sql
-INSTALL spatial; LOAD spatial;
-SELECT faf_zone, faf_zone_name, outbound_value_latest
-FROM read_parquet('{data_url}/faf5_zones_flows_joined.parquet')
-ORDER BY outbound_value_latest DESC LIMIT 5;
+{top_sql}
 ```
 
 Result:
 
-| Zone | Outbound value ({latest_year}, $M) |
-|---|---:|
-{top_rows}
+{top_table}
 
-Every TIGER county in one FAF5 zone:
+The counties of one zone:
 
 ```sql
-SELECT county_geoid, county_name, coverage_pct
-FROM read_parquet('{data_url}/faf5_zones_county_crosswalk.parquet')
-WHERE faf_zone = '129'
-ORDER BY coverage_pct DESC;
+{county_sql}
 ```
 
-Zones a county-level dataset elsewhere in this catalog can join through:
+Outbound value of the zone of each county:
 
 ```sql
-INSTALL spatial; LOAD spatial;
-SELECT c.county_geoid, c.faf_zone, z.outbound_value_latest
-FROM read_parquet('{data_url}/faf5_zones_county_crosswalk.parquet') c
-JOIN read_parquet('{data_url}/faf5_zones_flows_joined.parquet') z
-  ON c.faf_zone = z.faf_zone
-LIMIT 10;
+{join_sql}
 ```
 
-## How this file was built
+## How the files are built
 
-`tools/build_faf5.py` queries BTS's live NTAD "Regions" ArcGIS feature
-service for all 132 domestic zone features (`f=geojson`,
-`resultRecordCount=2000`, one request), decodes `faf_zone_name`/
-`faf_zone_name_short` from ORNL's own FAF5_metadata.xlsx rather than the
-service's own name fields, then runs `gpio sort hilbert --add-bbox
---geoparquet-version 1.1 --compression zstd`. The county crosswalk comes
-from `geopandas.overlay(counties, zones, how="intersection")` in
-EPSG:6933 (world equal-area), taking the largest-intersection zone per
-county. The flows-joined copy merges this collection's zones onto
-`faf5_flows`' own outbound aggregates (see that collection's AGENTS.md)
-and is written and tiled the same way, with `--no-collapse` (full-US
-polygon coverage, the same override economy/qcew_county uses).
+`tools/build_faf5.py` reads all {n} features from the NTAD Regions
+feature service in one GeoJSON request. It takes the zone names from
+the "FAF Zone (Domestic)" sheet of FAF5_metadata.xlsx. It makes the
+crosswalk as the README section "Zone-to-county crosswalk" describes.
+It joins the polygons to sums over the FAF5 regional database CSV for
+the flows-joined file. `gpio sort hilbert --add-bbox
+--geoparquet-version 1.1 --compression zstd` writes each polygon file.
 
 ## Related collections
 
-- `transport/faf5_flows` (built, same catalog): the zone-to-zone flow
-  table this collection's `faf_zone` keys.
-- `transport/faf5_network` (built, same catalog): the highway network,
-  whose `faf_zone` column also keys to this collection's `faf_zone`.
+- `transport/faf5_flows`: the flow table that uses these zone codes.
+- `transport/faf5_network`: the highway network, with a `faf_zone`
+  column.
 - [us-census-tiger]({tiger_lib.tiger_base_url()}/catalog.json): the
-  `county` geometry the crosswalk asset is derived against.
+  `county` layer that gives `county_geoid` and `county_name`.
 """
     (ZONES_DIR / "AGENTS.md").write_text(text.strip() + "\n")
 
@@ -1189,16 +1396,11 @@ polygon coverage, the same override economy/qcew_county uses).
 # faf5_flows
 # ======================================================================
 def _faf5_partition_list_expr(base_url: str, years: list, filename: str) -> str:
-    """The same ``read_parquet(list_transform(...), hive_partitioning =
-    true)`` idiom as ``lib.readme.partition_list_expr``, over an explicit
-    year list rather than a contiguous ``generate_series(start, end)``.
+    """The ``read_parquet(list_transform(...), hive_partitioning = true)``
+    expression of ``lib.readme.partition_list_expr``, for a list of years.
 
-    FAF5's own years are not contiguous: annual estimates 2017-2024, then
-    a gap, then decadal forecasts 2030/2035/2040/2045/2050.
-    ``generate_series`` would probe nonexistent years like 2025 in
-    between and fail with "no files found." A local helper over a literal
-    year list, not a change to the shared (contiguous-only) lib helper,
-    is this collection's own fix for its own non-uniform year spacing.
+    The FAF5 years are not consecutive, and ``generate_series`` gives a
+    year with no file. This function writes the years as a list.
     """
     years_literal = "[" + ", ".join(str(y) for y in years) + "]"
     return (
@@ -1211,9 +1413,8 @@ def _faf5_partition_glob_query(
     base_url: str, years: list, filename: str, *,
     select: str = "year, count(*) AS rows", group_by: str = "year ORDER BY year",
 ) -> str:
-    """``lib.readme.partition_glob_query``'s pretty-printed form, over
-    the same explicit, non-contiguous year list as
-    ``_faf5_partition_list_expr`` above."""
+    """The query of ``lib.readme.partition_glob_query``, for a list of
+    years."""
     years_literal = "[" + ", ".join(str(y) for y in years) + "]"
     return (
         f"SELECT {select}\n"
@@ -1226,6 +1427,8 @@ def _faf5_partition_glob_query(
         ")\n"
         f"GROUP BY {group_by};"
     )
+
+
 def load_flows_duckdb(csv_path: Path):
     import duckdb
 
@@ -1319,10 +1522,13 @@ def write_flow_partitions(con, decode: dict) -> list[dict]:
 
 
 def build_flow_lines(con, decode: dict, zones_gdf, year: int, *, limit: int | None, extra_where: str = ""):
-    """Zone-centroid-to-zone-centroid lines for `year`, domestic flows
-    only (trade_type=1; import/export legs touch a foreign zone with no
-    point geometry, see faf5_zones Limitations). One row per
-    origin/destination pair, the dominant mode by value attached."""
+    """Lines between zone points for `year`, for domestic flows
+    (trade_type 1) between two different zones.
+
+    The foreign zones have no point, so import and export rows have no
+    line. A pair with the same origin and destination zone has no line.
+    Each row is one zone pair with the mode of the largest value.
+    """
     import geopandas as gpd
     from shapely.geometry import LineString
 
@@ -1396,6 +1602,335 @@ def _flows_style_docs(top_flows_pmtiles: str, pipeline_pmtiles: str) -> dict:
     return {"top-flows.json": top_flows, "pipeline-crude.json": pipeline}
 
 
+def _year_span(years: list) -> str:
+    """"2018 to 2024" for a run of consecutive years, or a word list."""
+    years = sorted(years)
+    if len(years) > 2 and years[-1] - years[0] == len(years) - 1:
+        return f"{years[0]} to {years[-1]}"
+    return _join_words(years)
+
+
+def _years_text(years: list) -> str:
+    """The year list of the flow table, with the forecast step measured
+    from the list."""
+    annual = [y for y in years if y <= LATEST_ANNUAL_YEAR]
+    forecast = [y for y in years if y > LATEST_ANNUAL_YEAR]
+    steps = {b - a for a, b in zip(forecast, forecast[1:])}
+    if len(steps) == 1:
+        return (
+            f"{_year_span(annual)}, then {forecast[0]} to {forecast[-1]} in "
+            f"{steps.pop()}-year steps"
+        )
+    return _join_words(years)
+
+
+# Quotes from https://faf.ornl.gov/faf5/VersionDescription.aspx, one
+# entry for each release label that `current_release()` returns. The
+# docs show a quote only for the release that the collection holds.
+VERSION_QUOTES = {
+    "7.1": {
+        "heading": "Version 5.7.1 (Aug 15, 2025)",
+        "estimates": (
+            "Revised version of the 2024 preliminary annual estimates and "
+            "final annual estimates for 2018 through 2023."
+        ),
+        "gravel": (
+            "Reassigns foreign flows of gravel (SCTG 12) from pipeline to "
+            "Other/Unknown or Truck mode; previously, small amounts of "
+            "foreign gravel flows appeared as pipeline shipments based on "
+            "how they were originally coded in administrative records."
+        ),
+    },
+}
+
+# SQL filter of the crude petroleum pipeline line asset.
+PIPELINE_FILTER = "sctg2 = '16' AND dms_mode = 6"
+
+
+def _pair_counts_sql(source: str, extra_where: str, top_n: int) -> str:
+    """Count the domestic zone pairs with a value above 0: all pairs,
+    same-zone pairs, and same-zone pairs in the `top_n` largest."""
+    where = "trade_type = 1" + (f" AND {extra_where}" if extra_where else "")
+    return (
+        "WITH pairs AS (SELECT dms_orig, dms_dest, sum(value) AS v "
+        f"FROM {source} WHERE {where} GROUP BY 1, 2 HAVING sum(value) > 0), "
+        "ranked AS (SELECT *, row_number() OVER (ORDER BY v DESC) AS rn FROM pairs) "
+        "SELECT count(*) AS pairs, "
+        "count(*) FILTER (WHERE dms_orig = dms_dest) AS same_zone, "
+        f"count(*) FILTER (WHERE dms_orig = dms_dest AND rn <= {top_n}) AS same_zone_top "
+        "FROM ranked"
+    )
+
+
+def _measure_flows(con) -> dict:
+    """Measure the published faf5_flows files. The docs show these values."""
+    import pyarrow.parquet as pq
+
+    parts = sorted(
+        (int(p.parent.name.split("=", 1)[1]), p)
+        for p in FLOWS_DIR.glob(f"year=*/{FLOWS_ID}.parquet")
+    )
+    years = [y for y, _ in parts]
+    files = "[" + ", ".join(f"'{p.as_posix()}'" for _, p in parts) + "]"
+    all_parts = f"read_parquet({files}, hive_partitioning = true)"
+    by_year = con.execute(
+        f"SELECT year, count(*), count(current_value) FROM {all_parts} GROUP BY 1 ORDER BY 1"
+    ).fetchall()
+    latest_path = dict(parts)[LATEST_ANNUAL_YEAR]
+    latest = f"read_parquet('{latest_path.as_posix()}')"
+    top = f"read_parquet('{(FLOWS_DIR / 'faf5_top_flows.parquet').as_posix()}')"
+    pipe = f"read_parquet('{(FLOWS_DIR / 'faf5_pipeline_crude.parquet').as_posix()}')"
+
+    n_top, top_same_zone = con.execute(
+        f"SELECT count(*), count(*) FILTER (WHERE dms_orig = dms_dest) FROM {top}"
+    ).fetchone()
+    top_year, n_line_years = con.execute(
+        f"SELECT max(year), count(DISTINCT year) FROM "
+        f"(SELECT year FROM {top} UNION ALL SELECT year FROM {pipe})"
+    ).fetchone()
+    n_pipe, pipe_same_zone = con.execute(
+        f"SELECT count(*), count(*) FILTER (WHERE dms_orig = dms_dest) FROM {pipe}"
+    ).fetchone()
+    pipe_modes = [r[0] for r in con.execute(
+        f"SELECT DISTINCT dominant_mode FROM {pipe} ORDER BY 1"
+    ).fetchall()]
+    pairs = con.execute(_pair_counts_sql(latest, "", n_top)).fetchone()
+    pipe_pairs = con.execute(_pair_counts_sql(latest, PIPELINE_FILTER, n_top)).fetchone()
+    (n_latest, n_value_zero, n_tons_zero, n_measure_null, n_sctg2, band_min, band_max) = con.execute(
+        f"SELECT count(*), count(*) FILTER (WHERE value = 0), "
+        f"count(*) FILTER (WHERE tons = 0), "
+        f"count(*) FILTER (WHERE tons IS NULL OR value IS NULL OR tmiles IS NULL), "
+        f"count(DISTINCT sctg2), min(dist_band), max(dist_band) FROM {latest}"
+    ).fetchone()
+    # A foreign column follows its trade type when the column is not NULL
+    # on all rows of that type and NULL on all other rows.
+    foreign = {}
+    for column, trade_type in (("fr_orig", 2), ("fr_inmode", 2), ("fr_dest", 3), ("fr_outmode", 3)):
+        foreign[column] = (trade_type, con.execute(
+            f"SELECT count(*) FILTER (WHERE ({column} IS NOT NULL) != (trade_type = {trade_type})) "
+            f"FROM {latest}"
+        ).fetchone()[0] == 0)
+    trade_rows = dict(con.execute(
+        f"SELECT trade_type, count(*) FROM {latest} GROUP BY 1"
+    ).fetchall())
+    n_bad_zone = con.execute(
+        f"SELECT count(*) FROM {latest} f WHERE "
+        f"dms_orig NOT IN (SELECT faf_zone FROM read_parquet('{(ZONES_DIR / 'faf5_zones.parquet').as_posix()}')) "
+        f"OR dms_dest NOT IN (SELECT faf_zone FROM read_parquet('{(ZONES_DIR / 'faf5_zones.parquet').as_posix()}'))"
+    ).fetchone()[0]
+    return {
+        "years": years,
+        "partitions": [{"year": y, "row_count": n, "path": dict(parts)[y]} for y, n, _ in by_year],
+        "total_rows": sum(n for _, n, _ in by_year),
+        "rows_each": sorted({n for _, n, _ in by_year}),
+        "cv_full": [y for y, n, cv in by_year if cv == n],
+        "cv_empty": [y for y, n, cv in by_year if cv == 0],
+        "year_file_type": str(pq.read_schema(latest_path).field("year").type),
+        "year_duckdb_type": con.execute(
+            f"SELECT typeof(year) FROM read_parquet('{latest_path.as_posix()}', "
+            "hive_partitioning = true) LIMIT 1"
+        ).fetchone()[0],
+        "line_year_type": str(pq.read_schema(FLOWS_DIR / "faf5_top_flows.parquet").field("year").type),
+        "n_top": n_top, "top_same_zone": top_same_zone, "line_year": top_year,
+        "n_line_years": n_line_years,
+        "n_pipe": n_pipe, "pipe_same_zone": pipe_same_zone, "pipe_modes": pipe_modes,
+        "n_pairs": pairs[0], "n_pairs_same_zone": pairs[1], "n_same_zone_in_top": pairs[2],
+        "n_pipe_pairs": pipe_pairs[0], "n_pipe_pairs_same_zone": pipe_pairs[1],
+        "n_latest": n_latest, "n_value_zero": n_value_zero, "n_tons_zero": n_tons_zero,
+        "n_measure_null": n_measure_null, "n_sctg2": n_sctg2,
+        "band_min": band_min, "band_max": band_max,
+        "foreign": foreign, "trade_rows": trade_rows, "n_bad_zone": n_bad_zone,
+    }
+
+
+def _flows_columns(m: dict, dictionary: dict, decode: dict) -> list:
+    year = LATEST_ANNUAL_YEAR
+
+    def quote(field: str, lines: int = 1) -> str:
+        return f'FAF5 data dictionary: "{" ".join(dictionary[field][:lines])}"'
+
+    def foreign(column: str) -> str:
+        trade_type, holds = m["foreign"][column]
+        if not holds:
+            return ""
+        return (
+            f" In the {year} partition it is not NULL on all rows with "
+            f"trade_type {trade_type} and NULL on all other rows."
+        )
+
+    mode_codes = ", ".join(f"{k} {v}" for k, v in sorted(decode["mode"].items()))
+    trade_codes = ", ".join(
+        f"{k} {v.split(' (')[0]}" for k, v in sorted(decode["trade_type"].items())
+    )
+    band_codes = ", ".join(f'{k} "{v}"' for k, v in sorted(decode["dist_band"].items()))
+    sheet = "sheet of FAF5_metadata.xlsx"
+    current_value = quote("current_value") + "."
+    if m["cv_full"] and m["cv_empty"]:
+        current_value += (
+            f" Not NULL on all rows of {_year_span(m['cv_full'])}. NULL on all "
+            f"rows of {_join_words(m['cv_empty'])}."
+        )
+    descriptions = {
+        "dms_orig": quote("dms_orig", 2) + " Joins to `faf_zone` in faf5_zones.",
+        "dms_dest": quote("dms_dest", 2) + " Joins to `faf_zone` in faf5_zones.",
+        "fr_orig": quote("fr_orig") + "." + foreign("fr_orig") + " The codes are in the foreign-zones asset of faf5_zones.",
+        "fr_dest": quote("fr_dest") + "." + foreign("fr_dest"),
+        "sctg2": quote("sctg2") + f". {m['n_sctg2']} codes in the {year} partition.",
+        "sctg2_description": f'Derived. Text for sctg2 from the "Commodity (SCTG2)" {sheet}.',
+        "dms_mode": quote("dms_mode") + f". Codes from the \"Mode\" {sheet}: {mode_codes}.",
+        "dms_mode_description": f'Derived. Text for dms_mode from the "Mode" {sheet}.',
+        "fr_inmode": quote("fr_inmode") + ". Same codes as dms_mode." + foreign("fr_inmode"),
+        "fr_inmode_description": "Derived. Text for fr_inmode from the same sheet.",
+        "fr_outmode": quote("fr_outmode") + ". Same codes as dms_mode." + foreign("fr_outmode"),
+        "fr_outmode_description": "Derived. Text for fr_outmode from the same sheet.",
+        "trade_type": quote("trade_type") + f". Codes: {trade_codes}.",
+        "trade_type_description": f'Derived. Text for trade_type from the "Trade Type" {sheet}.',
+        "dist_band": quote("dist_band") + f' Codes from the "Distance Band" {sheet}: {band_codes}.',
+        "dist_band_description": "Derived. Text for dist_band from the same sheet.",
+        "year": (
+            f"Partition key, equal to the `year=` directory name. Each file "
+            f"stores it as {m['year_file_type']}. DuckDB returns "
+            f"{m['year_duckdb_type']} when `hive_partitioning` is on."
+        ),
+        "tons": quote("tons") + ".",
+        "value": quote("value") + ".",
+        "current_value": current_value,
+        "tmiles": quote("tmiles") + ". " + f'"{dictionary["tmiles"][1].split(". ")[0]}."',
+    }
+    type_map = {name: "string" for name in FLOWS_COLUMN_ORDER}
+    type_map.update({name: "int32" for name in ("dms_mode", "fr_inmode", "fr_outmode", "trade_type", "dist_band")})
+    type_map.update({name: "double" for name in ("tons", "value", "current_value", "tmiles")})
+    type_map["year"] = m["year_file_type"]
+    return [
+        {"name": name, "type": type_map[name], "description": descriptions[name]}
+        for name in FLOWS_COLUMN_ORDER
+    ]
+
+
+def _flow_line_columns(m: dict, pipeline: bool) -> list:
+    """Columns of the two line assets, in file order."""
+    year = m["line_year"]
+    rows = "the crude petroleum pipeline rows" if pipeline else "the domestic rows"
+    mode = f"The `dms_mode` with the largest {year} value for the pair in {rows}."
+    if pipeline and len(m["pipe_modes"]) == 1:
+        mode += f" All rows hold {m['pipe_modes'][0]}."
+    return [
+        {"name": "dms_orig", "type": "string", "description": "Origin zone. Joins to `faf_zone` in faf5_zones."},
+        {"name": "dms_dest", "type": "string", "description": "Destination zone." + (
+            " It is not equal to dms_orig on any row."
+            if m["top_same_zone"] == 0 and m["pipe_same_zone"] == 0 else "")},
+        {"name": "value", "type": "double", "description": f"Derived. Sum of `value` over {rows} of the pair, {year}. Million 2017-constant dollars."},
+        {"name": "tons", "type": "double", "description": "Derived. Sum of `tons` over the same rows. Thousand tons."},
+        {"name": "dominant_mode", "type": "int32", "description": "Derived. " + mode},
+        {"name": "geometry", "type": "geometry", "description": "Derived. LineString from the (intptlon, intptlat) point of the origin zone to that of the destination zone. It is not a route. OGC:CRS84."},
+        {"name": "dominant_mode_description", "type": "string", "description": "Derived. Text for dominant_mode."},
+        {"name": "orig_zone_name", "type": "string", "description": "Derived. `faf_zone_name` of dms_orig."},
+        {"name": "dest_zone_name", "type": "string", "description": "Derived. `faf_zone_name` of dms_dest."},
+        {"name": "year", "type": m["line_year_type"], "description": "Year of the flow rows." + (
+            f" {year} on all rows." if m["n_line_years"] == 1 else "")},
+        {"name": "bbox", "type": "struct", "description": "Derived. GeoParquet 1.1 bounding-box covering column."},
+    ]
+
+
+def _line_scope(m: dict, pipeline: bool) -> str:
+    """One sentence that says which zone pairs a line asset holds."""
+    year = m["line_year"]
+    if pipeline:
+        return (
+            f"All {m['n_pipe']:,} pairs of different zones with a domestic "
+            f"crude petroleum (`sctg2` 16) pipeline (`dms_mode` 6) value "
+            f"above 0 in {year}. The {m['n_pipe_pairs_same_zone']} pairs "
+            "with the same origin and destination zone have no line."
+        )
+    n_other = m["n_pairs"] - m["n_pairs_same_zone"]
+    return (
+        f"The {m['n_top']} pairs of different zones with the largest domestic "
+        f"value in {year}, out of {n_other:,}. A pair with the same origin "
+        f"and destination zone has no line: {m['n_same_zone_in_top']} of the "
+        f"{m['n_top']} largest domestic pairs are such pairs."
+    )
+
+
+def _flows_text(m: dict, release: str, dictionary: dict, decode: dict) -> dict:
+    """All generated text of faf5_flows/collection.json."""
+    year = m["line_year"]
+    n_years = len(m["years"])
+    description = meta_lib.render_description(
+        meta_lib.load_metadata(SUB_CATALOG, FLOWS_ID),
+        f"The regional database of the [Freight Analysis Framework, version 5]"
+        f"({ORNL_HOME}) (FAF5), release FAF5.{release}: {m['total_rows']:,} "
+        f"rows of estimated freight tons, value and ton-miles between zones, "
+        f"by SCTG2 commodity, mode, trade type and distance band. One Hive "
+        f"`year=YYYY` partition for each of {n_years} years: "
+        f"{_years_text(m['years'])}. Two GeoParquet line assets show the "
+        f"{m['n_top']} largest domestic flows between different zones and the "
+        f"crude petroleum pipeline flows of {year}. The [agent guide]"
+        f"(AGENTS.md) has the query that reads all years, the keys and the "
+        f"quirks."
+    )
+    styles = [
+        {"file": "top-flows.json", "title": "Top flows by mode", "default": True,
+         "description": (
+             f"Lines between zone points for the {m['n_top']} pairs of "
+             f"different zones with the largest domestic value in {year}. "
+             "Color is the dominant mode. Width is the value."
+         )},
+        {"file": "pipeline-crude.json", "title": "Crude petroleum by pipeline", "default": False,
+         "description": (
+             f"Lines for the {m['n_pipe']:,} pairs of different zones with a "
+             f"domestic crude petroleum pipeline value above 0 in {year}. "
+             "Width is the value."
+         )},
+    ]
+    all_years = "The agent guide has the query that reads all years."
+    assets = {
+        "data": {
+            "title": f"FAF5 flows, year={LATEST_ANNUAL_YEAR} partition, Parquet (no geometry)",
+            "description": (
+                f"The partition of the latest annual year, {LATEST_ANNUAL_YEAR}. "
+                f"The data-<year> assets list all {n_years} partitions. {all_years}"
+            ),
+        },
+        "pmtiles": {
+            "title": "FAF5 top flows, PMTiles (layer: top_flows)",
+            "description": "Vector tiles of the data-top-flows asset, for the default style.",
+        },
+        "thumbnail": {
+            "description": (
+                f"The {m['n_top']} largest domestic flows between different "
+                f"zones by value, {year}, colored by dominant mode."
+            ),
+        },
+        "data-top-flows": {
+            "title": f"Top {m['n_top']} flows between different zones, lines (GeoParquet)",
+            "description": _line_scope(m, pipeline=False),
+            "table:columns": _flow_line_columns(m, pipeline=False),
+        },
+        "data-pipeline-crude": {
+            "title": "Crude petroleum by pipeline between different zones, lines (GeoParquet)",
+            "description": _line_scope(m, pipeline=True),
+            "table:columns": _flow_line_columns(m, pipeline=True),
+        },
+        "pmtiles-pipeline-crude": {
+            "title": "FAF5 crude petroleum by pipeline, PMTiles (layer: pipeline_crude)",
+            "description": "Vector tiles of the data-pipeline-crude asset, for the pipeline-crude style.",
+        },
+    }
+    for part in m["partitions"]:
+        assets[f"data-{part['year']}"] = {
+            "title": f"FAF5 flows, year={part['year']} partition",
+            "description": f"The flow rows of {part['year']}: {part['row_count']:,} rows.",
+        }
+    partition_keys = [{
+        "name": "year", "type": m["year_file_type"],
+        "description": f"Year of the flow estimate: {_years_text(m['years'])}.",
+    }]
+    return {
+        "description": description, "columns": _flows_columns(m, dictionary, decode),
+        "styles": styles, "assets": assets, "partition_keys": partition_keys,
+    }
+
+
 def build_flows(con, decode: dict, zones_gdf, release: str) -> dict:
     log(FLOWS_ID, "building year partitions")
     FLOWS_DIR.mkdir(parents=True, exist_ok=True)
@@ -1426,7 +1961,7 @@ def build_flows(con, decode: dict, zones_gdf, release: str) -> dict:
     tile_stats1 = tiles_lib.tylertoo(
         top_flows_parquet, top_pmtiles, layer="top_flows",
         name="FAF5 top flows by mode",
-        description=f"Top 500 FAF5 domestic zone-to-zone flows by value, {LATEST_ANNUAL_YEAR}",
+        description=f"Top 500 FAF5 domestic flows between different zones by value, {LATEST_ANNUAL_YEAR}",
         attribution="FAF5 (BTS/FHWA/ORNL), public domain",
         include=["dms_orig", "dms_dest", "orig_zone_name", "dest_zone_name",
                  "dominant_mode", "dominant_mode_description", "value", "tons", "year"],
@@ -1437,7 +1972,7 @@ def build_flows(con, decode: dict, zones_gdf, release: str) -> dict:
     tile_stats2 = tiles_lib.tylertoo(
         pipeline_parquet, pipe_pmtiles, layer="pipeline_crude",
         name="FAF5 crude petroleum by pipeline",
-        description=f"FAF5 domestic crude petroleum (SCTG2 16) pipeline flows, {LATEST_ANNUAL_YEAR}",
+        description=f"FAF5 domestic crude petroleum (SCTG2 16) pipeline flows between different zones, {LATEST_ANNUAL_YEAR}",
         attribution="FAF5 (BTS/FHWA/ORNL), public domain",
         include=["dms_orig", "dms_dest", "orig_zone_name", "dest_zone_name", "value", "tons", "year"],
     )
@@ -1445,25 +1980,17 @@ def build_flows(con, decode: dict, zones_gdf, release: str) -> dict:
 
     style_docs = _flows_style_docs(top_pmtiles.name, pipe_pmtiles.name)
     styles_lib.write_style_files(FLOWS_DIR, style_docs)
-    style_specs = [
-        {"file": "top-flows.json", "title": "Top flows by mode", "default": True,
-         "description": (
-             f"The top 500 domestic zone-to-zone flows by value "
-             f"({LATEST_ANNUAL_YEAR}), drawn as lines between zone "
-             "internal points, colored by each pair's dominant mode and "
-             "widened by value."
-         )},
-        {"file": "pipeline-crude.json", "title": "Crude petroleum by pipeline", "default": False,
-         "description": (
-             f"Every domestic crude-petroleum (SCTG2 16) pipeline flow "
-             f"({LATEST_ANNUAL_YEAR}), not limited to a top-N cutoff."
-         )},
-    ]
 
     import shutil
     latest_part = next(p for p in partitions if p["year"] == LATEST_ANNUAL_YEAR)
     shutil.copy2(top_flows_parquet, FLOWS_DIR / top_flows_parquet.name)
     shutil.copy2(pipeline_parquet, FLOWS_DIR / pipeline_parquet.name)
+
+    # The measure step reads the partitions and the line files in the
+    # collection directory.
+    m = _measure_flows(con)
+    text = _flows_text(m, release, load_flow_dictionary(_metadata_workbook()), decode)
+    style_specs = text["styles"]
 
     default_spec = next(s for s in style_specs if s["default"])
     thumb_path = FLOWS_DIR / "thumbnail.png"
@@ -1472,81 +1999,53 @@ def build_flows(con, decode: dict, zones_gdf, release: str) -> dict:
     )
     log(FLOWS_ID, f"thumbnail rendered from {default_spec['file']}")
 
-    extra_assets = _flows_partition_assets(partitions)
-    extra_assets["data-top-flows"] = stac_lib.data_asset(
-        FLOWS_DIR / top_flows_parquet.name, "Top 500 flows by value, zone-centroid lines (GeoParquet)",
-        row_count=len(top_flows),
-        description=(
-            "Derived display asset: lines between FAF5 zone internal "
-            "points for the top 500 domestic flows by value, "
-            f"{LATEST_ANNUAL_YEAR}, with the dominant mode by value "
-            "attached. See AGENTS.md for why this lives on faf5_flows "
-            "rather than as its own collection."
-        ),
-    )[1]
-    extra_assets["data-pipeline-crude"] = stac_lib.data_asset(
-        FLOWS_DIR / pipeline_parquet.name, "Crude petroleum by pipeline, zone-centroid lines (GeoParquet)",
-        row_count=len(pipeline),
-        description="Every domestic crude-petroleum pipeline flow as a zone-centroid line, the same year.",
-    )[1]
-    # The pipeline-crude style tiles a second PMTiles file
-    # (faf5_pipeline_crude.pmtiles), separate from the "pmtiles" key
-    # above (faf5_top_flows.pmtiles). write_collection only registers
-    # one PMTiles asset by itself, so this one needs its own entry here
-    # or it stays unregistered even though styles/pipeline-crude.json
-    # already points a style at it.
+    extra_assets = _flows_partition_assets(partitions, text)
+    for key, path, rows in (
+        ("data-top-flows", FLOWS_DIR / top_flows_parquet.name, len(top_flows)),
+        ("data-pipeline-crude", FLOWS_DIR / pipeline_parquet.name, len(pipeline)),
+    ):
+        asset = stac_lib.data_asset(
+            path, text["assets"][key]["title"], row_count=rows,
+            description=text["assets"][key]["description"],
+        )[1]
+        asset["table:columns"] = text["assets"][key]["table:columns"]
+        extra_assets[key] = asset
+    # write_collection registers one PMTiles asset. The pipeline style
+    # reads a second PMTiles file, so this builder registers it here.
+    # The "data" role puts the file in the Files table of the README.
     pipe_layers = tiles_lib.pmtiles_layers(pipe_pmtiles)
     extra_assets["pmtiles-pipeline-crude"] = {
         "href": f"./{pipe_pmtiles.name}",
         "type": "application/vnd.pmtiles",
-        "title": "FAF5 crude petroleum by pipeline, PMTiles (layer: pipeline_crude)",
-        "description": "The pipeline-crude style's own tiles. See the pmtiles asset for the default style's tiles.",
-        # "data" alongside "visual": lib.readme's Files table lists every
-        # asset with role "data" plus the one asset literally keyed
-        # "pmtiles" (the default-style tiles registered by
-        # write_collection itself). Without "data" here this second
-        # PMTiles file would stay invisible in that table, the same gap
-        # that left it unregistered before this fix.
+        **text["assets"]["pmtiles-pipeline-crude"],
         "roles": ["visual", "data"],
         "file:size": pipe_pmtiles.stat().st_size,
         "file:checksum": checksum(pipe_pmtiles),
         "pmtiles:layers": list(pipe_layers),
     }
 
-    bbox = list(top_flows.total_bounds)
-    columns = _flows_columns()
-
     stac_lib.write_collection(
         sub_catalog=SUB_CATALOG, collection_id=FLOWS_ID,
         title="FAF5 flows",
-        description=_flows_description(total_rows, partitions, release),
+        description=text["description"],
         keywords=["freight", "FAF5", "commodity flows", "SCTG2", "mode", "transportation", "logistics", "forecast"],
-        bbox=bbox,
+        bbox=list(top_flows.total_bounds),
         temporal=(f"{ALL_YEARS[0]}-01-01T00:00:00Z", f"{ALL_YEARS[-1]}-12-31T00:00:00Z"),
         row_count=total_rows,
-        columns=columns,
+        columns=text["columns"],
         data_path=latest_part["path"],
-        data_title=f"FAF5 flows, year={LATEST_ANNUAL_YEAR} partition, Parquet (no geometry)",
-        data_description=(
-            "One Hive year= partition shown as the 'data' key; every "
-            "partition is listed under its own data-<year> key. "
-            "Geometry-free; join on dms_orig/dms_dest to faf5_zones. See "
-            "AGENTS.md for the partition-list query across every year."
-        ),
+        data_title=text["assets"]["data"]["title"],
+        data_description=text["assets"]["data"]["description"],
         pmtiles_path=top_pmtiles,
-        pmtiles_title="FAF5 top flows, PMTiles (layer: top_flows)",
-        pmtiles_description="The default style's top-500-by-value lines. See the pipeline-crude PMTiles asset for the second style's own tiles.",
-        thumbnail_description="Top 500 US freight flows by value, colored by dominant mode.",
+        pmtiles_title=text["assets"]["pmtiles"]["title"],
+        pmtiles_description=text["assets"]["pmtiles"]["description"],
+        thumbnail_description=text["assets"]["thumbnail"]["description"],
         styles=style_specs,
         extra_assets=extra_assets,
         primary_geometry=None,
         partition={
             "scheme": "hive",
-            "keys": [{
-                "name": "year", "type": "int32",
-                "description": "Calendar year of the flow (annual, or a "
-                                "forecast year for a forecast release).",
-            }],
+            "keys": text["partition_keys"],
             "glob": f"{S3_BASE}/{SUB_CATALOG}/{FLOWS_ID}/year=*/{FLOWS_ID}.parquet",
         },
         extra_fields={
@@ -1558,17 +2057,8 @@ def build_flows(con, decode: dict, zones_gdf, release: str) -> dict:
         },
     )
 
-    body = _flows_readme_body(total_rows, partitions, len(top_flows), len(pipeline))
-    readme_lib.write_readme(SUB_CATALOG, FLOWS_ID, body)
-    top_mode_code, top_mode_name, top_mode_value = con.execute(
-        f"SELECT dms_mode, dms_mode_description, sum(value) AS v "
-        f"FROM read_parquet('{latest_part['path'].as_posix()}') "
-        f"WHERE trade_type = 1 GROUP BY 1, 2 ORDER BY v DESC LIMIT 1"
-    ).fetchone()
-    _write_flows_agents_md(
-        total_rows, partitions, top_flows, pipeline,
-        top_mode_code, top_mode_name, top_mode_value,
-    )
+    readme_lib.write_readme(SUB_CATALOG, FLOWS_ID, _flows_readme_body(m, release))
+    _write_flows_agents_md(m, release, con)
     log(FLOWS_ID, f"build complete: {len(partitions)} year partitions ({total_rows} rows, "
         f"{total_size / 1e9:.2f} GB), 2 derived line assets, 2 styles, docs")
     return {
@@ -1581,171 +2071,127 @@ def _flows_partition_href(path: Path) -> str:
     return f"./{path.relative_to(FLOWS_DIR).as_posix()}"
 
 
-def _flows_partition_assets(partitions: list[dict]) -> dict:
-    """One `data-<year>` asset per year, `role: year-partition`, plus a
-    corrected `data` key.
+def _flows_partition_assets(partitions: list[dict], text: dict) -> dict:
+    """One `data-<year>` asset for each year, with the role
+    `year-partition`, and the `data` asset.
 
-    ``lib.stac.data_asset`` builds an href from ``path.name`` alone
-    ("./faf5_flows.parquet"), which is wrong for a Hive-partitioned
-    collection: every partition shares that filename, only its
-    ``year=YYYY/`` directory differs, and ``write_collection``'s own
-    primary "data" asset (built from this builder's ``data_path``) would
-    otherwise point at a file that does not exist at the collection
-    root. Overriding both the per-year and the canonical "data" href with
-    the path relative to the collection directory fixes this, the same
-    pattern economy/qcew_county's own ``_partition_assets`` uses.
+    ``lib.stac.data_asset`` makes the href from the file name only. All
+    partitions have the same file name, so this function sets each href
+    to the path below the collection directory.
     """
     assets = {}
     for part in partitions:
-        key, asset = stac_lib.data_asset(
-            part["path"], f"FAF5 flows, year={part['year']} partition",
-            row_count=part["row_count"], primary_geometry=None, key=f"data-{part['year']}",
-            description=(
-                f"One year of FAF5 zone-to-zone freight flows (year="
-                f"{part['year']}), {part['row_count']:,} rows: tons, value "
-                "and ton-miles by commodity, mode and trade type. Part of "
-                "the year-partition series; read them all in one query "
-                "with AGENTS.md's partition-list pattern."
-            ),
+        key = f"data-{part['year']}"
+        _, asset = stac_lib.data_asset(
+            part["path"], text["assets"][key]["title"],
+            row_count=part["row_count"], primary_geometry=None, key=key,
+            description=text["assets"][key]["description"],
         )
         asset["href"] = _flows_partition_href(part["path"])
         asset["roles"] = ["year-partition"]
         assets[key] = asset
     latest = next(p for p in partitions if p["year"] == LATEST_ANNUAL_YEAR)
-    key, asset = stac_lib.data_asset(
-        latest["path"], f"FAF5 flows, year={latest['year']} partition, Parquet (no geometry)",
+    _, asset = stac_lib.data_asset(
+        latest["path"], text["assets"]["data"]["title"],
         row_count=latest["row_count"], primary_geometry=None, key="data",
-        description=(
-            f"The latest annual-estimate year ({latest['year']}) alone, "
-            "named here as the collection's canonical data asset. The "
-            "whole series is the year-partition assets together; read "
-            "them in one query with the partition-list pattern in AGENTS.md."
-        ),
+        description=text["assets"]["data"]["description"],
     )
     asset["href"] = _flows_partition_href(latest["path"])
     assets["data"] = asset
     return assets
 
 
-def _flows_columns() -> list:
-    descriptions = {
-        "dms_orig": "FAF region (or, for an import, the US entry region) where the domestic portion of the shipment begins. Joins to faf5_zones.faf_zone.",
-        "dms_dest": "FAF region (or, for an export, the US exit region) where the domestic portion of the shipment ends. Joins to faf5_zones.faf_zone.",
-        "fr_orig": "Foreign region of shipment origin (codes 801-808), populated only for imports (trade_type=2). NULL for domestic and export rows.",
-        "fr_dest": "Foreign region of shipment destination, populated only for exports (trade_type=3). NULL otherwise.",
-        "sctg2": "2-digit Standard Classification of Transported Goods code.",
-        "sctg2_description": "Derived. sctg2 decoded from ORNL's own FAF5_metadata.xlsx.",
-        "dms_mode": "Mode used between the domestic origin and destination (1 Truck, 2 Rail, 3 Water, 4 Air, 5 Multiple modes & mail, 6 Pipeline, 7 Other and unknown, 8 No domestic mode).",
-        "dms_mode_description": "Derived. dms_mode decoded.",
-        "fr_inmode": "Mode used between the foreign origin and the US entry region, for an import. NULL otherwise.",
-        "fr_inmode_description": "Derived. fr_inmode decoded.",
-        "fr_outmode": "Mode used between the US exit region and the foreign destination, for an export. NULL otherwise.",
-        "fr_outmode_description": "Derived. fr_outmode decoded.",
-        "trade_type": "1 domestic, 2 import, 3 export.",
-        "trade_type_description": "Derived. trade_type decoded.",
-        "dist_band": "Distance band of the domestic portion of the shipment (1-8; see dist_band_description for the mile ranges).",
-        "dist_band_description": "Derived. dist_band decoded.",
-        "year": "The Hive partition key: 2017-2024 (annual estimates) or 2030/2035/2040/2045/2050 (decadal forecasts).",
-        "tons": "Total weight shipped, thousand tons, ORNL's own unit and label (its FAF5_metadata.xlsx data dictionary says \"Thousand Tons\", not \"short tons\"; this builder does not assume the US short ton ORNL never states).",
-        "value": "Total value, million 2017-constant dollars.",
-        "current_value": "Total value, million nominal (current-year) dollars. NULL for 2017 and every forecast year: FAF5 does not publish a nominal-dollar figure for the base year or any forecast year -- not a withheld value.",
-        "tmiles": "Total ton-miles, million ton-miles. US domestic portion only; for a foreign trade the distance is measured to/from the border, coastal zone, or (for air) the last/first US airport.",
-    }
-    type_map = {
-        "dms_orig": "string", "dms_dest": "string", "fr_orig": "string", "fr_dest": "string",
-        "sctg2": "string", "sctg2_description": "string",
-        "dms_mode": "int32", "dms_mode_description": "string",
-        "fr_inmode": "int32", "fr_inmode_description": "string",
-        "fr_outmode": "int32", "fr_outmode_description": "string",
-        "trade_type": "int32", "trade_type_description": "string",
-        "dist_band": "int32", "dist_band_description": "string",
-        "year": "int64", "tons": "double", "value": "double",
-        "current_value": "double", "tmiles": "double",
-    }
-    return [
-        {"name": name, "type": type_map[name], "description": descriptions[name]}
-        for name in FLOWS_COLUMN_ORDER
-    ]
+def _rows_each(m: dict) -> str:
+    rows = m["rows_each"]
+    if len(rows) == 1:
+        return f"Each partition has {rows[0]:,} rows."
+    return f"A partition has between {rows[0]:,} and {rows[-1]:,} rows."
 
 
-def _flows_description(total_rows: int, partitions: list, release: str) -> str:
-    body = (
-        f"FHWA/BTS's [Freight Analysis Framework, version 5]"
-        f"(https://faf.ornl.gov/faf5/) (FAF5) regional database, release "
-        f"{release}: {total_rows:,} rows of zone-to-zone freight tons, "
-        f"value and ton-miles by SCTG2 commodity, mode, trade type and "
-        f"distance band, for base year {ALL_YEARS[0]}, annual estimates "
-        f"through {LATEST_ANNUAL_YEAR}, and decadal forecasts to "
-        f"{LATEST_FORECAST_YEAR}. **These are modeled estimates, not "
-        f"observed shipments.** Partitioned by year as Hive `year=YYYY` "
-        f"directories; two derived zone-centroid line assets (top flows "
-        f"by value and mode, and crude-petroleum-by-pipeline) ship as "
-        f"additional assets for display. Read the "
-        f"[AGENTS.md](AGENTS.md) guide for the partition-list query, the "
-        f"import/export zone-code quirks, and the top-flows derivation."
-    )
-    return meta_lib.render_description(meta_lib.load_metadata(SUB_CATALOG, FLOWS_ID), body)
-
-
-def _flows_readme_body(total_rows: int, partitions: list, n_top_flows: int, n_pipeline: int) -> str:
-    part_rows = "\n".join(f"| {p['year']} | {p['row_count']:,} |" for p in partitions)
+def _flows_readme_body(m: dict, release: str) -> str:
     base_url = f"{PUBLIC_BASE}/{SUB_CATALOG}/{FLOWS_ID}"
-    glob_query = _faf5_partition_glob_query(base_url, ALL_YEARS, f"{FLOWS_ID}.parquet")
+    part_url = f"{base_url}/year={LATEST_ANNUAL_YEAR}/{FLOWS_ID}.parquet"
+    glob_query = _faf5_partition_glob_query(base_url, m["years"], f"{FLOWS_ID}.parquet")
     row_count_check = readme_lib.claim_check(
         "faf5-flows-row-count",
         f"WITH t AS (SELECT count(*) AS n FROM "
-        f"{_faf5_partition_list_expr(base_url, ALL_YEARS, f'{FLOWS_ID}.parquet')})"
-        f" SELECT n FROM t WHERE n != {total_rows};",
+        f"{_faf5_partition_list_expr(base_url, m['years'], f'{FLOWS_ID}.parquet')})"
+        f" SELECT n FROM t WHERE n != {m['total_rows']};",
+    )
+    line_check = readme_lib.claim_check(
+        "faf5-flows-line-asset-rows",
+        "SELECT * FROM (SELECT "
+        f"(SELECT count(*) FROM read_parquet('{base_url}/faf5_top_flows.parquet')) AS top_rows, "
+        f"(SELECT count(*) FROM read_parquet('{base_url}/faf5_top_flows.parquet') "
+        "WHERE dms_orig = dms_dest) AS top_same_zone, "
+        f"(SELECT count(*) FROM read_parquet('{base_url}/faf5_pipeline_crude.parquet')) AS pipe_rows, "
+        f"(SELECT count(*) FROM read_parquet('{base_url}/faf5_pipeline_crude.parquet') "
+        "WHERE dms_orig = dms_dest) AS pipe_same_zone) "
+        f"WHERE top_rows != {m['n_top']} OR top_same_zone != {m['top_same_zone']} "
+        f"OR pipe_rows != {m['n_pipe']} OR pipe_same_zone != {m['pipe_same_zone']};",
+    )
+    pair_check = readme_lib.claim_check(
+        "faf5-flows-domestic-pairs",
+        _pair_counts_sql(f"read_parquet('{part_url}')", "", m["n_top"])
+        + f" HAVING pairs != {m['n_pairs']} OR same_zone != {m['n_pairs_same_zone']} "
+        f"OR same_zone_top != {m['n_same_zone_in_top']};",
+    )
+    pipe_pair_check = readme_lib.claim_check(
+        "faf5-flows-crude-pipeline-pairs",
+        _pair_counts_sql(f"read_parquet('{part_url}')", PIPELINE_FILTER, m["n_top"])
+        + f" HAVING pairs != {m['n_pipe_pairs']} OR same_zone != {m['n_pipe_pairs_same_zone']};",
+    )
+    version = VERSION_QUOTES.get(release)
+    version_note = (
+        f"\n- The [version history]({VERSION_PAGE}) describes this release under "
+        f"\"{version['heading']}\": \"{version['estimates']}\""
+        if version else ""
+    )
+    current_value = (
+        f"\n- `current_value` is NULL on all rows of {_join_words(m['cv_empty'])}."
+        if m["cv_empty"] else ""
     )
     return f"""
-FHWA/BTS's [Freight Analysis Framework, version 5](https://faf.ornl.gov/faf5/)
-(FAF5) regional database: zone-to-zone freight tons, value and ton-miles
-by [SCTG2](https://www.census.gov/programs-surveys/cfs/technical-documentation/commodity-codes.2012.html)
-commodity, mode, trade type and distance band. **FAF5 is a model, not an
-observed count** -- read every number here as an estimate. Base year
-**{ALL_YEARS[0]}**, annual estimates through **{LATEST_ANNUAL_YEAR}**,
-decadal forecasts to **{LATEST_FORECAST_YEAR}**: **{total_rows:,} rows**
-total, Hive-partitioned by `year`. Read the [AGENTS.md](AGENTS.md) guide
-for the partition-list idiom (plain HTTPS cannot glob a `year=*` path)
-and this collection's zone-code and units quirks.
+The regional database of the [Freight Analysis Framework, version
+5]({ORNL_HOME}) (FAF5), release FAF5.{release}. The [program
+page]({ORNL_HOME}) states that FAF5 "provides estimates for tonnage
+(unit: thousand tons), value (unit: million dollars), and ton-miles
+(unit: million ton-miles) by origin-destination pair of FAF regions,
+commodity type, and mode". The table has {m['total_rows']:,} rows and
+no geometry, in {len(m['years'])} Hive `year` partitions:
+{_years_text(m['years'])}. {_rows_each(m)} The [agent guide](AGENTS.md)
+has the keys, the quirks and tested queries.
 {row_count_check}
 
 ## What a row is
 
-One row per origin/destination/commodity/mode/trade-type/distance-band
-combination, per year:
+One row gives the tons, value and ton-miles for one year and one
+combination of the zone, [SCTG2]({SCTG_PAGE}) commodity, mode, trade
+type and distance band columns.
 
-| Year | Rows |
-|---|---:|
-{part_rows}
+## Line assets
 
-## Top flows and crude petroleum by pipeline
+Two GeoParquet files hold lines for the domestic flows (`trade_type`
+1) of {m['line_year']}. Each line joins the (`intptlon`, `intptlat`)
+points of two zones in `faf5_zones`. A line is not a route.
 
-Two derived lines-between-zone-centroids assets ship on this collection
-rather than as their own: `faf5_top_flows.parquet`/`.pmtiles` (the top
-500 domestic zone pairs by value, {LATEST_ANNUAL_YEAR}, colored by
-dominant mode: **{n_top_flows} lines**) and
-`faf5_pipeline_crude.parquet`/`.pmtiles` (every domestic crude-petroleum
-pipeline flow, not top-N limited: **{n_pipeline} lines**). They live here
-rather than as a fourth collection because they are a display
-transformation of this exact table (zone-centroid lines, not a new
-source), and rather than as an asset of `faf5_zones` because the lines
-and their dominant-mode/value columns come entirely from this
-collection's own rows, not from the zones themselves. Both are restricted
-to domestic flows (`trade_type=1`): an import or export line would need
-to touch a foreign zone's point, and FAF5 publishes no geometry for the
-8 foreign zones (see `faf5_zones`' Limitations).
+- `faf5_top_flows.parquet`. {_line_scope(m, pipeline=False)}
+- `faf5_pipeline_crude.parquet`. {_line_scope(m, pipeline=True)}
+{line_check}
+{pair_check}
+{pipe_pair_check}
 
 ## Quick Start
 
 ```sql
--- HTTPS cannot glob a year=* path; this reads one partition.
 SELECT dms_orig, dms_dest, sctg2_description, dms_mode_description, value
-FROM read_parquet('{base_url}/year={LATEST_ANNUAL_YEAR}/{FLOWS_ID}.parquet')
+FROM read_parquet('{part_url}')
 ORDER BY value DESC LIMIT 10;
 ```
 
-## Every year in one query
+## All years in one query
+
+HTTPS cannot expand a `year=*` path, so the query lists the files.
 
 ```sql
 {glob_query}
@@ -1754,64 +2200,131 @@ ORDER BY value DESC LIMIT 10;
 ## Suggested uses
 
 {meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, FLOWS_ID))}
-
-Beyond those attested uses: tracking a commodity's or mode's growth from
-{LATEST_ANNUAL_YEAR} to the 2050 forecast; joining `dms_orig`/`dms_dest`
-to `faf5_zones` for mapping; joining the `faf5_zones` crosswalk's
-`county_geoid` through to `economy/qcew_county` or
-`economy/bea_regional_accounts` to compare freight flow against the
-local economy at the zone level (run the join locally; no live
-cross-catalog join is published).
+- Map a flow: join `dms_orig` or `dms_dest` to `faf_zone` in
+  `faf5_zones`.
+- Compare a commodity or a mode between {LATEST_ANNUAL_YEAR} and
+  {LATEST_FORECAST_YEAR}.
 
 ## Limitations
 
-**Modeled, not observed**: FAF5 estimates flows from a mix of surveys
-(the Commodity Flow Survey foremost), administrative records and
-economic models; it is not a census of actual shipments. The data gives
-start and end zones, not routes -- `faf5_network`'s truck assignment is
-the one FAF5 product in this catalog that does carry a route. `tons` is
-thousand tons (ORNL's own label; not stated as short tons) and
-`value`/`current_value` are million dollars, as
-published; `current_value` (nominal dollars) does not exist for
-{ALL_YEARS[0]} or any forecast year in this release, which is a gap in
-what FAF5 itself publishes, not a withheld value.
+- The values are estimates. The [program page]({ORNL_HOME}) states:
+  "The FAF integrates data from a variety of sources. Starting with
+  data from the Commodity Flow Survey (CFS) and international trade
+  data from the Census Bureau, FAF incorporates data from agriculture,
+  extraction, utility, construction, service, and other sectors."{version_note}
+- A row has an origin zone and a destination zone. It has no route.
+- On an import row, `dms_orig` is the zone where the goods enter the
+  United States. On an export row, `dms_dest` is the zone where they
+  leave. The Schema table quotes the definitions.{current_value}
 """.strip()
 
 
-def _write_flows_agents_md(
-    total_rows: int, partitions: list, top_flows, pipeline,
-    top_mode_code: int, top_mode_name: str, top_mode_value: float,
-) -> None:
+def _write_flows_agents_md(m: dict, release: str, con) -> None:
     base_url = f"{PUBLIC_BASE}/{SUB_CATALOG}/{FLOWS_ID}"
     s3_base = f"{S3_BASE}/{SUB_CATALOG}/{FLOWS_ID}"
-    partition_expr = _faf5_partition_list_expr(base_url, ALL_YEARS, f"{FLOWS_ID}.parquet")
-    base_year_rows = next(p["row_count"] for p in partitions if p["year"] == ALL_YEARS[0])
+    part_url = f"{base_url}/year={LATEST_ANNUAL_YEAR}/{FLOWS_ID}.parquet"
+    year = LATEST_ANNUAL_YEAR
+    partition_expr = _faf5_partition_list_expr(base_url, m["years"], f"{FLOWS_ID}.parquet")
+
+    all_years_sql = f"SELECT year, count(*) AS rows FROM {partition_expr} GROUP BY year ORDER BY year;"
+    all_years = _doc_sql_rows(con, all_years_sql)
+    counts = sorted({n for _, n in all_years})
+    all_years_result = (
+        f"{len(all_years)} rows, one for each year. `rows` is "
+        + (f"{counts[0]:,} for each year." if len(counts) == 1
+           else f"between {counts[0]:,} and {counts[-1]:,}.")
+    )
+    commodity_sql = (
+        "SELECT sctg2, sctg2_description, round(sum(value)) AS value_m, round(sum(tons)) AS tons_k\n"
+        f"FROM read_parquet('{part_url}')\n"
+        "GROUP BY 1, 2 ORDER BY value_m DESC LIMIT 5;"
+    )
+    commodity_table = _md_table(
+        ["sctg2", "sctg2_description", "value_m", "tons_k"],
+        [(c, d, f"{v:,.0f}", f"{t:,.0f}") for c, d, v, t in _doc_sql_rows(con, commodity_sql)], "llrr",
+    )
+    mode_sql = (
+        "SELECT dms_mode, dms_mode_description, round(sum(value)) AS value_m\n"
+        f"FROM read_parquet('{part_url}')\n"
+        "WHERE trade_type = 1\n"
+        "GROUP BY 1, 2 ORDER BY value_m DESC;"
+    )
+    mode_table = _md_table(
+        ["dms_mode", "dms_mode_description", "value_m"],
+        [(c, d, f"{v:,.0f}") for c, d, v in _doc_sql_rows(con, mode_sql)], "llr",
+    )
+    growth_sql = (
+        "SELECT year, round(sum(value)) AS value_m\n"
+        "FROM read_parquet([\n"
+        f"  '{base_url}/year={year}/{FLOWS_ID}.parquet',\n"
+        f"  '{base_url}/year={LATEST_FORECAST_YEAR}/{FLOWS_ID}.parquet'\n"
+        "], hive_partitioning = true)\n"
+        "WHERE sctg2 = '16'\n"
+        "GROUP BY 1 ORDER BY 1;"
+    )
+    growth_table = _md_table(
+        ["year", "value_m"],
+        [(y, f"{v:,.0f}") for y, v in _doc_sql_rows(con, growth_sql)], "lr",
+    )
+    top_sql = (
+        "INSTALL spatial; LOAD spatial;\n"
+        "SELECT orig_zone_name, dest_zone_name, dominant_mode_description, round(value) AS value_m\n"
+        f"FROM read_parquet('{base_url}/faf5_top_flows.parquet')\n"
+        "ORDER BY value DESC LIMIT 5;"
+    )
+    top_table = _md_table(
+        ["orig_zone_name", "dest_zone_name", "dominant_mode_description", "value_m"],
+        [(o, d, mode, f"{v:,.0f}") for o, d, mode, v in _doc_sql_rows(con, top_sql)], "lllr",
+    )
+
+    trade_rows = _join_words([
+        f"{count:,} rows with `trade_type` {code}" for code, count in sorted(m["trade_rows"].items())
+    ])
+    zone_join = (
+        f" All codes in the {year} partition are in `faf5_zones`."
+        if m["n_bad_zone"] == 0 else ""
+    )
+    no_null = (
+        " No row has a NULL `tons`, `value` or `tmiles`."
+        if m["n_measure_null"] == 0 else ""
+    )
+    current_value = (
+        f"\n- `current_value` is NULL on all rows of {_join_words(m['cv_empty'])}. "
+        f"It is not NULL on all rows of {_year_span(m['cv_full'])}."
+        if m["cv_empty"] and m["cv_full"] else ""
+    )
+    version = VERSION_QUOTES.get(release)
+    gravel = (
+        f"\n- The [version history]({VERSION_PAGE}) states for this release: "
+        f"\"{version['gravel']}\""
+        if version else ""
+    )
+
     text = f"""# Agent guide: FAF5 flows
 
-Geometry-free table, {total_rows:,} rows, Hive-partitioned as `year=YYYY/`
-(base year {ALL_YEARS[0]}, annual estimates through {LATEST_ANNUAL_YEAR},
-decadal forecasts to {LATEST_FORECAST_YEAR}). Parquet (no geometry
-column), zstd. Two derived zone-centroid line GeoParquet/PMTiles assets
-ship alongside the main table (see README). Public domain (US government
-work by inference; see this collection's own `.portolan/metadata.yaml`).
+A Parquet table with no geometry, one file for each year:
 
-One year is one file:
-`{base_url}/year={LATEST_ANNUAL_YEAR}/{FLOWS_ID}.parquet`
+`{base_url}/year=YYYY/{FLOWS_ID}.parquet`
 
-Every year in one query (HTTPS cannot glob, so build the list):
+The years are {_years_text(m['years'])}. {_rows_each(m)}
+
+## Read all years
+
+HTTPS cannot expand a `year=*` path, so the query lists the files:
 
 ```sql
-SELECT year, count(*) FROM {partition_expr} GROUP BY year ORDER BY year;
+{all_years_sql}
 ```
 
-On object storage (`s3://`, `gs://`, `az://`), `partition:glob` expands
-directly, no list needed. Anonymous access to this catalog's own bucket
-needs the Source Cooperative gateway's endpoint, not AWS's default one:
+Result: {all_years_result}
+
+On object storage the `partition:glob` pattern expands. This bucket
+needs the Source Cooperative endpoint:
 
 ```sql
 SET s3_endpoint = 'data.source.coop';
 SET s3_url_style = 'path';
-SELECT year, count(*)
+SELECT year, count(*) AS rows
 FROM read_parquet('{s3_base}/year=*/{FLOWS_ID}.parquet')
 GROUP BY year ORDER BY year;
 ```
@@ -1820,116 +2333,85 @@ GROUP BY year ORDER BY year;
 
 | Column | Use |
 |---|---|
-| `dms_orig` / `dms_dest` | Domestic FAF5 zone codes. Join to `faf5_zones.faf_zone`. For an import, `dms_orig` is the US entry region (not the true foreign origin -- see `fr_orig`); for an export, `dms_dest` is the US exit region. |
-| `fr_orig` / `fr_dest` | Foreign zone codes (801-808), populated only on an import/export row respectively. No join target in this catalog: `faf5_zones`' `foreign-zones` asset carries their names but no geometry. |
-| `sctg2` + `dms_mode` + `trade_type` + `dist_band` | Together identify the row's commodity/mode/trade/distance slice; all four are coded, decoded into sibling `_description` columns. |
-| `year` | The Hive partition key. |
+| `dms_orig`, `dms_dest` | Domestic zone codes. Join to `faf_zone` in `faf5_zones`.{zone_join} |
+| `fr_orig`, `fr_dest` | Foreign zone codes. The `foreign-zones` asset of `faf5_zones` names them. It has no geometry. |
+| `sctg2`, `dms_mode`, `trade_type`, `dist_band` | Codes. Each has a `_description` column with the text. |
+| `year` | Partition key. Each file stores it as {m['year_file_type']}. DuckDB returns {m['year_duckdb_type']} when `hive_partitioning` is on. |
 
 ## Quirks a query will hit
 
-- **`dms_orig`/`dms_dest` are not always a true origin/destination.**
-  Per ORNL's own data dictionary: for an import, `dms_orig` is "the US
-  entry region where an import enters United States," not the shipment's
-  real starting point (that's `fr_orig`, a foreign zone). Grouping by
-  `dms_orig` to get "outbound freight by zone" (as `faf5_zones`' joined
-  copy does) therefore counts an import's entry leg as if it originated
-  there -- a defensible convention this catalog documents, not a FAF5
-  definition.
-- **No route, only start/end zones**, except in `faf5_network`'s
-  highway assignment, which is the only FAF5 product in this catalog
-  that carries an actual path.
-- **`current_value` has real, non-withheld gaps.** It exists only for
-  {sorted(CURRENT_VALUE_YEARS)}; every one of the {ALL_YEARS[0]} base-year
-  and {FORECAST_YEARS} forecast-year rows (measured: all
-  {base_year_rows:,} base-year rows) carries NULL `current_value` because
-  FAF5 itself publishes no nominal-dollar figure for those years, not
-  because a value was suppressed.
-- **Zero vs. NULL**: this builder calls no suppression/NULL-ing routine
-  (`tools/lib/nulls.py`) because FAF5 is a model output with no
-  disclosure-avoidance codes of the kind BLS QCEW or CDC PLACES use; a
-  real zero flow and a cell with no modeled flow are not distinguished
-  by FAF5 itself, and this builder passes that through unchanged.
-- The two derived line assets (`faf5_top_flows`, `faf5_pipeline_crude`)
-  are restricted to `trade_type = 1` (purely domestic) because their
-  line endpoints are zone *points*, and the 8 foreign zones carry no
-  point geometry in this catalog.
-- **SCTG2 12 (gravel) changed mode mid-series.** ORNL's own FAF5.7.1
-  release note states this release "reassigns foreign flows of gravel
-  (SCTG 12) from pipeline to Other/Unknown or Truck mode; previously,
-  small amounts of foreign gravel flows appeared as pipeline shipments
-  based on how they were originally coded in administrative records"
-  ([faf.ornl.gov/faf5/VersionDescription.aspx](https://faf.ornl.gov/faf5/VersionDescription.aspx)).
-  A `dms_mode` trend for gravel that straddles this release reflects a
-  recoding, not a real shift in how foreign gravel moves.
+- The {year} partition has {trade_rows}. A sum that does not filter
+  `trade_type` mixes domestic, import and export rows.
+- On an import row, `dms_orig` is the zone where the goods enter the
+  United States. On an export row, `dms_dest` is the zone where they
+  leave. The README Schema table quotes the definitions.
+- Zero is a common value. In the {year} partition, `value` is 0 on
+  {m['n_value_zero']:,} of {m['n_latest']:,} rows and `tons` is 0 on
+  {m['n_tons_zero']:,} rows.{no_null}{current_value}{gravel}
+- The line assets hold pairs of different zones only. The README
+  section "Line assets" gives the counts.
 
-## Measured
+## Recipes
 
-- {LATEST_ANNUAL_YEAR}'s highest-value mode (domestic flows only) is
-  mode {top_mode_code} ({top_mode_name}), ${top_mode_value:,.0f}M.
-- {len(top_flows)} lines in the top-flows asset; {len(pipeline)} lines
-  in the crude-petroleum-pipeline asset.
-
-## Recipes (all run against this release's output)
-
-Commodity totals for one year:
+Commodity totals for {year}, million 2017-constant dollars and
+thousand tons:
 
 ```sql
-SELECT sctg2_description, sum(value) AS value_m, sum(tons) AS tons_k
-FROM read_parquet('{base_url}/year={LATEST_ANNUAL_YEAR}/{FLOWS_ID}.parquet')
-GROUP BY 1 ORDER BY value_m DESC LIMIT 10;
+{commodity_sql}
 ```
 
-Mode share of value, domestic flows only:
+Result:
+
+{commodity_table}
+
+Value by mode for {year}, domestic rows only:
 
 ```sql
-SELECT dms_mode_description, round(sum(value)) AS value_m
-FROM read_parquet('{base_url}/year={LATEST_ANNUAL_YEAR}/{FLOWS_ID}.parquet')
-WHERE trade_type = 1
-GROUP BY 1 ORDER BY value_m DESC;
+{mode_sql}
 ```
 
-Growth of one commodity from {LATEST_ANNUAL_YEAR} to {LATEST_FORECAST_YEAR}
-(two partitions, unioned):
+Result:
+
+{mode_table}
+
+Crude petroleum value in {year} and {LATEST_FORECAST_YEAR}:
 
 ```sql
-SELECT year, sum(value) AS value_m
-FROM read_parquet([
-  '{base_url}/year={LATEST_ANNUAL_YEAR}/{FLOWS_ID}.parquet',
-  '{base_url}/year={LATEST_FORECAST_YEAR}/{FLOWS_ID}.parquet'
-])
-WHERE sctg2 = '16'
-GROUP BY 1 ORDER BY 1;
+{growth_sql}
 ```
 
-The top-flows line asset:
+Result:
+
+{growth_table}
+
+The largest rows of the top-flows line asset:
 
 ```sql
-INSTALL spatial; LOAD spatial;
-SELECT orig_zone_name, dest_zone_name, dominant_mode_description, value
-FROM read_parquet('{base_url}/faf5_top_flows.parquet')
-ORDER BY value DESC LIMIT 5;
+{top_sql}
 ```
 
-## How this file was built
+Result:
 
-`tools/build_faf5.py` loads the FAF5.7.1 regional-database CSV into
-DuckDB with explicit `VARCHAR` types on every zone-code column (a
-zero-padded code like `"011"` or `"020"` would otherwise be read as a
-bare integer, losing its leading zero), decodes every code column from
-ORNL's own FAF5_metadata.xlsx, and writes one `year=YYYY/{FLOWS_ID}.parquet`
-per year via DuckDB `COPY ... ORDER BY dms_orig, dms_dest, sctg2,
-dms_mode`. The two line assets build a LineString between each pair's
-`faf5_zones.intptlat`/`intptlon` internal points, then run `gpio sort
-hilbert --add-bbox --geoparquet-version 1.1 --compression zstd` the same
-as every other geometry asset in this catalog.
+{top_table}
+
+## How the files are built
+
+`tools/build_faf5.py` reads the FAF5.{release} regional database CSV
+with DuckDB. It reads each zone code column as text, so a code keeps
+its leading zero. It writes one row for each CSV row and year and adds
+the `_description` columns from FAF5_metadata.xlsx. Each
+`year=YYYY/{FLOWS_ID}.parquet` file has the row order `dms_orig,
+dms_dest, sctg2, dms_mode`. For a line asset the builder sums the
+domestic rows by zone pair, removes the pairs with the same origin and
+destination zone, and makes a LineString between the two zone points.
+`gpio sort hilbert --add-bbox --geoparquet-version 1.1 --compression
+zstd` writes each line file.
 
 ## Related collections
 
-- `transport/faf5_zones` (built, same catalog): the zone geometry
-  `dms_orig`/`dms_dest` join to, and the source of the two line assets'
-  endpoint coordinates.
-- `transport/faf5_network` (built, same catalog): FHWA's truck-tonnage
-  assignment of (a subset of) this same freight to actual highway links.
+- `transport/faf5_zones`: the zone polygons and the zone points.
+- `transport/faf5_network`: the highway network with assigned truck
+  tonnage.
 """
     (FLOWS_DIR / "AGENTS.md").write_text(text.strip() + "\n")
 
@@ -2099,7 +2581,10 @@ def build_network(decode: dict) -> dict:
     con = duckdb.connect()
     tonnage = load_truck_tonnage(con)
     merged = gdf.merge(tonnage, on="link_id", how="left")
-    merged["faf_zone"] = merged["FAFZONE"].astype("Int64").astype(str).replace({"<NA>": None})
+    # FAFZONE is a number in the source. The zone code has 3 characters,
+    # so the builder adds the leading zeros.
+    zone_number = merged["FAFZONE"].astype("Int64")
+    merged["faf_zone"] = zone_number.astype(str).str.zfill(3).where(zone_number.notna(), None)
     merged["faf_zone_name"] = merged["faf_zone"].map(lambda c: decode_zone_name(c, decode))
     merged["tonnage_growth_2017_2050"] = merged["tot_tons_2050"] - merged["tot_tons_2017"]
 
@@ -2124,17 +2609,6 @@ def build_network(decode: dict) -> dict:
 
     con.execute(f"CREATE VIEW n AS SELECT * FROM read_parquet('{network_parquet.as_posix()}')")
     stats = _measure_network_breaks(con)
-    # Every doc using this number says "at least one of the three model
-    # years" (2017, 2022, 2050); counting only tot_tons_2022 undercounted
-    # it (measured: 315,895 on tot_tons_2022 alone vs. 316,070 on any of
-    # the three), since some links carry an assigned 2017 or 2050 value
-    # with no 2022 one.
-    n_with_tonnage = con.execute(
-        "SELECT count(*) FROM n WHERE tot_tons_2017 IS NOT NULL "
-        "OR tot_tons_2022 IS NOT NULL OR tot_tons_2050 IS NOT NULL"
-    ).fetchone()[0]
-    row_count = con.execute("SELECT count(*) FROM n").fetchone()[0]
-
     include_props = [
         "link_id", "road_name", "class_description", "state", "county_name",
         "faf_zone", "faf_zone_name", "nhs_code",
@@ -2147,7 +2621,7 @@ def build_network(decode: dict) -> dict:
     tile_stats = tiles_lib.tylertoo(
         network_parquet, pmtiles_path, layer="network",
         name="FAF5 highway network",
-        description="FAF5 highway network with FHWA's assigned truck tonnage, 2017/2022/2050",
+        description="FAF5 highway network with assigned truck tonnage, 2017/2022/2050",
         attribution="FAF5 (BTS/FHWA/ORNL), public domain",
         include=include_props,
     )
@@ -2155,59 +2629,37 @@ def build_network(decode: dict) -> dict:
 
     style_docs = _network_style_docs(pmtiles_path.name, stats)
     styles_lib.write_style_files(NETWORK_DIR, style_docs)
-    style_specs = [
-        {"file": "truck-tonnage.json", "title": "Truck tonnage (2022)", "default": True,
-         "description": (
-             "Sequential plum/magenta line color and width by FHWA's "
-             "assigned total truck tonnage, 2022; a thin grey line "
-             "underneath catches every link with no assigned truck "
-             "volume at all."
-         )},
-        {"file": "tonnage-growth.json", "title": "Truck tonnage growth 2017-2050", "default": False,
-         "description": (
-             "Diverging line color (plum/magenta shrinking, teal "
-             "growing, zero-anchored) by the change in assigned truck "
-             "tonnage from 2017 to the 2050 forecast, width by the size "
-             "of that change."
-         )},
-    ]
 
     import shutil
     shutil.copy2(network_parquet, NETWORK_DIR / network_parquet.name)
     data_path = NETWORK_DIR / network_parquet.name
+
+    m = _measure_network(con)
+    text = _network_text(m, load_network_dictionary())
+    style_specs = text["styles"]
+    row_count, n_with_tonnage = m["row_count"], m["n_with_tonnage"]
 
     default_spec = next(s for s in style_specs if s["default"])
     thumb_path = NETWORK_DIR / "thumbnail.png"
     thumb_lib.render_thumbnail(NETWORK_DIR / "styles" / default_spec["file"], data_path, thumb_path)
     log(NETWORK_ID, f"thumbnail rendered from {default_spec['file']}")
 
-    bbox = list(out.total_bounds)
-    top_corridors = con.execute(
-        "SELECT road_name, state, tot_tons_2022 FROM n "
-        "WHERE tot_tons_2022 IS NOT NULL ORDER BY tot_tons_2022 DESC LIMIT 10"
-    ).fetchall()
-
     stac_lib.write_collection(
         sub_catalog=SUB_CATALOG, collection_id=NETWORK_ID,
         title="FAF5 network",
-        description=_network_description(row_count, n_with_tonnage, top_corridors),
+        description=text["description"],
         keywords=["freight", "FAF5", "highway network", "truck flows", "NHS", "transportation", "logistics"],
-        bbox=bbox,
+        bbox=list(out.total_bounds),
         temporal=("2017-01-01T00:00:00Z", "2050-01-01T00:00:00Z"),
         row_count=row_count,
-        columns=_network_columns(),
+        columns=text["columns"],
         data_path=data_path,
-        data_title="FAF5 highway network, GeoParquet (lines)",
-        data_description=(
-            "One row per network link, with FHWA's assigned total truck "
-            "tonnage and trips for 2017, 2022 and 2050 joined on by link "
-            "id. See AGENTS.md for the per-commodity breakdown this "
-            "collection does not carry (it lives in faf5_flows)."
-        ),
+        data_title=text["assets"]["data"]["title"],
+        data_description=text["assets"]["data"]["description"],
         pmtiles_path=pmtiles_path,
-        pmtiles_title="FAF5 network, PMTiles (layer: network)",
-        pmtiles_description="Vector tiles of the network links, carrying the properties the two named styles use.",
-        thumbnail_description="US highway network shaded by assigned 2022 truck tonnage, the default style.",
+        pmtiles_title=text["assets"]["pmtiles"]["title"],
+        pmtiles_description=text["assets"]["pmtiles"]["description"],
+        thumbnail_description=text["assets"]["thumbnail"]["description"],
         styles=style_specs,
         extra_fields={
             "faf5:assignment_years": sorted(ASSIGNMENT_YEAR_SUFFIX),
@@ -2216,9 +2668,8 @@ def build_network(decode: dict) -> dict:
         },
     )
 
-    body = _network_readme_body(row_count, n_with_tonnage, bbox, top_corridors)
-    readme_lib.write_readme(SUB_CATALOG, NETWORK_ID, body)
-    _write_network_agents_md(row_count, n_with_tonnage, top_corridors, con)
+    readme_lib.write_readme(SUB_CATALOG, NETWORK_ID, _network_readme_body(m, con))
+    _write_network_agents_md(m, con)
     con.close()
     log(NETWORK_ID, f"build complete: {row_count} links ({n_with_tonnage} with assigned tonnage), 2 styles, docs")
     return {"row_count": row_count, "data_path": data_path, "pmtiles_path": pmtiles_path}
@@ -2240,49 +2691,207 @@ NETWORK_COLUMN_ORDER = [
 ]
 
 
-def _network_columns() -> list:
-    tonnage_desc = (
-        "Annual assigned truck tonnage (thousand tons), {dir} direction, "
-        "model year {year}, from FHWA's Total Truck Flows assignment "
-        "(all commodities, all trade types combined). NULL where this "
-        "link carries no assigned truck volume in {year} -- never a "
-        "modeled zero."
-    )
-    trips_desc = (
-        "Daily assigned truck trips, {dir} direction, model year {year}. "
-        "Same NULL convention as the matching tons column."
-    )
-    descriptions = {
-        "link_id": "FAF5 Model network link ID. Primary key; the join target for the assignment-results tonnage/trips columns.",
-        "source_id": "The same link ID as NTAD's own feature service publishes it (kept verbatim alongside link_id for traceability).",
-        "length_miles": "Link length, miles, as NTAD publishes it.",
-        "direction": "NTAD's own directionality code for this link.",
-        "road_name": "Road name, as NTAD publishes it.",
-        "sign_route": "Signed route number/name, where one exists.",
-        "class_code": "NTAD road class code.",
-        "class_description": "NTAD's own decoded class description (e.g. 'Interstate', 'Arterial or Major Collector').",
-        "state": "Two-letter state postal code.",
-        "state_fips": "2-digit state FIPS code.",
-        "county_name": "County name as NTAD publishes it (not a FIPS code).",
-        "county_fips": "5-digit county FIPS code, as NTAD publishes it (county_fips, not independently verified against TIGER by this builder).",
-        "faf_zone": "Derived. The FAFZONE attribute NTAD publishes on this link, re-typed as a zero-padded string matching faf5_zones.faf_zone; NULL where NTAD's own value is absent.",
-        "faf_zone_name": "Derived. faf_zone decoded via faf5_zones' own code tables.",
-        "functional_class": "NTAD F_Class (functional classification) code.",
-        "facility_type": "NTAD Facility_Type code.",
-        "nhs_code": "NTAD National Highway System code. Not decoded by this catalog; no verified NHS sub-code table was found during this build.",
-        "strahnet_code": "NTAD STRAHNET (Strategic Highway Network) code. Not decoded by this catalog for the same reason.",
-        "truck_restriction": "NTAD's own text ('Prohibited', 'Reserved', 'Restrictions') where this link carries a truck restriction; NULL where none applies.",
-        "ab_lanes": "Lane count, AB (forward topology) direction.",
-        "ba_lanes": "Lane count, BA (reverse topology) direction.",
-        "speed_limit": "Posted speed limit, as NTAD publishes it.",
-        "toll_type": "NTAD toll-type code, where one applies.",
+# Quotes from "FAF5 Assignment Flow Tables Data Dictionary.pdf". The PDF
+# is in the assignment results zip (ASSIGNMENT_DATA_URL) and has no URL
+# of its own.
+ASSIGNMENT_DICTIONARY = {
+    "package": (
+        "This data package includes files with results from FAF5 2017, "
+        "2022, 2030, and 2050 baseline assignments"
+    ),
+    "units": (
+        "Note that all tons are in annual thousands of units and all trips "
+        "are daily total truck trips."
+    ),
+    "year_suffixes": "(17, 22, 30, 50Base)",
+    "fields": {
+        ("ab", "tons"): ("AB Tons_{year} {type}", "Annual Truck KTons Flow in the AB Topology Direction, All commodities"),
+        ("ba", "tons"): ("BA Tons_{year} {type}", "Annual Truck KTons Flow in the BA Topology Direction, All commodities"),
+        ("tot", "tons"): ("TOT Tons_{year} {type}", "Annual Truck KTons Flow in the Both Directions, All commodities"),
+        ("ab", "trips"): ("AB Trips_{year} {type}", "Daily Truck Trips Flow in the AB Topology Direction, All commodities"),
+        ("ba", "trips"): ("BA Trips_{year} {type}", "Daily Truck Trips Flow in the BA Topology Direction, All commodities"),
+        ("tot", "trips"): ("TOT Trips_{year} {type}", "Daily Truck Trips Flow in the Both Directions, All commodities"),
+    },
+}
+# Sentence from the NTAD item record of the assignment results.
+ASSIGNMENT_ITEM_QUOTE = (
+    "Each data table can be linked to the FAF5 network geography to display "
+    "truck flows by link."
+)
+# File names in the 2050 folder of the assignment results zip.
+ASSIGNMENT_2050_FILES = (
+    "FAF5 Total Truck Flows by Commodity 2050.csv",
+    "FAF5 Total Truck Flows by Commodity_2050Base.csv",
+)
+
+# Columns with a code table in the BTS data dictionary: column, NTAD field.
+NETWORK_CODED = {
+    "direction": "DIR", "class_code": "Class", "functional_class": "F_Class",
+    "facility_type": "Facility_Type", "nhs_code": "NHS",
+    "strahnet_code": "STRAHNET", "truck_restriction": "Truck",
+    "toll_type": "Toll_Type",
+}
+
+ZONE_JOIN_SECTION = 'README section "Join to the zones"'
+
+
+def _measure_network(con) -> dict:
+    """Measure the published faf5_network file. The docs show these
+    values. `con` has the view `n` on the file."""
+    zones = f"(SELECT faf_zone FROM read_parquet('{(ZONES_DIR / 'faf5_zones.parquet').as_posix()}'))"
+    years = sorted(ASSIGNMENT_YEAR_SUFFIX)
+    any_year = " OR ".join(f"tot_tons_{y} IS NOT NULL" for y in years)
+    no_year = " AND ".join(f"tot_tons_{y} IS NULL" for y in years)
+    (row_count, n_with_tonnage, n_distinct_id, n_id_differs, n_connector,
+     n_null_zone, n_short, n_short_codes, short_example, n_name_null,
+     n_name_null_short, n_join_direct, n_join_padded, n_county_null) = con.execute(
+        f"SELECT count(*), count(*) FILTER (WHERE {any_year}), count(DISTINCT link_id), "
+        "count(*) FILTER (WHERE link_id != source_id), "
+        "count(*) FILTER (WHERE class_code = 50), "
+        "count(*) FILTER (WHERE faf_zone IS NULL), "
+        "count(*) FILTER (WHERE length(faf_zone) < 3), "
+        "count(DISTINCT faf_zone) FILTER (WHERE length(faf_zone) < 3), "
+        "min(faf_zone) FILTER (WHERE length(faf_zone) < 3), "
+        "count(*) FILTER (WHERE faf_zone_name IS NULL), "
+        "count(*) FILTER (WHERE faf_zone_name IS NULL AND length(faf_zone) < 3), "
+        f"count(*) FILTER (WHERE faf_zone IN {zones}), "
+        f"count(*) FILTER (WHERE lpad(faf_zone, 3, '0') IN {zones}), "
+        "count(*) FILTER (WHERE county_fips IS NULL) FROM n"
+    ).fetchone()
+    null_zone_states = con.execute(
+        "SELECT state, count(*) FROM n WHERE faf_zone IS NULL GROUP BY 1 ORDER BY 2 DESC, 1"
+    ).fetchall()
+    n_null_zone_with_fips = con.execute(
+        "SELECT count(*) FROM n WHERE faf_zone IS NULL AND state_fips IS NOT NULL"
+    ).fetchone()[0]
+    per_column = {}
+    for year in years:
+        for d in ("ab", "ba", "tot"):
+            for unit in ("tons", "trips"):
+                col = f"{d}_{unit}_{year}"
+                per_column[col] = con.execute(
+                    f"SELECT count(*) FILTER (WHERE {col} IS NULL), "
+                    f"count(*) FILTER (WHERE {col} = 0) FROM n"
+                ).fetchone()
+    n_sum_differs = con.execute(
+        "SELECT count(*) FROM n WHERE " + " OR ".join(
+            f"abs(tot_tons_{y} - ab_tons_{y} - ba_tons_{y}) > 0.01" for y in years
+        )
+    ).fetchone()[0]
+    codes = {
+        column: con.execute(
+            f"SELECT {column}, count(*) FROM n GROUP BY 1 ORDER BY 1 NULLS LAST"
+        ).fetchall()
+        for column in NETWORK_CODED
     }
-    # Declarations follow storage, measured with DuckDB's DESCRIBE against
-    # the published Parquet file, not the NTAD source schema: several of
-    # these columns carry NULLs (a code with no verified sub-code table,
-    # a restriction that does not apply), and pandas/pyarrow upcast an
-    # int column with any NULL to float64 on the way to Parquet, so the
-    # NTAD source's integer codes land here as DOUBLE, not int32/int64.
+    growth = con.execute(
+        "SELECT count(*) FILTER (WHERE tonnage_growth_2017_2050 < 0), "
+        "count(*) FILTER (WHERE tonnage_growth_2017_2050 = 0), "
+        "count(*) FILTER (WHERE tonnage_growth_2017_2050 > 0) FROM n"
+    ).fetchone()
+    bbox = con.execute(
+        "SELECT min(bbox.xmin), min(bbox.ymin), max(bbox.xmax), max(bbox.ymax) FROM n"
+    ).fetchone()
+    n_connector_top = con.execute(
+        "SELECT count(*) FILTER (WHERE class_code = 50) FROM "
+        "(SELECT class_code FROM n ORDER BY tot_tons_2022 DESC NULLS LAST LIMIT 10)"
+    ).fetchone()[0]
+    return {
+        "row_count": row_count, "n_with_tonnage": n_with_tonnage, "years": years,
+        "id_unique": n_distinct_id == row_count, "n_id_differs": n_id_differs,
+        "n_connector": n_connector, "n_connector_top": n_connector_top,
+        "n_null_zone": n_null_zone,
+        "null_zone_states": null_zone_states,
+        "n_null_zone_with_fips": n_null_zone_with_fips,
+        "n_short": n_short, "n_short_codes": n_short_codes,
+        "short_example": short_example, "n_name_null": n_name_null,
+        "n_name_null_short": n_name_null_short,
+        "n_join_direct": n_join_direct, "n_join_padded": n_join_padded,
+        "n_county_null": n_county_null, "per_column": per_column,
+        "n_sum_differs": n_sum_differs, "codes": codes, "growth": growth,
+        "no_year": no_year, "bbox": list(bbox),
+    }
+
+
+def _zone_join_expr(m: dict, alias: str = "") -> str:
+    """The SQL expression that joins `faf_zone` to faf5_zones. lpad has no
+    effect on a code that has 3 characters."""
+    return f"lpad({alias}faf_zone, 3, '0')" if m["n_short"] else f"{alias}faf_zone"
+
+
+def _network_columns(m: dict, nd: dict) -> list:
+    def quote(field: str) -> str:
+        unit = f" Unit: {nd[field]['unit']}." if nd[field].get("unit") else ""
+        return f'NTAD `{field}`. BTS data dictionary: "{nd[field]["definition"]}".{unit}'
+
+    def coded(column: str) -> str:
+        field = NETWORK_CODED[column]
+        table = nd[field]["codes"]
+        text = quote(field) + " Codes: " + ", ".join(f"{k} = {v}" for k, v in table.items()) + "."
+        extra = [(v, n) for v, n in m["codes"][column] if v is not None and _code(v) not in table]
+        if extra:
+            text += (
+                " The file also holds "
+                + _join_words([f"{_code(v)} on {_count(n, 'row')}" for v, n in extra])
+                + ", with no entry in the dictionary."
+            )
+        nulls = sum(n for v, n in m["codes"][column] if v is None)
+        if nulls:
+            text += f" NULL on {_count(nulls, 'row')}."
+        return text
+
+    link_id = quote("ID").replace("NTAD `ID`.", "NTAD `ID` as int64.")
+    if m["id_unique"]:
+        link_id += " Primary key: each row has a different value."
+    source_id = "NTAD `ID` as the feature service returns it."
+    if m["n_id_differs"] == 0:
+        source_id += " Equal to link_id on all rows."
+    faf_zone = 'Derived. NTAD `FAFZONE` as text. BTS data dictionary: "' + nd["FAFZONE"]["definition"] + '".'
+    if m["n_short"]:
+        example = m["short_example"]
+        faf_zone += (
+            f" In this release {m['n_short']:,} rows hold a code with fewer "
+            f"than 3 characters, for example '{example}' for zone "
+            f"'{example.zfill(3)}'. Join with lpad(faf_zone, 3, '0')."
+        )
+    else:
+        faf_zone += " Joins to `faf_zone` in faf5_zones."
+    if m["n_null_zone"]:
+        faf_zone += f" NULL on {m['n_null_zone']:,} rows."
+    zone_name = "Derived. `faf_zone_name` of the zone, from FAF5_metadata.xlsx."
+    if m["n_name_null"]:
+        zone_name += f" NULL on {m['n_name_null']:,} rows"
+        if m["n_short"] and m["n_name_null"] == m["n_null_zone"] + m["n_short"] == m["n_null_zone"] + m["n_name_null_short"]:
+            zone_name += ": the rows with a NULL faf_zone or a short code"
+        zone_name += "."
+
+    descriptions = {
+        "link_id": link_id,
+        "source_id": source_id,
+        "length_miles": quote("LENGTH"),
+        "direction": coded("direction"),
+        "road_name": quote("Road_Name"),
+        "sign_route": quote("Sign_Rte"),
+        "class_code": coded("class_code"),
+        "class_description": quote("Class_Description"),
+        "state": quote("STATE"),
+        "state_fips": quote("STFIPS"),
+        "county_name": quote("County_Name"),
+        "county_fips": quote("CTFIPS") + (f" NULL on {m['n_county_null']:,} rows." if m["n_county_null"] else ""),
+        "faf_zone": faf_zone,
+        "faf_zone_name": zone_name,
+        "functional_class": coded("functional_class"),
+        "facility_type": coded("facility_type"),
+        "nhs_code": coded("nhs_code"),
+        "strahnet_code": coded("strahnet_code"),
+        "truck_restriction": coded("truck_restriction"),
+        "ab_lanes": quote("AB_Lanes"),
+        "ba_lanes": quote("BA_Lanes"),
+        "speed_limit": quote("Speed_Limit"),
+        "toll_type": coded("toll_type"),
+    }
+    # The types are the types in the published Parquet file. A source
+    # integer column with a NULL value is a double in the file.
     type_map = {
         "link_id": "int64", "source_id": "int32", "length_miles": "double",
         "direction": "int32", "road_name": "string", "sign_route": "string",
@@ -2293,241 +2902,416 @@ def _network_columns() -> list:
         "truck_restriction": "string", "ab_lanes": "double", "ba_lanes": "double",
         "speed_limit": "double", "toll_type": "double",
     }
-    for year in ASSIGNMENT_YEAR_SUFFIX:
-        for d, dname in (("ab", "AB"), ("ba", "BA"), ("tot", "total, both")):
-            descriptions[f"{d}_tons_{year}"] = tonnage_desc.format(dir=dname, year=year)
-            type_map[f"{d}_tons_{year}"] = "double"
-            descriptions[f"{d}_trips_{year}"] = trips_desc.format(dir=dname, year=year)
-            type_map[f"{d}_trips_{year}"] = "double"
-    descriptions["tonnage_growth_2017_2050"] = "Derived. tot_tons_2050 minus tot_tons_2017; NULL unless both years have an assigned tonnage for this link."
+    for year, suffix in ASSIGNMENT_YEAR_SUFFIX.items():
+        for d in ("ab", "ba", "tot"):
+            for unit in ("tons", "trips"):
+                col = f"{d}_{unit}_{year}"
+                field, definition = ASSIGNMENT_DICTIONARY["fields"][(d, unit)]
+                nulls, zeros = m["per_column"][col]
+                csv_column = f"{d.upper()} {unit.capitalize()}_{suffix} All"
+                descriptions[col] = (
+                    f'Assignment column "{csv_column}". Assignment data '
+                    f'dictionary, field "{field}": "{definition}". '
+                    f"NULL on {nulls:,} rows, 0 on {zeros:,} rows."
+                )
+                type_map[col] = "double"
+    negative, zero, positive = m["growth"]
+    descriptions["tonnage_growth_2017_2050"] = (
+        "Derived. tot_tons_2050 minus tot_tons_2017. NULL when one of the two "
+        f"is NULL. Negative on {negative:,} rows, 0 on {zero:,} rows and "
+        f"positive on {positive:,} rows."
+    )
     type_map["tonnage_growth_2017_2050"] = "double"
 
     cols = [
         {"name": name, "type": type_map[name], "description": descriptions[name]}
         for name in NETWORK_COLUMN_ORDER if name != "geometry"
     ]
-    cols.append({"name": "geometry", "type": "geometry", "description": "Link geometry (LineString/MultiLineString), OGC:CRS84, as published by NTAD's live feature service."})
+    cols.append({"name": "geometry", "type": "geometry", "description": "Link geometry from the NTAD feature service, OGC:CRS84."})
     cols.append({"name": "bbox", "type": "struct", "description": "Derived. GeoParquet 1.1 bounding-box covering column."})
     return cols
 
 
-def _network_description(row_count: int, n_with_tonnage: int, top_corridors: list) -> str:
-    leaders = ", ".join(f"{name} ({state})" for name, state, _ in top_corridors[:3])
-    body = (
-        f"The FAF5 highway network -- {row_count:,} links -- from FHWA/BTS's "
-        f"[Freight Analysis Framework, version 5](https://faf.ornl.gov/faf5/), "
-        f"with FHWA's own assigned total truck tonnage and trips for "
-        f"2017, 2022 and 2050 joined on by link ID "
-        f"({n_with_tonnage:,} of {row_count:,} links carry an assigned "
-        f"value for at least one of those years). The heaviest-tonnage "
-        f"links in the 2022 assignment include {leaders}. Read the "
-        f"[AGENTS.md](AGENTS.md) guide for the per-commodity detail this "
-        f"collection does not carry (it lives in faf5_flows) and the "
-        f"NULL-vs-zero convention for an unassigned link."
+def _network_text(m: dict, nd: dict) -> dict:
+    """All generated text of faf5_network/collection.json."""
+    years = _join_words(m["years"])
+    description = meta_lib.render_description(
+        meta_lib.load_metadata(SUB_CATALOG, NETWORK_ID),
+        f"The highway network of the [Freight Analysis Framework, version 5]"
+        f"({ORNL_HOME}) (FAF5): {m['row_count']:,} links from the NTAD Network "
+        f"Links layer. The total truck tons and trips of the FAF5 highway "
+        f"assignment for {years} are joined to each link by link ID. "
+        f"{m['n_with_tonnage']:,} links have a tonnage value for at least one "
+        f"of those years. The [agent guide](AGENTS.md) has the keys, the "
+        f"quirks and tested queries."
     )
-    return meta_lib.render_description(meta_lib.load_metadata(SUB_CATALOG, NETWORK_ID), body)
+    styles = [
+        {"file": "truck-tonnage.json", "title": "Truck tonnage (2022)", "default": True,
+         "description": (
+             "Line color and width by `tot_tons_2022`. A thin pale line "
+             "shows a link with a NULL value."
+         )},
+        {"file": "tonnage-growth.json", "title": "Truck tonnage growth 2017-2050", "default": False,
+         "description": (
+             "Line color by `tonnage_growth_2017_2050`: plum for a negative "
+             "value, teal for a positive value. Width by the size of the "
+             "change. Links with a NULL value for 2017 or 2050 are not drawn."
+         )},
+    ]
+    assets = {
+        "data": {
+            "title": "FAF5 highway network, GeoParquet (lines)",
+            "description": (
+                f"One row for each network link, with the total truck tons "
+                f"and trips of the assignment for {years}."
+            ),
+        },
+        "pmtiles": {
+            "title": "FAF5 network, PMTiles (layer: network)",
+            "description": "Vector tiles of the links, with the properties that the two map styles use.",
+        },
+        "thumbnail": {
+            "description": "The network in the default style, 2022 truck tonnage.",
+        },
+    }
+    return {
+        "description": description, "columns": _network_columns(m, nd),
+        "styles": styles, "assets": assets,
+    }
 
 
-def _network_readme_body(row_count: int, n_with_tonnage: int, bbox: list, top_corridors: list) -> str:
+def _null_text(value) -> str:
+    return "NULL" if value is None else str(value)
+
+
+def _network_readme_body(m: dict, con) -> str:
     base_url = f"{PUBLIC_BASE}/{SUB_CATALOG}/{NETWORK_ID}"
     data_url = f"{base_url}/{NETWORK_ID}.parquet"
-    top_rows = "\n".join(
-        f"| {name} | {state} | {tons:,.0f} |" for name, state, tons in top_corridors
-    )
+    zones_url = f"{PUBLIC_BASE}/{SUB_CATALOG}/{ZONES_ID}/{ZONES_ID}.parquet"
+    years = _join_words(m["years"])
+    any_year = " OR ".join(f"tot_tons_{y} IS NOT NULL" for y in m["years"])
     row_count_check = readme_lib.claim_check(
         "faf5-network-row-count",
-        f"SELECT count(*) AS n FROM read_parquet('{data_url}') HAVING n != {row_count};",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') HAVING n != {m['row_count']};",
     )
     tonnage_check = readme_lib.claim_check(
         "faf5-network-with-tonnage-count",
         f"SELECT count(*) AS n FROM read_parquet('{data_url}') WHERE "
-        "tot_tons_2017 IS NOT NULL OR tot_tons_2022 IS NOT NULL OR "
-        f"tot_tons_2050 IS NOT NULL HAVING n != {n_with_tonnage};",
+        f"{any_year} HAVING n != {m['n_with_tonnage']};",
     )
+    top_sql = (
+        "INSTALL spatial; LOAD spatial;\n"
+        "SELECT road_name, state, class_description, round(tot_tons_2022) AS tons_k\n"
+        f"FROM read_parquet('{data_url}')\n"
+        "WHERE class_code != 50\n"
+        "ORDER BY tot_tons_2022 DESC NULLS LAST, link_id LIMIT 10;"
+    )
+    top_table = _md_table(
+        ["road_name", "state", "class_description", "tons_k"],
+        [(_null_text(r), s, c, f"{t:,.0f}") for r, s, c, t in _doc_sql_rows(con, top_sql)], "lllr",
+    )
+    connector = (
+        f"The query removes the {m['n_connector']:,} links with `class_code` "
+        "50, which the BTS data dictionary names \"Centroid Connector\"."
+    )
+
+    zone_join = ""
+    if m["n_short"] or m["n_null_zone"]:
+        parts = []
+        if m["n_short"]:
+            example = m["short_example"]
+            short_check = readme_lib.claim_check(
+                "faf5-network-short-zone-codes",
+                "INSTALL spatial; LOAD spatial; "
+                "SELECT count(*) FILTER (WHERE length(faf_zone) < 3) AS short, "
+                f"count(*) FILTER (WHERE faf_zone IN (SELECT faf_zone FROM read_parquet('{zones_url}'))) AS direct, "
+                f"count(*) FILTER (WHERE lpad(faf_zone, 3, '0') IN (SELECT faf_zone FROM read_parquet('{zones_url}'))) AS padded "
+                f"FROM read_parquet('{data_url}') "
+                f"HAVING short != {m['n_short']} OR direct != {m['n_join_direct']} "
+                f"OR padded != {m['n_join_padded']};",
+            )
+            parts.append(
+                f"In this release, `faf_zone` has fewer than 3 characters on "
+                f"{m['n_short']:,} links ({m['n_short_codes']} codes). The "
+                f"leading zero is not there: the file holds '{example}' for "
+                f"zone '{example.zfill(3)}'. A join on `faf_zone` equal to "
+                f"`faf5_zones.faf_zone` matches {m['n_join_direct']:,} links. "
+                f"A join on `lpad(faf_zone, 3, '0')` matches "
+                f"{m['n_join_padded']:,} links."
+                + (" `faf_zone_name` is NULL on the links with a short code."
+                   if m["n_name_null_short"] == m["n_short"] else "")
+                + "\n" + short_check
+            )
+        if m["n_null_zone"]:
+            states = _join_words([f"{s} ({n:,})" for s, n in m["null_zone_states"]])
+            fips = (
+                " `state_fips` is NULL on all of them."
+                if m["n_null_zone_with_fips"] == 0 else ""
+            )
+            parts.append(
+                f"`faf_zone` is NULL on {m['n_null_zone']:,} links. Their "
+                f"`state` values are {states}.{fips} The BTS data dictionary "
+                f"defines `FAFZONE` for \"US roads only\"."
+            )
+        join_sql = (
+            "INSTALL spatial; LOAD spatial;\n"
+            "SELECT z.faf_zone, z.faf_zone_name, count(*) AS links\n"
+            f"FROM read_parquet('{data_url}') n\n"
+            f"JOIN read_parquet('{zones_url}') z\n"
+            f"  ON z.faf_zone = {_zone_join_expr(m, 'n.')}\n"
+            "GROUP BY 1, 2 ORDER BY links DESC, 1 LIMIT 5;"
+        )
+        join_table = _md_table(
+            ["faf_zone", "faf_zone_name", "links"],
+            [(z, name, f"{n:,}") for z, name, n in _doc_sql_rows(con, join_sql)], "llr",
+        )
+        zone_join = (
+            "\n## Join to the zones\n\n" + "\n\n".join(parts)
+            + f"\n\n```sql\n{join_sql}\n```\n\nResult:\n\n{join_table}\n"
+        )
+
+    bbox = m["bbox"]
+    files_2050 = " and ".join(f"`{name}`" for name in ASSIGNMENT_2050_FILES)
     return f"""
-The FAF5 highway network from FHWA/BTS's [Freight Analysis Framework,
-version 5](https://faf.ornl.gov/faf5/) (FAF5), with FHWA's own
-truck-tonnage assignment joined on. The National Transportation Atlas
-Database (NTAD) item for the network itself states it "contains 487,394
-link features," all "topologically connected to permit network
-pathbuilding and vehicle assignment," covering "the 48 contiguous States
-plus the District of Columbia, Alaska, and Hawaii." This collection
-carries **{row_count:,} links**; **{n_with_tonnage:,}** of them carry an
-assigned truck tonnage/trips value for at least one of the three model
-years this builder joined on (2017, 2022, 2050). Read the
-[AGENTS.md](AGENTS.md) guide for the `link_id` join key, the
-NULL-vs-zero convention, and this collection's commodity-detail scope.
+The highway network of the [Freight Analysis Framework, version
+5]({ORNL_HOME}) (FAF5), with assigned truck tonnage joined to each
+link. The [NTAD item record]({ITEM_RECORD.format(NETWORK_ITEM)}) for
+the network layer states: "The FAF (Version 5) Network contains 487,394
+link features. All link features are topologically connected to permit
+network pathbuilding and vehicle assignment using a variety of
+assignment algorithms." The [NTAD item
+record]({ITEM_RECORD.format(ASSIGNMENT_ITEM)}) for the assignment
+results states: "{ASSIGNMENT_ITEM_QUOTE}"
+
+This file has {m['row_count']:,} links. {m['n_with_tonnage']:,} of them
+have a tonnage value for at least one of the model years {years}. The
+[agent guide](AGENTS.md) has the keys, the quirks and tested queries.
 {row_count_check}
 {tonnage_check}
 
-## Heaviest 2022 truck-tonnage links (measured)
-
-| Road | State | 2022 total truck tons (thousand) |
-|---|---|---:|
-{top_rows}
-
-A "CENTROID CONNECTOR" (NTAD class_code 50) is not a real road. It is
-the model network's own link from a FAF5 zone's traffic centroid to the
-real road network. Its assigned tonnage is the zone's whole loaded
-traffic, not traffic on one street, which is why these connectors often
-rank above every named road here.
-
 ## Quick Start
 
+The heaviest links in 2022:
+
 ```sql
-SELECT road_name, state, tot_tons_2022
-FROM read_parquet('{base_url}/faf5_network.parquet')
-WHERE tot_tons_2022 IS NOT NULL
-ORDER BY tot_tons_2022 DESC LIMIT 10;
+{top_sql}
 ```
 
+Result, thousand tons:
+
+{top_table}
+
+{connector}
+{zone_join}
 ## Suggested uses
 
 {meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, NETWORK_ID))}
-
-Beyond those attested uses: identifying the highest-truck-tonnage
-corridors for infrastructure or safety planning; comparing the 2017 and
-2050 assignments to see where FHWA's own model expects truck tonnage to
-grow fastest; joining `faf_zone` to `faf5_zones`/`faf5_flows` to connect
-a specific link to the broader commodity flow passing through its zone.
+- Compare `tot_tons_2017` with `tot_tons_2050` on a link, or use
+  `tonnage_growth_2017_2050`.
 
 ## Limitations
 
-**This is a modeled assignment, not a traffic count.** FHWA assigns
-FAF5's zone-to-zone freight flows onto this network with a routing
-model; it estimates what the network *should* carry given the flows, not
-a measured vehicle count. Only three model years are carried
-(2017, 2022, 2050 -- the download this builder used does not include
-2030, even though FHWA's own assignment-results documentation describes
-a four-year package); a link absent from a given year's assignment
-output keeps NULL tonnage for that year, which almost always means "no
-truck volume was assigned here," not "assigned zero." The 12-commodity
-and single-unit/combination-unit/domestic/import/export breakdowns in
-FHWA's own assignment download are not carried by this collection; join
-`faf_zone` through to `faf5_flows` for commodity-level detail. The
-measured spatial extent is
-[{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (lon/lat).
+- The tonnage and trip values are results of a model assignment. They
+  are not traffic counts.
+- The file holds the `All` columns of the `FAF5 Total Truck Flows by
+  Commodity` table of each year. It does not hold the commodity group
+  columns or the other tables of the assignment results.
+- The data dictionary in the [assignment results
+  zip]({ITEM_PAGE.format(ASSIGNMENT_ITEM)}) names four years: "{ASSIGNMENT_DICTIONARY['package']}".
+  The zip has folders for {years} only.
+- The 2050 folder of the zip has two total truck flow tables:
+  {files_2050}. This collection uses the second. The data dictionary
+  gives the year suffixes "{ASSIGNMENT_DICTIONARY['year_suffixes']}".
+- The collection bbox is [{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f},
+  {bbox[3]:.4f}] (lon/lat).
 """.strip()
 
 
-def _write_network_agents_md(row_count: int, n_with_tonnage: int, top_corridors: list, con) -> None:
+def _write_network_agents_md(m: dict, con) -> None:
     base_url = f"{PUBLIC_BASE}/{SUB_CATALOG}/{NETWORK_ID}"
-    no_zone = con.execute("SELECT count(*) FROM n WHERE faf_zone IS NULL").fetchone()[0]
-    growth_top = con.execute(
-        "SELECT road_name, state, tonnage_growth_2017_2050 FROM n "
-        "WHERE tonnage_growth_2017_2050 IS NOT NULL "
-        "ORDER BY tonnage_growth_2017_2050 DESC LIMIT 5"
-    ).fetchall()
-    growth_rows = "\n".join(f"| {name} | {state} | {g:,.0f} |" for name, state, g in growth_top)
+    data_url = f"{base_url}/{NETWORK_ID}.parquet"
+    zones_url = f"{PUBLIC_BASE}/{SUB_CATALOG}/{ZONES_ID}/{ZONES_ID}.parquet"
+    years = _join_words(m["years"])
+
+    year_table = _md_table(
+        ["Model year", "`tot_tons` not NULL", "`tot_tons` = 0", "`ab_tons` = 0", "`ba_tons` = 0"],
+        [
+            (y, f"{m['row_count'] - m['per_column'][f'tot_tons_{y}'][0]:,}",
+             f"{m['per_column'][f'tot_tons_{y}'][1]:,}",
+             f"{m['per_column'][f'ab_tons_{y}'][1]:,}",
+             f"{m['per_column'][f'ba_tons_{y}'][1]:,}")
+            for y in m["years"]
+        ], "lrrrr",
+    )
+    sum_holds = (
+        "\n- `tot_tons` is equal to `ab_tons` plus `ba_tons` on all rows, "
+        "within 0.01."
+        if m["n_sum_differs"] == 0 else ""
+    )
+    if m["n_short"]:
+        zone_key = (
+            f"Zone code. In this release {m['n_short']:,} links hold a code "
+            f"with no leading zero, so join on `lpad(faf_zone, 3, '0')`. "
+            f"The {ZONE_JOIN_SECTION} gives the counts."
+        )
+    else:
+        zone_key = "Zone code. Joins to `faf_zone` in `faf5_zones`."
+    if m["n_null_zone"]:
+        zone_key += f" NULL on {m['n_null_zone']:,} links."
+    id_key = "NTAD `ID`." + (" Primary key." if m["id_unique"] else "")
+
+    heavy_sql = (
+        "INSTALL spatial; LOAD spatial;\n"
+        "SELECT link_id, road_name, state, round(tot_tons_2022) AS tons_k\n"
+        f"FROM read_parquet('{data_url}')\n"
+        "WHERE class_code != 50\n"
+        "ORDER BY tot_tons_2022 DESC NULLS LAST, link_id LIMIT 5;"
+    )
+    heavy_table = _md_table(
+        ["link_id", "road_name", "state", "tons_k"],
+        [(i, _null_text(r), s, f"{t:,.0f}") for i, r, s, t in _doc_sql_rows(con, heavy_sql)], "lllr",
+    )
+    no_tonnage_sql = (
+        "INSTALL spatial; LOAD spatial;\n"
+        "SELECT class_description, count(*) AS links\n"
+        f"FROM read_parquet('{data_url}')\n"
+        f"WHERE {m['no_year']}\n"
+        "GROUP BY 1 ORDER BY links DESC, 1 LIMIT 5;"
+    )
+    no_tonnage_table = _md_table(
+        ["class_description", "links"],
+        [(_null_text(c), f"{n:,}") for c, n in _doc_sql_rows(con, no_tonnage_sql)], "lr",
+    )
+    growth_sql = (
+        "INSTALL spatial; LOAD spatial;\n"
+        "SELECT link_id, road_name, state, round(tonnage_growth_2017_2050) AS growth_k\n"
+        f"FROM read_parquet('{data_url}')\n"
+        "WHERE class_code != 50\n"
+        "ORDER BY tonnage_growth_2017_2050 DESC NULLS LAST, link_id LIMIT 5;"
+    )
+    growth_table = _md_table(
+        ["link_id", "road_name", "state", "growth_k"],
+        [(i, _null_text(r), s, f"{g:,.0f}") for i, r, s, g in _doc_sql_rows(con, growth_sql)], "lllr",
+    )
+    example_zone = con.execute(
+        f"SELECT {_zone_join_expr(m)} AS z FROM n WHERE faf_zone IS NOT NULL "
+        "GROUP BY 1 ORDER BY (min(length(faf_zone)) < 3) DESC, z LIMIT 1"
+    ).fetchone()[0]
+    zone_sql = (
+        "INSTALL spatial; LOAD spatial;\n"
+        "SELECT n.link_id, n.road_name, z.faf_zone_name, round(n.tot_tons_2022) AS tons_k\n"
+        f"FROM read_parquet('{data_url}') n\n"
+        f"JOIN read_parquet('{zones_url}') z\n"
+        f"  ON z.faf_zone = {_zone_join_expr(m, 'n.')}\n"
+        f"WHERE z.faf_zone = '{example_zone}' AND n.class_code != 50\n"
+        "ORDER BY n.tot_tons_2022 DESC NULLS LAST, n.link_id LIMIT 5;"
+    )
+    zone_table = _md_table(
+        ["link_id", "road_name", "faf_zone_name", "tons_k"],
+        [(i, _null_text(r), z, f"{t:,.0f}") for i, r, z, t in _doc_sql_rows(con, zone_sql)], "lllr",
+    )
+    coded = ", ".join(f"`{c}`" for c in NETWORK_CODED)
+
     text = f"""# Agent guide: FAF5 network
 
-Lines, {row_count:,} links, FAF5 highway network with FHWA's assigned
-truck tonnage for 2017, 2022 and 2050 joined on. GeoParquet 1.1,
-OGC:CRS84, Hilbert-sorted, zstd. Public domain.
+`{data_url}`
 
-Data: `{base_url}/faf5_network.parquet`
+GeoParquet 1.1 in OGC:CRS84, {m['row_count']:,} links, one row for each
+link.
 
 ## Keys
 
 | Column | Use |
 |---|---|
-| `link_id` | FAF5 Model network link ID. Primary key; this builder's own join key between NTAD's network-link geometry and FHWA's assignment-results CSVs. |
-| `faf_zone` | The zone this link's FAFZONE attribute names, joining to `faf5_zones.faf_zone`. {no_zone} link(s) carry no `faf_zone` value at all (measured). |
+| `link_id` | {id_key} The assignment tables join to it. |
+| `faf_zone` | {zone_key} |
+
+## Codes
+
+The README Schema table gives the code tables of {coded}. They come
+from the [BTS data dictionary]({NETWORK_DICTIONARY_URL}) for the layer.
+The table also lists the values in the file that the dictionary does
+not define.
+
+## Tonnage and trips
+
+For each model year ({years}) the file has `ab_`, `ba_` and `tot_`
+columns for tons and for trips. The data dictionary in the [assignment
+results zip]({ITEM_PAGE.format(ASSIGNMENT_ITEM)}) states:
+"{ASSIGNMENT_DICTIONARY['units']}" It defines `ab` and `ba` as the "AB
+Topology Direction" and the "BA Topology Direction".
+
+{year_table}
 
 ## Quirks a query will hit
 
-- **A link with NULL tonnage almost certainly carries no truck volume**,
-  not a withheld one: FAF5's highway assignment is a model output with no
-  disclosure-avoidance codes, so this builder calls no
-  `tools/lib/nulls.py` routine. {n_with_tonnage:,} of {row_count:,} links
-  carry a value for at least one of the three years joined on; the rest
-  are local/collector roads and similar links FHWA's own assignment does
-  not route truck volume onto.
-- **Only three model years, not four.** FHWA's own "FAF 5 Assignment
-  Flow Tables Data Dictionary" describes results "for 2017, 2022, 2030,
-  and 2050"; the download this builder actually fetched carries only
-  2017, 2022 and 2050 folders. Do not assume a 2030 column exists.
-- **Two different "2050" files exist in the source download**
-  ("...Commodity 2050.csv" and "...Commodity_2050Base.csv"); this
-  builder used "...2050Base" because its file-modification date
-  (2022-04-05) is 12 days later than the other's (2022-03-24). This
-  catalog could not determine which file FHWA considers canonical.
-- **No per-commodity detail here.** FHWA's own assignment download
-  carries a 12-commodity-group breakdown and separate
-  domestic/import/export and single-unit/combination-unit tables for
-  every year; this collection keeps only the "Total Truck Flows...All"
-  (every trade type, every truck class, combined) tons/trips columns.
-  Join `faf_zone` through to `faf5_flows` for SCTG2-level commodity
-  detail.
-- `nhs_code`/`strahnet_code` are kept as NTAD's own raw codes, not
-  decoded: no verified NHS/STRAHNET sub-code table was found while
-  building this collection.
-- **"CENTROID CONNECTOR" is not a real road.** `class_code` 50 marks the
-  model network's own link from a FAF5 zone's traffic centroid to the
-  real network; its tonnage is the zone's whole loaded traffic, not one
-  street's. Several rank above every named road in the heaviest-tonnage
-  query below for exactly this reason.
+- NULL and 0 are different. A NULL means that the assignment table of
+  that year gives no value for the link. The table above counts the
+  links with a value of 0.{sum_holds}
+- {m['n_connector']:,} links have `class_code` 50, which the BTS data
+  dictionary names "Centroid Connector". {m['n_connector_top']} of the 10
+  links with the largest `tot_tons_2022` have this class. Filter with
+  `class_code != 50` to leave them out.
+- `road_name` can be NULL.
+- The file has no column for 2030 and no commodity detail. The README
+  section "Limitations" gives the scope.
 
-## Measured: heaviest tonnage growth, 2017 to 2050
+## Recipes
 
-| Road | State | Growth (thousand tons) |
-|---|---|---:|
-{growth_rows}
-
-## Recipes (all run against this release's output)
-
-Heaviest 2022 truck-tonnage links:
+Heaviest links in 2022, thousand tons:
 
 ```sql
-SELECT road_name, state, tot_tons_2022
-FROM read_parquet('{base_url}/faf5_network.parquet')
-WHERE tot_tons_2022 IS NOT NULL
-ORDER BY tot_tons_2022 DESC LIMIT 10;
+{heavy_sql}
 ```
 
-Links with no assigned truck volume in any year (functional-class check):
+Result:
+
+{heavy_table}
+
+Links with no tonnage value in any year, by class:
 
 ```sql
-SELECT class_description, count(*)
-FROM read_parquet('{base_url}/faf5_network.parquet')
-WHERE tot_tons_2017 IS NULL AND tot_tons_2022 IS NULL AND tot_tons_2050 IS NULL
-GROUP BY 1 ORDER BY 2 DESC LIMIT 10;
+{no_tonnage_sql}
 ```
 
-Every link in one FAF5 zone, joined to that zone's name:
+Result:
+
+{no_tonnage_table}
+
+Largest growth from 2017 to 2050, thousand tons:
 
 ```sql
-SELECT link_id, road_name, tot_tons_2022
-FROM read_parquet('{base_url}/faf5_network.parquet')
-WHERE faf_zone = '129'
-ORDER BY tot_tons_2022 DESC NULLS LAST LIMIT 10;
+{growth_sql}
 ```
 
-## How this file was built
+Result:
 
-`tools/build_faf5.py` pages BTS's live NTAD "Network Links" ArcGIS
-feature service by `objectIds` (1000 ids per request; the service's own
-paging limit is 2000) rather than by `resultOffset`, because an
-`ORDER BY OBJECTID` offset page took roughly 30x longer per request
-under load than the equivalent `objectIds` query (measured directly
-while building this collection). FHWA's own truck-tonnage assignment
-(three separate "Total Truck Flows by Commodity" CSVs, one per model
-year) is read with DuckDB and left-joined onto the network geometry on
-`link_id`/`ID`, then the whole table runs through `gpio sort hilbert
---add-bbox --geoparquet-version 1.1 --compression zstd`, same as every
-other geometry asset in this catalog. The default style's thumbnail
-uses this collection's own `styles/truck-tonnage.json`, rendered by
-`tools/lib/thumbnails.py` after this build added `line-color` support to
-that module (see its own doc comment for why: this is the catalog's
-first line-geometry collection to need a lib-rendered thumbnail).
+{growth_table}
+
+Heaviest links of one zone, with the zone name from `faf5_zones`:
+
+```sql
+{zone_sql}
+```
+
+Result:
+
+{zone_table}
+
+## How the file is built
+
+`tools/build_faf5.py` reads the object IDs of the NTAD Network Links
+feature service and requests the features by object ID. For each model
+year it reads the `All` tons and trips columns of the `FAF5 Total Truck
+Flows by Commodity` CSV file and joins them to the links on `ID`, with
+a left join. `gpio sort hilbert --add-bbox --geoparquet-version 1.1
+--compression zstd` writes the file.
 
 ## Related collections
 
-- `transport/faf5_zones` (built, same catalog): the zone geometry
-  `faf_zone` joins to.
-- `transport/faf5_flows` (built, same catalog): SCTG2 commodity-level
-  detail for the same freight this network's truck tonnage represents a
-  routed assignment of.
+- `transport/faf5_zones`: the zones that `faf_zone` names.
+- `transport/faf5_flows`: the flows between zones, by commodity and
+  mode.
 """
     (NETWORK_DIR / "AGENTS.md").write_text(text.strip() + "\n")
 
@@ -2535,10 +3319,18 @@ first line-geometry collection to need a lib-rendered thumbnail).
 # ======================================================================
 # docs-only / build / main
 # ======================================================================
+def _metadata_workbook() -> Path:
+    return _download(METADATA_XLSX_URL, STAGE / "FAF5_metadata.xlsx")
+
+
 def docs() -> None:
-    """Regenerate every README.md/AGENTS.md with no network call and no
-    rebuild, by reading the already-published GeoParquet/collection.json
-    files on disk.
+    """Regenerate the generated text of the three collections with no
+    rebuild of the data: README.md, AGENTS.md and the text fields of
+    collection.json.
+
+    The function measures the published files in the catalog directory.
+    It reads the source workbooks from the staging directory and
+    downloads a workbook that is not there.
 
     Run: python3 tools/build_faf5.py --docs-only
     """
@@ -2551,56 +3343,37 @@ def docs() -> None:
 
     con = duckdb.connect()
     con.execute("INSTALL spatial; LOAD spatial;")
+    decode = load_decode_tables(_metadata_workbook())
 
     zones_coll = json.loads((ZONES_DIR / "collection.json").read_text())
-    latest_year = zones_coll["faf5:latest_year"]
-    crosswalk_report = zones_coll["faf5:zones_crosswalk"]
-    con.execute(f"CREATE VIEW z AS SELECT * FROM read_parquet('{(ZONES_DIR / 'faf5_zones_flows_joined.parquet').as_posix()}')")
-    row_count_zones = zones_coll["table:row_count"]
-    bbox_zones = zones_coll["extent"]["spatial"]["bbox"][0]
-    body = _zones_readme_body(row_count_zones, latest_year, crosswalk_report, bbox_zones)
-    readme_lib.write_readme(SUB_CATALOG, ZONES_ID, body)
-    _write_zones_agents_md(row_count_zones, latest_year, crosswalk_report, con)
-    con.execute("DROP VIEW z")
+    report = dict(zones_coll["faf5:zones_crosswalk"])
+    geoids = {r[0] for r in con.execute(
+        f"SELECT county_geoid FROM read_parquet('{(ZONES_DIR / 'faf5_zones_county_crosswalk.parquet').as_posix()}')"
+    ).fetchall()}
+    report.update(crosswalk_report_extras(geoids))
+    m = _measure_zones(con, zones_coll["faf5:latest_year"], report)
+    _refresh_collection_json(ZONES_ID, _zones_text(m), {"faf5:zones_crosswalk": report})
+    readme_lib.write_readme(SUB_CATALOG, ZONES_ID, _zones_readme_body(m))
+    _write_zones_agents_md(m, con)
 
-    flows_coll = json.loads((FLOWS_DIR / "collection.json").read_text())
-    partitions = [
-        {"year": int(asset["href"].split("year=", 1)[1].split("/", 1)[0]), "row_count": asset["table:row_count"]}
-        for asset in flows_coll["assets"].values() if "year-partition" in asset.get("roles", [])
-    ]
-    partitions.sort(key=lambda p: p["year"])
-    total_rows = flows_coll["table:row_count"]
-    import geopandas as gpd
-
-    top_flows = gpd.read_parquet(FLOWS_DIR / "faf5_top_flows.parquet")
-    pipeline = gpd.read_parquet(FLOWS_DIR / "faf5_pipeline_crude.parquet")
-    body = _flows_readme_body(total_rows, partitions, len(top_flows), len(pipeline))
-    readme_lib.write_readme(SUB_CATALOG, FLOWS_ID, body)
-    latest_part_path = FLOWS_DIR / f"year={LATEST_ANNUAL_YEAR}" / f"{FLOWS_ID}.parquet"
-    top_mode_code, top_mode_name, top_mode_value = con.execute(
-        f"SELECT dms_mode, dms_mode_description, sum(value) AS v "
-        f"FROM read_parquet('{latest_part_path.as_posix()}') "
-        f"WHERE trade_type = 1 GROUP BY 1, 2 ORDER BY v DESC LIMIT 1"
-    ).fetchone()
-    _write_flows_agents_md(
-        total_rows, partitions, top_flows, pipeline,
-        top_mode_code, top_mode_name, top_mode_value,
+    release = json.loads((FLOWS_DIR / "collection.json").read_text())["faf5:release"]
+    m = _measure_flows(con)
+    _refresh_collection_json(
+        FLOWS_ID, _flows_text(m, release, load_flow_dictionary(_metadata_workbook()), decode),
     )
+    readme_lib.write_readme(SUB_CATALOG, FLOWS_ID, _flows_readme_body(m, release))
+    _write_flows_agents_md(m, release, con)
 
-    network_coll = json.loads((NETWORK_DIR / "collection.json").read_text())
-    row_count_net = network_coll["table:row_count"]
-    n_with_tonnage = network_coll["faf5:links_with_tonnage"]
-    bbox_net = network_coll["extent"]["spatial"]["bbox"][0]
     con.execute(f"CREATE VIEW n AS SELECT * FROM read_parquet('{(NETWORK_DIR / 'faf5_network.parquet').as_posix()}')")
-    top_corridors = con.execute(
-        "SELECT road_name, state, tot_tons_2022 FROM n WHERE tot_tons_2022 IS NOT NULL "
-        "ORDER BY tot_tons_2022 DESC LIMIT 10"
-    ).fetchall()
-    body = _network_readme_body(row_count_net, n_with_tonnage, bbox_net, top_corridors)
-    readme_lib.write_readme(SUB_CATALOG, NETWORK_ID, body)
-    _write_network_agents_md(row_count_net, n_with_tonnage, top_corridors, con)
+    m = _measure_network(con)
+    _refresh_collection_json(
+        NETWORK_ID, _network_text(m, load_network_dictionary()),
+        {"faf5:links_with_tonnage": m["n_with_tonnage"]},
+    )
+    readme_lib.write_readme(SUB_CATALOG, NETWORK_ID, _network_readme_body(m, con))
+    _write_network_agents_md(m, con)
     con.close()
-    log("faf5", "README.md/AGENTS.md regenerated for all three collections (docs-only; no network, no rebuild)")
+    log("faf5", "docs-only: regenerated README.md, AGENTS.md and the collection.json text of all three collections")
 
 
 def build() -> None:

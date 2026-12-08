@@ -71,11 +71,20 @@ discipline (attested/cited/derived):
   therefore does not call `tools/lib/nulls.py` (the same choice
   `tools/build_eia860m.py` made): a blank field already becomes NULL on
   cast, never a 0.
-- **Cited** (https://www.cdc.gov/places/about/index.html): "A small area
-  estimation methodology is used to obtain data on 40 chronic disease
-  and other health-related measures," drawing on BRFSS, Census and ACS
-  data -- not a direct survey of every area, an attested limitation
-  carried into every collection's README.
+- **Derived** (measured 2026-12-08 against the four built tables): the
+  Kentucky/Pennsylvania gap is not the only one. The seven
+  health-related-social-needs measures are NULL on every row of eleven
+  states in the county, tract and place tables (Kentucky and Pennsylvania
+  are two of them), and three of the five 2022 measures have a few NULL
+  rows in the tract, place and ZCTA tables. `null_gaps` measures the
+  pattern for every measure on each run, and the docs state what it
+  finds. No doc states a reason for a gap.
+- **Attested** (https://data.cdc.gov/api/views/<dataset id>.json, fetched
+  2026-12-08 with a plain request): the dataset records give the data
+  sources, the data years, the column descriptions and the license name.
+  The docs quote these records (see `SOURCE_COLUMN_TEXT` and
+  `COUNTY_RECORD_TEXT`). www.cdc.gov answered 403 to the same request,
+  so the docs link the www.cdc.gov pages and do not quote them.
 
 Probe type in tools/sources.yaml is "manual" (annual cadence,
 workflow_dispatch only); this builder's probe() still does a real check
@@ -249,9 +258,11 @@ def live_rows_updated_at(dataset_id: str) -> int:
 
 def measure_descriptions(dataset_id: str = GEOS["places_county"]["dataset_id"]) -> dict:
     """``{measure_id: Socrata's own column description}``, read from the
-    county dataset's own column metadata (identical across all four
-    geographies -- same release, same measures) rather than hand-typed,
-    per the "decode at build time" requirement.
+    county dataset's own column metadata rather than hand-typed, per the
+    "decode at build time" requirement. The other three dataset records
+    word a few descriptions differently (measured 2026-12-08: `access2`
+    and `loneliness` in tract and ZCTA, `loneliness` and the year of
+    `colon_screen` in place). The docs name the county record as the source.
     """
     meta = json.loads(_fetch(f"https://data.cdc.gov/api/views/{dataset_id}.json"))
     out = {}
@@ -308,6 +319,13 @@ def load_table(collection_id: str, csv_path: Path) -> pd.DataFrame:
             "isolation_adjprev": "loneliness_adjprev",
             "isolation_adj95ci": "loneliness_adj95ci",
         })
+    # The place docs state that placename repeats placefips. Stop the
+    # build when a later release changes that.
+    if collection_id == "places_place" and not (df["placename"] == df["placefips"]).all():
+        raise ValueError(
+            "places_place: the source field placename no longer repeats "
+            "placefips; read both name fields again and correct the docs"
+        )
     for col in df.columns:
         df.loc[df[col].str.strip() == "", col] = pd.NA
 
@@ -370,12 +388,6 @@ def column_order(collection_id: str) -> list[str]:
 
 
 # --- Measured stats --------------------------------------------------------
-def measure_stats(df: pd.DataFrame) -> dict:
-    """Per-measure NULL counts (crude prevalence column), for docs and
-    for the Kentucky/Pennsylvania gap report."""
-    return {m: int(df[f"{m}_crudeprev"].isna().sum()) for m in MEASURES}
-
-
 def ky_pa_gap(collection_id: str, df: pd.DataFrame) -> dict:
     """Measured Kentucky/Pennsylvania coverage: which measures are NULL
     for every KY/PA row, and which are retained (the five 2022-BRFSS
@@ -511,39 +523,52 @@ def _style_docs(pmtiles_name: str, layer: str, portolan_collection: str,
     }
 
 
-def _style_asset_specs() -> list:
+def _style_asset_specs(collection_id: str) -> list:
+    """The five style assets, with a description for this geography.
+
+    Each description names the tile property that the style reads. County
+    and place styles read age-adjusted prevalence. Tract and ZCTA styles
+    read crude prevalence. Each style has a grey layer for areas with no
+    estimate, so a missing value does not read as a low prevalence.
+    """
+    has_adjusted = GEOS[collection_id]["has_adjusted"]
+    variant = "age-adjusted" if has_adjusted else "crude"
+    grey = "Grey: no estimate."
+
+    def text(measure: str, colour: str, what: str) -> str:
+        return (
+            f"{colour} fill by `{_headline_field(measure, has_adjusted)}`, "
+            f"the {variant} prevalence of {what}, in quantile classes. {grey}"
+        )
+
+    ci_column = (
+        f"{HEADLINE_UNCERTAINTY}_adj95ci" if has_adjusted
+        else f"{HEADLINE_UNCERTAINTY}_crude95ci"
+    )
     return [
         {"file": "chronic-disease.json", "title": "Chronic disease: diabetes",
-         "default": True, "description": (
-             "Sequential teal fill by diagnosed-diabetes prevalence, "
-             "measured quantile breaks. A grey layer underneath marks "
-             "areas with no estimate (Kentucky and Pennsylvania in this "
-             "release) so missing data is never read as low prevalence."
-         )},
+         "default": True,
+         "description": text(HEADLINE_CHRONIC, "Teal", "diagnosed diabetes")},
         {"file": "mental-health.json", "title": "Mental health: frequent mental distress",
-         "default": False, "description": (
-             "Sequential cyan fill by frequent-mental-distress prevalence "
-             "(14+ mentally unhealthy days in the past 30), measured "
-             "quantile breaks."
-         )},
+         "default": False,
+         "description": text(HEADLINE_MENTAL, "Cyan", "frequent mental distress")},
         {"file": "access-to-care.json", "title": "Access to care: uninsured (18-64)",
-         "default": False, "description": (
-             "Sequential teal-green fill by the share of adults 18-64 "
-             "lacking health insurance, measured quantile breaks."
+         "default": False,
+         "description": text(
+             HEADLINE_ACCESS, "Teal-green",
+             "current lack of health insurance among adults aged 18-64",
          )},
         {"file": "social-needs.json", "title": "Social needs: food insecurity",
-         "default": False, "description": (
-             "Sequential turquoise fill by food-insecurity prevalence "
-             "(one of PLACES' newer health-related social-needs "
-             "measures, derived from the American Community Survey "
-             "rather than BRFSS), measured quantile breaks."
+         "default": False,
+         "description": text(
+             HEADLINE_SOCIAL, "Turquoise",
+             "food insecurity in the past 12 months",
          )},
         {"file": "uncertainty.json", "title": "Uncertainty: diabetes confidence-interval width",
          "default": False, "description": (
-             "The honesty style: sequential teal fill by the width of the "
-             "diabetes prevalence estimate's own 95% confidence interval "
-             "-- darker means a noisier, less certain estimate, not a "
-             "higher prevalence."
+             "Teal fill by `ci_width`, the upper bound minus the lower bound "
+             f"of `{ci_column}`, in quantile classes. Darker is a wider "
+             f"interval, not a higher prevalence. {grey}"
          )},
     ]
 
@@ -628,8 +653,378 @@ def build_tiles_and_styles(collection_id: str, joined_path: Path, joined_gdf,
     return {"tile_stats": tile_stats, "pmtiles_path": pmtiles_path}
 
 
-# --- table:columns / docs ---------------------------------------------
+# --- Source text quoted in the docs ---------------------------------------
+# Each string is a verbatim quote from a data.cdc.gov dataset record
+# (SOURCE_RECORD_URL, fetched 2026-12-08). verify_source_text() compares
+# each string with the live record. build() calls it before it writes a doc.
+SOURCE_RECORD_URL = "https://data.cdc.gov/api/views/{dataset_id}.json"
+SOURCE_COLUMN_TEXT = {
+    "places_county": {
+        "totalpopulation": "Total population of census 2023 estimates",
+        "totalpop18plus": "Total population 18 and plus of census 2023 estimates",
+        "geolocation": "Latitude, Longitude of county centroid (Format: Point(Longitude Latitude))",
+    },
+    "places_tract": {
+        "totalpopulation": "Total population of Census 2020",
+        "totalpop18plus": "Total population 18 and plus of Census 2020",
+        "geolocation": "Latitude, Longitude of tract centroid (Format: Point(Longitude Latitude))",
+    },
+    "places_place": {
+        "totalpopulation": "Total Population",
+        "totalpop18plus": "Total population 18 and plus",
+        "geolocation": "Latitude, Longitude of place centroid (Format: Point(Longitude Latitude))",
+    },
+    "places_zcta": {
+        "totalpopulation": "Total population of Census 2020",
+        "totalpop18plus": "Total population 18 and plus of Census 2020",
+        "geolocation": "Latitude, Longitude of ZCTA centroid (Format: Point(Longitude Latitude))",
+    },
+}
+# Sentences from the description of the county dataset record.
+COUNTY_RECORD_TEXT = {
+    "coverage": (
+        "PLACES covers the entire United States—50 states and the District "
+        "of Columbia—at county, place, census tract, and ZIP Code "
+        "Tabulation Area levels."
+    ),
+    "sources": (
+        "Data sources used to generate these model-based estimates are "
+        "Behavioral Risk Factor Surveillance System (BRFSS) 2023 or 2022 "
+        "data, Census Bureau 2023 county population estimates, and American "
+        "Community Survey (ACS) 2019-2023 or 2018–2022 estimates."
+    ),
+    "years": (
+        "The 2025 release uses 2023 BRFSS data for 35 measures and 2022 "
+        "BRFSS data for 5 measures (all teeth lost, dental visits, "
+        "mammograms, colorectal cancer screening, and short sleep duration) "
+        "that the survey collects data on every other year."
+    ),
+}
+# Each record gives this license name. Each `95ci` column description in
+# each record starts with CI_COLUMN_TEXT.
+SOURCE_LICENSE_NAME = "Public Domain"
+CI_COLUMN_TEXT = "Estimated confidence interval"
+# The long-format county dataset has the field data_value_unit. A grouped
+# query on 2026-12-08 returned one value, "%", for all rows.
+LONG_FORMAT_URL = "https://data.cdc.gov/d/swc5-untb"
+# Fetched 2026-12-08. The page holds CHR_QUOTE.
+CHR_URL = (
+    "https://www.countyhealthrankings.org/explore-health-rankings/"
+    "use-data/go-beyond-the-snapshot"
+)
+CHR_QUOTE = (
+    "a collaboration between CDC, the Robert Wood Johnson Foundation, and "
+    "the CDC Foundation"
+)
+CDC_PAGES = {
+    "about": "https://www.cdc.gov/places/about/index.html",
+    "methodology": "https://www.cdc.gov/places/methodology/index.html",
+    "release_notes": "https://www.cdc.gov/places/current-release-notes/index.html",
+    "faq": "https://www.cdc.gov/places/faqs/index.html",
+    "definitions": "https://www.cdc.gov/places/measure-definitions/index.html",
+}
+
+
+def record_url(collection_id: str) -> str:
+    return SOURCE_RECORD_URL.format(dataset_id=GEOS[collection_id]["dataset_id"])
+
+
+def verify_source_text() -> None:
+    """Compare each quoted source string with the live dataset records.
+
+    Raise ValueError when a record does not hold a quoted string. This
+    function reads the network. build() calls it. docs() does not.
+    """
+    problems = []
+    for collection_id in GEOS:
+        record = json.loads(_fetch(record_url(collection_id)))
+        columns = {
+            c.get("fieldName", ""): (c.get("description") or "").strip()
+            for c in record["columns"]
+        }
+        for field, text in SOURCE_COLUMN_TEXT[collection_id].items():
+            if columns.get(field) != text:
+                problems.append(
+                    f"{collection_id}.{field}: record says {columns.get(field)!r}"
+                )
+        license_name = (record.get("license") or {}).get("name")
+        if license_name != SOURCE_LICENSE_NAME:
+            problems.append(f"{collection_id}: license name is {license_name!r}")
+        for field, text in columns.items():
+            if field.endswith("95ci") and not text.startswith(CI_COLUMN_TEXT):
+                problems.append(f"{collection_id}.{field}: {text!r}")
+        if collection_id != "places_county":
+            continue
+        for key, text in COUNTY_RECORD_TEXT.items():
+            if text not in record.get("description", ""):
+                problems.append(f"places_county description: no {key!r} sentence")
+    if problems:
+        raise ValueError(
+            "a quoted source string is not in the live record: "
+            + "; ".join(problems)
+        )
+
+
+# --- Measured facts for the docs ------------------------------------------
+GEO_TEXT = {
+    "places_county": {
+        "level": "county", "one": "county or county equivalent",
+        "many": "counties and county equivalents",
+    },
+    "places_tract": {
+        "level": "census tract", "one": "census tract", "many": "census tracts",
+    },
+    "places_place": {
+        "level": "place", "one": "incorporated or census-designated place",
+        "many": "places",
+    },
+    "places_zcta": {
+        "level": "ZCTA", "one": "ZIP Code Tabulation Area (ZCTA)",
+        "many": "ZCTAs",
+    },
+}
+# The ZCTA table has no state column. These 3-digit code ranges are an
+# approximation of Pennsylvania and Kentucky. The docs say so.
+ZCTA_PREFIX_RANGES = ((150, 196), (400, 427))
+
+
+def _join_words(items: list) -> str:
+    items = [str(i) for i in items]
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _data_url(collection_id: str, suffix: str = "") -> str:
+    name = f"{collection_id}{suffix}.parquet"
+    return f"{stac_lib.coll_url(SUB_CATALOG, collection_id)}/{name}"
+
+
+def null_gaps(df: pd.DataFrame) -> dict:
+    """Group the 40 measures by their measured NULL pattern.
+
+    A group holds the measures that share two facts: the set of states
+    where no row has an estimate, and the count of NULL rows. A table with
+    no state column gets an empty state set for each measure. The function
+    also checks that all columns of one measure are NULL on the same rows,
+    and raises ValueError if they are not, because the docs state it.
+    """
+    has_state = "state_abbr" in df.columns
+    has_adjusted = f"{MEASURES[0]}_adjprev" in df.columns
+    keyed: dict[tuple, list] = {}
+    for measure in MEASURES:
+        crude = df[f"{measure}_crudeprev"]
+        missing = crude.isna()
+        for sibling in _measure_columns(measure, has_adjusted)[1:]:
+            if not (df[sibling].isna() == missing).all():
+                raise ValueError(
+                    f"{sibling} is not NULL on the same rows as "
+                    f"{measure}_crudeprev"
+                )
+        states: tuple = ()
+        if has_state:
+            estimates = crude.groupby(df["state_abbr"]).count()
+            states = tuple(sorted(estimates[estimates == 0].index))
+        keyed.setdefault((states, int(missing.sum())), []).append(measure)
+    groups = []
+    for (states, null_rows), measures in keyed.items():
+        rows_in_states = (
+            int(df["state_abbr"].isin(states).sum()) if states else 0
+        )
+        groups.append({
+            "measures": sorted(measures), "states": list(states),
+            "null_rows": null_rows, "rows_in_states": rows_in_states,
+        })
+    groups.sort(key=lambda g: (-len(g["states"]), -g["null_rows"], g["measures"]))
+    any_null = df[[f"{m}_crudeprev" for m in MEASURES]].isna().any(axis=1)
+    return {
+        "has_state": has_state,
+        "rows": int(len(df)),
+        "rows_any_null": int(any_null.sum()),
+        "state_count": int(df["state_abbr"].nunique()) if has_state else None,
+        "groups": groups,
+    }
+
+
+def zcta_range_facts(df: pd.DataFrame, gaps: dict) -> list:
+    """Count, for each gap group, the NULL rows inside ZCTA_PREFIX_RANGES.
+
+    Return one dict for each group whose NULL rows are all inside the
+    ranges and whose measures agree on the count. Other groups get no
+    entry, because the ranges say nothing useful about them.
+    """
+    prefix = df["geoid"].str[:3].astype(int)
+    in_range = pd.Series(False, index=df.index)
+    for low, high in ZCTA_PREFIX_RANGES:
+        in_range |= prefix.between(low, high)
+    out = []
+    for group in gaps["groups"]:
+        if not group["null_rows"]:
+            continue
+        counts = {
+            int((df[f"{m}_crudeprev"].isna() & in_range).sum())
+            for m in group["measures"]
+        }
+        if counts != {group["null_rows"]}:
+            continue
+        out.append({
+            "measures": group["measures"],
+            "null_rows": group["null_rows"],
+            "rows_in_range": int(in_range.sum()),
+            "estimates_in_range": int(in_range.sum()) - group["null_rows"],
+        })
+    return out
+
+
+def tiger_coverage(collection_id: str, df: pd.DataFrame, join_report: dict) -> dict | None:
+    """Split the TIGER features that have no row by state FIPS prefix.
+
+    Read the GEOID list from the TIGER file that the join used
+    (`tiger_lib.cached_geometry_path`, a local cache; a missing cache file
+    is one download). Return None for a table with no state column. Raise
+    ValueError if the count does not agree with the stored join report.
+    """
+    if "state_abbr" not in df.columns:
+        return None
+    import pyarrow.parquet as pq
+
+    path = tiger_lib.cached_geometry_path(GEOS[collection_id]["tiger_level"])
+    names = pq.ParquetFile(path).schema_arrow.names
+    name_col = "NAMELSAD" if "NAMELSAD" in names else "NAME"
+    table = pq.read_table(path, columns=["GEOID", name_col]).to_pydict()
+    ours = set(df["geoid"])
+    prefixes = {g[:2] for g in ours}
+    missing = sorted(
+        (g, n) for g, n in zip(table["GEOID"], table[name_col]) if g not in ours
+    )
+    if len(missing) != join_report["unmatched_tiger"]["count"]:
+        raise ValueError(
+            f"{collection_id}: the TIGER cache gives {len(missing)} features "
+            "with no row, and the stored join report gives "
+            f"{join_report['unmatched_tiger']['count']}"
+        )
+    in_state = [(g, n) for g, n in missing if g[:2] in prefixes]
+    return {
+        "in_state": len(in_state),
+        "in_state_examples": in_state[:3],
+        "other": len(missing) - len(in_state),
+        "other_prefixes": sorted({g[:2] for g, _ in missing} - prefixes),
+    }
+
+
+def spatial_facts(collection_id: str, df: pd.DataFrame) -> dict:
+    """Measure the CRS and the columns of the GeoParquet asset.
+
+    The county collection has a `joined` asset. The other three have a
+    `points` asset. The function reads the declared CRS from the `geo`
+    metadata of the file. For a `points` asset it also checks that each
+    point equals (point_lon, point_lat) of the same geoid. It raises
+    ValueError when point_lon or point_lat is NULL or out of range.
+    """
+    import pyarrow.parquet as pq
+
+    key = "joined" if collection_id == "places_county" else "points"
+    name = f"{collection_id}_{key}.parquet"
+    path = COLL_DIR[collection_id] / name
+    parquet = pq.ParquetFile(path)
+    geo = json.loads(parquet.schema_arrow.metadata[b"geo"])
+    primary = geo["primary_column"]
+    column = geo["columns"][primary]
+    crs = column.get("crs") or {}
+    if "id" not in crs:
+        raise ValueError(f"{name} declares no CRS id in its geo metadata")
+    for col, low, high in (("point_lon", -180, 180), ("point_lat", -90, 90)):
+        if df[col].isna().any() or not df[col].between(low, high).all():
+            raise ValueError(f"{collection_id}.{col} has a NULL or a value out of range")
+    facts = {
+        "key": key, "file": name, "primary": primary,
+        "crs_code": str(crs["id"]["code"]),
+        "crs_label": f"{crs['id']['authority']}:{crs['id']['code']} ({crs['name']})",
+        "geometry_types": column.get("geometry_types", []),
+        "columns": [
+            n for n in parquet.schema_arrow.names if n not in (primary, "bbox")
+        ],
+        "points_match": False,
+    }
+    if key == "points":
+        import geopandas as gpd
+
+        points = gpd.read_parquet(path, columns=["geoid", primary])
+        merged = df[["geoid", "point_lon", "point_lat"]].merge(
+            pd.DataFrame({
+                "geoid": points["geoid"], "x": points.geometry.x,
+                "y": points.geometry.y,
+            }),
+            on="geoid", how="outer",
+        )
+        facts["points_match"] = bool(
+            len(merged) == len(df)
+            and (merged["x"] == merged["point_lon"]).all()
+            and (merged["y"] == merged["point_lat"]).all()
+        )
+    return facts
+
+
+def prevalence_range(df: pd.DataFrame) -> tuple[float, float]:
+    """The lowest and highest value over all prevalence columns."""
+    cols = [c for c in df.columns if c.endswith(("_crudeprev", "_adjprev"))]
+    return float(df[cols].min().min()), float(df[cols].max().max())
+
+
+def data_years(measures_meta: dict) -> dict:
+    """`{measure: year}`, read from the end of each CDC definition."""
+    out = {}
+    for measure in MEASURES:
+        match = re.search(r",\s*(\d{4})\s*$", measures_meta[measure]["description"] or "")
+        if match:
+            out[measure] = match.group(1)
+    return out
+
+
+def narrow_population_measures(measures_meta: dict) -> list:
+    """Measures whose CDC definition names a group narrower than all adults."""
+    return sorted(
+        m for m in MEASURES
+        if measures_meta[m]["description"]
+        and not re.search(r"among adults,\s*\d{4}\s*$", measures_meta[m]["description"])
+    )
+
+
+def collection_facts(collection_id: str) -> dict:
+    """Everything the docs of one collection state, measured from disk.
+
+    Read the committed collection.json and the local data files. Use no
+    network when the TIGER cache file is on disk.
+    """
+    import duckdb
+
+    coll = json.loads((COLL_DIR[collection_id] / "collection.json").read_text())
+    final_path = COLL_DIR[collection_id] / f"{collection_id}.parquet"
+    con = duckdb.connect()
+    df = con.execute(f"SELECT * FROM read_parquet('{final_path.as_posix()}')").df()
+    con.close()
+    if len(df) != coll["table:row_count"]:
+        raise ValueError(f"{collection_id}: collection.json row count is stale")
+    gaps = null_gaps(df)
+    return {
+        "coll": coll,
+        "row_count": int(len(df)),
+        "measures_meta": coll["places:measures"],
+        "gaps": gaps,
+        "zcta_ranges": zcta_range_facts(df, gaps) if not gaps["has_state"] else [],
+        "join_report": coll["places:tiger_join"],
+        "coverage": tiger_coverage(collection_id, df, coll["places:tiger_join"]),
+        "spatial": spatial_facts(collection_id, df),
+        "tile_stats": coll.get("places:tile_stats"),
+        "prevalence_range": prevalence_range(df),
+    }
+
+
+# --- table:columns / collection.json text -----------------------------
 def _table_columns(collection_id: str, measures_meta: dict) -> list:
+    source = SOURCE_COLUMN_TEXT[collection_id]
+    record = 'CDC\'s column description: "{text}"'
+    narrow = ", ".join(f"`{m}`" for m in narrow_population_measures(measures_meta))
     descriptions = {
         "geoid": (
             "5-digit county (or Connecticut planning region) FIPS code. "
@@ -641,14 +1036,25 @@ def _table_columns(collection_id: str, measures_meta: dict) -> list:
             "5-digit ZIP Code Tabulation Area code. "
         ) + "Joins to US Census TIGER/Line geometry at this collection's own geography.",
         "county_geoid": "5-digit county (or Connecticut planning region) FIPS code this tract sits in. Many-to-one: several tracts share one county_geoid.",
-        "state_abbr": "Two-letter US Postal Service state abbreviation, as CDC reports it.",
-        "state_name": "Full state name, as CDC reports it.",
+        "state_abbr": "State abbreviation, as CDC reports it.",
+        "state_name": "State name, as CDC reports it.",
         "county_name": "County name, as CDC reports it. Informational; geoid is the join key.",
-        "place_name": "Place name. Derived: renamed from the source's own locationname column; the source's placename column is dropped (see AGENTS.md -- it duplicates placefips, not a name).",
-        "total_population": "Total population, all ages, from Census/ACS.",
-        "total_population_18plus": "Population aged 18 and over, the denominator population every PLACES measure models against.",
-        "point_lon": "Derived. Longitude of the source's own representative point for this area, parsed from its geolocation field. Not a GeoParquet geometry column; join to TIGER via geoid for the real boundary.",
-        "point_lat": "Derived. Latitude of the source's own representative point, parsed the same way.",
+        "place_name": "Place name. Derived: renamed from the source field locationname. The source field placename is dropped (see AGENTS.md, Source handling).",
+        "total_population": (
+            "Total population, as CDC publishes it with this release. "
+            + record.format(text=source["totalpopulation"]) + "."
+        ),
+        "total_population_18plus": (
+            "Population aged 18 and over, as CDC publishes it with this release. "
+            + record.format(text=source["totalpop18plus"])
+            + f". Not the denominator of every measure: the definitions of {narrow} name a narrower group."
+        ),
+        "point_lon": (
+            "Derived. Longitude in degrees, parsed from the source geolocation field. "
+            + record.format(text=source["geolocation"])
+            + ". A plain number, not a geometry column."
+        ),
+        "point_lat": "Derived. Latitude in degrees, parsed from the same field as point_lon.",
     }
     type_map = {
         "geoid": "string", "county_geoid": "string", "state_abbr": "string",
@@ -662,215 +1068,480 @@ def _table_columns(collection_id: str, measures_meta: dict) -> list:
             cols.append({"name": name, "type": type_map[name], "description": descriptions[name]})
             continue
         for measure in MEASURES:
-            if name.startswith(measure) and name[len(measure):] in (
+            suffix = name[len(measure):]
+            if not name.startswith(measure) or suffix not in (
                 "_crudeprev", "_crude95ci", "_adjprev", "_adj95ci",
             ):
-                suffix = name[len(measure):]
-                meta = measures_meta[measure]
-                if suffix == "_crudeprev":
-                    desc = meta["description"] or f"Crude (unadjusted) prevalence, {measure}."
-                    cols.append({"name": name, "type": "float64", "description": desc})
-                elif suffix == "_adjprev":
-                    desc = (meta["description"] or f"Prevalence, {measure}.").replace(
-                        "crude prevalence", "age-adjusted prevalence",
-                    )
-                    cols.append({"name": name, "type": "float64", "description": desc})
-                else:
-                    kind = "crude" if "crude" in suffix else "age-adjusted"
-                    cols.append({
-                        "name": name, "type": "string",
-                        "description": (
-                            f"CDC's own 95% confidence interval for the {kind} "
-                            f"prevalence of {measure}, kept verbatim as "
-                            f"'(low, high)' text. Category: "
-                            f"{CATEGORY[measure]}."
-                        ),
-                    })
-                break
+                continue
+            # The README folds these columns into one row for each suffix
+            # (schema_families in metadata.yaml). The crude column of each
+            # measure carries the CDC definition for a reader of the JSON.
+            if suffix == "_crudeprev":
+                desc = (
+                    measures_meta[measure]["description"]
+                    or f"Crude prevalence of {measure}, in percent."
+                )
+                cols.append({"name": name, "type": "float64", "description": desc})
+            elif suffix == "_adjprev":
+                cols.append({
+                    "name": name, "type": "float64",
+                    "description": f"Age-adjusted prevalence of {measure}, in percent.",
+                })
+            else:
+                target = name.replace("95ci", "prev")
+                cols.append({
+                    "name": name, "type": "string",
+                    "description": f"Confidence interval of {target}, as '(low, high)' text.",
+                })
+            break
     return cols
 
 
-def _render_measure_table(measures_meta: dict) -> str:
-    by_cat: dict[str, list] = {}
-    for m in MEASURES:
-        by_cat.setdefault(measures_meta[m]["category"], []).append(m)
-    lines = ["| Category | measure_id | Definition (CDC's own text) |", "|---|---|---|"]
-    for cat in CATEGORY_PAGES:
-        for m in by_cat.get(cat, []):
-            desc = measures_meta[m]["description"] or ""
-            lines.append(f"| [{cat}]({CATEGORY_PAGES[cat]}) | `{m}` | {desc} |")
-    return "\n".join(lines)
-
-
-def _ky_pa_claim_check(data_url: str, gap: dict, missing: list, example_measure: str) -> str:
-    """The inverting query for `_render_ky_pa`'s "confirmed NULL on 100%
-    of them" (or, for the ZCTA approximation, "zero false negatives")
-    claim: a row returns only if the measure this catalog documents as
-    fully NULL for Kentucky/Pennsylvania is not."""
-    col = f"{example_measure}_crudeprev"
-    if gap["approx"]:
-        sql = (
-            f"SELECT geoid FROM read_parquet('{data_url}') WHERE {col} IS "
-            "NULL AND NOT (CAST(substr(geoid, 1, 3) AS INTEGER) BETWEEN "
-            "400 AND 427 OR CAST(substr(geoid, 1, 3) AS INTEGER) BETWEEN "
-            "150 AND 196) LIMIT 10;"
+def _asset_descriptions(collection_id: str) -> dict:
+    """Asset descriptions that the builder writes into collection.json."""
+    out = {
+        "data": (
+            "One row per area, 40 measures, no geometry column. Join on "
+            "geoid to TIGER geometry. AGENTS.md has tested queries."
+        ),
+        "pmtiles": (
+            "Vector tiles of the headline measures on TIGER polygons, with "
+            "the properties that the five styles read."
+        ),
+    }
+    if collection_id == "places_county":
+        out["joined"] = (
+            "The headline measures (diabetes, frequent mental distress, "
+            "lack of health insurance at ages 18-64, food insecurity) and "
+            "the width of the diabetes confidence interval, one row per "
+            "matched county, with TIGER county polygons. The PMTiles and "
+            "the five styles are built from this file."
         )
-        label = "places-ky-pa-null-in-range"
     else:
-        sql = (
-            f"SELECT geoid, state_abbr FROM read_parquet('{data_url}') "
-            f"WHERE state_abbr IN ('KY', 'PA') AND {col} IS NOT NULL LIMIT 10;"
+        out["points"] = (
+            "The headline measures (diabetes, frequent mental distress, "
+            "lack of health insurance at ages 18-64, food insecurity) and "
+            "the width of the diabetes confidence interval, one row per "
+            "area. The geometry is the point (point_lon, point_lat) of the "
+            f"main table, {collection_id}.parquet, which has all 40 measures "
+            "and no geometry."
         )
-        label = "places-ky-pa-null-not-zero"
+    return out
+
+
+def _gap_labels(gaps: dict) -> list:
+    """`(long, short)` label pairs, one for each gap group, in group order.
+
+    A group that is one whole CDC category gets the category name. The
+    largest other group gets a count, because its id list is long and the
+    other rows of the table name the rest.
+    """
+    by_category: dict[str, set] = {}
+    for measure in MEASURES:
+        by_category.setdefault(CATEGORY[measure], set()).add(measure)
+    plain = [g for g in gaps["groups"] if set(g["measures"]) not in by_category.values()]
+    largest = max(plain, key=lambda g: len(g["measures"]), default=None)
+    labels = []
+    for group in gaps["groups"]:
+        measures = group["measures"]
+        ids = ", ".join(f"`{m}`" for m in measures)
+        category = next(
+            (c for c, members in by_category.items() if members == set(measures)), None
+        )
+        if category:
+            labels.append((
+                f"The {len(measures)} {category} measures: {ids}",
+                f"the {len(measures)} {category} measures",
+            ))
+        elif group is largest and len(measures) > 8:
+            labels.append((
+                f"{len(measures)} measures: each measure that no other row names",
+                f"the group of {len(measures)} measures",
+            ))
+        else:
+            labels.append((ids, ids))
+    return labels
+
+
+def _state_phrase(states: list) -> str:
+    if len(states) <= 2:
+        return _join_words(states)
+    return f"{len(states)} states ({', '.join(states)})"
+
+
+def _gap_summary(gaps: dict) -> str:
+    """One generated paragraph on the NULL gaps, for a README or a description."""
+    labels = _gap_labels(gaps)
+    total = len(MEASURES)
+    if gaps["has_state"]:
+        whole = [(g, s) for g, (_, s) in zip(gaps["groups"], labels) if g["states"]]
+        count = sum(len(g["measures"]) for g, _ in whole)
+        parts = [f"{s} in {_state_phrase(g['states'])}" for g, s in whole]
+        text = (
+            f"{count} of the {total} measures have no estimate in one or "
+            f"more whole states: {'; '.join(parts)}."
+        )
+        rest = [
+            (g, s) for g, (_, s) in zip(gaps["groups"], labels)
+            if g["null_rows"] > g["rows_in_states"]
+        ]
+        if rest:
+            text += " Outside those states, " + "; ".join(
+                f"{s} is NULL on {g['null_rows'] - g['rows_in_states']:,} row(s)"
+                for g, s in rest
+            ) + "."
+        return text
+    parts = [
+        f"{s} on {g['null_rows']:,} rows"
+        for g, (_, s) in zip(gaps["groups"], labels) if g["null_rows"]
+    ]
+    count = sum(len(g["measures"]) for g in gaps["groups"] if g["null_rows"])
+    return (
+        f"{count} of the {total} measures are NULL on some of the "
+        f"{gaps['rows']:,} rows: {'; '.join(parts)}."
+    )
+
+
+def _gap_claim_check(collection_id: str, gaps: dict, label: str) -> str:
+    """One query that proves the whole gap table.
+
+    The query measures, for each measure, the NULL row count and the states
+    with no estimate. It groups the measures the same way null_gaps does
+    and returns each group that the docs and the data do not share.
+    """
+    url = _data_url(collection_id)
+    documented = ",\n  ".join(
+        "('{}', '{}', {})".format(
+            " ".join(g["measures"]), " ".join(g["states"]), g["null_rows"]
+        )
+        for g in gaps["groups"]
+    )
+    if gaps["has_state"]:
+        by_measure = (
+            "by_state AS (\n"
+            "  SELECT col, state_abbr, count(*) AS n, count(v) AS est\n"
+            "  FROM long GROUP BY col, state_abbr\n"
+            "), by_measure AS (\n"
+            "  SELECT replace(col, '_crudeprev', '') AS measure,\n"
+            "         CAST(sum(n - est) AS BIGINT) AS null_rows,\n"
+            "         coalesce(string_agg(state_abbr, ' ' ORDER BY state_abbr)\n"
+            "                  FILTER (WHERE est = 0), '') AS states\n"
+            "  FROM by_state GROUP BY col\n"
+            ")"
+        )
+        select = "SELECT state_abbr, COLUMNS('_crudeprev$')"
+    else:
+        by_measure = (
+            "by_measure AS (\n"
+            "  SELECT replace(col, '_crudeprev', '') AS measure,\n"
+            "         count(*) - count(v) AS null_rows, '' AS states\n"
+            "  FROM long GROUP BY col\n"
+            ")"
+        )
+        select = "SELECT COLUMNS('_crudeprev$')"
+    sql = (
+        "WITH long AS (\n"
+        f"  FROM ({select} FROM read_parquet('{url}'))\n"
+        "  UNPIVOT INCLUDE NULLS (v FOR col IN (COLUMNS('_crudeprev$')))\n"
+        f"), {by_measure}, measured AS (\n"
+        "  SELECT string_agg(measure, ' ' ORDER BY measure) AS measures,\n"
+        "         states, null_rows\n"
+        "  FROM by_measure GROUP BY states, null_rows\n"
+        "), documented(measures, states, null_rows) AS (VALUES\n"
+        f"  {documented}\n"
+        ")\n"
+        "(SELECT * FROM measured EXCEPT SELECT * FROM documented)\n"
+        "UNION ALL\n"
+        "(SELECT * FROM documented EXCEPT SELECT * FROM measured);"
+    )
     return readme_lib.claim_check(label, sql)
 
 
-def _render_ky_pa(gap: dict, data_url: str) -> str:
-    missing = [m for m, v in gap["measures"].items() if not v["retained"]
-               and v["ky_null"] > 0 and v["pa_null"] > 0]
-    retained = [m for m, v in gap["measures"].items() if v["retained"]]
-    example = gap["measures"][missing[0]]
-    claim_check = _ky_pa_claim_check(data_url, gap, missing, missing[0])
-    if gap["approx"]:
-        approx_note = (
-            " This dataset carries no state column; KY/PA rows above are "
-            "matched by ZCTA numeric range (Kentucky 400-427, Pennsylvania "
-            "150-196), an approximation -- a boundary ZCTA can belong to a "
-            "neighboring state and still fall in that range."
-        )
-        n_in_range = gap["ky_rows"] + gap["pa_rows"]
-        measure_detail = (
-            f"{example['total_null']:,} of those {n_in_range:,} "
-            f"in-range rows are NULL for `{missing[0]}_crudeprev` (not "
-            f"every one: {example['non_null_in_range']} boundary ZCTA(s) "
-            "carry a real estimate), and -- the stronger, more useful "
-            f"fact -- all {example['total_null']:,} of this measure's "
-            "NULL rows nationwide fall inside the KY/PA ranges "
-            f"({example['null_outside_range']} outside them): the "
-            "approximation has zero false negatives for this measure, "
-            "even though it is not exact on which in-range rows are NULL."
-        )
-    else:
-        approx_note = ""
-        measure_detail = (
-            f"{len(missing)} of the {len(gap['measures'])} measures are "
-            f"NULL on every one of those rows (for example "
-            f"`{missing[0]}_crudeprev`, confirmed NULL on 100% of them)."
-        )
-    return (
-        f"Measured: {gap['ky_rows']:,} Kentucky and {gap['pa_rows']:,} "
-        f"Pennsylvania row(s) in this release.{approx_note} "
-        f"{measure_detail} The five measures built from "
-        f"2022 BRFSS are retained: {', '.join(f'`{m}`' for m in retained)}.\n"
-        f"{claim_check}"
-    )
-
-
-def _description(collection_id: str, row_count: int, gap: dict) -> str:
+def _description(collection_id: str, row_count: int, gaps: dict) -> str:
     cfg = GEOS[collection_id]
-    geo_word = {
-        "places_county": "county (or Connecticut planning region)",
-        "places_tract": "census tract", "places_place": "place",
-        "places_zcta": "ZIP Code Tabulation Area",
-    }[collection_id]
+    words = GEO_TEXT[collection_id]
     adj_note = (
-        "Carries both crude and age-adjusted prevalence."
+        "The table has crude and age-adjusted prevalence."
         if cfg["has_adjusted"] else
-        "Carries crude prevalence only; CDC does not publish an "
-        "age-adjusted figure at this geography."
+        "The table has crude prevalence only."
     )
     body = (
-        f"CDC's [PLACES: Local Data for Better Health](https://www.cdc.gov/places/), "
-        f"{RELEASE_LABEL}, {geo_word} level: {row_count:,} rows of 40 "
-        f"model-based chronic-disease, prevention, risk-behavior, "
-        f"disability and health-related-social-needs measures, one row "
-        f"per {geo_word}. {adj_note} PLACES \"helps state and local "
-        f"health officials, policymakers, community planners, and "
-        f"nonprofit groups better understand the health of their "
-        f"communities\" ([About PLACES]"
-        f"(https://www.cdc.gov/places/about/index.html)), using a small "
-        f"area estimation methodology against BRFSS, Census and American "
-        f"Community Survey data -- modeled estimates, not direct local "
-        f"surveys. Kentucky and Pennsylvania carry "
-        f"{sum(1 for v in gap['measures'].values() if not v['retained'] and v['ky_null'] > 0 and v['pa_null'] > 0)} "
-        f"of the {len(gap['measures'])} measures as NULL in this release "
-        f"(see AGENTS.md for the measured gap). "
-        f"Read the [AGENTS.md](AGENTS.md) guide for the geoid join, the "
-        f"measure-id decode table and tested queries."
+        f"CDC's [PLACES: Local Data for Better Health]({PAGE_URL}), "
+        f"{RELEASE_LABEL}, {words['level']} level: {row_count:,} rows, one "
+        f"per {words['one']}, with {len(MEASURES)} model-based health "
+        f"measures. {adj_note} {_gap_summary(gaps)} A NULL is no estimate, "
+        "not a zero. Read [AGENTS.md](AGENTS.md) for the keys, the measured "
+        "gaps and tested queries, and the [Health agent guide](../AGENTS.md) "
+        "for the measure ids."
     )
-    return meta_lib.render_description(
-        meta_lib.load_metadata(SUB_CATALOG, collection_id), body,
+    meta = meta_lib.load_metadata(SUB_CATALOG, collection_id)
+    if not meta["source_page"].endswith("/" + cfg["dataset_id"]):
+        raise ValueError(
+            f"{collection_id}: source_page in metadata.yaml must be the "
+            f"dataset page of {cfg['dataset_id']}"
+        )
+    return meta_lib.render_description(meta, body)
+
+
+# --- README.md / AGENTS.md of one collection -------------------------
+HEALTH_README = "../README.md"
+HEALTH_AGENTS = "../AGENTS.md"
+SHARED_LIMITS_ANCHOR = "limits-shared-by-all-four-collections"
+MEASURE_IDS_ANCHOR = "measure-ids"
+
+
+def _assets_section(collection_id: str, facts: dict) -> str:
+    """The README section on the GeoParquet asset, the PMTiles and the styles."""
+    spatial = facts["spatial"]
+    report = facts["join_report"]
+    columns = ", ".join(f"`{c}`" for c in spatial["columns"])
+    if spatial["key"] == "joined":
+        return (
+            "## Joined copy, PMTiles and styles\n\n"
+            f"The `joined` asset, `{spatial['file']}`, is a GeoParquet file "
+            f"with TIGER/Line {report['tiger_vintage']} county polygons and "
+            f"these columns: {columns}. The PMTiles and the five map styles "
+            "are built from it. Open the collection in the data browser "
+            "(link at the top of this page) to switch styles."
+        )
+    return (
+        "## Points copy, PMTiles and styles\n\n"
+        f"The `points` asset, `{spatial['file']}`, is a GeoParquet file "
+        f"with one point per row and these columns: {columns}. The PMTiles "
+        f"polygons come from a TIGER/Line {report['tiger_vintage']} "
+        f"`{report['level']}` join that the build makes for the tiles and "
+        "does not publish as a file. The five map styles draw those "
+        "polygons."
     )
 
 
-def _readme_body(collection_id: str, row_count: int, gap: dict,
-                  measures_meta: dict, join_report: dict | None,
-                  joined_section: str) -> str:
+def _unpivot_sql(collection_id: str) -> str:
+    """A subquery with one row for each table row and measure: state, col, v."""
+    return (
+        f"(FROM (SELECT state_abbr, COLUMNS('_crudeprev$') FROM "
+        f"read_parquet('{_data_url(collection_id)}'))\n"
+        "        UNPIVOT INCLUDE NULLS (v FOR col IN (COLUMNS('_crudeprev$'))))"
+    )
+
+
+def _gaps_readme(collection_id: str, facts: dict) -> str:
+    """The README view of the NULL gaps: by row and by state.
+
+    AGENTS.md has the other view, a table by measure. Each number here has
+    its own claim check.
+    """
+    gaps = facts["gaps"]
+    url = _data_url(collection_id)
+    total = len(MEASURES)
+    complete = gaps["rows"] - gaps["rows_any_null"]
+    text = (
+        f"{gaps['rows_any_null']:,} of the {gaps['rows']:,} rows have no "
+        "estimate for one or more measures.\n"
+        + readme_lib.claim_check(
+            "places-rows-with-a-null",
+            f"SELECT n FROM (SELECT count(*) AS n FROM read_parquet('{url}') "
+            f"WHERE COLUMNS('_crudeprev$') IS NOT NULL) WHERE n != {complete};",
+        )
+    )
+    if gaps["has_state"]:
+        by_count: dict[int, list] = {}
+        per_state: dict[str, int] = {}
+        for group in gaps["groups"]:
+            for state in group["states"]:
+                per_state[state] = per_state.get(state, 0) + len(group["measures"])
+        for state, count in sorted(per_state.items()):
+            by_count.setdefault(count, []).append(state)
+        ordered = sorted(by_count.items(), reverse=True)
+        if ordered:
+            parts = [
+                f"in {_join_words(states)}, {count} of the {total} measures "
+                "have no estimate on any row"
+                for count, states in ordered
+            ]
+            cases = " ".join(
+                "WHEN state_abbr IN ({}) THEN {}".format(
+                    ", ".join(f"'{s}'" for s in states), count
+                )
+                for count, states in ordered
+            )
+            sentence = "; ".join(parts)
+            text += (
+                f"\n\nBy state: {sentence}. In each other state, each "
+                "measure has an estimate on one or more rows.\n"
+                + readme_lib.claim_check(
+                    "places-measures-with-no-estimate-by-state",
+                    "SELECT state_abbr, k FROM (\n"
+                    "  SELECT state_abbr, count(*) FILTER (WHERE est = 0) AS k\n"
+                    "  FROM (SELECT state_abbr, col, count(v) AS est\n"
+                    f"        FROM {_unpivot_sql(collection_id)}\n"
+                    "        GROUP BY state_abbr, col)\n"
+                    "  GROUP BY state_abbr)\n"
+                    f"WHERE k != CASE {cases} ELSE 0 END;",
+                )
+            )
+    tail = (
+        " and an approximation of the states by ZCTA code range"
+        if facts["zcta_ranges"] else ""
+    )
+    return (
+        text + "\n\nA NULL is no estimate: never `COALESCE` a measure column "
+        f"to 0. [AGENTS.md](AGENTS.md#measured-gaps) has the table by measure{tail}."
+    )
+
+
+def _coverage_readme(collection_id: str, facts: dict) -> str:
+    """The README view of coverage. AGENTS.md has the detail."""
+    gaps, report, coverage = facts["gaps"], facts["join_report"], facts["coverage"]
+    missing = report["unmatched_tiger"]["count"]
+    tiger = (
+        f"{missing:,} of the {report['tiger_rows']:,} TIGER/Line "
+        f"{report['tiger_vintage']} `{report['level']}` features have no row"
+    )
+    unmatched = report["unmatched_df"]["count"]
+    rows = (
+        f" {unmatched:,} rows match no TIGER feature and have no polygon on "
+        "the map."
+        if unmatched else ""
+    )
+    more = " [AGENTS.md](AGENTS.md#measured-tiger-join) has the detail."
+    if coverage is None:
+        return f"This table has no state column. {tiger}.{rows}{more}"
+    check = readme_lib.claim_check(
+        "places-state-count",
+        f"SELECT n FROM (SELECT count(DISTINCT state_abbr) AS n FROM "
+        f"read_parquet('{_data_url(collection_id)}')) WHERE n != {gaps['state_count']};",
+    )
+    inside = (
+        f", {coverage['in_state']:,} of them under a state FIPS prefix "
+        "that has rows in this table"
+        if coverage["in_state"] else ""
+    )
+    return (
+        f"The table has rows for {gaps['state_count']} `state_abbr` values. "
+        f"{tiger}{inside}.{rows}{more}\n{check}"
+    )
+
+
+def _tiger_section(collection_id: str, facts: dict) -> str:
+    """The AGENTS.md section on the measured TIGER join, in both directions."""
+    report, coverage = facts["join_report"], facts["coverage"]
+    url = _data_url(collection_id)
+    level = f"TIGER/Line {report['tiger_vintage']} `{report['level']}`"
+    checks = []
+    unmatched = report["unmatched_df"]["count"]
+    if unmatched:
+        examples = report["unmatched_df"]["examples"][:5]
+        geoids = ", ".join(f"'{g}'" for g in examples)
+        first = (
+            f"{unmatched:,} rows match no {level} GEOID (for example "
+            f"{', '.join(f'`{g}`' for g in examples)}). These rows are in "
+            "the main table. The PMTiles polygons come from the TIGER join, "
+            "so these rows have no polygon on the map."
+        )
+        checks.append(
+            f"SELECT 'example rows' FROM (SELECT count(*) AS n FROM "
+            f"read_parquet('{url}') WHERE geoid IN ({geoids})) WHERE n != {len(examples)}"
+        )
+    else:
+        first = f"Each row matches a {level} GEOID."
+    second = (
+        f"{report['unmatched_tiger']['count']:,} of the "
+        f"{report['tiger_rows']:,} TIGER features have no row in this table."
+    )
+
+    def verb(count: int) -> str:
+        return "is" if count == 1 else "are"
+
+    if coverage is not None:
+        examples = coverage["in_state_examples"]
+        if coverage["in_state"]:
+            shown = ", ".join(f"`{g}` {n}" for g, n in examples)
+            lead = "" if coverage["in_state"] == len(examples) else "for example "
+            second += (
+                f" Of these, {coverage['in_state']:,} {verb(coverage['in_state'])} "
+                "under a state FIPS prefix that has rows in this table "
+                f"({lead}{shown})."
+            )
+            geoids = ", ".join(f"'{g}'" for g, _ in examples)
+            checks.append(
+                f"SELECT geoid FROM read_parquet('{url}') WHERE geoid IN ({geoids})"
+            )
+        if coverage["other"]:
+            second += (
+                f" The other {coverage['other']:,} {verb(coverage['other'])} "
+                "under prefixes with no row here: "
+                f"{', '.join(coverage['other_prefixes'])}."
+            )
+    text = f"{first}\n\n{second}"
+    if checks:
+        text += "\n" + readme_lib.claim_check(
+            "places-tiger-join-examples", "\nUNION ALL\n".join(checks) + ";"
+        )
+    return text
+
+
+def _variant_text(collection_id: str) -> str:
+    adjusted = [c for c, cfg in GEOS.items() if cfg["has_adjusted"]]
+    crude_only = [c for c, cfg in GEOS.items() if not cfg["has_adjusted"]]
+    link = f"[Prevalence variants]({HEALTH_README}#{SHARED_LIMITS_ANCHOR})"
+
+    def names(ids: list) -> str:
+        return _join_words([f"`health/{c}`" for c in ids])
+
+    if GEOS[collection_id]["has_adjusted"]:
+        return (
+            "The map styles and the GeoParquet copy of this collection use "
+            f"age-adjusted prevalence (`_adjprev`). The maps of "
+            f"{names(crude_only)} use crude prevalence. See {link}."
+        )
+    return (
+        "This table has no `_adjprev` and no `_adj95ci` column, and its "
+        f"maps use crude prevalence. The maps of {names(adjusted)} use "
+        f"age-adjusted prevalence. See {link}."
+    )
+
+
+def _readme_body(collection_id: str, facts: dict) -> str:
     cfg = GEOS[collection_id]
-    base = f"https://data.source.coop/portolan-mirrors/us-federal-data/{SUB_CATALOG}/{collection_id}"
-    data_url = f"{base}/{collection_id}.parquet"
+    words = GEO_TEXT[collection_id]
+    row_count = facts["row_count"]
+    data_url = _data_url(collection_id)
     row_count_check = readme_lib.claim_check(
         "places-row-count",
         f"SELECT count(*) AS n FROM read_parquet('{data_url}') HAVING n != {row_count};",
     )
-    geo_word = {
-        "places_county": "county", "places_tract": "census tract",
-        "places_place": "place", "places_zcta": "ZCTA",
-    }[collection_id]
     adj_line = (
-        "Carries both crude and age-adjusted prevalence for every measure."
+        "Each measure has a crude and an age-adjusted prevalence."
         if cfg["has_adjusted"] else
-        "Carries crude prevalence only for every measure; CDC does not "
-        "compute an age-adjusted figure at this geography."
+        "Each measure has a crude prevalence only."
     )
-    geometry_note = ""
-    if join_report is not None and join_report["unmatched_df"]["count"]:
-        geometry_note = (
-            f"\n\n**{join_report['unmatched_df']['count']:,} row(s) in "
-            f"this release carry no TIGER/Line {join_report['tiger_vintage']}"
-            f" `{join_report['level']}` geometry** (measured; see "
-            "AGENTS.md's \"Measured TIGER join\" section for the full "
-            "report) -- those rows are in the non-spatial table but "
-            "absent from this collection's joined copy, PMTiles and map."
-        )
+    limitations = [
+        f"The [Health README]({HEALTH_README}#{SHARED_LIMITS_ANCHOR}) has "
+        "the limits that the four PLACES tables share. These are the "
+        "limits of this table.",
+        "**Coverage.** " + _coverage_readme(collection_id, facts),
+        "**Measures with no estimate.** " + _gaps_readme(collection_id, facts),
+        "**Prevalence variant.** " + _variant_text(collection_id),
+    ]
     return f"""
-CDC's [PLACES: Local Data for Better Health](https://www.cdc.gov/places/),
-{RELEASE_LABEL}, {geo_word} level: **{row_count:,} rows**, 40 model-based
-measures of chronic disease, prevention, health-risk behavior, health
-status, disability and health-related social needs. PLACES is "a
-collaboration between CDC, the Robert Wood Johnson Foundation, and the
-CDC Foundation" ([County Health Rankings & Roadmaps](https://www.countyhealthrankings.org/explore-health-rankings/use-data/go-beyond-the-snapshot)'s
-own description), estimated with a small area estimation methodology
-against the [Behavioral Risk Factor Surveillance System](https://www.cdc.gov/brfss/),
-Census and American Community Survey data -- **modeled estimates, not a
-direct local survey**. {adj_line} Read the [AGENTS.md](AGENTS.md) guide
-for the geoid join, the measure-id decode table, the Kentucky/
-Pennsylvania gap and tested queries.
+CDC [PLACES: Local Data for Better Health]({PAGE_URL}), {RELEASE_LABEL},
+{words['level']} level: **{row_count:,} rows**, one per {words['one']}, with
+{len(MEASURES)} model-based health measures. {adj_line} The
+[Health README]({HEALTH_README}) says what PLACES is, and the
+[decode table]({HEALTH_AGENTS}#{MEASURE_IDS_ANCHOR}) defines each measure id.
 {row_count_check}
-
-## Measures
-
-40 measures across 6 categories, decoded at build time from CDC's own
-Socrata column metadata:
-
-{_render_measure_table(measures_meta)}
-
-## Kentucky and Pennsylvania
-
-{_render_ky_pa(gap, data_url)} See CDC's own
-[current release notes](https://www.cdc.gov/places/current-release-notes/index.html).
 
 ## Quick Start
 
 ```sql
 INSTALL httpfs; LOAD httpfs;
 SELECT geoid, total_population, diabetes_crudeprev
-FROM read_parquet('{base}/{collection_id}.parquet')
+FROM read_parquet('{data_url}')
 ORDER BY diabetes_crudeprev DESC NULLS LAST
 LIMIT 10;
 ```
 
-{joined_section}
+{_assets_section(collection_id, facts)}
 
 ## Suggested uses
 
@@ -878,78 +1549,283 @@ LIMIT 10;
 
 ## Limitations
 
-PLACES estimates are **model-based small-area estimates**, not a direct
-survey of every area: CDC's own [About PLACES](https://www.cdc.gov/places/about/index.html) page states "A small
-area estimation methodology is used to obtain data on 40 chronic
-disease and other health-related measures for the entire United
-States," built from BRFSS (a phone survey), Census and ACS data through
-multilevel regression and poststratification, not a census of the area
-itself. Kentucky and Pennsylvania carry
-{sum(1 for v in gap['measures'].values() if not v['retained'] and v['ky_null'] > 0 and v['pa_null'] > 0)}
-of {len(gap['measures'])} measures as NULL in this release (see above);
-never `COALESCE` a measure column to 0 before checking it for NULL, or
-a state's absence reads as a zero prevalence.
-{"Carries no age-adjusted prevalence at this geography." if not cfg["has_adjusted"] else ""}
-
-**This collection's styles map {"age-adjusted" if cfg["has_adjusted"] else "crude"}
-prevalence**, not the other variant: {"places_tract and places_zcta map crude prevalence instead" if cfg["has_adjusted"] else "places_county and places_place map age-adjusted prevalence instead"}
-(see `table:columns` below for both, where this geography carries
-both). Do not compare a map from this collection against a map from one
-of the other three geographies and read the difference as a real
-health gap -- age-adjustment removes a population's age-structure
-effect that crude prevalence does not, so the two variants are not on
-the same scale.
-
-**Do not compare across PLACES releases as a trend.** Year-to-year
-changes in a measure's modeled estimate can reflect a BRFSS
-methodology change, a small-area model refinement, or added/dropped
-survey questions, not a real change in the underlying population's
-health; CDC publishes PLACES as a cross-sectional snapshot, not a
-calibrated time series.
-
-**A `_crude95ci`/`_adj95ci` column is a model-based interval, not a
-survey margin of error.** CDC's own [PLACES
-methodology](https://www.cdc.gov/places/methodology/index.html) states
-"Monte Carlo simulation is used to generate 1,000 simulated datasets
-for the point estimate, the final estimates are reported as the mean
-and 95% confidence interval (the 2.5th, 97.5th percentiles) over 1,000
-draws" -- a spread across simulated draws of the small-area model, not
-a classical sampling confidence interval. This collection's own
-uncertainty style maps that width directly; wider is a noisier
-estimate, not a higher or lower prevalence.{geometry_note}
+{chr(10).join(chr(10) + part for part in limitations).strip()}
 """.strip()
 
 
-def _render_extra_recipe(collection_id: str, data_url: str) -> str:
-    """A fourth (and for tract, a fifth cross-collection) recipe, on top
-    of the three every collection already carries."""
+def _source_handling(collection_id: str, facts: dict) -> str:
+    """What the build does to this one source dataset, as a bullet list.
+
+    The claim checks follow the list. A comment between two bullets would
+    split the list in two.
+    """
+    source_col = GEOS[collection_id]["source_geoid_col"]
+    data_url = _data_url(collection_id)
+    lines = [f"- The source field `{source_col}` is `geoid`."]
+    checks = []
+    if collection_id == "places_county":
+        lines.append(
+            "- Connecticut rows use planning-region codes "
+            "(`09110` to `09190`), as the source does."
+        )
+        checks.append(readme_lib.claim_check(
+            "places-connecticut-planning-regions",
+            f"SELECT geoid FROM read_parquet('{data_url}') WHERE state_abbr = 'CT' "
+            "AND geoid NOT BETWEEN '09110' AND '09190';",
+        ))
+    if collection_id == "places_tract":
+        lines.append(
+            "- `county_geoid` is the source field `countyfips`. It equals "
+            "the first 5 characters of `geoid` on every row."
+        )
+        checks.append(readme_lib.claim_check(
+            "places-tract-county-prefix",
+            f"SELECT geoid FROM read_parquet('{data_url}') "
+            "WHERE substr(geoid, 1, 5) != county_geoid LIMIT 10;",
+        ))
+        lines.append(
+            "- The source names one column `mobility_crudeprev_`, with an "
+            "underscore at the end. This table names it `mobility_crudeprev`."
+        )
+    if collection_id == "places_place":
+        lines.append(
+            "- The source has two name fields. This table keeps "
+            "`locationname` as `place_name` and drops `placename`, which "
+            "repeats `placefips` on every source row. The build stops if "
+            "that changes."
+        )
+        lines.append(
+            "- The source names the social-isolation measure `isolation_*` "
+            "in this dataset. This table names those columns "
+            "`loneliness_*`, the name the other three tables use."
+        )
     if collection_id == "places_zcta":
-        return f"""Top 10 ZCTAs by lack of health insurance (access to care):
+        lines.append(
+            "- The source dataset has no state, county or name field, so "
+            "this table has none."
+        )
+    if not GEOS[collection_id]["has_adjusted"]:
+        lines.append(
+            "- The source dataset has no age-adjusted column, so this "
+            "table has no `_adjprev` and no `_adj95ci` column."
+        )
+    return "\n".join(lines + checks)
+
+
+def _crs_section(collection_id: str, facts: dict) -> str:
+    spatial = facts["spatial"]
+    data_url = _data_url(collection_id)
+    asset_url = _data_url(collection_id, "_" + spatial["key"])
+    geometry = _join_words([f"`{t}`" for t in spatial["geometry_types"]])
+    crs_check = readme_lib.claim_check(
+        "places-asset-crs",
+        "SELECT 'crs' WHERE NOT EXISTS (\n"
+        f"  SELECT 1 FROM parquet_kv_metadata('{asset_url}')\n"
+        "  WHERE decode(key) = 'geo' AND json_extract_string(decode(value), "
+        f"'$.columns.{spatial['primary']}.crs.id.code') = '{spatial['crs_code']}');",
+    )
+    range_check = readme_lib.claim_check(
+        "places-point-degrees",
+        f"SELECT geoid FROM read_parquet('{data_url}') WHERE point_lon IS NULL "
+        "OR point_lat IS NULL OR point_lon NOT BETWEEN -180 AND 180 "
+        "OR point_lat NOT BETWEEN -90 AND 90 LIMIT 10;",
+    )
+    source_text = SOURCE_COLUMN_TEXT[collection_id]["geolocation"]
+    parts = [
+        f"`{spatial['file']}` (`{spatial['key']}` asset) has {geometry} "
+        f"geometry. The file declares CRS {spatial['crs_label']}.\n{crs_check}",
+        "`point_lon` and `point_lat` in the main table are plain numbers in "
+        "degrees, on every row. The file declares no CRS for them. CDC "
+        f"describes the source field as \"{source_text}\" "
+        f"([dataset record]({record_url(collection_id)})).\n{range_check}",
+    ]
+    if spatial["points_match"]:
+        points_check = readme_lib.claim_check(
+            "places-points-equal-table",
+            f"SELECT geoid FROM read_parquet('{data_url}') t\n"
+            f"FULL JOIN read_parquet('{asset_url}') p USING (geoid)\n"
+            f"WHERE t.point_lon IS DISTINCT FROM ST_X(p.{spatial['primary']})\n"
+            f"   OR t.point_lat IS DISTINCT FROM ST_Y(p.{spatial['primary']}) LIMIT 10;",
+        )
+        parts.append(
+            "Each point of the `points` asset is (`point_lon`, `point_lat`) "
+            "of the same `geoid`, and each row of the main table has one "
+            f"point.\n{points_check}"
+        )
+    overlay = (
+        f" {spatial['crs_label'].split(' ')[0]} is not EPSG:4326: transform "
+        "one side before a spatial overlay with WGS 84 data."
+        if spatial["crs_code"] != "4326" else ""
+    )
+    parts.append(
+        "Join the tables on `geoid`: a key join needs no CRS. All these "
+        "coordinates are degrees, so a distance or an area that you compute "
+        "from them directly is in degrees, not meters. Project the "
+        f"geometry first.{overlay}"
+    )
+    return "\n\n".join(parts)
+
+
+def _gaps_section(collection_id: str, facts: dict) -> str:
+    """The AGENTS.md table of NULL gaps by measure group, with its check."""
+    gaps = facts["gaps"]
+    labels = _gap_labels(gaps)
+    if gaps["has_state"]:
+        header = "| Measures | Whole states with no estimate | NULL rows |\n|---|---|---:|"
+        rows = [
+            f"| {long} | {', '.join(g['states']) or 'none'} | {g['null_rows']:,} |"
+            for g, (long, _) in zip(gaps["groups"], labels)
+        ]
+    else:
+        header = "| Measures | NULL rows |\n|---|---:|"
+        rows = [
+            f"| {long} | {g['null_rows']:,} |"
+            for g, (long, _) in zip(gaps["groups"], labels)
+        ]
+    parts = [
+        "A NULL is no estimate. Never `COALESCE` a measure column to 0. "
+        "All columns of one measure are NULL on the same rows. Counts are "
+        "for the `_crudeprev` column.",
+        "\n".join([header, *rows]) + "\n"
+        + _gap_claim_check(collection_id, gaps, "places-gap-table"),
+    ]
+    years = data_years(facts["measures_meta"])
+    if gaps["has_state"] and len(years) == len(MEASURES):
+        whole = {m for g in gaps["groups"] if g["states"] for m in g["measures"]}
+        whole_years = sorted({years[m] for m in whole})
+        rest_years = sorted({years[m] for m in MEASURES if m not in whole})
+        if len(whole_years) == 1 and len(rest_years) == 1 and whole_years != rest_years:
+            parts.append(
+                f"Each measure with a whole-state gap has data year "
+                f"{whole_years[0]} in its CDC definition. Each other "
+                f"measure has data year {rest_years[0]} (see the "
+                f"[decode table]({HEALTH_AGENTS}#{MEASURE_IDS_ANCHOR}))."
+            )
+    for item in facts["zcta_ranges"]:
+        label = next(
+            short for g, (_, short) in zip(gaps["groups"], labels)
+            if g["measures"] == item["measures"]
+        )
+        example = f"{item['measures'][0]}_crudeprev"
+        in_range = " OR ".join(
+            f"CAST(substr(geoid, 1, 3) AS INTEGER) BETWEEN {low} AND {high}"
+            for low, high in ZCTA_PREFIX_RANGES
+        )
+        ranges = _join_words([f"{low} to {high}" for low, high in ZCTA_PREFIX_RANGES])
+        url = _data_url(collection_id)
+        check = readme_lib.claim_check(
+            "places-zcta-null-in-range",
+            f"SELECT 'null outside the ranges' FROM read_parquet('{url}') "
+            f"WHERE {example} IS NULL AND NOT ({in_range})\n"
+            "UNION ALL\n"
+            f"SELECT 'counts' FROM (SELECT count(*) AS n, count({example}) AS est "
+            f"FROM read_parquet('{url}') WHERE {in_range}) "
+            f"WHERE n != {item['rows_in_range']} OR est != {item['estimates_in_range']};",
+        )
+        parts.append(
+            "This table has no state column. Each of the "
+            f"{item['null_rows']:,} NULL rows of {label} has a ZCTA code "
+            f"whose first 3 digits are in {ranges.replace(' and ', ' or ')}. "
+            f"{item['estimates_in_range']:,} of the "
+            f"{item['rows_in_range']:,} rows in those ranges have an "
+            "estimate. Those ranges are an approximation of Pennsylvania "
+            "and Kentucky that this catalog made. The catalog did not check "
+            "the state of each ZCTA. The ranges say nothing about the "
+            f"other groups.\n{check}"
+        )
+    parts.append(
+        "For CDC's account of the gaps, see CDC's "
+        f"[current release notes]({CDC_PAGES['release_notes']}) and "
+        f"[health-related social needs definitions]({CATEGORY_PAGES['Health-Related Social Needs']})."
+    )
+    return "\n\n".join(parts)
+
+
+def _recipes(collection_id: str, facts: dict) -> str:
+    """Tested queries for this one table. Each runs in tests/test_doc_sql.py."""
+    cfg = GEOS[collection_id]
+    words = GEO_TEXT[collection_id]
+    gaps = facts["gaps"]
+    data_url = _data_url(collection_id)
+    names = {
+        "places_county": "county_name, state_abbr, ",
+        "places_tract": "county_name, state_abbr, ",
+        "places_place": "place_name, state_abbr, ",
+        "places_zcta": "total_population, ",
+    }[collection_id]
+    rank_col = _headline_field(HEADLINE_CHRONIC, cfg["has_adjusted"])
+    variant = "age-adjusted" if cfg["has_adjusted"] else "crude"
+    recipes = [f"""Top 10 {words['many']} by {variant} diabetes prevalence:
 
 ```sql
-SELECT geoid, access2_crudeprev
+SELECT geoid, {names}{rank_col}
 FROM read_parquet('{data_url}')
-ORDER BY access2_crudeprev DESC NULLS LAST
+ORDER BY {rank_col} DESC NULLS LAST
 LIMIT 10;
-```"""
-
-    recipe = f"""Worst 10 states by average frequent mental distress (mental health):
+```""", f"""Width of the diabetes confidence interval, parsed from the `(low, high)` text:
 
 ```sql
-SELECT state_abbr, round(avg(mhlth_crudeprev), 1) AS avg_mhlth_crudeprev, count(*) AS n
+SELECT geoid, diabetes_crudeprev,
+       CAST(regexp_extract(diabetes_crude95ci, '\\(\\s*([\\-0-9.]+)', 1) AS DOUBLE) AS ci_low,
+       CAST(regexp_extract(diabetes_crude95ci, ',\\s*([\\-0-9.]+)\\s*\\)', 1) AS DOUBLE) AS ci_high
+FROM read_parquet('{data_url}')
+WHERE diabetes_crude95ci IS NOT NULL
+ORDER BY ci_high - ci_low DESC
+LIMIT 10;
+```"""]
+
+    if gaps["has_state"]:
+        whole = [g for g in gaps["groups"] if g["states"]]
+        if whole:
+            measure = (
+                HEADLINE_SOCIAL if HEADLINE_SOCIAL in whole[0]["measures"]
+                else whole[0]["measures"][0]
+            )
+            recipes.append(f"""States with no estimate for one measure (here `{measure}`), with their row counts:
+
+```sql
+SELECT state_abbr, count(*) AS rows_in_state
+FROM read_parquet('{data_url}')
+GROUP BY state_abbr
+HAVING count({measure}_crudeprev) = 0
+ORDER BY state_abbr;
+```""")
+    else:
+        recipes.append(f"""NULL rows of one measure (here `{HEADLINE_CHRONIC}`) by 3-digit ZCTA prefix:
+
+```sql
+SELECT substr(geoid, 1, 3) AS prefix, count(*) AS null_rows
+FROM read_parquet('{data_url}')
+WHERE {HEADLINE_CHRONIC}_crudeprev IS NULL
+GROUP BY prefix
+ORDER BY prefix;
+```""")
+
+    if collection_id == "places_county":
+        recipes.append(f"""Unweighted mean of the county estimates of frequent mental distress, 10 highest states:
+
+```sql
+SELECT state_abbr, round(avg(mhlth_crudeprev), 1) AS mean_mhlth_crudeprev, count(*) AS counties
 FROM read_parquet('{data_url}')
 WHERE mhlth_crudeprev IS NOT NULL
 GROUP BY state_abbr
-ORDER BY avg_mhlth_crudeprev DESC
+ORDER BY mean_mhlth_crudeprev DESC
 LIMIT 10;
-```"""
+```""")
+    if collection_id == "places_place":
+        points_url = _data_url(collection_id, "_points")
+        recipes.append(f"""Places in a longitude and latitude box, read from the `points` asset with its `bbox` column:
 
+```sql
+SELECT geoid, place_name, state_abbr, {rank_col}
+FROM read_parquet('{points_url}')
+WHERE bbox.xmin BETWEEN -88.5 AND -87.5 AND bbox.ymin BETWEEN 41.5 AND 42.5
+ORDER BY {rank_col} DESC NULLS LAST
+LIMIT 10;
+```""")
     if collection_id == "places_tract":
-        county_url = data_url.replace("places_tract", "places_county")
-        recipe += f"""
-
-Cross-collection: 10 tracts whose diabetes prevalence sits furthest
-above their own county's rate, joined on `county_geoid`:
+        county_url = _data_url("places_county")
+        recipes.append(f"""The 10 tracts whose diabetes prevalence is furthest above the value of their county, joined to `health/places_county` on `county_geoid`:
 
 ```sql
 SELECT t.geoid AS tract_geoid, t.diabetes_crudeprev AS tract_diabetes,
@@ -960,142 +1836,374 @@ JOIN read_parquet('{county_url}') c ON t.county_geoid = c.geoid
 WHERE t.diabetes_crudeprev IS NOT NULL AND c.diabetes_crudeprev IS NOT NULL
 ORDER BY gap_over_county DESC
 LIMIT 10;
-```"""
-    return recipe
+```""")
+    return "\n\n".join(recipes)
 
 
-def _write_agents_md(collection_id: str, row_count: int, gap: dict,
-                      measures_meta: dict, join_report: dict | None,
-                      tile_stats: dict | None, bbox: list,
-                      extra_queries: str) -> None:
+def _write_agents_md(collection_id: str, facts: dict) -> None:
     cfg = GEOS[collection_id]
-    coll_dir = COLL_DIR[collection_id]
-    base = f"https://data.source.coop/portolan-mirrors/us-federal-data/{SUB_CATALOG}/{collection_id}"
-    data_url = f"{base}/{collection_id}.parquet"
-    geo_plural = {
-        "places_county": "counties-or-equivalent", "places_tract": "census tracts",
-        "places_place": "places", "places_zcta": "ZCTAs",
-    }[collection_id]
-    other_geos = [c for c in GEOS if c != collection_id]
-    join_section = ""
-    if join_report is not None:
-        join_section = f"""
-## Measured TIGER join
-
-- {join_report['matched']:,}/{join_report['df_rows']:,} rows matched a
-  TIGER/Line {join_report['tiger_vintage']} `{join_report['level']}` GEOID.
-- {join_report['unmatched_df']['count']:,} row(s) in this collection matched no TIGER feature.
-- {join_report['unmatched_tiger']['count']:,} of the {join_report['tiger_rows']:,} TIGER features carry no row from this collection.
-"""
+    words = GEO_TEXT[collection_id]
+    key_rows = [
+        f"| `geoid` | Joins to US Census TIGER/Line `{cfg['tiger_level']}` "
+        f"GEOID at the pinned vintage ({tiger_lib.tiger_vintage()}). |"
+    ]
+    if collection_id == "places_tract":
+        key_rows.append(
+            "| `county_geoid` | Many-to-one: joins a tract to its row in "
+            "`health/places_county`. |"
+        )
     tile_section = ""
-    if tile_stats is not None:
+    if facts["tile_stats"]:
+        stats = facts["tile_stats"]
         tile_section = f"""
 ## PMTiles size (measured)
 
-z{tile_stats['tile_stats']['zmin']}-z{tile_stats['tile_stats']['zmax']}, max tile
-{tile_stats['tile_stats']['max_tile_bytes']:,} bytes, z0 tile
-{tile_stats['tile_stats']['z0_bytes']:,} bytes. Command:
+z{stats['zmin']}-z{stats['zmax']}, max tile {stats['max_tile_bytes']:,} bytes,
+z0 tile {stats['z0_bytes']:,} bytes. Command:
 
 ```
-{tile_stats['tile_stats']['command']}
+{stats['command']}
 ```
 """
-    points_note = (
-        f"\nA separate `{collection_id}_points.parquet` asset (`points` "
-        "key) carries this collection's five headline measures with a "
-        "real point geometry column, the source's own representative "
-        "point. It is the GeoParquet reference for this collection's "
-        "PMTiles. Use it to map points directly; use the main table "
-        "above for the full 40-measure analysis.\n"
-        if collection_id != "places_county" else ""
+    others = ", ".join(
+        f"[`health/{c}`](../{c}/AGENTS.md)" for c in GEOS if c != collection_id
     )
-    text = f"""# Agent guide: {GEOS[collection_id]['title']}
+    text = f"""# Agent guide: {cfg['title']}
 
-Geometry-free table, {row_count:,} rows, {RELEASE_LABEL}. GeoParquet-free
-Parquet (no geometry column), zstd. Public domain. `point_lon`/
-`point_lat` are the source's own representative point, kept as plain
-numbers, not a geometry column -- join to TIGER via `geoid` for a real
-boundary.
-{points_note}
-Data: `{data_url}`
+One row per {words['one']}. The main table has no geometry column. The
+[Health agent guide]({HEALTH_AGENTS}) holds what the four PLACES tables
+share: the measure ids, the column suffixes and how the tables are built.
+
+Data: `{_data_url(collection_id)}`
 
 ## Keys
 
 | Column | Use |
 |---|---|
-| `geoid` | Joins to US Census TIGER/Line `{cfg['tiger_level']}` GEOID at the pinned vintage ({tiger_lib.tiger_vintage()}). |
-{"| `county_geoid` | Many-to-one: joins this tract's own 5-digit county (or Connecticut planning region) code to `health/places_county`. |" if collection_id == "places_tract" else ""}
+{chr(10).join(key_rows)}
 
-## Measure-id decode table
+## Source handling
 
-{_render_measure_table(measures_meta)}
+{_source_handling(collection_id, facts)}
 
-Every `<measure>_crudeprev`/`<measure>_adjprev` column is a percentage
-(0-100); every `<measure>_crude95ci`/`<measure>_adj95ci` column is CDC's
-own 95% confidence interval, kept verbatim as `(low, high)` text --
-parse it with a regex (see the uncertainty recipe below) rather than a
-cast.
+## Coordinates and CRS (measured)
 
-## Kentucky and Pennsylvania (measured)
+{_crs_section(collection_id, facts)}
 
-{_render_ky_pa(gap, data_url)}
-{join_section}{tile_section}
-## Recipes (all run against this release's output)
+## Measured gaps
 
-Top 10 {geo_plural} by diabetes prevalence:
+{_gaps_section(collection_id, facts)}
 
-```sql
-SELECT geoid, diabetes_crudeprev
-FROM read_parquet('{data_url}')
-ORDER BY diabetes_crudeprev DESC NULLS LAST
-LIMIT 10;
-```
+## Measured TIGER join
 
-Diabetes confidence-interval width (uncertainty), parsed from the CI
-string:
+{_tiger_section(collection_id, facts)}
+{tile_section}
+## Recipes
 
-```sql
-SELECT geoid, diabetes_crudeprev,
-       CAST(regexp_extract(diabetes_crude95ci, '\\(\\s*([\\-0-9.]+)', 1) AS DOUBLE) AS ci_low,
-       CAST(regexp_extract(diabetes_crude95ci, ',\\s*([\\-0-9.]+)\\s*\\)', 1) AS DOUBLE) AS ci_high
-FROM read_parquet('{data_url}')
-WHERE diabetes_crude95ci IS NOT NULL
-ORDER BY ci_high - ci_low DESC
-LIMIT 10;
-```
-
-Rows with every measure NULL (Kentucky/Pennsylvania in this release):
-
-```sql
-SELECT geoid, diabetes_crudeprev, access2_crudeprev, csmoking_crudeprev
-FROM read_parquet('{data_url}')
-WHERE diabetes_crudeprev IS NULL
-LIMIT 5;
-```
-
-{_render_extra_recipe(collection_id, data_url)}
-{extra_queries}
-## How this file was built
-
-`tools/build_places.py` downloads CDC's GIS-friendly wide CSV for this
-geography from its Socrata dataset (`$limit` set above the measured row
-count, one request, no pagination needed), casts every
-`<measure>_crudeprev`/`<measure>_adjprev` column to a number and keeps
-every `<measure>_crude95ci`/`<measure>_adj95ci` column as text, parses
-the source's own `geolocation` WKT point into plain `point_lon`/
-`point_lat` numbers, and writes one sorted Parquet file. Measure full
-names and categories are decoded at build time from Socrata's own column
-metadata (`measure_descriptions`) and CDC's measure-definitions category
-pages. No suppression handling is called (`tools/lib/nulls.py`): PLACES
-leaves a missing estimate blank in the source CSV rather than coding it,
-so a blank already becomes NULL on cast.
+{_recipes(collection_id, facts)}
 
 ## Related collections
 
-- [us-census-tiger]({tiger_lib.tiger_base_url()}/catalog.json): the `{cfg['tiger_level']}` geometry this collection's PMTiles are tiled from.
-- {", ".join(f"`health/{c}`" for c in other_geos)} (this catalog): the same {RELEASE_LABEL} at the other three geographies.
+- [us-census-tiger]({tiger_lib.tiger_base_url()}/catalog.json): the `{cfg['tiger_level']}` geometry of this collection's PMTiles.
+- {others}: the same {RELEASE_LABEL} at the other three geographies.
 """
-    (coll_dir / "AGENTS.md").write_text(text.strip() + "\n")
+    (COLL_DIR[collection_id] / "AGENTS.md").write_text(
+        re.sub(r"\n{3,}", "\n\n", text.strip()) + "\n"
+    )
+
+
+# --- README.md / AGENTS.md / catalog.json of the health sub-catalog ------
+MODEL_TEXT = "Model-based estimate"
+GENERATED_NOTE = (
+    "<!-- Generated by tools/build_places.py (docs). Do not edit this file "
+    "by hand. -->"
+)
+SUBCATALOG_DESCRIPTION = (
+    "Mirrors the 2025 release of the Centers for Disease Control and "
+    f"Prevention's [PLACES project]({PAGE_URL}): model-based estimates of "
+    "40 chronic-disease, prevention, risk-behavior, disability, "
+    "health-status and social-needs measures for small areas. PLACES "
+    "publishes the same 40 measures at four geographies, so this "
+    "sub-catalog carries four collections: `places_county`, "
+    "`places_tract`, `places_place` and `places_zcta`. Each table joins to "
+    "US Census TIGER/Line boundaries on `geoid`."
+)
+
+
+def _state_count_text(all_facts: dict) -> str:
+    """Measured count of distinct state_abbr values, with its check."""
+    with_state = {c: f for c, f in all_facts.items() if f["gaps"]["has_state"]}
+    counts = {c: f["gaps"]["state_count"] for c, f in with_state.items()}
+    names = _join_words([f"`{c}`" for c in counts])
+    if len(set(counts.values())) == 1:
+        measured = f"{names} each have rows for {next(iter(counts.values()))} `state_abbr` values"
+    else:
+        measured = "; ".join(f"`{c}` has rows for {n}" for c, n in counts.items())
+    check = readme_lib.claim_check(
+        "places-state-counts",
+        "\nUNION ALL\n".join(
+            f"SELECT '{c}' FROM (SELECT count(DISTINCT state_abbr) AS n FROM "
+            f"read_parquet('{_data_url(c)}')) WHERE n != {n}"
+            for c, n in counts.items()
+        ) + ";",
+    )
+    no_state = [c for c, f in all_facts.items() if not f["gaps"]["has_state"]]
+    tail = (
+        f" {_join_words([f'`{c}`' for c in no_state])} has no state column."
+        if no_state else ""
+    )
+    return f"Measured: {measured}.{tail}\n{check}"
+
+
+def _write_subcatalog_readme(all_facts: dict) -> None:
+    rows = "\n".join(
+        stac_lib.catalog_table_row(SUB_CATALOG, cid) for cid in sorted(GEOS)
+    )
+    county_record = record_url("places_county")
+    records = ", ".join(
+        f"[{GEO_TEXT[c]['level']}]({record_url(c)})" for c in GEOS
+    )
+    measures_meta = all_facts["places_county"]["measures_meta"]
+    years = sorted(set(data_years(measures_meta).values()))
+    both = _join_words([f"`{c}`" for c, cfg in GEOS.items() if cfg["has_adjusted"]])
+    crude = _join_words([f"`{c}`" for c, cfg in GEOS.items() if not cfg["has_adjusted"]])
+    variants_text = (
+        f"{both} have crude and age-adjusted prevalence, and their maps use "
+        f"the age-adjusted value. {crude} have crude prevalence only."
+    )
+    if not all(measures_meta[m]["description"].startswith(MODEL_TEXT) for m in MEASURES):
+        raise ValueError(f"a CDC definition does not start with {MODEL_TEXT!r}")
+    text = f"""{GENERATED_NOTE}
+# Health
+
+Part of the [US Federal Data catalog](../README.md).
+
+{readme_lib.GENERATED_NAV_START}
+{readme_lib.nav_markdown(f"{SUB_CATALOG}/catalog.json")}
+{readme_lib.GENERATED_NAV_END}
+
+{SUBCATALOG_DESCRIPTION}
+
+## Collections
+
+Geometry and row count are measured from each collection's own
+published data and `collection.json`, never hand-typed:
+
+{stac_lib.GENERATED_TABLE_START}
+{stac_lib.TABLE_HEADER}
+{stac_lib.TABLE_SEPARATOR}
+{rows}
+{stac_lib.GENERATED_TABLE_END}
+
+All four collections share the same {len(MEASURES)} measure ids and the same
+`{RELEASE_LABEL}` vintage. `places_tract` carries its own county's GEOID
+in `county_geoid`, so one join against `places_county` compares a tract
+estimate against its county value; the `places_tract` AGENTS.md carries
+the recipe. Each collection's main table has no geometry column.
+`places_county` ships a GeoParquet copy joined to TIGER polygon geometry;
+`places_tract`, `places_place` and `places_zcta` ship a `*_points.parquet`
+asset instead (the headline measures on the source point) and get their
+PMTiles and map styles from a TIGER polygon join done at build time, not
+published as a separate polygon asset.
+
+## What PLACES is
+
+CDC's [county dataset record]({county_record}) states: "{COUNTY_RECORD_TEXT['sources']}"
+
+The same record states: "{COUNTY_RECORD_TEXT['years']}"
+
+County Health Rankings & Roadmaps describes PLACES as "{CHR_QUOTE}"
+([Go beyond the snapshot]({CHR_URL})). See CDC's
+[About PLACES]({CDC_PAGES['about']}) page for CDC's own description.
+
+## Limits shared by all four collections
+
+Each collection README lists the limits of its own table. These apply to
+all four.
+
+**Model-based estimates.** Each value is an estimate from CDC's model,
+not a count from a survey of that area. Each CDC column description in the
+[decode table](AGENTS.md#{MEASURE_IDS_ANCHOR}) starts with "{MODEL_TEXT}". See CDC's
+[methodology]({CDC_PAGES['methodology']}) page for the model.
+
+**Coverage.** CDC's county dataset record states: "{COUNTY_RECORD_TEXT['coverage']}"
+{_state_count_text(all_facts)}
+Some areas have no row, and some measures have no estimate in whole
+states. Each collection README gives the measured numbers.
+
+**One release.** This sub-catalog holds the {RELEASE_LABEL} and no earlier
+release, so it supports no trend. Each CDC definition ends in its data
+year ({_join_words(years)} in this release). Before you compare two
+releases, see CDC's [methodology]({CDC_PAGES['methodology']}) and
+[FAQ]({CDC_PAGES['faq']}) pages.
+
+**Prevalence variants.** {variants_text} The two variants are not on the
+same scale: do not compare a crude value with an age-adjusted value, in a
+table or between two maps.
+
+**Intervals.** Each of the four dataset records describes each `95ci`
+column as an "{CI_COLUMN_TEXT}". CDC publishes the interval with the model-based
+estimate. See CDC's [methodology]({CDC_PAGES['methodology']}) page for
+how CDC computes it. A wider interval is a less certain estimate, not a
+higher or a lower prevalence.
+
+## License
+
+Public domain (US government work). Each of the four data.cdc.gov dataset
+records ({records}) gives the license name "{SOURCE_LICENSE_NAME}". See
+[usa.gov on government works](https://www.usa.gov/government-copyright).
+
+See the [catalog AGENTS.md](../AGENTS.md) for the conventions collections
+here follow, and the
+[repository](https://github.com/portolan-mirrors/us-federal-data) for
+build status.
+"""
+    (stac_lib.CATALOG / SUB_CATALOG / "README.md").write_text(text)
+
+
+def _measure_table(measures_meta: dict) -> str:
+    lines = ["| measure_id | Category | CDC column description |", "|---|---|---|"]
+    for category in CATEGORY_PAGES:
+        for measure in MEASURES:
+            if measures_meta[measure]["category"] != category:
+                continue
+            lines.append(
+                f"| `{measure}` | {category} | {measures_meta[measure]['description']} |"
+            )
+    return "\n".join(lines)
+
+
+def _write_subcatalog_agents(all_facts: dict) -> None:
+    measures_meta = all_facts["places_county"]["measures_meta"]
+    low = min(f["prevalence_range"][0] for f in all_facts.values())
+    high = max(f["prevalence_range"][1] for f in all_facts.values())
+    range_check = readme_lib.claim_check(
+        "places-prevalence-range",
+        "SELECT lo, hi FROM (SELECT min(lo) AS lo, max(hi) AS hi FROM (\n"
+        + "\n  UNION ALL\n".join(
+            "  SELECT min(least(*COLUMNS('_(crude|adj)prev$'))) AS lo, "
+            "max(greatest(*COLUMNS('_(crude|adj)prev$'))) AS hi "
+            f"FROM read_parquet('{_data_url(c)}')"
+            for c in GEOS
+        )
+        + f"\n)) WHERE lo != {low} OR hi != {high};",
+    )
+    adjusted = _join_words([f"`{c}`" for c, cfg in GEOS.items() if cfg["has_adjusted"]])
+    bullets = []
+    for collection_id, cfg in GEOS.items():
+        spatial = all_facts[collection_id]["spatial"]
+        variant = "crude and age-adjusted" if cfg["has_adjusted"] else "crude prevalence only"
+        extra = {
+            "places_county": "",
+            "places_tract": " Carries `county_geoid` for a join to `places_county`.",
+            "places_place": " The source columns `isolation_*` are named `loneliness_*` here, as in the other three tables.",
+            "places_zcta": " No state or county column.",
+        }[collection_id]
+        bullets.append(
+            f"- [`{collection_id}`]({collection_id}/AGENTS.md): {variant}. "
+            f"`{spatial['key']}` GeoParquet asset in {spatial['crs_label']}.{extra}"
+        )
+    categories = ", ".join(f"[{c}]({url})" for c, url in CATEGORY_PAGES.items())
+    text = f"""{GENERATED_NOTE}
+# AGENTS.md — Health
+
+Guidance for AI agents working with this sub-catalog of [US Federal
+Data](../AGENTS.md).
+
+**Every claim here is either quoted from a source or measured from the
+data.** A collection's own `AGENTS.md` carries its join keys, measured gaps,
+CRS and tested queries. This file holds what the four collections share.
+
+## What this sub-catalog holds
+
+Model-based estimates of {len(MEASURES)} health measures from the CDC PLACES
+project, {RELEASE_LABEL}, at four geographies. The
+[README](README.md#{SHARED_LIMITS_ANCHOR}) has the limits that the four
+tables share.
+
+## Collections
+
+{chr(10).join(bullets)}
+
+Each main table has no geometry column. `places_county` ships a `joined`
+GeoParquet asset on TIGER polygon geometry. `places_tract`,
+`places_place` and `places_zcta` ship a `points` GeoParquet asset instead
+(the GeoParquet reference that `rashid`'s PTL-AST-009 rule requires for a
+PMTiles asset), and get their PMTiles and map styles from a TIGER polygon
+join done at build time, not published as a separate polygon asset.
+
+## Column suffixes
+
+| Column | Type | Content |
+|---|---|---|
+| `<measure>_crudeprev` | number | Crude prevalence, in percent. |
+| `<measure>_crude95ci` | text | Confidence interval of the crude prevalence, as `(low, high)`. |
+| `<measure>_adjprev` | number | Age-adjusted prevalence, in percent. Only in {adjusted}. |
+| `<measure>_adj95ci` | text | Confidence interval of the age-adjusted prevalence, as `(low, high)`. Only in {adjusted}. |
+
+The unit is percent: CDC's [long-format county dataset]({LONG_FORMAT_URL})
+gives the unit `%` for each value. Measured over the four tables, the
+lowest prevalence value is {low:g} and the highest is {high:g}.
+{range_check}
+
+A confidence-interval column is text. Parse it with a regular expression,
+not a cast. Each collection guide has a tested recipe.
+
+A NULL is no estimate. The source has a blank cell there, and no
+suppression code. Never `COALESCE` a measure column to 0. Each collection
+guide has a "Measured gaps" table of the measures and states with no
+estimate.
+
+## Measure ids
+
+{len(MEASURES)} measures in {len(CATEGORY_PAGES)} categories. The description is CDC's column
+description of `<measure>_crudeprev` in the
+[county dataset record]({record_url('places_county')}), read at build
+time. The category comes from CDC's measure-definition pages: {categories}.
+
+{_measure_table(measures_meta)}
+
+## How the four tables are built
+
+`tools/build_places.py` downloads one CSV for each geography from the
+Socrata dataset of that geography. It renames the id fields, casts each
+prevalence column to a number, keeps each confidence-interval column as
+text, splits the source `geolocation` point into `point_lon` and
+`point_lat`, sorts the rows by `geoid` and writes one Parquet file. A
+blank source cell becomes NULL. Each collection guide lists the steps
+that apply to its source dataset only.
+
+See the [root AGENTS.md](../AGENTS.md) for the catalog's conventions:
+GEOID joins, the pinned TIGER vintage, and the NULL suppression rule.
+"""
+    (stac_lib.CATALOG / SUB_CATALOG / "AGENTS.md").write_text(text)
+
+
+def _write_subcatalog_docs(all_facts: dict) -> None:
+    """Write the README.md and AGENTS.md of the health sub-catalog, whole.
+
+    Also keep the description in catalog.json equal to the README intro.
+    Each number comes from `all_facts`, which collection_facts measures.
+    """
+    _write_subcatalog_readme(all_facts)
+    _write_subcatalog_agents(all_facts)
+    catalog_json = stac_lib.CATALOG / SUB_CATALOG / "catalog.json"
+    doc = json.loads(catalog_json.read_text())
+    if doc.get("description") != SUBCATALOG_DESCRIPTION:
+        doc["description"] = SUBCATALOG_DESCRIPTION
+        catalog_json.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+
+
+def _write_collection_docs(collection_id: str) -> dict:
+    """Write README.md and AGENTS.md of one collection from files on disk.
+
+    build() and docs() both call this function, so the two paths write the
+    same text. Return the measured facts.
+    """
+    facts = collection_facts(collection_id)
+    readme_lib.write_readme(SUB_CATALOG, collection_id, _readme_body(collection_id, facts))
+    _write_agents_md(collection_id, facts)
+    return facts
 
 
 # --- Per-geography build ------------------------------------------------
@@ -1111,6 +2219,8 @@ def _build_one(collection_id: str, measures_meta: dict) -> None:
 
     gap = ky_pa_gap(collection_id, df)
     log(collection_id, f"KY/PA gap: {gap['ky_rows']} KY rows, {gap['pa_rows']} PA rows")
+    gaps = null_gaps(df)
+    log(collection_id, f"NULL gap groups: {gaps['groups']}")
 
     order = column_order(collection_id)
     final_path = coll_dir / f"{collection_id}.parquet"
@@ -1126,6 +2236,7 @@ def _build_one(collection_id: str, measures_meta: dict) -> None:
     log(collection_id, f"wrote {final_path.name} ({size_mb:.1f} MB)")
 
     headline = build_headline_table(collection_id, df)
+    asset_text = _asset_descriptions(collection_id)
     extra_assets = {}
     join_report = None
     joined_path = None
@@ -1144,13 +2255,7 @@ def _build_one(collection_id: str, measures_meta: dict) -> None:
             joined_path,
             "PLACES county, headline measures, joined to TIGER county geometry (GeoParquet)",
             row_count=len(joined_gdf), key="joined",
-            description=(
-                "Diabetes, frequent-mental-distress, uninsured-18-64 and "
-                "food-insecurity prevalence plus the diabetes "
-                "confidence-interval width, one row per TIGER county, "
-                "geometry included. The source for this collection's "
-                "PMTiles and five map styles."
-            ),
+            description=asset_text["joined"],
         )[1]
     else:
         joined_path, joined_gdf, join_report = _ephemeral_join(collection_id, headline)
@@ -1182,16 +2287,7 @@ def _build_one(collection_id: str, measures_meta: dict) -> None:
             points_path,
             f"{cfg['title']}, headline measures, representative point (GeoParquet)",
             row_count=len(points_gdf), key="points",
-            description=(
-                "The same headline measures as the PMTiles (diabetes, "
-                "frequent mental distress, limited health care access, "
-                "food insecurity, and the diabetes confidence-interval "
-                "width), one row per area, with the source's own "
-                "representative point as real point geometry. This is "
-                "the GeoParquet reference for this collection's PMTiles. "
-                "The full 40-measure table stays geometry-free, at "
-                f"{collection_id}.parquet."
-            ),
+            description=asset_text["points"],
         )[1]
 
     spatial_asset_path = joined_path if collection_id == "places_county" else points_path
@@ -1199,7 +2295,8 @@ def _build_one(collection_id: str, measures_meta: dict) -> None:
     tiling = build_tiles_and_styles(collection_id, joined_path, joined_gdf, cfg["has_adjusted"])
     pmtiles_path = tiling["pmtiles_path"]
 
-    default_spec = next(s for s in _style_asset_specs() if s["default"])
+    style_specs = _style_asset_specs(collection_id)
+    default_spec = next(s for s in style_specs if s["default"])
     # A place polygon is smaller than one pixel at this scale. The point
     # asset draws one readable marker for each place.
     by_point = collection_id == "places_place"
@@ -1226,7 +2323,7 @@ def _build_one(collection_id: str, measures_meta: dict) -> None:
         sub_catalog=SUB_CATALOG,
         collection_id=collection_id,
         title=cfg["title"],
-        description=_description(collection_id, row_count, gap),
+        description=_description(collection_id, row_count, gaps),
         keywords=[
             "health", "chronic disease", "CDC", "PLACES", "BRFSS",
             "diabetes", "mental health", "health insurance",
@@ -1238,22 +2335,16 @@ def _build_one(collection_id: str, measures_meta: dict) -> None:
         columns=columns,
         data_path=final_path,
         data_title=f"{cfg['title']}, Parquet (no geometry)",
-        data_description=(
-            "One row per area, 40 measures, geometry-free. Join on geoid "
-            "to TIGER geometry; see AGENTS.md for tested queries."
-        ),
+        data_description=asset_text["data"],
         pmtiles_path=pmtiles_path,
         pmtiles_title=f"{cfg['title']}, headline measures, PMTiles (layer: {collection_id})",
-        pmtiles_description=(
-            "Vector tiles of the headline measures joined to TIGER "
-            "geometry, carrying the properties the five named styles use."
-        ),
+        pmtiles_description=asset_text["pmtiles"],
         thumbnail_description=(
             "Diabetes prevalence in the default style's colors, one point for each place."
             if collection_id == "places_place"
             else "Choropleth of diabetes prevalence, the default style."
         ),
-        styles=_style_asset_specs(),
+        styles=style_specs,
         extra_assets=extra_assets_keyed,
         primary_geometry=None,
         extra_fields={
@@ -1272,90 +2363,114 @@ def _build_one(collection_id: str, measures_meta: dict) -> None:
         },
     )
 
-    joined_section = ""
-    if collection_id == "places_county":
-        joined_section = (
-            "## Joined copy, PMTiles and styles\n\n"
-            "A county-level GeoParquet joined to TIGER geometry "
-            f"({len(joined_gdf):,} rows) ships as the `joined` asset "
-            "and drives this collection's PMTiles and five named map "
-            "styles (chronic disease, mental health, access to care, "
-            "social needs, uncertainty) -- open it in the data browser "
-            "(link at the top of this page) to switch between them."
-        )
-    else:
-        joined_section = (
-            "## PMTiles and styles\n\n"
-            "The main table stays geometry-free. Its PMTiles and five "
-            "named map styles are tiled from a TIGER polygon join done "
-            "at build time, not published as a separate asset (only "
-            "`health/places_county` ships a persisted polygon joined "
-            "copy, per this catalog's middle-path convention). A "
-            f"lighter `{collection_id}_points.parquet` asset (`points` "
-            "key) carries the same five headline measures with real "
-            "point geometry, the GeoParquet reference for this "
-            "collection's PMTiles."
-        )
-
-    body = _readme_body(collection_id, row_count, gap, measures_meta, join_report, joined_section)
-    readme_lib.write_readme(SUB_CATALOG, collection_id, body)
-    _write_agents_md(collection_id, row_count, gap, measures_meta, join_report,
-                      {"tile_stats": tiling["tile_stats"]}, bbox, "")
-
+    # The docs read collection.json and the data files that are now on disk.
+    _write_collection_docs(collection_id)
     log(collection_id, "build complete")
 
 
 # --- docs-only -----------------------------------------------------------
+def _refreshed_links(links: list, meta: dict) -> list:
+    """`links` with the `via` link and each `related` link read again
+    from metadata.yaml.
+
+    lib.stac.write_collection writes `via` from `source_page`, and each
+    `related` link from `links` and `source_links`. All other links stay
+    as they are and keep their order. The authored links go before the
+    `pmtiles` link and the source links go last, the order that the
+    committed files have.
+    """
+    authored = [dict(link) for link in meta.get("links", [])]
+    _, source_links = stac_lib.source_asset_links(meta)
+    out = []
+    placed = False
+    for link in links:
+        rel = link.get("rel")
+        if rel == "related":
+            continue
+        if rel == "via":
+            link = {
+                **link, "href": meta["source_page"],
+                "title": f"{meta['source_name']} (original source)",
+            }
+        if rel == "pmtiles":
+            out.extend(authored)
+            placed = True
+        out.append(link)
+    if not placed:
+        out.extend(authored)
+    return out + source_links
+
+
+def _refresh_collection_json(collection_id: str) -> None:
+    """Write the generated text fields of collection.json again.
+
+    The fields are the description, `table:columns`, the asset
+    descriptions, the style assets and the `via` and `related` links. The
+    function reads no network and changes no data field. A style
+    description lives in the style file too, so a new description changes
+    the size and the checksum of that style asset.
+    """
+    import duckdb
+
+    coll_dir = COLL_DIR[collection_id]
+    path = coll_dir / "collection.json"
+    coll = json.loads(path.read_text())
+    final_path = coll_dir / f"{collection_id}.parquet"
+    con = duckdb.connect()
+    df = con.execute(f"SELECT * FROM read_parquet('{final_path.as_posix()}')").df()
+    con.close()
+    gaps = null_gaps(df)
+
+    coll["description"] = _description(collection_id, coll["table:row_count"], gaps)
+    coll["table:columns"] = _table_columns(collection_id, coll["places:measures"])
+    for key, text in _asset_descriptions(collection_id).items():
+        if key in coll["assets"]:
+            coll["assets"][key]["description"] = text
+    for spec in _style_asset_specs(collection_id):
+        coll["assets"]["style-" + Path(spec["file"]).stem] = styles_lib.style_asset(
+            coll_dir, spec["file"], spec["title"], spec["default"],
+            spec["description"],
+        )
+    coll["links"] = _refreshed_links(
+        coll["links"], meta_lib.load_metadata(SUB_CATALOG, collection_id),
+    )
+    path.write_text(json.dumps(coll, indent=2, ensure_ascii=False) + "\n")
+
+
 def docs() -> None:
-    """Regenerate README.md/AGENTS.md for all four collections with no
-    network call and no data rebuild.
+    """Write all generated docs again, with no data rebuild.
+
+    For each collection: the generated text fields of collection.json, then
+    README.md and AGENTS.md. Then the README.md, AGENTS.md and catalog.json
+    description of the health sub-catalog. The function reads the local
+    data files and the local TIGER cache, and no CDC endpoint.
 
     Run: python3 tools/build_places.py --docs-only
     """
+    all_facts = {}
     for collection_id in GEOS:
-        coll_path = COLL_DIR[collection_id] / "collection.json"
-        if not coll_path.is_file():
+        if not (COLL_DIR[collection_id] / "collection.json").is_file():
             log(collection_id, "not built yet; skipping docs-only")
             continue
-        coll = json.loads(coll_path.read_text())
-        measures_meta = coll["places:measures"]
-        row_count = coll["table:row_count"]
-
-        import duckdb
-        con = duckdb.connect()
-        final_path = COLL_DIR[collection_id] / f"{collection_id}.parquet"
-        con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{final_path}')")
-        df = con.execute("SELECT * FROM t").df()
-        con.close()
-        gap = ky_pa_gap(collection_id, df)
-
-        joined_section = (
-            "## Joined copy, PMTiles and styles\n\nSee collection.json for the `joined` asset."
-            if collection_id == "places_county" else
-            "## PMTiles and styles\n\nTiled at build time from an ephemeral TIGER join. "
-            "See collection.json for the `points` asset (real point geometry)."
-        )
-        body = _readme_body(collection_id, row_count, gap, measures_meta,
-                             coll.get("places:tiger_join"), joined_section)
-        readme_lib.write_readme(SUB_CATALOG, collection_id, body)
-        bbox = coll["extent"]["spatial"]["bbox"][0]
-        tile_stats = coll.get("places:tile_stats")
-        _write_agents_md(collection_id, row_count, gap, measures_meta,
-                          coll.get("places:tiger_join"),
-                          {"tile_stats": tile_stats} if tile_stats else None,
-                          bbox, "")
-        log(collection_id, "README.md/AGENTS.md regenerated (docs-only; no network, no rebuild)")
+        _refresh_collection_json(collection_id)
+        all_facts[collection_id] = _write_collection_docs(collection_id)
+        log(collection_id, "collection.json text, README.md and AGENTS.md regenerated (docs-only)")
+    if len(all_facts) == len(GEOS):
+        _write_subcatalog_docs(all_facts)
+        log("places", "health README.md, AGENTS.md and catalog.json description regenerated")
 
 
 # --- build -----------------------------------------------------------------
 def build() -> None:
     log("places", f"building all four PLACES collections ({RELEASE_LABEL})")
+    verify_source_text()
     measures_meta = build_measures_meta()
     for collection_id in GEOS:
         _build_one(collection_id, measures_meta)
 
     touched = stac_lib.regenerate_links()
     log("places", f"regenerated child links in {len(touched)} catalog.json file(s)")
+    _write_subcatalog_docs({c: collection_facts(c) for c in GEOS})
     docs_touched = stac_lib.regenerate_catalog_docs()
     log("places", f"regenerated collections tables in {len(docs_touched)} README.md file(s)")
     log("places", "build complete: 4 collections (county, tract, place, zcta)")

@@ -1,73 +1,26 @@
 #!/usr/bin/env python3
 """Builder for economy/qcew_county.
 
-BLS publishes the Quarterly Census of Employment and Wages (QCEW) as one
-"annual single-file" CSV per year (all areas, all industries, every
-aggregation level in one file), inside a per-year zip at
+BLS publishes the annual averages of the Quarterly Census of Employment
+and Wages (QCEW) as one "annual single-file" zip per year:
 ``https://data.bls.gov/cew/data/files/<year>/csv/<year>_annual_singlefile.zip``.
-Source: https://www.bls.gov/cew/
+The page https://www.bls.gov/cew/downloadable-data-files.htm lists the
+files.
 
-Research facts recorded here, each with its source, per the bootstrap
-discipline (attested/cited/derived):
+Facts that the code depends on:
 
-- **Attested** (https://www.bls.gov/cew/overview.htm, fetched 2026-12-04):
-  "QCEW ... publishes a quarterly count of employment and wages reported
-  by employers covering more than 95 percent of U.S. jobs." The same page
-  states the disclosure policy verbatim: "BLS withholds the publication of
-  UI-covered employment and wage data for any industry level when
-  necessary to protect the identity of employers."
-- **Attested** (same page): exclusions from coverage — "proprietors, the
-  unincorporated self-employed ... unpaid family members, certain farm and
-  domestic workers ... railroad workers covered by the railroad
-  unemployment insurance system ... members of the armed forces or the
-  Commissioned Corps of the National Oceanic and Atmospheric
-  Administration ... elected officials in the executive or legislative
-  branch ... individuals serving on a temporary basis in case of fire,
-  storm, earthquake."
-- **Cited** (BLS's own layout doc,
-  https://www.bls.gov/cew/about-data/downloadable-file-layouts/annual/naics-based-annual-layout.htm):
-  the annual single-file column set, including the disclosure,
-  location-quotient (``lq_*``) and over-the-year-change (``oty_*``)
-  fields and their own ``_disclosure_code`` siblings.
-- **Derived** (measured against the live 2015-2025 annual files, this
-  builder's own ``probe``/exploration before writing this file): every
-  year's file carries ``agglvl_code`` ``70`` (county total, all
-  industries, all ownership), ``71`` (county total by ownership sector)
-  and ``74`` (county by NAICS *Sector* -- i.e. 2-digit NAICS -- by
-  ownership sector); this builder keeps exactly those three levels,
-  matching the plan's "sector level (2-digit) + totals rather than
-  6-digit" scope decision. Every state carries one ``area_fips`` ending
-  in ``999`` ("Unknown Or Undefined") at the county aggregation levels —
-  BLS's own area-titles file labels it that way — which has no GEOID and
-  is dropped (``area_fips NOT LIKE '%999'``). Connecticut is reported by
-  its eight legacy counties (``09001``-``09015``) through the **2023**
-  annual file and by its nine Planning Regions (``09110``-``09190``) from
-  the **2024** annual file onward; the pinned TIGER 2026 vintage carries
-  only the Planning Regions, so a `geoid` join against TIGER matches CT
-  rows for 2024-2025 and misses CT rows for 2015-2023 (measured directly
-  by diffing each year's live file; see AGENTS.md for the exact
-  unmatched-row counts).
-- **Derived**: ``annual_avg_estabs`` (establishments) is never zeroed by
-  BLS's own disclosure suppression in the measured data — a `disclosure_code
-  = 'N'` row keeps its real establishment count and zeros only
-  `annual_avg_emplvl`/`total_annual_wages`/`annual_avg_wkly_wage`/
-  `avg_annual_pay` — but a **real** (non-suppressed) zero also occurs in
-  those same value columns for thousands of rows across the 2015-2025
-  files (measured: for example 3,275 rows have `total_annual_wages = '0'`
-  with a blank `disclosure_code`). `tools/lib/nulls.py`'s
-  `assert_no_zero_filled` assumes a column's own sentinel marks every
-  withheld zero, which does not hold here — a blank `disclosure_code`
-  does not guarantee the value columns hold no real zero. This builder
-  therefore nulls a value column only where its own flag column
-  (`disclosure_code`/`lq_disclosure_code`/`oty_disclosure_code`) reads
-  `'N'`, and does not call `assert_no_zero_filled`, which would raise on
-  this dataset's genuine data, not a suppression bug.
+- The builder keeps aggregation levels 70 (county total), 71 (county by
+  ownership) and 74 (county by NAICS sector by ownership).
+- The builder drops each area code that ends in 999. BLS's area titles
+  file names these areas "Unknown Or Undefined".
+- A disclosure flag of ``N`` marks a withheld value group. The builder
+  writes NULL in that group. BLS also publishes a 0 with a blank flag, so
+  the builder does not call ``nulls.assert_no_zero_filled``.
+- Some county codes do not cover each year. ``_measure_docs`` measures
+  the years, and the docs state them.
 
-Probe type in tools/sources.yaml is "listing"; this builder interprets
-that as "a later annual single-file zip than the one already published is
-live on data.bls.gov", checked by probing candidate years with HTTP HEAD
-rather than scraping the downloadable-data-files listing page's HTML,
-which changes layout more often than the file-naming convention does.
+The probe type in tools/sources.yaml is "listing". ``probe()`` sends an
+HTTP HEAD request for the zip of each candidate year.
 """
 from __future__ import annotations
 
@@ -85,7 +38,7 @@ from lib import styles as styles_lib
 from lib import thumbnails as thumb_lib
 from lib import tiger_join as tiger_lib
 from lib import tiles as tiles_lib
-from lib.fedcommon import S3_BASE, STAGING, log, now_iso
+from lib.fedcommon import PUBLIC_BASE, S3_BASE, STAGING, log, now_iso
 
 SUB_CATALOG = "economy"
 COLLECTION_ID = "qcew_county"
@@ -98,13 +51,81 @@ USER_AGENT = (
 STAGE = STAGING / "qcew"
 COLL_DIR = stac_lib.CATALOG / SUB_CATALOG / COLLECTION_ID
 
-FIRST_YEAR = 2015
+# The published URLs that the docs print.
+PUBLIC_COLL = f"{PUBLIC_BASE}/{SUB_CATALOG}/{COLLECTION_ID}"
+BEA_COLL = f"{PUBLIC_BASE}/economy/bea_regional_accounts"
+BEA_DATA_URL = f"{BEA_COLL}/bea_regional_accounts.parquet"
+BEA_CROSSWALK_URL = f"{BEA_COLL}/bea_tiger_crosswalk.parquet"
 
-# The three county-level aggregation levels this builder keeps (see the
-# "Derived" note above). 72 (county by domain) and 73 (county by
-# supersector) exist in the source and are not carried: 73 is a coarser
-# industry grouping than 74's NAICS Sector, and 72's "domain" split
-# (domestic/international) is not a headline column per the proposal.
+# Sentences that the docs quote from BLS pages. www.bls.gov answers 403
+# to a script. Each sentence is in the Internet Archive copy of the page:
+# https://web.archive.org/web/20261127225551/https://www.bls.gov/cew/overview.htm
+# https://web.archive.org/web/20261128035457/https://www.bls.gov/cew/classifications/areas/new-2024-connecticut-counties.htm
+# https://web.archive.org/web/20261128040823/https://www.bls.gov/cew/about-data/downloadable-file-layouts/annual/naics-based-annual-layout.htm
+OVERVIEW_URL = "https://www.bls.gov/cew/overview.htm"
+CT_NOTE_URL = (
+    "https://www.bls.gov/cew/classifications/areas/"
+    "new-2024-connecticut-counties.htm"
+)
+LAYOUT_URL = (
+    "https://www.bls.gov/cew/about-data/downloadable-file-layouts/"
+    "annual/naics-based-annual-layout.htm"
+)
+QUOTE_COVERAGE = (
+    "publishes a quarterly count of employment and wages reported by "
+    "employers covering more than 95 percent of U.S. jobs"
+)
+QUOTE_SOURCE = (
+    "The original source of data is the Quarterly Contribution Reports "
+    "(QCRs) submitted to State Workforce Agencies (SWAs) by employers "
+    "subject to state and federal unemployment insurance (UI) laws."
+)
+QUOTE_DISCLOSURE = (
+    "BLS withholds the publication of UI-covered employment and wage "
+    "data for any industry level when necessary to protect the identity "
+    "of employers."
+)
+QUOTE_EXCLUDES = (
+    "QCEW excludes proprietors, the unincorporated self-employed, unpaid "
+    "family members, certain farm and domestic workers from having to "
+    "report employment data, and railroad workers covered by the "
+    "railroad unemployment insurance system."
+)
+QUOTE_EXCLUDES_STATE_LOCAL = (
+    "Excluded from QCEW state and local government employment are "
+    "elected officials, members of a legislative body or members of the "
+    "judiciary, members of the state National Guard or Air National "
+    "Guard, and employees serving on a temporary basis in case of fire, "
+    "storm, snow, earthquake, flood or similar declared emergency."
+)
+QUOTE_EXCLUDES_FEDERAL = (
+    "Excluded from QCEW federal government employment are elected "
+    "officials in the executive or legislative branch, members of the "
+    "armed forces or the Commissioned Corps of the National Oceanic and "
+    "Atmospheric Administration, individuals serving on a temporary "
+    "basis in case of fire, storm, earthquake, or other similar "
+    "emergency, and individuals employed under a Federal relief program "
+    "to relieve them from unemployment."
+)
+QUOTE_CT_REQUEST = (
+    "In 2022, the State of Connecticut requested that The U.S. Census "
+    "Bureau adopt its nine planning regions as county-equivalents."
+)
+QUOTE_CT_MAPPING = "There is no direct mapping between the old and new counties."
+QUOTE_CT_YEARS = (
+    "QCEW data from 2024 forward use these new counties and the new "
+    "statistical areas based on these counties. Data prior to 2024 use "
+    "the historical counties."
+)
+QUOTE_DISCLOSURE_CODE = (
+    "1-character disclosure code (either ' '(blank) or 'N' not disclosed)"
+)
+
+FIRST_YEAR = 2015
+# The lowest sector employment that _dominant_sector accepts.
+DOMINANT_MIN_EMPLOYMENT = 50
+
+# The three county aggregation levels that this builder keeps.
 AGGLVL_COUNTY_TOTAL = "70"
 AGGLVL_COUNTY_BY_OWNERSHIP = "71"
 AGGLVL_COUNTY_BY_SECTOR = "74"
@@ -391,7 +412,7 @@ def write_partitions(df: pd.DataFrame, coll_dir: Path) -> list[dict]:
 # --- Derived joined-copy columns ------------------------------------------
 def _dominant_sector(county_sector: pd.DataFrame, nation_sector: pd.DataFrame,
                       county_totals: pd.DataFrame, nation_total_emp: int,
-                      min_employment: int = 50) -> pd.DataFrame:
+                      min_employment: int = DOMINANT_MIN_EMPLOYMENT) -> pd.DataFrame:
     """One row per geoid: the NAICS sector with the highest combined-
     ownership location quotient among sectors with at least
     `min_employment` jobs in that county (floor against LQ noise from a
@@ -647,17 +668,131 @@ def _measure_breaks(con) -> dict:
     return stats
 
 
-# _thumbnail used to hand-pick a matplotlib colormap ("viridis") for the
-# thumbnail, independently of the default style's own measured pink-to-
-# purple ramp -- two different color stories for the same column. Now
-# rendered by tools/lib/thumbnails.render_default_thumbnail, which reads
-# average-annual-pay.json's own step() expression and paints the exact
-# same colors at the exact same breaks (see build()).
+def _declared_crs(path: Path) -> tuple[str, str]:
+    """The CRS that a GeoParquet file declares, as (name, 'AUTHORITY:code').
+
+    GeoParquet sets OGC:CRS84 as the CRS of a column that declares none.
+    """
+    import pyarrow.parquet as pq
+
+    geo = json.loads(pq.read_schema(path).metadata[b"geo"])
+    crs = geo["columns"][geo["primary_column"]].get("crs")
+    if crs is None:
+        return "WGS 84", "OGC:CRS84"
+    ident = crs.get("id") or {}
+    return crs.get("name", ""), f"{ident.get('authority')}:{ident.get('code')}"
+
+
+def _check_declared_columns(path: Path, columns: list) -> None:
+    """Stop if the documented columns of a file differ from its schema."""
+    import pyarrow.parquet as pq
+
+    actual = pq.read_schema(path).names
+    declared = [c["name"] for c in columns]
+    if actual != declared:
+        raise SystemExit(
+            f"{path.name}: documented columns {declared} differ from the "
+            f"file's columns {actual}"
+        )
+
+
+def _measure_docs(years: list) -> dict:
+    """Measure the facts that the published docs state.
+
+    The function reads the local year partitions and the two joined
+    copies. It makes no network call.
+    """
+    import duckdb
+
+    con = duckdb.connect()
+    parts = COLL_DIR / "year=*" / f"{COLLECTION_ID}.parquet"
+    con.execute(
+        f"CREATE VIEW t AS SELECT * FROM "
+        f"read_parquet('{parts}', hive_partitioning = true)"
+    )
+    county_path = COLL_DIR / f"{COLLECTION_ID}_county_joined.parquet"
+    state_path = COLL_DIR / f"{COLLECTION_ID}_state_joined.parquet"
+    county = f"read_parquet('{county_path}')"
+    one = lambda sql: con.execute(sql).fetchone()
+    first, latest = years[0], years[-1]
+
+    row_count, n_suppressed, n_estab_null, n_999 = one("""
+        SELECT count(*), count(value_suppressed),
+               count(*) FILTER (WHERE establishments IS NULL),
+               count(*) FILTER (WHERE geoid LIKE '%999')
+        FROM t
+    """)
+    n_real_zero = one("""
+        SELECT count(*) FROM t WHERE value_suppressed IS NULL AND
+          (employment = 0 OR total_wages = 0 OR avg_weekly_wage = 0
+           OR avg_annual_pay = 0)
+    """)[0]
+    n_bad_70, n_own0_elsewhere = one("""
+        SELECT count(*) FILTER (WHERE agglvl_code = '70' AND
+                 (own_code != '0' OR industry_code != '10')),
+               count(*) FILTER (WHERE own_code = '0' AND agglvl_code != '70')
+        FROM t
+    """)
+    if n_estab_null or n_999 or n_bad_70 or n_own0_elsewhere:
+        raise SystemExit(
+            f"assumption broken: {n_estab_null} NULL establishments, "
+            f"{n_999} '999' area codes, {n_bad_70} '70' rows that are not "
+            f"own_code 0 / industry_code 10, {n_own0_elsewhere} own_code 0 "
+            "rows outside level 70"
+        )
+    # Codes that do not cover the full year range.
+    partial = con.execute(f"""
+        WITH span AS (
+          SELECT geoid, min(year) AS y0, max(year) AS y1,
+                 max(area_title) AS title FROM t GROUP BY geoid)
+        SELECT y0, y1, count(*), min(geoid), max(geoid),
+               max(regexp_extract(title, ', ([^,]+)$', 1)),
+               count(*) FILTER (WHERE geoid IN (SELECT geoid FROM {county}))
+        FROM span WHERE y0 > {first} OR y1 < {latest}
+        GROUP BY y0, y1, left(geoid, 2) ORDER BY left(geoid, 2), y0
+    """).fetchall()
+    combined_titles = con.execute(f"""
+        SELECT DISTINCT geoid, area_title FROM t
+        WHERE year = {latest} AND area_title LIKE '%+%' ORDER BY geoid
+    """).fetchall()
+    n_latest_codes = one(
+        f"SELECT count(DISTINCT geoid) FROM t WHERE year = {latest}"
+    )[0]
+    levels = con.execute(f"""
+        SELECT agglvl_code, max(agglvl_title), count(*) FROM t
+        WHERE year = {latest} GROUP BY 1 ORDER BY 1
+    """).fetchall()
+    (county_rows, n_value_suppressed, n_any_suppressed, n_dominant_null,
+     n_5yr_null, n_geom_null) = one(f"""
+        SELECT count(*), count(value_suppressed),
+               count(*) FILTER (WHERE any_suppressed),
+               count(*) FILTER (WHERE dominant_sector_code IS NULL),
+               count(*) FILTER (WHERE employment_5yr_ago IS NULL),
+               count(*) FILTER (WHERE geometry IS NULL)
+        FROM {county}
+    """)
+    state_rows = one(f"SELECT count(*) FROM read_parquet('{state_path}')")[0]
+    con.close()
+    crs_name, crs_code = _declared_crs(county_path)
+    if _declared_crs(state_path) != (crs_name, crs_code):
+        raise SystemExit("assumption broken: the two joined copies declare different CRS")
+    return {
+        "row_count": row_count, "n_suppressed": n_suppressed,
+        "suppressed_rate": round(100 * n_suppressed / row_count, 1),
+        "n_real_zero": n_real_zero, "partial": partial,
+        "combined_titles": combined_titles, "n_latest_codes": n_latest_codes,
+        "levels": levels, "county_rows": county_rows,
+        "n_value_suppressed": n_value_suppressed,
+        "n_any_suppressed": n_any_suppressed,
+        "n_dominant_null": n_dominant_null, "n_5yr_null": n_5yr_null,
+        "n_geom_null": n_geom_null, "state_rows": state_rows,
+        "crs_name": crs_name, "crs_code": crs_code,
+    }
 
 
 # --- docs-only -------------------------------------------------------------
 def docs() -> None:
-    """Regenerate README.md with no network call and no data rebuild.
+    """Regenerate README.md and AGENTS.md with no network call and no data rebuild.
 
     Run: python3 tools/build_qcew.py --docs-only
     """
@@ -672,16 +807,24 @@ def docs() -> None:
     ]
     partitions.sort(key=lambda p: p["year"])
     years = [p["year"] for p in partitions]
-    body = _readme_body(
-        coll["table:row_count"], years,
-        coll["qcew:suppression_rate_pct"], partitions,
+    facts = _measure_docs(years)
+    if facts["row_count"] != coll["table:row_count"]:
+        raise SystemExit(
+            f"measured {facts['row_count']} rows, collection.json states "
+            f"{coll['table:row_count']}"
+        )
+    _check_declared_columns(
+        COLL_DIR / f"{COLLECTION_ID}_county_joined.parquet",
+        _county_joined_columns(facts, years[-1]),
     )
+    _check_declared_columns(
+        COLL_DIR / f"{COLLECTION_ID}_state_joined.parquet",
+        _state_joined_columns(facts, years[-1]),
+    )
+    body = _readme_body(years, partitions, facts)
     readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
     join = coll["qcew:tiger_join"]
-    _write_agents_md(
-        coll["table:row_count"], years, coll["qcew:suppression_rate_pct"],
-        join["county"], join["state"], partitions,
-    )
+    _write_agents_md(years, join["county"], join["state"], facts)
     log(COLLECTION_ID,
         "README.md/AGENTS.md regenerated (docs-only; no network, no rebuild)")
     log(COLLECTION_ID, f"collection.json unchanged; qcew:latest_year={coll.get('qcew:latest_year')}")
@@ -705,8 +848,8 @@ def _style_asset_specs() -> list:
         {"file": "dominant-industry.json", "title": "Dominant industry",
          "default": False, "description": (
              "Categorical fill by each county's highest-location-"
-             "quotient NAICS sector (employment at least 50 jobs), "
-             "giving an 'economic character' map of the country."
+             f"quotient NAICS sector among sectors with at least "
+             f"{DOMINANT_MIN_EMPLOYMENT} jobs (dominant_sector_code)."
          )},
         {"file": "public-share.json", "title": "Public-sector employment share",
          "default": False, "description": (
@@ -715,9 +858,9 @@ def _style_asset_specs() -> list:
          )},
         {"file": "suppression-coverage.json", "title": "Suppressed cell coverage",
          "default": False, "description": (
-             "Sequential red fill by the share of this county's "
-             "county-by-sector-by-ownership cells BLS withheld, so a "
-             "reader does not mistake a data gap for a real zero."
+             "Sequential red fill by the share of the county's "
+             "sector-by-ownership rows that BLS withheld "
+             "(sector_suppressed_pct)."
          )},
     ]
 
@@ -884,15 +1027,16 @@ def build() -> None:
     bbox = list(joined.total_bounds)
 
     columns = _table_columns()
+    facts = _measure_docs(years)
     extra_assets = _partition_assets(partitions) | _joined_copy_assets(
-        joined_path, state_path, len(joined), len(state_joined)
+        joined_path, state_path, facts, years[-1],
     )
 
     stac_lib.write_collection(
         sub_catalog=SUB_CATALOG,
         collection_id=COLLECTION_ID,
         title="QCEW county",
-        description=_description(row_count, years, suppressed_rate),
+        description=_description(years, facts),
         keywords=[
             "employment", "wages", "jobs", "BLS", "QCEW", "NAICS",
             "establishments", "location quotient", "county economy",
@@ -903,21 +1047,11 @@ def build() -> None:
         columns=columns,
         data_path=partitions[-1]["path"],
         data_title=f"QCEW county, year={years[-1]} partition, Parquet (no geometry)",
-        data_description=(
-            "One Hive year= partition shown as the 'data' key; every "
-            "partition is listed under its own data-<year> key below. "
-            "Geometry-free; join on geoid to TIGER county/Planning Region "
-            "boundaries. See AGENTS.md for the glob query across every "
-            "partition."
-        ),
+        data_description=None,
         pmtiles_path=pmtiles_path,
         pmtiles_title="QCEW county joined copy, PMTiles (layer: counties)",
-        pmtiles_description=(
-            f"Vector tiles of the {years[-1]} county totals joined to "
-            "TIGER geometry, carrying the properties the five named "
-            "styles use."
-        ),
-        thumbnail_description="County choropleth of average annual pay, latest year.",
+        pmtiles_description=_pmtiles_description(years[-1]),
+        thumbnail_description=_thumbnail_description(years[-1]),
         styles=_style_asset_specs(),
         extra_assets=extra_assets,
         primary_geometry=None,
@@ -943,9 +1077,9 @@ def build() -> None:
         },
     )
 
-    body = _readme_body(row_count, years, suppressed_rate, partitions)
+    body = _readme_body(years, partitions, facts)
     readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    _write_agents_md(row_count, years, suppressed_rate, tiger_report, state_report, partitions)
+    _write_agents_md(years, tiger_report, state_report, facts)
 
     touched = stac_lib.regenerate_links()
     log(COLLECTION_ID, f"regenerated child links in {len(touched)} catalog.json file(s)")
@@ -1022,98 +1156,218 @@ def _partition_assets(partitions: list[dict]) -> dict:
     return assets
 
 
-def _joined_copy_assets(joined_path: Path, state_path: Path, county_rows: int, state_rows: int) -> dict:
+def _pmtiles_description(latest: int) -> str:
+    return (
+        f"Vector tiles of the {latest} county totals from the "
+        "county-joined copy, with the properties that the map styles use."
+    )
+
+
+def _thumbnail_description(latest: int) -> str:
+    default = next(s for s in _style_asset_specs() if s["default"])
+    return (
+        f"County choropleth of {default['title'].lower()}, {latest}, "
+        "rendered from the default style."
+    )
+
+
+def _totals_column_docs(latest: int) -> dict:
+    """Descriptions of the columns that both joined copies take from BLS."""
+    return {
+        "area_title": ("string", "BLS's area name from area_titles.csv."),
+        "establishments": ("int64", f"Annual average of quarterly "
+            f"establishment counts, {latest}, all industries, all "
+            "ownership."),
+        "employment": ("int64", f"Annual average of monthly employment "
+            f"levels, {latest}, all industries, all ownership."),
+        "total_wages": ("int64", f"Total annual wages, {latest}, dollars."),
+        "avg_weekly_wage": ("int64", f"Average weekly wage, {latest}, "
+            "dollars."),
+        "avg_annual_pay": ("int64", f"Average annual pay, {latest}, "
+            "dollars."),
+    }
+
+
+def _geometry_column_docs(facts: dict, level: str) -> list:
+    vintage = tiger_lib.tiger_vintage()
+    return [
+        {"name": "NAMELSAD", "type": "string",
+         "description": f"The NAMELSAD of the TIGER/Line {vintage} "
+             f"{level} feature."},
+        {"name": "geometry", "type": "geometry",
+         "description": f"Derived. TIGER/Line {vintage} {level} polygon "
+             "geometry, joined on geoid. The file declares the CRS as "
+             f"{facts['crs_name']} ({facts['crs_code']})."},
+        {"name": "bbox", "type": "struct",
+         "description": "Derived. GeoParquet 1.1 bounding-box covering "
+             "column."},
+    ]
+
+
+def _county_joined_columns(facts: dict, latest: int) -> list:
+    totals = _totals_column_docs(latest)
+    docs_by_name = {
+        "geoid": ("string", f"TIGER/Line {tiger_lib.tiger_vintage()} "
+            "county GEOID. It equals the geoid of the main table."),
+        **totals,
+        "value_suppressed": ("int32", "The value_suppressed of the "
+            f"county's '70' row. {facts['n_value_suppressed']} of "
+            f"{facts['county_rows']:,} rows hold a value, so the file "
+            "stores the column as an all-NULL integer column."),
+        "public_employment": ("int64", "Derived. Sum of employment on "
+            "the county's '71' rows with own_code 1, 2 or 3 (federal, "
+            "state and local government). A withheld row adds nothing "
+            "to the sum."),
+        "any_suppressed": ("bool", "Derived. True where one or more of "
+            "those government rows is withheld. public_employment and "
+            "public_share_pct are then lower bounds. True on "
+            f"{facts['n_any_suppressed']} rows."),
+        "public_share_pct": ("double", "Derived. public_employment / "
+            "employment * 100, 1 decimal."),
+        "sector_suppressed_pct": ("double", "Derived. Share of the "
+            "county's '74' rows with value_suppressed set, percent, 1 "
+            "decimal."),
+        "dominant_sector_code": ("string", "Derived. The industry_code "
+            "with the highest dominant_sector_lq among sectors with at "
+            f"least {DOMINANT_MIN_EMPLOYMENT} jobs in the county. NULL "
+            f"on {facts['n_dominant_null']} rows, where no sector "
+            "qualifies."),
+        "dominant_sector_title": ("string", "Derived. The "
+            "industry_title of dominant_sector_code."),
+        "dominant_sector_lq": ("double", "Derived. (sector employment / "
+            "county employment) / (national sector employment / "
+            "national employment). Sector employment is the sum over "
+            "the ownership rows of the sector. This is not BLS's "
+            "lq_employment, which is per ownership."),
+        "employment_5yr_ago": ("int64", f"employment of the same geoid "
+            f"in {latest - 5}. NULL on {facts['n_5yr_null']} rows, where "
+            "the geoid has no row in that year."),
+        "emp_5yr_pct_change": ("double", "Derived. (employment - "
+            "employment_5yr_ago) / employment_5yr_ago * 100, 1 decimal."),
+        "year": ("int64", "Calendar year of the row."),
+    }
+    order = [
+        "geoid", "area_title", "establishments", "employment",
+        "total_wages", "avg_weekly_wage", "avg_annual_pay",
+        "value_suppressed", "public_employment", "any_suppressed",
+        "public_share_pct", "sector_suppressed_pct", "dominant_sector_code",
+        "dominant_sector_title", "dominant_sector_lq", "employment_5yr_ago",
+        "emp_5yr_pct_change", "year",
+    ]
+    return [
+        {"name": n, "type": docs_by_name[n][0], "description": docs_by_name[n][1]}
+        for n in order
+    ] + _geometry_column_docs(facts, "county")
+
+
+def _state_joined_columns(facts: dict, latest: int) -> list:
+    docs_by_name = {
+        "geoid": ("string", f"TIGER/Line {tiger_lib.tiger_vintage()} "
+            "state GEOID (2-digit state FIPS code)."),
+        **_totals_column_docs(latest),
+        "value_suppressed": ("int32", "The value_suppressed of BLS's "
+            "state total row. NULL on each row of this file."),
+        "year": ("int64", "Calendar year of the row."),
+    }
+    order = [
+        "geoid", "area_title", "establishments", "employment",
+        "total_wages", "avg_weekly_wage", "avg_annual_pay",
+        "value_suppressed", "year",
+    ]
+    return [
+        {"name": n, "type": docs_by_name[n][0], "description": docs_by_name[n][1]}
+        for n in order
+    ] + _geometry_column_docs(facts, "state")
+
+
+def _joined_copy_assets(
+    joined_path: Path, state_path: Path, facts: dict, latest: int,
+) -> dict:
     assets = {}
+    crs = f"{facts['crs_name']} ({facts['crs_code']})"
     key, asset = stac_lib.data_asset(
         joined_path, "QCEW county, latest year, joined to TIGER county geometry (GeoParquet)",
-        row_count=county_rows, key="data-county-joined",
+        row_count=facts["county_rows"], key="data-county-joined",
         description=(
-            "County totals for the latest year, pre-joined to TIGER "
-            "county/Planning Region geometry, plus the derived columns "
-            "the map styles use (public_share_pct, dominant_sector_code, "
-            "emp_5yr_pct_change, sector_suppressed_pct)."
+            f"County totals for {latest} (the '70' rows) with TIGER/Line "
+            f"{tiger_lib.tiger_vintage()} county geometry, plus the "
+            "derived columns that the map styles use. One row per "
+            f"county code. The geometry column declares {crs}."
         ),
     )
+    asset["table:columns"] = _county_joined_columns(facts, latest)
     assets[key] = asset
     key, asset = stac_lib.data_asset(
         state_path, "QCEW state rollup, latest year, joined to TIGER state geometry (GeoParquet)",
-        row_count=state_rows, key="data-state-joined",
+        row_count=facts["state_rows"], key="data-state-joined",
         description=(
-            "State totals for the latest year, pre-joined to TIGER state "
-            "geometry: the state-level counterpart to data-county-joined, "
-            "for a reader who wants a state rather than a county map."
+            f"BLS's state total rows for {latest} with TIGER/Line "
+            f"{tiger_lib.tiger_vintage()} state geometry. The geometry "
+            f"column declares {crs}."
         ),
     )
+    asset["table:columns"] = _state_joined_columns(facts, latest)
     assets[key] = asset
     return assets
 
 
 def _table_columns() -> list:
     descriptions = {
-        "geoid": "5-digit county (or Connecticut Planning Region) FIPS code. "
-            "Joins to US Census TIGER/Line `county` GEOID. BLS calls this "
-            "column `area_fips`.",
-        "area_title": "BLS's own area name (for example 'Autauga County, "
-            "Alabama'), decoded from BLS's area_titles.csv. Informational; "
-            "`geoid` is the join key.",
+        "geoid": "BLS's 5-character area code (area_fips) of a county or "
+            "county equivalent. The county-joined copy matches each code "
+            "of the latest year to a TIGER/Line county GEOID.",
+        "area_title": "BLS's area name (for example 'Autauga County, "
+            "Alabama'), from BLS's area_titles.csv.",
         "year": "Calendar year of this annual-average row.",
         "agglvl_code": "QCEW aggregation-level code. '70' = county total, "
             "all industries, all ownership; '71' = county total by "
-            "ownership sector; '74' = county by NAICS Sector (2-digit) by "
-            "ownership sector. Decoded from BLS's agglevel_titles.csv.",
-        "agglvl_title": "Derived. agglvl_code decoded.",
+            "ownership sector; '74' = county by NAICS sector by "
+            "ownership sector.",
+        "agglvl_title": "Derived. BLS's title of agglvl_code, from "
+            "agglevel_titles.csv.",
         "own_code": "QCEW ownership code: '0' total covered, '1' federal "
             "government, '2' state government, '3' local government, '5' "
-            "private. Only present (not '0') on agglvl_code 71 and 74 rows.",
-        "own_title": "Derived. own_code decoded.",
-        "industry_code": "NAICS Sector code ('10' = total, all industries; "
-            "otherwise a 2-digit NAICS sector, for example '31-33' "
-            "Manufacturing). 6-digit NAICS detail is not carried by this "
-            "collection's scope decision.",
-        "industry_title": "Derived. industry_code decoded.",
+            "private. '0' occurs only on agglvl_code '70' rows.",
+        "own_title": "Derived. BLS's title of own_code, from "
+            "ownership_titles.csv.",
+        "industry_code": "'10' = total, all industries; otherwise a "
+            "NAICS sector code (for example '31-33').",
+        "industry_title": "Derived. BLS's title of industry_code, from "
+            "industry_titles.csv.",
         "establishments": "Annual average of quarterly establishment "
-            "counts. Not withheld by BLS disclosure rules even when the "
-            "other value columns in the same row are (measured: this "
-            "column holds a real value on every disclosure_code='N' row "
-            "in the source).",
+            "counts. NULL on no row, also where value_suppressed is set.",
         "employment": "Annual average of monthly employment levels. NULL "
-            "where BLS withheld it (see value_suppressed); never a zero "
-            "standing in for a withheld value. A real zero can still "
-            "occur here when BLS itself reports zero (not withheld).",
-        "total_wages": "Sum of the four quarterly total wage levels, "
-            "dollars. Same NULL/zero rule as employment.",
-        "avg_weekly_wage": "Average weekly wage, dollars. Same NULL/zero "
-            "rule as employment.",
-        "avg_annual_pay": "Average annual pay per worker, dollars (BLS's "
-            "own derived figure from employment and wage levels). Same "
-            "NULL/zero rule as employment.",
-        "value_suppressed": "Derived. Reason employment/total_wages/"
-            "avg_weekly_wage/avg_annual_pay are NULL on this row, or NULL "
-            "if they are not withheld. One shared reason column rather "
-            "than four identical siblings, because BLS drives all four "
-            "from the single disclosure_code flag together.",
-        "lq_establishments": "Location quotient of establishments versus "
-            "the US as a whole, as BLS computes and publishes it for "
-            "this exact own_code x industry_code row (not recomputed by "
-            "this catalog). 1.00 = same share as the nation.",
-        "lq_employment": "Location quotient of employment, BLS's own "
-            "figure for this row.",
-        "lq_total_wages": "Location quotient of total wages, BLS's own "
-            "figure for this row.",
-        "lq_avg_annual_pay": "Location quotient of average annual pay, "
-            "BLS's own figure for this row.",
-        "lq_suppressed": "Derived. Reason the four lq_* columns are NULL "
-            "on this row, or NULL if not withheld.",
-        "emp_change": "Over-the-year change in employment versus the "
-            "same row one year earlier, BLS's own figure.",
-        "emp_pct_change": "Over-the-year percent change in employment, "
-            "BLS's own figure.",
-        "avg_annual_pay_change": "Over-the-year change in average annual "
-            "pay, dollars, BLS's own figure.",
-        "avg_annual_pay_pct_change": "Over-the-year percent change in "
-            "average annual pay, BLS's own figure.",
-        "oty_suppressed": "Derived. Reason the four oty_* (over-the-year) "
-            "columns are NULL on this row, or NULL if not withheld.",
+            "where value_suppressed is set. A 0 on another row is a "
+            "value that BLS published as 0.",
+        "total_wages": "Total annual wages, dollars. NULL where "
+            "value_suppressed is set.",
+        "avg_weekly_wage": "Average weekly wage, dollars. NULL where "
+            "value_suppressed is set.",
+        "avg_annual_pay": "Average annual pay, dollars. NULL where "
+            "value_suppressed is set.",
+        "value_suppressed": "Derived. Set where BLS's disclosure_code is "
+            "'N'. employment, total_wages, avg_weekly_wage and "
+            "avg_annual_pay are then NULL. NULL on each other row.",
+        "lq_establishments": "BLS's location quotient of establishments "
+            "relative to the U.S., for the own_code and industry_code of "
+            "the row.",
+        "lq_employment": "BLS's location quotient of employment for the "
+            "row.",
+        "lq_total_wages": "BLS's location quotient of total wages for "
+            "the row.",
+        "lq_avg_annual_pay": "BLS's location quotient of average annual "
+            "pay for the row.",
+        "lq_suppressed": "Derived. Set where BLS's lq_disclosure_code is "
+            "'N'. The four lq_* columns are then NULL.",
+        "emp_change": "BLS's over-the-year change in employment.",
+        "emp_pct_change": "BLS's over-the-year percent change in "
+            "employment.",
+        "avg_annual_pay_change": "BLS's over-the-year change in average "
+            "annual pay, dollars.",
+        "avg_annual_pay_pct_change": "BLS's over-the-year percent change "
+            "in average annual pay.",
+        "oty_suppressed": "Derived. Set where BLS's oty_disclosure_code "
+            "is 'N'. The four over-the-year columns are then NULL.",
     }
     type_map = {
         "geoid": "string", "area_title": "string", "year": "int32",
@@ -1136,85 +1390,94 @@ def _table_columns() -> list:
     ]
 
 
-def _description(row_count: int, years: list, suppressed_rate: float) -> str:
+def _description(years: list, facts: dict) -> str:
     body = (
-        f"BLS's [Quarterly Census of Employment and Wages]"
-        f"(https://www.bls.gov/cew/) (QCEW), annual averages, county "
-        f"level: {row_count:,} rows of establishments, employment, wages "
-        f"and location quotients across {years[0]}-{years[-1]}, by county "
-        f"(or Connecticut Planning Region), NAICS Sector (2-digit) and "
-        f"ownership (federal/state/local government or private). QCEW "
-        f"\"publishes a quarterly count of employment and wages reported "
-        f"by employers covering more than 95 percent of U.S. jobs\" "
-        f"(BLS's own [overview](https://www.bls.gov/cew/overview.htm)). "
-        f"Measured {suppressed_rate}% of value cells are withheld under "
-        f"BLS disclosure rules and carried as NULL plus a reason column, "
-        f"never a zero. Partitioned by year as Hive `year=YYYY` "
-        f"directories; a county-level and a state-level GeoParquet "
-        f"joined to [us-census-tiger]"
-        f"({tiger_lib.tiger_base_url()}/catalog.json) geometry ship as "
-        f"additional latest-year assets. Read the [AGENTS.md](AGENTS.md) "
-        f"guide for the partition glob, the suppression columns and the "
-        f"Connecticut county/Planning Region quirk."
+        f"BLS [Quarterly Census of Employment and Wages]"
+        f"(https://www.bls.gov/cew/) (QCEW) annual averages by county, "
+        f"ownership and NAICS sector, {years[0]}-{years[-1]}: "
+        f"{facts['row_count']:,} rows of establishments, employment, "
+        f"wages and location quotients. BLS's "
+        f"[overview]({OVERVIEW_URL}) says QCEW \"{QUOTE_COVERAGE}\". "
+        f"{facts['suppressed_rate']}% of rows have withheld employment "
+        f"and wage values. Those values are NULL, and a reason column "
+        f"says why. One Parquet file per year in Hive `year=YYYY` "
+        f"directories, with no geometry. A county and a state GeoParquet "
+        f"copy of the {years[-1]} totals carry "
+        f"[us-census-tiger]({tiger_lib.tiger_base_url()}/catalog.json) "
+        f"geometry. Read [AGENTS.md](AGENTS.md) for the partition access "
+        f"pattern, the suppression columns, the county codes that change "
+        f"in the series and the CRS of the joined copies."
     )
     return meta_lib.render_description(
         meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID), body,
     )
 
 
-def _readme_body(row_count: int, years: list, suppressed_rate: float, partitions: list) -> str:
-    BASE = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        "economy/qcew_county"
+def _partial_code_rows(facts: dict) -> str:
+    return "\n".join(
+        f"| {state} | {n} | `{lo}`{'' if lo == hi else f' to `{hi}`'} | "
+        f"{y0} | {y1} | {n_in_copy} |"
+        for y0, y1, n, lo, hi, state, n_in_copy in facts["partial"]
     )
+
+
+def _readme_body(years: list, partitions: list, facts: dict) -> str:
+    BASE = PUBLIC_COLL
+    latest = years[-1]
     part_rows = "\n".join(
         f"| {p['year']} | {p['row_count']:,} |" for p in partitions
     )
+    all_years = readme_lib.partition_list_expr(
+        BASE, years[0], latest, f"{COLLECTION_ID}.parquet",
+    )
+    bea_gdp = (
+        f"SELECT geoid FROM read_parquet('{BEA_DATA_URL}') WHERE "
+        "\"table\" = 'CAGDP2' AND line_code = '1' AND geo_level = "
+        f"'county' AND year = {latest} AND value IS NOT NULL"
+    )
+    join_loss_check = readme_lib.claim_check(
+        "qcew-bea-join-loss-is-crosswalk-or-uncovered-state",
+        f"SELECT geoid, area_title FROM read_parquet('{BASE}/year={latest}/"
+        f"qcew_county.parquet') WHERE agglvl_code = '70' AND geoid NOT IN "
+        f"({bea_gdp}) AND geoid NOT IN (SELECT tiger_geoid FROM "
+        f"read_parquet('{BEA_CROSSWALK_URL}')) AND left(geoid, 2) IN "
+        f"(SELECT left(geoid, 2) FROM read_parquet('{BEA_DATA_URL}') WHERE "
+        "geo_level = 'county') LIMIT 10;",
+    )
     return f"""
 [Quarterly Census of Employment and Wages](https://www.bls.gov/cew/)
-(QCEW) annual averages, county level, from the [Bureau of Labor
-Statistics](https://www.bls.gov/). QCEW "publishes a quarterly count of
-employment and wages reported by employers covering more than 95 percent
-of U.S. jobs" (BLS's own [program
-overview](https://www.bls.gov/cew/overview.htm)), built from
-unemployment-insurance administrative records rather than a survey
-sample. This collection carries annual averages for
-**{years[0]}-{years[-1]}**, by county (or, from 2024 onward, Connecticut
-Planning Region), by NAICS Sector (2-digit industry detail; see
-[AGENTS.md](AGENTS.md) for the exact scope) and by ownership
-(federal/state/local government or private): **{row_count:,} rows**.
+(QCEW) annual averages from the Bureau of Labor Statistics, by county,
+ownership and NAICS sector, **{years[0]}-{latest}**:
+**{facts['row_count']:,} rows**. BLS's [program
+overview]({OVERVIEW_URL}) says QCEW "{QUOTE_COVERAGE}". On the source of
+the data it says: "{QUOTE_SOURCE}"
 {readme_lib.claim_check(
     "qcew-row-count",
-    f"WITH t AS (SELECT count(*) AS n FROM "
-    f"{readme_lib.partition_list_expr(BASE, years[0], years[-1], f'{COLLECTION_ID}.parquet')})"
-    f" SELECT n FROM t WHERE n != {row_count};",
+    f"WITH t AS (SELECT count(*) AS n FROM {all_years})"
+    f" SELECT n FROM t WHERE n != {facts['row_count']};",
 )}
-Read the [AGENTS.md](AGENTS.md) guide for the partition access pattern, the
-suppression columns, and the Connecticut county/Planning-Region
-crosswalk quirk.
+Read [AGENTS.md](AGENTS.md) for the partition access pattern, the
+suppression columns, the county codes that change in the series and the
+CRS of the joined copies.
 
 ## What a row is
 
-One row per county (`geoid`) x year x aggregation level x ownership x
-industry combination, at one of three BLS aggregation levels: county
-total (`agglvl_code='70'`), county by ownership (`'71'`), or county by
-NAICS Sector by ownership (`'74'`). Rows per year:
+One row per county code (`geoid`), year, aggregation level, ownership
+and industry. The table holds three BLS aggregation levels: county total
+(`agglvl_code = '70'`), county by ownership (`'71'`) and county by NAICS
+sector by ownership (`'74'`). Rows per year:
 
 | Year | Rows |
 |---|---:|
 {part_rows}
 
-Measured **{suppressed_rate}%** of rows have at least one withheld value
-column (`value_suppressed` is not NULL): BLS "withholds the publication
-of UI-covered employment and wage data for any industry level when
-necessary to protect the identity of employers"
-([overview](https://www.bls.gov/cew/overview.htm)). This catalog carries
-a withheld cell as NULL plus a reason column, never as BLS's own
-zero-filled placeholder.
+**{facts['suppressed_rate']}%** of rows ({facts['n_suppressed']:,}) have
+`value_suppressed` set. The overview says: "{QUOTE_DISCLOSURE}" On those
+rows `employment`, `total_wages`, `avg_weekly_wage` and `avg_annual_pay`
+are NULL.
 {readme_lib.claim_check(
     "qcew-suppressed-never-zero",
-    f"SELECT geoid, year, agglvl_code, own_code, industry_code FROM "
-    f"{readme_lib.partition_list_expr(BASE, years[0], years[-1], f'{COLLECTION_ID}.parquet')} "
+    f"SELECT geoid, year, agglvl_code, own_code, industry_code FROM {all_years} "
     "WHERE value_suppressed IS NOT NULL AND (employment IS NOT NULL OR "
     "total_wages IS NOT NULL OR avg_weekly_wage IS NOT NULL OR "
     "avg_annual_pay IS NOT NULL) LIMIT 10;",
@@ -1228,7 +1491,7 @@ One year is one file. Read the latest one directly.
 INSTALL httpfs; LOAD httpfs;
 SELECT geoid, area_title, industry_title, own_title, employment, avg_annual_pay
 FROM read_parquet(
-  '{BASE}/year={years[-1]}/qcew_county.parquet'
+  '{BASE}/year={latest}/qcew_county.parquet'
 )
 WHERE agglvl_code = '70'
 LIMIT 10;
@@ -1242,30 +1505,38 @@ partition URLs instead. `hive_partitioning` still reads `year` back out
 of each path.
 
 ```sql
-{readme_lib.partition_glob_query(BASE, years[0], years[-1], f"{COLLECTION_ID}.parquet")}
+{readme_lib.partition_glob_query(BASE, years[0], latest, f"{COLLECTION_ID}.parquet")}
 ```
+
+## Joined copies and map
+
+Two GeoParquet copies hold the {latest} totals with TIGER/Line
+{tiger_lib.tiger_vintage()} geometry: `qcew_county_county_joined.parquet`
+({facts['county_rows']:,} rows) and `qcew_county_state_joined.parquet`
+({facts['state_rows']} rows). Both declare {facts['crs_name']}
+({facts['crs_code']}), not OGC:CRS84. Read the CRS section of AGENTS.md
+before a spatial join to another collection. The county copy is the
+source of the PMTiles and of the map styles in the table below.
 
 ## Output per job: this collection joined to BEA county GDP
 
-Past the Quick Start, the pattern worth stealing reads both economy
-collections at once. QCEW counts the jobs. `economy/bea_regional_accounts`
-measures the output. The two tables share `geoid` and `year`, so one join
-gives GDP per covered job for every county, with no download and no
-geometry on either side.
+QCEW counts covered jobs.
+[`economy/bea_regional_accounts`](../bea_regional_accounts/README.md)
+measures output. Both have `geoid` and `year`.
 
 ```sql
 WITH jobs AS (
   SELECT geoid, area_title, employment
-  FROM read_parquet('{BASE}/year={years[-1]}/qcew_county.parquet')
+  FROM read_parquet('{BASE}/year={latest}/qcew_county.parquet')
   WHERE agglvl_code = '70' AND employment > 0
 ),
 gdp AS (
   SELECT geoid, value * 1000 AS gdp_dollars
   FROM read_parquet(
-    'https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet'
+    '{BEA_DATA_URL}'
   )
   WHERE "table" = 'CAGDP2' AND line_code = '1' AND geo_level = 'county'
-    AND year = {years[-1]} AND value IS NOT NULL
+    AND year = {latest} AND value IS NOT NULL
 )
 SELECT geoid, area_title, employment,
        round(gdp_dollars / employment) AS gdp_per_job
@@ -1274,112 +1545,129 @@ ORDER BY gdp_per_job DESC
 LIMIT 10;
 ```
 
-West Texas oil counties lead the result. Read the join loss before you
-trust a national total. BEA keeps combined-geography codes where QCEW
-keeps single counties, so a direct `geoid` join drops every Virginia
-independent-city combination and Hawaii's Kalawao fold. BEA's own
-crosswalk asset resolves those and recovers most of them. QCEW also
-covers Puerto Rico and the US Virgin Islands, which BEA's county tables
-do not. See [AGENTS.md](AGENTS.md) and the
-[BEA agent guide](../bea_regional_accounts/AGENTS.md) for the measured
-counts on both sides.
+The join is on `geoid`, so a code with no partner drops out. In the
+states that BEA's county rows cover, each QCEW {latest} county code with
+no BEA {latest} GDP value is a `tiger_geoid` in BEA's
+`bea_tiger_crosswalk.parquet`. Join through that file to keep those
+counties. The [BEA agent guide](../bea_regional_accounts/AGENTS.md)
+lists the areas that BEA does not cover.
+{join_loss_check}
 
 ## Suggested uses
 
 {meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID))}
 
-Beyond those attested uses: mapping county wage levels or their change
-over time; computing a region's industry mix from the NAICS-Sector rows;
-comparing public versus private employment share by county; joining to
-[us-census-tiger]({tiger_lib.tiger_base_url()}/catalog.json) county
-geometry for a choropleth, or starting from the pre-joined county
-GeoParquet asset below instead.
-
 ## Limitations
 
-QCEW covers "more than 95 percent of U.S. jobs", and the missing share
-matters. BLS's own [overview](https://www.bls.gov/cew/overview.htm) says
-QCEW "excludes proprietors, the unincorporated self-employed, unpaid
-family members, certain farm and domestic workers from having to report
-employment data, and railroad workers covered by the railroad
-unemployment insurance system". The same page excludes some elected
-officials, members of the judiciary, National Guard members and
-emergency temporary staff at the state and local level, and at the
-federal level "members of the armed forces or the Commissioned Corps of
-the National Oceanic and Atmospheric Administration". A self-employed
-contractor is therefore absent from every count here. QCEW also counts a
-job where the employer reports it, not where the worker lives. 6-digit NAICS
-detail is not carried by this collection (scope decision: NAICS Sector,
-2-digit, plus totals); the [CSV data
-slices](https://www.bls.gov/cew/additional-resources/open-data/csv-data-slices.htm)
-carry finer detail directly from BLS if needed. Metro area (`C`-prefixed)
-and state-total-only rows are out of scope for this county collection
-(the state rollup asset below is the one exception, for convenience).
+- QCEW has exclusions. The overview says: "{QUOTE_EXCLUDES}"
+  It also says: "{QUOTE_EXCLUDES_STATE_LOCAL}" and
+  "{QUOTE_EXCLUDES_FEDERAL}"
+- The table holds aggregation levels 70, 71 and 74 only. BLS lists its
+  files on the [downloadable data files]({PAGE_URL}) page.
+- The table holds county rows only. The state copy is the one
+  state-level file.
+- Some county codes do not cover each year. AGENTS.md lists them.
 """.strip()
 
 
 def _render_join_report(report: dict) -> str:
-    """One readable paragraph for a `tiger_join.join_geoid` report.
-
-    The report is a dict of measured counts. A raw dict in a published
-    agent guide reads as leaked debug output, so this renders the same
-    numbers as prose plus an example list.
-    """
+    """Markdown bullets for a `tiger_join.join_geoid` report."""
     unmatched_df = report["unmatched_df"]
     unmatched_tiger = report["unmatched_tiger"]
     lines = [
-        f"- {report['matched']:,}/{report['df_rows']:,} rows matched a "
-        f"TIGER/Line {report['tiger_vintage']} `{report['level']}` GEOID.",
-        f"- {unmatched_df['count']:,} row(s) in this collection matched no "
-        f"TIGER feature.",
+        f"- {report['matched']:,} of {report['df_rows']:,} rows have a "
+        f"TIGER/Line {report['tiger_vintage']} `{report['level']}` "
+        f"geometry. {unmatched_df['count']:,} rows have none.",
         f"- {unmatched_tiger['count']:,} of the {report['tiger_rows']:,} "
-        f"TIGER features carry no row from this collection.",
+        f"TIGER features have no row.",
     ]
     examples = unmatched_tiger["examples"]
     if examples:
-        names = ", ".join(f"{geoid} {name}" for geoid, name in examples)
-        lines.append(f"- TIGER features with no row: {names}.")
+        names = ", ".join(f"{geoid} {name}" for geoid, name in sorted(examples))
+        label = (
+            "They are" if len(examples) == unmatched_tiger["count"]
+            else "Examples"
+        )
+        lines[-1] += f" {label}: {names}."
     return "\n".join(lines)
 
 
 def _write_agents_md(
-    row_count: int, years: list, suppressed_rate: float, tiger_report: dict,
-    state_report: dict, partitions: list,
+    years: list, tiger_report: dict, state_report: dict, facts: dict,
 ) -> None:
-    base = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        "economy/qcew_county"
-    )
-    # Plain HTTPS has no directory listing, so DuckDB cannot expand a `*`
-    # in a URL: it requests the literal path and gets a 404. Every recipe
-    # below builds the partition URLs instead (verified against the
-    # published layout).
+    base = PUBLIC_COLL
+    latest = years[-1]
+    # Plain HTTPS has no directory listing. DuckDB cannot expand a `*` in
+    # a URL. Each recipe builds the list of partition URLs.
     data_glob = readme_lib.partition_list_expr(
-        base, years[0], years[-1], f"{COLLECTION_ID}.parquet",
+        base, years[0], latest, f"{COLLECTION_ID}.parquet",
     )
-    one_year = f"'{base}/year={years[-1]}/qcew_county.parquet'"
+    one_year = f"'{base}/year={latest}/qcew_county.parquet'"
+    county_url = f"{base}/{COLLECTION_ID}_county_joined.parquet"
+    state_url = f"{base}/{COLLECTION_ID}_state_joined.parquet"
     s3_base = f"{S3_BASE}/{SUB_CATALOG}/{COLLECTION_ID}"
+    level_rows = "\n".join(
+        f"| `{code}` | {title} | {n:,} |" for code, title, n in facts["levels"]
+    )
+    combined = ""
+    if facts["combined_titles"]:
+        combined = (
+            "- **A BLS code can cover two counties.** In "
+            f"{latest}: "
+            + ", ".join(f"`{g}` is \"{t}\"" for g, t in facts["combined_titles"])
+            + ".\n"
+        )
+    no_999_check = readme_lib.claim_check(
+        "qcew-no-999-area-codes",
+        f"SELECT DISTINCT geoid FROM {data_glob} WHERE geoid LIKE '%999' "
+        "LIMIT 10;",
+    )
+    estab_check = readme_lib.claim_check(
+        "qcew-establishments-never-null",
+        f"SELECT geoid, year FROM {data_glob} WHERE establishments IS NULL "
+        "LIMIT 10;",
+    )
+    own_check = readme_lib.claim_check(
+        "qcew-own-code-0-only-on-level-70",
+        f"SELECT geoid, year, agglvl_code, own_code, industry_code FROM "
+        f"{data_glob} WHERE (own_code = '0') != (agglvl_code = '70') OR "
+        "(agglvl_code = '70' AND industry_code != '10') LIMIT 10;",
+    )
+    crs_check = readme_lib.claim_check(
+        "qcew-joined-copies-declared-crs",
+        f"SELECT * FROM (SELECT DISTINCT ST_CRS(geometry) AS crs FROM "
+        f"read_parquet('{county_url}') UNION SELECT DISTINCT "
+        f"ST_CRS(geometry) FROM read_parquet('{state_url}')) WHERE crs != "
+        f"'{facts['crs_code']}';",
+    )
+    crs_check += "\n" + readme_lib.claim_check(
+        "qcew-setcrs-keeps-coordinates",
+        f"SELECT geoid FROM read_parquet('{county_url}') WHERE ST_AsWKB(geometry) "
+        "!= ST_AsWKB(ST_SetCRS(geometry, 'OGC:CRS84')) LIMIT 10;",
+    )
     text = f"""# Agent guide: QCEW county
 
-Geometry-free table, {row_count:,} rows, annual averages,
-**{years[0]}-{years[-1]}**, Hive-partitioned as `year=YYYY/` directories
-inside this collection. GeoParquet-free Parquet (no geometry column),
-zstd. Public domain. A county-level and a state-level GeoParquet, joined
-to TIGER geometry for the latest year only, ship as extra assets (see
-below); the main table never carries geometry.
+BLS QCEW annual averages by county, ownership and NAICS sector,
+{years[0]}-{latest}. One Parquet file per year, no geometry. The row
+count is `table:row_count` in [collection.json](collection.json).
 
-One year is one file:
-`{base}/year={years[-1]}/qcew_county.parquet`
+| File | URL |
+|---|---|
+| One year | `{base}/year={latest}/qcew_county.parquet` |
+| County copy, {latest}, with geometry | `{county_url}` |
+| State copy, {latest}, with geometry | `{state_url}` |
 
-Every year in one query (HTTPS cannot glob, so build the list):
+## Read every year
+
+HTTPS cannot expand a `*`, so build the list of partition URLs:
 
 ```sql
 SELECT year, count(*) FROM {data_glob} GROUP BY year ORDER BY year;
 ```
 
 On object storage (`s3://`, `gs://`, `az://`), `partition:glob` expands
-directly, no list needed. Anonymous access to this catalog's own bucket
-needs the Source Cooperative gateway's endpoint, not AWS's default one:
+directly. Anonymous access to this bucket needs the Source Cooperative
+endpoint:
 
 ```sql
 SET s3_endpoint = 'data.source.coop';
@@ -1393,72 +1681,92 @@ GROUP BY year ORDER BY year;
 
 | Column | Use |
 |---|---|
-| `geoid` | 5-digit county FIPS, or (from 2024 onward) a Connecticut Planning Region code. Joins to TIGER/Line `county` GEOID at the pinned vintage ({tiger_lib.tiger_vintage()}). |
-| `year` | The Hive partition key, and one directory per year. Read one year by naming its file. Read every year with the `generate_series` list above. A `year=*` glob works on a local copy and on object storage, never over plain HTTPS. |
-| `agglvl_code` | '70' = one row per county (totals); '71' = one row per county x ownership; '74' = one row per county x ownership x NAICS Sector. A query that does not filter on this double-counts: summing employment across all three levels for one county massively overstates it. |
-| `own_code` + `industry_code` | Together identify the ownership/industry slice on a '71' or '74' row. '70' rows always have `own_code='0'`, `industry_code='10'`. |
+| `geoid` | BLS's 5-character county code (`area_fips`). |
+| `year` | The Hive partition key. One directory per year. |
+| `agglvl_code` | The aggregation level. Filter on it in each query: a sum across levels counts each job more than once. |
+| `own_code` + `industry_code` | The ownership and industry of a '71' or '74' row. Each '70' row has `own_code = '0'` and `industry_code = '10'`, and `own_code = '0'` occurs on no other level. |
+{own_check}
 
-## Quirks a query will hit
+Rows per level in {latest}:
 
-- **Connecticut's county set changed mid-series.** BLS reported
-  Connecticut by its eight legacy counties (`09001`-`09015`) through the
-  2023 annual file, and by its nine
-  Planning Regions (`09110`-`09190`) from the 2024 annual file onward
-  (measured across all {len(years)} partitions in this release: the two
-  code sets never overlap in one year). The pinned TIGER {tiger_lib.tiger_vintage()} vintage carries
-  only the Planning Regions. A `geoid` join to TIGER for Connecticut rows
-  from {years[0]}-2023 will not match; 2024-{years[-1]} match directly.
-  Use a BLS/Census crosswalk for pre-2024 Connecticut county analysis if
-  you need it.
-- **BLS's own "999" placeholder is dropped.** Every state carries one
-  `area_fips` ending in `999` ("Unknown Or Undefined" per BLS's own
-  area_titles.csv) for establishments BLS could not allocate to a named
-  county. It has no GEOID and is excluded from this collection entirely
-  (measured: 51 such rows per year, one per state/territory reporting
-  one, dropped before any row reached this table).
-- **Suppression is flag-driven, not value-driven.** `disclosure_code`,
-  `lq_disclosure_code` and `oty_disclosure_code` each independently
-  decide whether their own group of value columns is NULL on a row;
-  `tools/lib/nulls.py`'s `suppress_to_null` assumes the sentinel lives in
-  the column being nulled itself, which does not fit QCEW's
-  separate-flag design, so this builder nulls value columns directly
-  from their flag column instead and records the reason in
-  `value_suppressed`/`lq_suppressed`/`oty_suppressed`. Measured
-  {suppressed_rate}% of rows have `value_suppressed` set. A **real**
-  zero still occurs in `employment`/`total_wages`/etc. on a
-  non-suppressed row (measured: thousands of such rows across
-  {years[0]}-{years[-1]}) — `tools/lib/nulls.py`'s
-  `assert_no_zero_filled` was not run for that reason; it would raise on
-  this dataset's genuine data.
-- **establishments is never withheld**, even on a row where every other
-  value column is NULL for disclosure. Do not expect it to be NULL
-  alongside `employment`.
-- **Location quotients on a '74' row are per-ownership**, not combined
-  across ownership types. `lq_employment` on a private-sector
-  manufacturing row answers "how concentrated is this county's *private*
-  manufacturing employment", not "how concentrated is manufacturing here
-  overall". The joined copy's `dominant_sector_lq` column (below) is
-  computed by this catalog across all ownership types combined, for
-  exactly this reason.
-- **No 6-digit NAICS.** `industry_code` stops at NAICS Sector (2-digit,
-  for example `31-33` Manufacturing); finer detail is out of this
-  collection's scope (see README Limitations).
+| `agglvl_code` | `agglvl_title` | Rows |
+|---|---|---:|
+{level_rows}
 
-## Measured TIGER join (latest year, county joined copy)
+## Quirks
+
+- **Some county codes do not cover each year.** The table below lists
+  each group of codes that starts after {years[0]} or ends before
+  {latest}. The last column counts the codes of the group that have a
+  row in the county copy.
+
+  | State | Codes | Code range | First year | Last year | In county copy |
+  |---|---:|---|---|---|---:|
+{_indent(_partial_code_rows(facts))}
+
+  For Connecticut, BLS's note [New 2024 Connecticut
+  Counties]({CT_NOTE_URL}) says: "{QUOTE_CT_REQUEST}" It also says:
+  "{QUOTE_CT_MAPPING}" and "{QUOTE_CT_YEARS}"
+{combined}- **The builder drops area codes that end in `999`.** BLS's
+  area_titles.csv names them "Unknown Or Undefined".
+- **Suppression has three flags.** BLS's [file layout]({LAYOUT_URL})
+  describes `disclosure_code` as: "{QUOTE_DISCLOSURE_CODE}" The builder
+  writes NULL in a group of value columns where the flag of that group
+  is `N`: `disclosure_code` for `employment`, `total_wages`,
+  `avg_weekly_wage` and `avg_annual_pay`, `lq_disclosure_code` for the
+  `lq_*` columns, and `oty_disclosure_code` for the over-the-year
+  columns. `value_suppressed`, `lq_suppressed` and `oty_suppressed` hold
+  the reason.
+- **A 0 is not a suppressed value.** {facts['n_real_zero']:,} rows with
+  no `value_suppressed` hold a 0 in `employment`, `total_wages`,
+  `avg_weekly_wage` or `avg_annual_pay`.
+- **`establishments` is NULL on no row**, also where `value_suppressed`
+  is set.
+- **`lq_*` columns are per ownership.** They are BLS's values for the
+  `own_code` and `industry_code` of the row. The county copy's
+  `dominant_sector_lq` is this catalog's value across ownership.
+
+{no_999_check}
+{estab_check}
+
+## Joined copies and CRS
+
+County copy:
 
 {_render_join_report(tiger_report)}
 
-## Measured TIGER join (latest year, state rollup)
+State copy:
 
 {_render_join_report(state_report)}
 
-## Recipes (all run against this release's output)
-
-Every partition, one query:
+**CRS.** Both files declare {facts['crs_name']} (`{facts['crs_code']}`),
+not OGC:CRS84. DuckDB 1.5 and 2.0 read the column as
+`GEOMETRY('{facts['crs_code']}')`. They read a GeoParquet column with no
+declared CRS as `GEOMETRY('OGC:CRS84')`. `ST_Intersects` between the two
+stops with a Binder Error. `ST_SetCRS(geometry, 'OGC:CRS84')` changes
+the declared CRS and moves no coordinate, and the comparison then runs.
+This query uses it:
 
 ```sql
-SELECT year, count(*) FROM {data_glob} GROUP BY year ORDER BY year;
+INSTALL spatial; LOAD spatial;
+SELECT geoid, area_title, ST_CRS(geometry) AS declared_crs
+FROM read_parquet('{county_url}')
+WHERE ST_Contains(ST_SetCRS(geometry, 'OGC:CRS84'),
+                  ST_SetCRS(ST_Point(-118.24, 34.05), 'OGC:CRS84'));
 ```
+{crs_check}
+
+**Derived columns of the county copy.** The asset's `table:columns` in
+collection.json defines each one. Three limits:
+
+- `any_suppressed` is true on {facts['n_any_suppressed']} rows. A
+  withheld government row adds nothing to `public_employment`, so
+  `public_share_pct` is a lower bound on those rows.
+- `dominant_sector_code` is NULL on {facts['n_dominant_null']} rows.
+- `employment_5yr_ago` and `emp_5yr_pct_change` are NULL on
+  {facts['n_5yr_null']} rows.
+
+## Recipes
 
 County totals for one year:
 
@@ -1468,8 +1776,8 @@ FROM read_parquet({one_year})
 WHERE agglvl_code = '70';
 ```
 
-Public-sector share of employment by county, from the '71' (by
-ownership) rows:
+Public-sector employment by county. `own_code = '0'` is on the '70' row
+only, so the query reads levels 70 and 71:
 
 ```sql
 SELECT geoid,
@@ -1480,13 +1788,7 @@ WHERE agglvl_code IN ('70','71')
 GROUP BY geoid;
 ```
 
-The `agglvl_code IN ('70','71')` filter is what makes this work.
-`own_code='0'` appears only on a '70' row, so the query must read both
-levels to get a total. Measured on this release: all
-{tiger_report['df_rows']:,} county codes return a `total_emp` equal to
-their own '70' row.
-
-Manufacturing employment by county, latest year, NULL-safe:
+Private manufacturing employment by county, with the suppression reason:
 
 ```sql
 SELECT geoid, area_title, employment, value_suppressed
@@ -1495,50 +1797,43 @@ WHERE agglvl_code = '74'
   AND industry_code = '31-33' AND own_code = '5';
 ```
 
-The county joined copy (no partition glob needed; one file, latest year
-only):
+The county copy:
 
 ```sql
-INSTALL spatial; LOAD spatial;
 SELECT geoid, area_title, avg_annual_pay, dominant_sector_title, public_share_pct
 FROM read_parquet(
-  'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/{COLLECTION_ID}_county_joined.parquet'
+  '{county_url}'
 )
 ORDER BY avg_annual_pay DESC LIMIT 10;
 ```
 
 ## How this file was built
 
-`tools/build_qcew.py` downloads BLS's 11 annual single-file zips
-(2015-{years[-1]}), filters each to aggregation levels 70/71/74 and drops
-`%999` area codes, decodes `own_code`/`industry_code`/`agglvl_code` from
-BLS's own published title CSVs, nulls a value column wherever its own
-flag column reads `'N'`, and writes one `year=YYYY/qcew_county.parquet`
-per year via DuckDB `COPY ... ORDER BY geoid, agglvl_code, own_code,
-industry_code`. The county and state joined copies go through
-`tools/lib/tiger_join.py`'s `join_geoid`, then write directly via
-geopandas `to_parquet(write_covering_bbox=True)` (not gpio: see
-`tiger_join._write_geoparquet`'s docstring for why), then get their rows
-reordered along a Hilbert curve with DuckDB `ST_Hilbert`. Tiling passes
-`--no-collapse` to `tylertoo`, overriding this
-catalog's sparse-polygon default: counties fully tile the country at
-every zoom and should never collapse to points the way a scattered mine
-or airfield layer should.
+`tools/build_qcew.py` downloads BLS's annual single-file zip of each
+year ({len(years)} files, {years[0]}-{latest}). It keeps aggregation
+levels 70, 71 and 74 and drops `%999` area codes. It reads the titles of
+`own_code`, `industry_code`, `agglvl_code` and `area_fips` from BLS's
+title CSVs. It writes NULL in a value group where the flag of that group
+is `N`, and writes one `year=YYYY/qcew_county.parquet` per year, sorted
+by `geoid`, `agglvl_code`, `own_code` and `industry_code`. The joined
+copies go through `tools/lib/tiger_join.py`. Tiling passes
+`--no-collapse` to `tylertoo`.
 
 ## Related collections
 
 - [us-census-tiger]({tiger_lib.tiger_base_url()}/catalog.json): the
-  `county` and `state` geometry this collection's joined copies use.
-- `economy/bea_regional_accounts` (built, same catalog): county, state
-  and region personal income and GDP. It joins on `geoid` and `year`.
-  See the output-per-job recipe in this collection's README. BEA folds
-  Virginia independent cities and Hawaii's Kalawao into combination
-  codes, so resolve those through that collection's
-  `bea_tiger_crosswalk.parquet` before you join. BEA's county tables do
-  not cover Puerto Rico or the US Virgin Islands, which this collection
-  does.
+  source of the county and state geometry.
+- [`economy/bea_regional_accounts`](../bea_regional_accounts/AGENTS.md):
+  county, state and region personal income and GDP, with `geoid` and
+  `year`. This collection's README has an output-per-job query and the
+  measured join loss.
 """
     (COLL_DIR / "AGENTS.md").write_text(text.strip() + "\n")
+
+
+def _indent(text: str, prefix: str = "  ") -> str:
+    """Indent each line, so that a block stays inside a list item."""
+    return "\n".join(prefix + line for line in text.splitlines())
 
 
 if __name__ == "__main__":

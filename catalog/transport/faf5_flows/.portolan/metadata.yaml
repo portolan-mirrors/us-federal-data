@@ -1,39 +1,31 @@
-# Authored facts for transport/faf5_flows. Never hand-type a measured
-# number (row count, year range, partition sizes) here:
-# tools/build_faf5.py injects those into collection.json, README.md and
-# AGENTS.md at build time.
+# Authored facts for transport/faf5_flows. Do not type a measured number
+# here. tools/build_faf5.py measures the data and writes the numbers into
+# collection.json, README.md and AGENTS.md.
 source_name: FHWA/BTS Freight Analysis Framework, version 5 (FAF5) Regional Database
 source_page: https://faf.ornl.gov/faf5/
 tagline: >-
-  Zone-to-zone freight flows by commodity and mode, FAF5's base year 2017
-  through annual estimates to 2024 and decadal forecasts to 2050: tons,
-  value and ton-miles, modeled, not observed.
+  Freight flows between FAF5 zones by commodity and mode: estimated tons,
+  value and ton-miles for the base year, the annual years and the
+  forecast years.
 suggested_uses:
   - >-
-    Minnesota's statewide freight plan states "the freight forecast for
-    this freight plan is based on Federal Highway Administration's (FHWA)
-    Freight Analysis Framework (FAF)" and that "FAF 5 data is used to
+    The MinnesotaGO Statewide Freight Plan states: "FAF 5 data is used to
     estimate the freight tonnage and value by mode in Minnesota by 2050 and
-    is the primary data utilized for the freight forecasts in this plan"
-    ([MinnesotaGO Statewide Freight
-    Plan](https://www.dot.state.mn.us/minnesotago/freight/4-forecasts.html)).
-  - >-
-    FHWA and BTS describe FAF as integrating "data from a variety of
-    sources to create a comprehensive picture of freight movement among
-    states and major metropolitan areas by all modes of transportation,"
-    which is this exact regional database
-    ([faf.ornl.gov/faf5](https://faf.ornl.gov/faf5/)).
+    is the primary data utilized for the freight forecasts in this plan."
+    ([Freight
+    Forecasts](https://www.dot.state.mn.us/minnesotago/freight/4-forecasts.html))
 license: other
 license_title: Public domain (US government work)
 license_url: https://www.usa.gov/government-copyright
 license_note: >-
-  faf.ornl.gov carries no separate copyright notice on the regional
-  database download itself; this builder treats it as a US-government
-  work (17 U.S.C. 105), the same basis this catalog uses for every other
-  federal statistical source, and the basis BTS states explicitly for the
-  sibling `faf5_zones` and `faf5_network` NTAD layers built from the same
-  FAF5 program ("This NTAD dataset is a work of the United States
-  government ... available for unrestricted public use").
+  The FAF5 program page has no license statement for the regional
+  database. This catalog treats the database as a work of the US
+  government (17 U.S.C. 105). The [NTAD item
+  record](https://www.arcgis.com/sharing/rest/content/items/539fdab88ee74e38b28959494965ace2?f=json)
+  for the FAF5 Regions layer of the same program states: "This NTAD dataset is a work of the United States
+  government as defined in 17 U.S.C. § 101 and as such are not protected
+  by any U.S. copyrights. This work is available for unrestricted public
+  use."
 attribution: >-
   U.S. Department of Transportation, Bureau of Transportation Statistics
   and Federal Highway Administration, Freight Analysis Framework, version 5
@@ -45,15 +37,14 @@ providers:
   - name: Bureau of Transportation Statistics
     description: >-
       Statistical agency of the US Department of Transportation. Produces
-      FAF5 with the Federal Highway Administration, built on the Census
-      Bureau's Commodity Flow Survey plus international trade, agriculture
-      and other administrative data.
+      the Freight Analysis Framework with support from the Federal Highway
+      Administration.
     roles: [producer, licensor]
     url: https://www.bts.gov/
   - name: Oak Ridge National Laboratory
     description: >-
-      Developed FAF5's estimation methodology for BTS and FHWA, hosts the
-      regional database download and the FAF5 Data Tabulation Tool.
+      Hosts the FAF5 program page, the regional database download and the
+      FAF5 Data Tabulation Tool.
     roles: [producer]
     url: https://faf.ornl.gov/faf5/
 source_assets:
@@ -64,66 +55,54 @@ source_assets:
     roles: [source]
     local_path: staging/faf5/FAF5.7.1.zip
     description: >-
-      The exact release this collection was built from: one wide CSV, one
-      row per origin/destination/commodity/mode/trade-type/distance-band
-      combination, with a tons/value/current_value/ton-miles column per
-      year.
+      The release that this collection holds. One wide CSV with a tons,
+      value and ton-miles column for each year.
   - key: source-metadata-workbook
     href: https://faf.ornl.gov/faf5/data/FAF5_metadata.xlsx
     type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
-    title: FAF5_metadata.xlsx (data dictionary and official code lists)
+    title: FAF5_metadata.xlsx (data dictionary and code lists)
     roles: [metadata]
     local_path: staging/faf5/FAF5_metadata.xlsx
     description: >-
-      ORNL's own data dictionary, and the Commodity (SCTG2), Mode, Trade
-      Type and Distance Band code -> description tables this collection
-      decodes at build time, plus the Domestic/Foreign zone lookups
-      faf5_zones ships.
+      The data dictionary and the Commodity (SCTG2), Mode, Trade Type and
+      Distance Band code tables. The builder reads the column definitions
+      and the `_description` text from it.
 source_links:
+  - key: source-version-history
+    rel: related
+    href: https://faf.ornl.gov/faf5/VersionDescription.aspx
+    type: text/html
+    title: FAF5 version history
   - key: source-user-guide
     rel: related
     href: https://www.bts.gov/sites/bts.dot.gov/files/2021-02/FAF5-User-Guide.pdf
     type: application/pdf
-    title: FAF5 User Guide
-    description: >-
-      BTS's narrative guide to the FAF5 program and its data products. A
-      link, not an asset: this catalog holds no cached copy to checksum
-      honestly.
+    title: FAF5 User Guide (PDF)
   - key: source-sctg
     rel: related
     href: https://www.census.gov/programs-surveys/cfs/technical-documentation/commodity-codes.2012.html
     type: text/html
-    title: Census Bureau Standard Classification of Transported Goods (SCTG) commodity codes
-    description: >-
-      The Census Bureau's 5-digit SCTG, used in its Commodity Flow Survey,
-      that this catalog's 2-digit `sctg2` (decoded from ORNL's own FAF5
-      workbook) is the first-two-digit level of.
+    title: Census Bureau Commodity Flow Survey commodity codes
 links:
   - rel: related
     href: https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_zones/collection.json
     type: application/json
-    title: transport/faf5_zones (the origin/destination zone geometry)
+    title: transport/faf5_zones (the zone polygons and the county crosswalk)
   - rel: related
     href: https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/collection.json
     type: application/json
-    title: transport/faf5_network (FAF5 highway network with assigned truck flows)
+    title: transport/faf5_network (the FAF5 highway network with assigned truck tonnage)
   - rel: related
     href: https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/collection.json
     type: application/json
-    title: economy/qcew_county (county industry employment, joinable via faf5_zones' county crosswalk)
+    title: economy/qcew_county (county employment, joined through the faf5_zones county crosswalk)
 changes_note: >-
-  Changes from the source: the one wide FAF5.7.1 CSV (one row per
-  origin/destination/commodity/mode/trade-type/distance-band combination,
-  with a `tons_YYYY`/`value_YYYY`/`current_value_YYYY`/
-  `tmiles_YYYY` column per year) is reshaped into a long table, one row
-  per combination per year, and partitioned by year as Hive `year=YYYY`
-  directories (base year 2017, annual estimates 2018-2024, decadal
-  forecasts 2030/2035/2040/2045/2050). `current_value` (nominal dollars)
-  only exists for 2018-2024 in the source and is NULL for 2017 and every
-  forecast year, which is a source gap, not a withheld value.
-  `sctg2`/`dms_mode`/`fr_inmode`/`fr_outmode`/`trade_type`/`dist_band` are
-  decoded into sibling `_description` columns from ORNL's own
-  FAF5_metadata.xlsx code tables, joined at build time rather than
-  hand-transcribed; the code columns themselves are kept verbatim.
-  Columns marked *Derived.* are computed by this catalog; every other
-  value is as BTS/FHWA published it.
+  Changes from the source: the source is one wide CSV with a
+  `tons_YYYY`, `value_YYYY`, `current_value_YYYY` and `tmiles_YYYY`
+  column for each year. This catalog writes one row for each CSV row and
+  year, in one Hive `year=YYYY` partition for each year. The source has
+  a `current_value` column for some years only, and the other years hold
+  NULL. The `_description` columns hold the text of each code from the
+  FAF5_metadata.xlsx code tables. The code columns keep the source
+  values. Columns marked *Derived.* are computed by this catalog; every
+  other value is as BTS and FHWA published it.

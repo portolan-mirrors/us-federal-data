@@ -15,7 +15,9 @@ one): ``source_name``, ``source_page``, ``license``, ``license_title``,
 ``changes_note``, ``release``, ``tagline`` (one authored sentence for a
 catalog-level collections table; see ``lib.stac.catalog_table_row``),
 ``suggested_uses`` (a list of attributed, linked real uses; see
-``lib.metadata.render_suggested_uses``).
+``lib.metadata.render_suggested_uses``), ``schema_families`` (column
+patterns that the README schema table shows as one row each; see
+``lib.readme.schema_table``).
 
 ``source_assets`` and ``source_links`` both name a source this collection
 was built from (see ``lib.stac.source_asset_links``), and both render in

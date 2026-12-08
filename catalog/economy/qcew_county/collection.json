@@ -10,7 +10,7 @@
   ],
   "id": "economy/qcew_county",
   "title": "QCEW county",
-  "description": "BLS's [Quarterly Census of Employment and Wages](https://www.bls.gov/cew/) (QCEW), annual averages, county level: 1,281,324 rows of establishments, employment, wages and location quotients across 2015-2025, by county (or Connecticut Planning Region), NAICS Sector (2-digit) and ownership (federal/state/local government or private). QCEW \"publishes a quarterly count of employment and wages reported by employers covering more than 95 percent of U.S. jobs\" (BLS's own [overview](https://www.bls.gov/cew/overview.htm)). Measured 29.6% of value cells are withheld under BLS disclosure rules and carried as NULL plus a reason column, never a zero. Partitioned by year as Hive `year=YYYY` directories; a county-level and a state-level GeoParquet joined to [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) geometry ship as additional latest-year assets. Read the [AGENTS.md](AGENTS.md) guide for the partition glob, the suppression columns and the Connecticut county/Planning Region quirk. Source: BLS Quarterly Census of Employment and Wages (QCEW) (https://www.bls.gov/cew/). License: Public domain (US government work).",
+  "description": "BLS [Quarterly Census of Employment and Wages](https://www.bls.gov/cew/) (QCEW) annual averages by county, ownership and NAICS sector, 2015-2025: 1,281,324 rows of establishments, employment, wages and location quotients. BLS's [overview](https://www.bls.gov/cew/overview.htm) says QCEW \"publishes a quarterly count of employment and wages reported by employers covering more than 95 percent of U.S. jobs\". 29.6% of rows have withheld employment and wage values. Those values are NULL, and a reason column says why. One Parquet file per year in Hive `year=YYYY` directories, with no geometry. A county and a state GeoParquet copy of the 2025 totals carry [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) geometry. Read [AGENTS.md](AGENTS.md) for the partition access pattern, the suppression columns, the county codes that change in the series and the CRS of the joined copies. Source: BLS Quarterly Census of Employment and Wages (QCEW) (https://www.bls.gov/cew/downloadable-data-files.htm). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "employment",
@@ -26,7 +26,7 @@
   "providers": [
     {
       "name": "U.S. Bureau of Labor Statistics",
-      "description": "Federal statistical agency within the Department of Labor. QCEW is built from administrative unemployment-insurance tax records that state workforce agencies file with BLS every quarter, covering \"more than 95 percent of U.S. jobs\" (BLS's own description of the program) by county, metropolitan area, state and nation, by industry and ownership sector.",
+      "description": "Produces the Quarterly Census of Employment and Wages. BLS's QCEW overview page says the program \"publishes a quarterly count of employment and wages reported by employers covering more than 95 percent of U.S. jobs\".",
       "roles": [
         "producer",
         "licensor"
@@ -70,12 +70,12 @@
     {
       "name": "geoid",
       "type": "string",
-      "description": "5-digit county (or Connecticut Planning Region) FIPS code. Joins to US Census TIGER/Line `county` GEOID. BLS calls this column `area_fips`."
+      "description": "BLS's 5-character area code (area_fips) of a county or county equivalent. The county-joined copy matches each code of the latest year to a TIGER/Line county GEOID."
     },
     {
       "name": "area_title",
       "type": "string",
-      "description": "BLS's own area name (for example 'Autauga County, Alabama'), decoded from BLS's area_titles.csv. Informational; `geoid` is the join key."
+      "description": "BLS's area name (for example 'Autauga County, Alabama'), from BLS's area_titles.csv."
     },
     {
       "name": "year",
@@ -85,112 +85,112 @@
     {
       "name": "agglvl_code",
       "type": "string",
-      "description": "QCEW aggregation-level code. '70' = county total, all industries, all ownership; '71' = county total by ownership sector; '74' = county by NAICS Sector (2-digit) by ownership sector. Decoded from BLS's agglevel_titles.csv."
+      "description": "QCEW aggregation-level code. '70' = county total, all industries, all ownership; '71' = county total by ownership sector; '74' = county by NAICS sector by ownership sector."
     },
     {
       "name": "agglvl_title",
       "type": "string",
-      "description": "Derived. agglvl_code decoded."
+      "description": "Derived. BLS's title of agglvl_code, from agglevel_titles.csv."
     },
     {
       "name": "own_code",
       "type": "string",
-      "description": "QCEW ownership code: '0' total covered, '1' federal government, '2' state government, '3' local government, '5' private. Only present (not '0') on agglvl_code 71 and 74 rows."
+      "description": "QCEW ownership code: '0' total covered, '1' federal government, '2' state government, '3' local government, '5' private. '0' occurs only on agglvl_code '70' rows."
     },
     {
       "name": "own_title",
       "type": "string",
-      "description": "Derived. own_code decoded."
+      "description": "Derived. BLS's title of own_code, from ownership_titles.csv."
     },
     {
       "name": "industry_code",
       "type": "string",
-      "description": "NAICS Sector code ('10' = total, all industries; otherwise a 2-digit NAICS sector, for example '31-33' Manufacturing). 6-digit NAICS detail is not carried by this collection's scope decision."
+      "description": "'10' = total, all industries; otherwise a NAICS sector code (for example '31-33')."
     },
     {
       "name": "industry_title",
       "type": "string",
-      "description": "Derived. industry_code decoded."
+      "description": "Derived. BLS's title of industry_code, from industry_titles.csv."
     },
     {
       "name": "establishments",
       "type": "int64",
-      "description": "Annual average of quarterly establishment counts. Not withheld by BLS disclosure rules even when the other value columns in the same row are (measured: this column holds a real value on every disclosure_code='N' row in the source)."
+      "description": "Annual average of quarterly establishment counts. NULL on no row, also where value_suppressed is set."
     },
     {
       "name": "employment",
       "type": "int64",
-      "description": "Annual average of monthly employment levels. NULL where BLS withheld it (see value_suppressed); never a zero standing in for a withheld value. A real zero can still occur here when BLS itself reports zero (not withheld)."
+      "description": "Annual average of monthly employment levels. NULL where value_suppressed is set. A 0 on another row is a value that BLS published as 0."
     },
     {
       "name": "total_wages",
       "type": "int64",
-      "description": "Sum of the four quarterly total wage levels, dollars. Same NULL/zero rule as employment."
+      "description": "Total annual wages, dollars. NULL where value_suppressed is set."
     },
     {
       "name": "avg_weekly_wage",
       "type": "int64",
-      "description": "Average weekly wage, dollars. Same NULL/zero rule as employment."
+      "description": "Average weekly wage, dollars. NULL where value_suppressed is set."
     },
     {
       "name": "avg_annual_pay",
       "type": "int64",
-      "description": "Average annual pay per worker, dollars (BLS's own derived figure from employment and wage levels). Same NULL/zero rule as employment."
+      "description": "Average annual pay, dollars. NULL where value_suppressed is set."
     },
     {
       "name": "value_suppressed",
       "type": "string",
-      "description": "Derived. Reason employment/total_wages/avg_weekly_wage/avg_annual_pay are NULL on this row, or NULL if they are not withheld. One shared reason column rather than four identical siblings, because BLS drives all four from the single disclosure_code flag together."
+      "description": "Derived. Set where BLS's disclosure_code is 'N'. employment, total_wages, avg_weekly_wage and avg_annual_pay are then NULL. NULL on each other row."
     },
     {
       "name": "lq_establishments",
       "type": "double",
-      "description": "Location quotient of establishments versus the US as a whole, as BLS computes and publishes it for this exact own_code x industry_code row (not recomputed by this catalog). 1.00 = same share as the nation."
+      "description": "BLS's location quotient of establishments relative to the U.S., for the own_code and industry_code of the row."
     },
     {
       "name": "lq_employment",
       "type": "double",
-      "description": "Location quotient of employment, BLS's own figure for this row."
+      "description": "BLS's location quotient of employment for the row."
     },
     {
       "name": "lq_total_wages",
       "type": "double",
-      "description": "Location quotient of total wages, BLS's own figure for this row."
+      "description": "BLS's location quotient of total wages for the row."
     },
     {
       "name": "lq_avg_annual_pay",
       "type": "double",
-      "description": "Location quotient of average annual pay, BLS's own figure for this row."
+      "description": "BLS's location quotient of average annual pay for the row."
     },
     {
       "name": "lq_suppressed",
       "type": "string",
-      "description": "Derived. Reason the four lq_* columns are NULL on this row, or NULL if not withheld."
+      "description": "Derived. Set where BLS's lq_disclosure_code is 'N'. The four lq_* columns are then NULL."
     },
     {
       "name": "emp_change",
       "type": "int64",
-      "description": "Over-the-year change in employment versus the same row one year earlier, BLS's own figure."
+      "description": "BLS's over-the-year change in employment."
     },
     {
       "name": "emp_pct_change",
       "type": "double",
-      "description": "Over-the-year percent change in employment, BLS's own figure."
+      "description": "BLS's over-the-year percent change in employment."
     },
     {
       "name": "avg_annual_pay_change",
       "type": "int64",
-      "description": "Over-the-year change in average annual pay, dollars, BLS's own figure."
+      "description": "BLS's over-the-year change in average annual pay, dollars."
     },
     {
       "name": "avg_annual_pay_pct_change",
       "type": "double",
-      "description": "Over-the-year percent change in average annual pay, BLS's own figure."
+      "description": "BLS's over-the-year percent change in average annual pay."
     },
     {
       "name": "oty_suppressed",
       "type": "string",
-      "description": "Derived. Reason the four oty_* (over-the-year) columns are NULL on this row, or NULL if not withheld."
+      "description": "Derived. Set where BLS's oty_disclosure_code is 'N'. The four over-the-year columns are then NULL."
     }
   ],
   "assets": {
@@ -210,7 +210,7 @@
       "href": "./qcew_county.pmtiles",
       "type": "application/vnd.pmtiles",
       "title": "QCEW county joined copy, PMTiles (layer: counties)",
-      "description": "Vector tiles of the 2025 county totals joined to TIGER geometry, carrying the properties the five named styles use.",
+      "description": "Vector tiles of the 2025 county totals from the county-joined copy, with the properties that the map styles use.",
       "roles": [
         "visual"
       ],
@@ -247,7 +247,7 @@
       "href": "./styles/dominant-industry.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Dominant industry",
-      "description": "Categorical fill by each county's highest-location-quotient NAICS sector (employment at least 50 jobs), giving an 'economic character' map of the country.",
+      "description": "Categorical fill by each county's highest-location-quotient NAICS sector among sectors with at least 50 jobs (dominant_sector_code).",
       "roles": [
         "style"
       ],
@@ -269,7 +269,7 @@
       "href": "./styles/suppression-coverage.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Suppressed cell coverage",
-      "description": "Sequential red fill by the share of this county's county-by-sector-by-ownership cells BLS withheld, so a reader does not mistake a data gap for a real zero.",
+      "description": "Sequential red fill by the share of the county's sector-by-ownership rows that BLS withheld (sector_suppressed_pct).",
       "roles": [
         "style"
       ],
@@ -280,7 +280,7 @@
       "href": "./thumbnail.png",
       "type": "image/png",
       "title": "Thumbnail rendered from the default style",
-      "description": "County choropleth of average annual pay, latest year.",
+      "description": "County choropleth of average annual pay, 2025, rendered from the default style.",
       "roles": [
         "thumbnail"
       ],
@@ -428,9 +428,116 @@
       ],
       "file:size": 44694237,
       "file:checksum": "122079f5b8c8562c8641046e2b2b980e8ce6d269a3f16ca24718b81524f3e1a97a9e",
-      "description": "County totals for the latest year, pre-joined to TIGER county/Planning Region geometry, plus the derived columns the map styles use (public_share_pct, dominant_sector_code, emp_5yr_pct_change, sector_suppressed_pct).",
+      "description": "County totals for 2025 (the '70' rows) with TIGER/Line 2026 county geometry, plus the derived columns that the map styles use. One row per county code. The geometry column declares NAD83 (EPSG:4269).",
       "table:primary_geometry": "geometry",
-      "table:row_count": 3224
+      "table:row_count": 3224,
+      "table:columns": [
+        {
+          "name": "geoid",
+          "type": "string",
+          "description": "TIGER/Line 2026 county GEOID. It equals the geoid of the main table."
+        },
+        {
+          "name": "area_title",
+          "type": "string",
+          "description": "BLS's area name from area_titles.csv."
+        },
+        {
+          "name": "establishments",
+          "type": "int64",
+          "description": "Annual average of quarterly establishment counts, 2025, all industries, all ownership."
+        },
+        {
+          "name": "employment",
+          "type": "int64",
+          "description": "Annual average of monthly employment levels, 2025, all industries, all ownership."
+        },
+        {
+          "name": "total_wages",
+          "type": "int64",
+          "description": "Total annual wages, 2025, dollars."
+        },
+        {
+          "name": "avg_weekly_wage",
+          "type": "int64",
+          "description": "Average weekly wage, 2025, dollars."
+        },
+        {
+          "name": "avg_annual_pay",
+          "type": "int64",
+          "description": "Average annual pay, 2025, dollars."
+        },
+        {
+          "name": "value_suppressed",
+          "type": "int32",
+          "description": "The value_suppressed of the county's '70' row. 0 of 3,224 rows hold a value, so the file stores the column as an all-NULL integer column."
+        },
+        {
+          "name": "public_employment",
+          "type": "int64",
+          "description": "Derived. Sum of employment on the county's '71' rows with own_code 1, 2 or 3 (federal, state and local government). A withheld row adds nothing to the sum."
+        },
+        {
+          "name": "any_suppressed",
+          "type": "bool",
+          "description": "Derived. True where one or more of those government rows is withheld. public_employment and public_share_pct are then lower bounds. True on 169 rows."
+        },
+        {
+          "name": "public_share_pct",
+          "type": "double",
+          "description": "Derived. public_employment / employment * 100, 1 decimal."
+        },
+        {
+          "name": "sector_suppressed_pct",
+          "type": "double",
+          "description": "Derived. Share of the county's '74' rows with value_suppressed set, percent, 1 decimal."
+        },
+        {
+          "name": "dominant_sector_code",
+          "type": "string",
+          "description": "Derived. The industry_code with the highest dominant_sector_lq among sectors with at least 50 jobs in the county. NULL on 29 rows, where no sector qualifies."
+        },
+        {
+          "name": "dominant_sector_title",
+          "type": "string",
+          "description": "Derived. The industry_title of dominant_sector_code."
+        },
+        {
+          "name": "dominant_sector_lq",
+          "type": "double",
+          "description": "Derived. (sector employment / county employment) / (national sector employment / national employment). Sector employment is the sum over the ownership rows of the sector. This is not BLS's lq_employment, which is per ownership."
+        },
+        {
+          "name": "employment_5yr_ago",
+          "type": "int64",
+          "description": "employment of the same geoid in 2020. NULL on 9 rows, where the geoid has no row in that year."
+        },
+        {
+          "name": "emp_5yr_pct_change",
+          "type": "double",
+          "description": "Derived. (employment - employment_5yr_ago) / employment_5yr_ago * 100, 1 decimal."
+        },
+        {
+          "name": "year",
+          "type": "int64",
+          "description": "Calendar year of the row."
+        },
+        {
+          "name": "NAMELSAD",
+          "type": "string",
+          "description": "The NAMELSAD of the TIGER/Line 2026 county feature."
+        },
+        {
+          "name": "geometry",
+          "type": "geometry",
+          "description": "Derived. TIGER/Line 2026 county polygon geometry, joined on geoid. The file declares the CRS as NAD83 (EPSG:4269)."
+        },
+        {
+          "name": "bbox",
+          "type": "struct",
+          "description": "Derived. GeoParquet 1.1 bounding-box covering column."
+        }
+      ]
     },
     "data-state-joined": {
       "href": "./qcew_county_state_joined.parquet",
@@ -443,7 +550,69 @@
       "file:checksum": "12206e9bb0faa186d1d0cfe60f4087e43cb3e0cad70ffe5645a42e4a66df698d6bc7",
       "table:primary_geometry": "geometry",
       "table:row_count": 53,
-      "description": "State totals for the latest year, pre-joined to TIGER state geometry: the state-level counterpart to data-county-joined, for a reader who wants a state rather than a county map."
+      "description": "BLS's state total rows for 2025 with TIGER/Line 2026 state geometry. The geometry column declares NAD83 (EPSG:4269).",
+      "table:columns": [
+        {
+          "name": "geoid",
+          "type": "string",
+          "description": "TIGER/Line 2026 state GEOID (2-digit state FIPS code)."
+        },
+        {
+          "name": "area_title",
+          "type": "string",
+          "description": "BLS's area name from area_titles.csv."
+        },
+        {
+          "name": "establishments",
+          "type": "int64",
+          "description": "Annual average of quarterly establishment counts, 2025, all industries, all ownership."
+        },
+        {
+          "name": "employment",
+          "type": "int64",
+          "description": "Annual average of monthly employment levels, 2025, all industries, all ownership."
+        },
+        {
+          "name": "total_wages",
+          "type": "int64",
+          "description": "Total annual wages, 2025, dollars."
+        },
+        {
+          "name": "avg_weekly_wage",
+          "type": "int64",
+          "description": "Average weekly wage, 2025, dollars."
+        },
+        {
+          "name": "avg_annual_pay",
+          "type": "int64",
+          "description": "Average annual pay, 2025, dollars."
+        },
+        {
+          "name": "value_suppressed",
+          "type": "int32",
+          "description": "The value_suppressed of BLS's state total row. NULL on each row of this file."
+        },
+        {
+          "name": "year",
+          "type": "int64",
+          "description": "Calendar year of the row."
+        },
+        {
+          "name": "NAMELSAD",
+          "type": "string",
+          "description": "The NAMELSAD of the TIGER/Line 2026 state feature."
+        },
+        {
+          "name": "geometry",
+          "type": "geometry",
+          "description": "Derived. TIGER/Line 2026 state polygon geometry, joined on geoid. The file declares the CRS as NAD83 (EPSG:4269)."
+        },
+        {
+          "name": "bbox",
+          "type": "struct",
+          "description": "Derived. GeoParquet 1.1 bounding-box covering column."
+        }
+      ]
     },
     "source-industry-titles": {
       "href": "https://data.bls.gov/cew/doc/titles/industry/industry_titles.csv",
@@ -474,7 +643,7 @@
       "roles": [
         "metadata"
       ],
-      "description": "BLS's own agglvl_code -> agglvl_title lookup, the file this collection's filter to county-level aggregation levels (70, 71, 74) is checked against at build time.",
+      "description": "BLS's own agglvl_code -> agglvl_title lookup, the file this collection's derived agglvl_title column is decoded from at build time.",
       "file:size": 2750,
       "file:checksum": "12207de7143e739476ff4ef605a4f043550d376b4d5695260d0674f6e0c7f9f95250"
     },
@@ -516,7 +685,7 @@
     },
     {
       "rel": "via",
-      "href": "https://www.bls.gov/cew/",
+      "href": "https://www.bls.gov/cew/downloadable-data-files.htm",
       "type": "text/html",
       "title": "BLS Quarterly Census of Employment and Wages (QCEW) (original source)"
     },
@@ -552,33 +721,6 @@
     },
     {
       "rel": "related",
-      "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
-      "type": "application/json",
-      "title": "US Census TIGER/Line boundaries (geoid join target; counties and states)"
-    },
-    {
-      "rel": "related",
-      "href": "https://www.bls.gov/cew/additional-resources/open-data/csv-data-slices.htm",
-      "type": "text/html",
-      "title": "QCEW Open Data CSV slices (per-area, per-industry; an alternative access path this catalog does not use)"
-    },
-    {
-      "rel": "related",
-      "href": "https://www.bls.gov/cew/about-data/downloadable-file-layouts/quarterly/naics-based-quarterly-layout.htm",
-      "type": "text/html",
-      "title": "QCEW quarterly (not annual-average) file layout, for a future quarterly refresh"
-    },
-    {
-      "rel": "pmtiles",
-      "href": "./qcew_county.pmtiles",
-      "type": "application/vnd.pmtiles",
-      "title": "QCEW county joined copy, PMTiles (layer: counties)",
-      "pmtiles:layers": [
-        "counties"
-      ]
-    },
-    {
-      "rel": "related",
       "href": "https://www.bls.gov/cew/about-data/downloadable-file-layouts/annual/naics-based-annual-layout.htm",
       "type": "text/html",
       "title": "NAICS-based annual file layout (BLS's own column definitions)",
@@ -595,6 +737,39 @@
       "href": "https://www.bls.gov/opub/hom/cew/home.htm",
       "type": "text/html",
       "title": "BLS Handbook of Methods, QCEW chapter"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.bls.gov/cew/",
+      "type": "text/html",
+      "title": "QCEW program page"
+    },
+    {
+      "rel": "related",
+      "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
+      "type": "application/json",
+      "title": "US Census TIGER/Line boundaries (geoid join target; counties and states)"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.bls.gov/cew/additional-resources/open-data/csv-data-slices.htm",
+      "type": "text/html",
+      "title": "QCEW Open Data CSV slices (per-area, per-industry; an alternative access path this catalog does not use)"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.bls.gov/cew/about-data/downloadable-file-layouts/quarterly/naics-based-quarterly-layout.htm",
+      "type": "text/html",
+      "title": "QCEW quarterly file layout (this collection holds annual averages only)"
+    },
+    {
+      "rel": "pmtiles",
+      "href": "./qcew_county.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "QCEW county joined copy, PMTiles (layer: counties)",
+      "pmtiles:layers": [
+        "counties"
+      ]
     }
   ],
   "partition:scheme": "hive",

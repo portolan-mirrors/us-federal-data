@@ -1,102 +1,30 @@
 #!/usr/bin/env python3
 """Builder for economy/bea_regional_accounts.
 
-BEA publishes five bulk, keyless CSV zips used here, from
-https://apps.bea.gov/regional/downloadzip.htm:
+BEA publishes bulk CSV zips at https://apps.bea.gov/regional/downloadzip.htm.
+``TABLES`` lists the zips that this builder reads. Each zip has one
+combined ``<TABLE>__ALL_AREAS_<first>_<last>.csv`` with one column per
+year, a ``<TABLE>__Footnotes.html`` and a ``<TABLE>__definition.xml``.
+The builder reshapes the combined CSV into one long table.
 
-- CAGDP2: GDP by county and industry, current dollars.
-- CAGDP9: real GDP by county and industry, chained 2017 dollars.
-- CAINC1: personal income summary (personal income, population,
-  per-capita personal income).
-- CAINC4: personal income by major component.
-- CAINC30: economic profile (per-capita and transfer-receipts detail).
+Facts that the code depends on:
 
-Each zip ships one wide CSV per state plus one combined
-``<TABLE>__ALL_AREAS_<first>_<last>.csv`` (one column per year, this
-builder's source), a ``<TABLE>__Footnotes.html`` and a
-``<TABLE>__definition.xml`` (BEA's own LineCode -> Description/Definition
-table, read here to decode `line_code`). This builder reshapes the wide
-combined CSV into one long table: geoid, geo_name, geo_level, table,
-line_code, description, naics_code, unit, year, value,
-value_suppressed_reason.
+- BEA revises earlier years in each release. The collection is
+  ``versioned: true`` in tools/sources.yaml and each build replaces the
+  full series.
+- BEA marks a withheld cell with ``(D)``, ``(NA)`` or ``(NM)``. The
+  builder writes NULL there with ``nulls.suppress_to_null``. A literal 0
+  is a value that BEA published, so the builder does not call
+  ``nulls.assert_no_zero_filled``.
+- ``geoid`` is BEA's GeoFIPS. Some codes are not TIGER county GEOIDs:
+  combination codes, and codes that end before the latest year.
+  ``bea_tiger_crosswalk.parquet`` maps the combination codes.
+  ``_measure_docs`` measures each group, and the docs state the counts.
+- ``_check_footnote_quotes`` stops the build if a footnote sentence that
+  the docs quote is not in BEA's footnote file.
 
-Research facts recorded here, each with its source (attested/cited/derived
-per the bootstrap discipline):
-
-- **Attested** (every ``__ALL_AREAS`` CSV's own trailing footer row, this
-  release): "Last updated: December 2, 2026-- new statistics for 2025;
-  revised statistics for 2013-2024" (CAGDP2/CAGDP9) or "...2009-2024"
-  (CAINC1/CAINC4/CAINC30). BEA revises prior years on every release, which
-  is why this collection is `versioned: true` in tools/sources.yaml and
-  replaces its whole time series on each build (``tools/lib/versions.py``).
-- **Attested** (``<TABLE>__Footnotes.html``, this release): "(D) Not shown
-  to avoid disclosure of confidential information; estimates are included
-  in higher-level totals. (NA) Not available. (NM) Not meaningful." `(NM)`
-  is defined but was not observed in any of the five tables in this
-  release (measured: zero occurrences); this builder still maps it,
-  defensively, in case a future release uses it.
-- **Derived** (measured from this release's own GeoFIPS/GeoName columns,
-  reconciled against the TIGER/Line 2026 county layer at
-  tools/lib/tiger_join.tiger_base_url() + "/tiger-2026-substategeo/
-  county/collection.json"): BEA's GeoFIPS carries five quirks, all kept
-  verbatim in `geoid` rather than normalized away, and documented in
-  AGENTS.md's crosswalk:
-  1. 23 Virginia "combination area" codes (519xx) each fold one or two
-     independent cities into an adjacent county. BEA's County Personal
-     Income: Concepts and Methods, paragraph 1.49(2), states "The
-     independent cities of Virginia with populations of less than
-     100,000 have been combined with an adjacent county and given codes
-     starting at 901." Never split in this source, for any year.
-  2. One Hawaii code (15901) folds Kalawao County into Maui, for every
-     year in this release (measured: Kalawao's own code 15005 and Maui's
-     own 15009 never separately appear).
-  3. Connecticut switched from 8 legacy counties (09001-09015) to 9
-     planning regions (09110-09190) starting with 2024 estimates
-     (BEA's own footnote). Measured: the two code sets have perfectly
-     complementary year coverage (legacy counties NULL from 2024 forward,
-     planning regions NULL before 2024). The planning-region codes equal
-     TIGER/Line 2026's own Connecticut county-equivalent GEOIDs exactly
-     (TIGER switched to the same regions); the legacy county codes match
-     no TIGER 2026 GEOID at all.
-  4. One Wisconsin code (55901) folds Menominee into Shawano for years
-     before 1989 only (BEA's own footnote), with the same complementary-
-     coverage pattern as Connecticut; Menominee (55078) and Shawano
-     (55115) report separately for 1989 forward and match TIGER directly.
-  5. 25 Alaska codes are historical census areas/divisions, superseded by
-     boundary changes BEA's own footnote dates individually (1979, 1988,
-     1991, 1993, 2008, 2009, 2013, 2015, 2019); each has data only through
-     its own superseded year and matches no TIGER 2026 GEOID.
-  None of these five quirks is specific to one table in this release: the
-  same GeoFIPS set (3,209 distinct codes: 1 nation + 8 BEA regions + 51
-  states/DC + 3,149 county-level codes) appears in all five, since BEA
-  publishes one consistent area list across its regional accounts.
-- **Derived** (measured): of the 3,149 county-level GeoFIPS, 58 have no
-  TIGER/Line 2026 match (the quirks above) and the remaining 3,091 match a
-  TIGER 2026 county GEOID exactly. In the other direction, 144 TIGER 2026
-  county GEOIDs have no BEA county-level match: 91 are US territories BEA's
-  county tables do not cover at all (78 Puerto Rico municipios, 5 American
-  Samoa, 4 Northern Mariana Islands, 3 US Virgin Islands, 1 Guam) and 53 are
-  the individual Virginia/Hawaii units BEA folds into a combination code
-  (51 Virginia counties/cities absorbed into the 23 519xx codes, plus
-  Kalawao and Maui absorbed into 15901).
-- **Derived** (measured): literal ``0`` appears in the raw value columns of
-  three of the five tables (CAGDP2, CAGDP9, CAINC4) and is always a real
-  reported zero, never a suppression placeholder: BEA marks every withheld
-  cell with `(D)`/`(NA)`/`(NM)` text, confirmed against this release's own
-  footnote file, so this builder converts those codes to NULL via
-  ``tools/lib/nulls.suppress_to_null`` and otherwise leaves a literal 0
-  alone rather than calling `assert_no_zero_filled` (which would flag every
-  one of those legitimate zeros as suspicious).
-- **Cited** (https://apps.bea.gov/regional/downloadzip.htm and BEA's
-  regional program page): BEA asks reusers to cite "U.S. Bureau of Economic
-  Analysis, Regional Economic Accounts" — see metadata.yaml's attribution
-  and citation fields.
-
-Probe type in tools/sources.yaml is "manual" (annual cadence, workflow_dispatch
-only); this builder's probe() still does a real check (HTTP HEAD
-Last-Modified on each of the five zips, max across them, compared against
-versions.json) so a human running it by hand learns whether a new release
-is actually live.
+The probe type in tools/sources.yaml is "manual". ``probe()`` compares
+the HTTP Last-Modified date of the zips with versions.json.
 """
 from __future__ import annotations
 
@@ -117,7 +45,7 @@ from lib import thumbnails as thumb_lib
 from lib import tiger_join as tiger_lib
 from lib import tiles as tiles_lib
 from lib import versions as versions_lib
-from lib.fedcommon import STAGING, log, now_iso
+from lib.fedcommon import PUBLIC_BASE, STAGING, log, now_iso
 
 SUB_CATALOG = "economy"
 COLLECTION_ID = "bea_regional_accounts"
@@ -131,6 +59,35 @@ USER_AGENT = (
 STAGE = STAGING / "bea"
 COLL_DIR = stac_lib.CATALOG / SUB_CATALOG / COLLECTION_ID
 
+# The published URLs that the docs print.
+PUBLIC_COLL = f"{PUBLIC_BASE}/{SUB_CATALOG}/{COLLECTION_ID}"
+DATA_URL = f"{PUBLIC_COLL}/{COLLECTION_ID}.parquet"
+CROSSWALK_URL = f"{PUBLIC_COLL}/bea_tiger_crosswalk.parquet"
+COUNTY_URL = f"{PUBLIC_COLL}/{COLLECTION_ID}_county.parquet"
+STATE_URL = f"{PUBLIC_COLL}/{COLLECTION_ID}_state.parquet"
+
+# Sentences that the docs quote from BEA's <TABLE>__Footnotes.html files.
+# build() stops if a file does not hold its sentence. Only the GDP tables
+# define (D). Only the income tables hold the Wisconsin note.
+FOOTNOTE_CODES = (
+    "(D) Not shown to avoid disclosure of confidential information; "
+    "estimates are included in higher-level totals.",
+    "(NA) Not available.",
+    "(NM) Not meaningful.",
+)
+FOOTNOTE_CONNECTICUT = (
+    "Estimates for 2024 forward reflect Connecticut county-level "
+    "statistics using the state\u2019s nine planning regions."
+)
+FOOTNOTE_WISCONSIN = (
+    "Shawano, WI and Menominee, WI are combined as Shawano (incl. "
+    "Menominee), WI for the years prior to 1989."
+)
+FOOTNOTE_QUOTE_TABLES = {
+    "CAGDP2": (*FOOTNOTE_CODES, FOOTNOTE_CONNECTICUT),
+    "CAINC1": (FOOTNOTE_WISCONSIN,),
+}
+
 # BEA's own full table titles, read from each table's own __definition.xml
 # "Name" attribute (recorded here too, for the description/README text that
 # does not want to open five XML files just to print one title each).
@@ -143,6 +100,13 @@ TABLE_TITLES = {
     "CAINC30": "Economic profile",
 }
 TABLES = list(TABLE_TITLES)
+
+CROSSWALK_TITLE = "BEA-to-TIGER GEOID crosswalk (Virginia and Hawaii combination areas)"
+DATA_DESCRIPTION = (
+    "One row per area, table, line and year, reshaped from BEA's wide "
+    "bulk CSVs. No geometry. See AGENTS.md for the county codes that are "
+    "not one TIGER county and for tested queries."
+)
 
 STATE_FIPS = {
     "01", "02", "04", "05", "06", "08", "09", "10", "11", "12", "13", "15",
@@ -163,13 +127,9 @@ SUPPRESSION_LABELS = {
     "(NM)": "not meaningful (source code NM)",
 }
 
-# Hand-verified against TIGER/Line 2026's own county GEOIDs (see this
-# module's docstring and AGENTS.md): BEA's Virginia "combination area" and
-# Hawaii Kalawao+Maui codes, each mapped to the TIGER county/city GEOID(s)
-# folded into it. Parsed from BEA's own area names, which follow one fixed
-# pattern per its footnote ("The county name appears first, followed by the
-# city name(s)"), and checked by name against every Virginia and Hawaii row
-# in the TIGER 2026 county layer.
+# The crosswalk rows: each BEA combination code with the TIGER county
+# GEOIDs that it combines. The rows are hand-made from BEA's area names
+# and the TIGER/Line county names. These rows are published data.
 BEA_TIGER_CROSSWALK = [
     ("51901", "Albemarle + Charlottesville, VA*", "51003", "Albemarle County"),
     ("51901", "Albemarle + Charlottesville, VA*", "51540", "Charlottesville city"),
@@ -226,21 +186,6 @@ BEA_TIGER_CROSSWALK = [
     ("15901", "Maui + Kalawao, HI*", "15005", "Kalawao County"),
 ]
 
-# GeoFIPS with no TIGER 2026 match at all (historical geographies), for the
-# AGENTS.md "measured, unmatched" table. (prefix, count, years, note).
-UNMATCHED_HISTORICAL = [
-    ("Connecticut legacy counties (09001-09015)", 8, "through 2023",
-     "Superseded by the 9 planning regions (09110-09190) for 2024 forward; "
-     "see the crosswalk note on Connecticut above."),
-    ("Alaska historical census areas/divisions", 25,
-     "through each one's own superseding year (1979-2019, per BEA's "
-     "footnote)", "Superseded by current Alaska borough/census-area codes, "
-     "which do match TIGER 2026."),
-    ("Wisconsin Shawano+Menominee combination (55901)", 1, "through 1988",
-     "Menominee (55078) and Shawano (55115) report separately, and match "
-     "TIGER 2026, for 1989 forward."),
-]
-
 # The joined-copy headline slice: measured, well-covered in the latest
 # release year (2025; see build()'s own coverage check against this
 # release). CAGDP2's 15 mutually-exclusive top-level NAICS sector lines
@@ -251,15 +196,17 @@ UNMATCHED_HISTORICAL = [
 # "largest industry by GDP share" style.
 HEADLINE_YEAR = 2025
 CAGR_BASE_YEAR = 2020
+# The QCEW partition that the README's output-per-job query reads.
+QCEW_URL = (
+    f"{PUBLIC_BASE}/economy/qcew_county/year={HEADLINE_YEAR}/"
+    "qcew_county.parquet"
+)
 INDUSTRY_SECTOR_CODES = [
     "3", "6", "10", "11", "12", "34", "35", "36", "45", "50", "59", "68",
     "75", "82", "83",
 ]
 
-# One color per industry sector, a distinct hue family from both
-# energy/eia860m_generators' warm energy-technology palette and (checked
-# 2026-12-04, before qcew_county had a styles/ directory to compare)
-# whatever qcew_county picks for its own BLS-industry categorical style.
+# One color for each industry line of the largest-industry style.
 INDUSTRY_COLORS = {
     "3": "#6b8f3c", "6": "#9c6b1f", "10": "#2f6690", "11": "#c77d12",
     "12": "#5c6bc0", "34": "#8d99ae", "35": "#e4572e", "36": "#3a86ff",
@@ -441,9 +388,10 @@ def docs() -> None:
         BEA_TIGER_CROSSWALK,
         columns=["bea_geoid", "bea_geo_name", "tiger_geoid", "tiger_name"],
     )
-    body = _readme_body(vintage, stats, joined)
+    geo = _measure_docs(con, joined, crosswalk_df, coll["bea:footer_notes"])
+    body = _readme_body(vintage, stats, joined, geo)
     readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    _write_agents_md(vintage, stats, con, crosswalk_df, joined)
+    _write_agents_md(vintage, stats, con, crosswalk_df, joined, geo)
     con.close()
     log(COLLECTION_ID, "README.md/AGENTS.md regenerated (docs-only; no network, no rebuild)")
 
@@ -548,6 +496,7 @@ def build() -> None:
             long = load_table(zf, table, all_areas_name)
             descriptions[table] = parse_definitions(zf, table)
             footer_notes[table] = footer_note(zf, all_areas_name)
+            _check_footnote_quotes(zf, table)
         long["description"] = long["line_code"].map(descriptions[table]).fillna(
             "unknown line code, not in this release's own definition.xml"
         )
@@ -629,68 +578,31 @@ def build() -> None:
 
     vintage = live_date[:7]  # "YYYY-MM"
     columns = _table_columns()
-    crosswalk_columns = [
-        {"name": "bea_geoid", "type": "string",
-         "description": "BEA's combined-geography GeoFIPS code (a "
-             "Virginia 519xx code or Hawaii's 15901)."},
-        {"name": "bea_geo_name", "type": "string",
-         "description": "BEA's own GeoName for that code, verbatim."},
-        {"name": "tiger_geoid", "type": "string",
-         "description": "One TIGER/Line 2026 county or county-equivalent "
-             "GEOID folded into bea_geoid. A bea_geoid with two or three "
-             "components has two or three rows."},
-        {"name": "tiger_name", "type": "string",
-         "description": "That TIGER unit's own NAMELSAD."},
-    ]
-
-    headline_columns = _headline_table_columns()
+    geo = _measure_docs(con, joined, crosswalk_df, footer_notes)
+    headline_columns = _headline_table_columns(geo)
     extra_assets = {
         "crosswalk": stac_lib.data_asset(
-            crosswalk_path,
-            "BEA-to-TIGER GEOID crosswalk (Virginia and Hawaii combination areas)",
+            crosswalk_path, CROSSWALK_TITLE,
             row_count=len(crosswalk_df),
-            description=(
-                "Every BEA combined-geography GeoFIPS code that never "
-                "matches a single TIGER/Line 2026 GEOID (23 Virginia "
-                "independent-city combinations plus Hawaii's Kalawao+Maui "
-                "combination), mapped to the TIGER county/city GEOID(s) "
-                "folded into it. See AGENTS.md for the full reconciliation, "
-                "including codes with no TIGER match at all (historical "
-                "Connecticut counties, Alaska census areas, and the "
-                "pre-1989 Wisconsin combination)."
-            ),
+            description=_crosswalk_asset_description(geo),
             primary_geometry=None, key="crosswalk",
         )[1],
         "county-joined": stac_lib.data_asset(
             joined["county_path"],
             f"County headline indicators, {HEADLINE_YEAR}, joined to TIGER geometry",
             row_count=joined["county_rows"],
-            description=(
-                f"The 'middle path' joined copy: {HEADLINE_YEAR} per-capita "
-                "personal income, GDP per capita, 5-year real GDP CAGR, "
-                "largest industry by GDP share, and two personal-income "
-                "shares, one row per TIGER/Line 2026 county, geometry "
-                "included. Virginia and Hawaii combination-area values are "
-                "repeated on every TIGER county/city they cover (see the "
-                "crosswalk asset); historical-only GeoFIPS codes with no "
-                f"{HEADLINE_YEAR} data are absent. This is the source for "
-                "this collection's own PMTiles and map styles."
-            ),
+            description=_county_joined_description(joined, geo),
             primary_geometry="geometry", key="county-joined",
         )[1],
         "state-joined": stac_lib.data_asset(
             joined["state_path"],
             f"State headline indicators, {HEADLINE_YEAR}, joined to TIGER geometry",
             row_count=joined["state_rows"],
-            description=(
-                "The same headline indicators as the county-joined copy, "
-                "rolled up at the state level BEA itself reports (not "
-                "summed from counties), geometry included."
-            ),
+            description=_state_joined_description(joined, geo),
             primary_geometry="geometry", key="state-joined",
         )[1],
     }
-    extra_assets["crosswalk"]["table:columns"] = crosswalk_columns
+    extra_assets["crosswalk"]["table:columns"] = _crosswalk_columns()
     extra_assets["county-joined"]["table:columns"] = headline_columns
     extra_assets["state-joined"]["table:columns"] = headline_columns
 
@@ -715,27 +627,14 @@ def build() -> None:
         columns=columns,
         data_path=data_path,
         data_title="BEA regional accounts, long-format Parquet (no geometry)",
-        data_description=(
-            "One row per area, table, line and year, reshaped from BEA's "
-            "wide bulk CSVs. Non-spatial: geoid joins to US Census TIGER "
-            "county geometry (geo_level='county' only; state/region/nation "
-            "rows do not join). See AGENTS.md for the join, the GeoFIPS "
-            "crosswalk and tested queries."
-        ),
+        data_description=DATA_DESCRIPTION,
         primary_geometry=None,
         extra_assets=extra_assets,
         pmtiles_path=joined["pmtiles_path"],
         pmtiles_title="BEA regional accounts, county headline PMTiles (layer: counties)",
-        pmtiles_description=(
-            f"County headline indicators for {HEADLINE_YEAR}, vector-tiled "
-            "from the county-joined GeoParquet, carrying the properties "
-            "this collection's six map styles use."
-        ),
+        pmtiles_description=_pmtiles_description(),
         styles=_style_asset_docs(),
-        thumbnail_description=(
-            f"County choropleth of per-capita personal income, {HEADLINE_YEAR}, "
-            "rendered from the TIGER-joined county copy."
-        ),
+        thumbnail_description=_thumbnail_description(),
         extra_fields={
             "bea:vintage": vintage,
             "bea:release_date": live_date,
@@ -749,9 +648,9 @@ def build() -> None:
         },
     )
 
-    body = _readme_body(vintage, stats, joined)
+    body = _readme_body(vintage, stats, joined, geo)
     readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    _write_agents_md(vintage, stats, con, crosswalk_df, joined)
+    _write_agents_md(vintage, stats, con, crosswalk_df, joined, geo)
 
     versions_lib.record_version(
         COLL_DIR, label=live_date,
@@ -873,16 +772,12 @@ def _expand_va_hi_combinations(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _build_joined_copies(con, descriptions: dict) -> dict:
-    """County and state joined-copy GeoParquet (the "middle path" asset),
-    PMTiles for the county copy, and both TIGER-join reports.
+    """Write the county and state joined copies and the county PMTiles.
 
-    Only geoids with at least one non-NULL headline metric in
-    `HEADLINE_YEAR` are kept before the join: this is what drops BEA's
-    historical-only codes (legacy Connecticut counties, old Alaska census
-    areas/divisions, the pre-1989 Wisconsin combination) from this
-    *latest-year* slice without a separate exclusion list, since none of
-    them carries {HEADLINE_YEAR} data in the first place (see AGENTS.md's
-    "measured, no TIGER match" table for the long-format history).
+    The function keeps a geoid that has a value in one headline column or
+    more. `real_gdp_2020` is a headline column. A code with a
+    CAGR_BASE_YEAR value and no HEADLINE_YEAR value therefore stays in
+    the copy. `_measure_docs` counts those rows for the docs.
     """
     county = _headline_table(con, "county", descriptions)
     metric_cols = [c for c in HEADLINE_COLUMNS if c not in ("geoid", "geo_name")]
@@ -1085,53 +980,294 @@ def _style_docs(pmtiles_name: str, stats: dict) -> dict:
     }
 
 
-# _thumbnail used to hand-pick a matplotlib "YlGn" colormap over
-# per_capita_personal_income -- a different column AND a different
-# palette than the default map style (gdp-per-capita.json's measured
-# sequential blue ramp), which rendered as a near-uniform yellow card.
-# Now rendered by tools/lib/thumbnails.render_default_thumbnail, which
-# reads gdp-per-capita.json's own step() expression and paints the exact
-# same column at the exact same colors and breaks (see
-# _build_joined_copies()).
+def _run_doc_sql(con, sql: str) -> list:
+    """Run a documented query on the local copy of this collection.
+
+    The docs print the published URL. This function replaces that URL
+    prefix with the local directory and runs the same text. A stated
+    result is then the output of the printed query.
+    """
+    return con.execute(
+        sql.replace(f"{PUBLIC_COLL}/", f"{COLL_DIR}/")
+    ).fetchall()
+
+
+def _declared_crs(path: Path) -> tuple[str, str]:
+    """The CRS that a GeoParquet file declares, as (name, 'AUTHORITY:code').
+
+    GeoParquet sets OGC:CRS84 as the CRS of a column that declares none.
+    """
+    import pyarrow.parquet as pq
+
+    geo = json.loads(pq.read_schema(path).metadata[b"geo"])
+    crs = geo["columns"][geo["primary_column"]].get("crs")
+    if crs is None:
+        return "WGS 84", "OGC:CRS84"
+    ident = crs.get("id") or {}
+    return crs.get("name", ""), f"{ident.get('authority')}:{ident.get('code')}"
+
+
+def _check_footnote_quotes(zf: zipfile.ZipFile, table: str) -> None:
+    """Stop the build if a footnote file lacks a sentence that the docs quote."""
+    import html
+    import re
+
+    quotes = FOOTNOTE_QUOTE_TABLES.get(table, ())
+    if not quotes:
+        return
+    raw = zf.read(f"{table}__Footnotes.html").decode("cp1252")
+    text = html.unescape(re.sub(r"<[^>]+>", " ", raw)).replace("\xa0", " ")
+    text = re.sub(r"\s+", " ", text)
+    for quote in quotes:
+        if quote not in text:
+            raise SystemExit(f"{table}: footnote file lacks the text {quote!r}")
+
+
+def _measure_docs(con, joined: dict, crosswalk_df, footer_notes: dict) -> dict:
+    """Measure the geography facts that the published docs state.
+
+    The function reads the local long table (view `t`), the county copy
+    and the crosswalk. It makes no network call.
+    """
+    one = lambda sql: con.execute(sql).fetchone()
+    county = f"read_parquet('{joined['county_path']}')"
+    max_year = one("SELECT max(year) FROM t")[0]
+    con.execute("""
+        CREATE OR REPLACE TEMP TABLE code_span AS
+        SELECT geoid,
+               max(trim(geo_name, '*')) AS name,
+               max(right(trim(geo_name, '*'), 2)) AS st,
+               min(year) FILTER (WHERE value IS NOT NULL) AS first_year,
+               max(year) FILTER (WHERE value IS NOT NULL) AS last_year
+        FROM t WHERE geo_level = 'county' GROUP BY geoid
+    """)
+    n_county = one("SELECT count(*) FROM code_span")[0]
+    n_direct = one(
+        f"SELECT count(*) FROM code_span WHERE geoid IN "
+        f"(SELECT geoid FROM {county} WHERE geometry IS NOT NULL)"
+    )[0]
+
+    combo = sorted(set(crosswalk_df["bea_geoid"]))
+    combo_sql = ", ".join(f"'{g}'" for g in combo)
+    combo_first, combo_last_min = one(
+        f"SELECT max(first_year), min(last_year) FROM code_span "
+        f"WHERE geoid IN ({combo_sql})"
+    )
+    tiger_sql = ", ".join(f"'{g}'" for g in sorted(set(crosswalk_df["tiger_geoid"])))
+    n_component_in_table = one(
+        f"SELECT count(*) FROM code_span WHERE geoid IN ({tiger_sql})"
+    )[0]
+    n_expanded = one(
+        f"SELECT count(*) FROM {county} WHERE geoid IN ({tiger_sql})"
+    )[0]
+
+    ended = con.execute(f"""
+        SELECT st, count(*), min(geoid), max(geoid), min(last_year), max(last_year)
+        FROM code_span WHERE last_year < {max_year} GROUP BY st ORDER BY st
+    """).fetchall()
+    n_ended = sum(r[1] for r in ended)
+    ended_in_copy = con.execute(f"""
+        SELECT st, count(*), count(*) FILTER (WHERE geometry IS NULL)
+        FROM code_span JOIN {county} USING (geoid)
+        WHERE last_year < {max_year} GROUP BY st ORDER BY st
+    """).fetchall()
+    if n_direct + len(combo) + n_ended != n_county:
+        raise SystemExit(
+            f"assumption broken: {n_direct} direct + {len(combo)} "
+            f"combination + {n_ended} ended codes != {n_county} county codes"
+        )
+    # Codes that start when an ended code of the same state stops.
+    successors = con.execute(f"""
+        SELECT s.st, count(*), min(s.geoid), max(s.geoid), s.first_year,
+               list(s.geoid || ' (' || s.name || ')' ORDER BY s.geoid)
+        FROM code_span s
+        WHERE s.last_year = {max_year} AND s.first_year IN (
+          SELECT e.last_year + 1 FROM code_span e
+          WHERE e.st = s.st AND e.last_year < {max_year})
+          AND s.st IN ('CT', 'WI')
+        GROUP BY s.st, s.first_year ORDER BY s.st
+    """).fetchall()
+
+    null_geom = [r[0] for r in con.execute(
+        f"SELECT geoid FROM {county} WHERE geometry IS NULL ORDER BY geoid"
+    ).fetchall()]
+    metric_cols = [c for c in HEADLINE_COLUMNS if c not in ("geoid", "geo_name")]
+    null_geom_cols = []
+    if null_geom:
+        counts = one(
+            "SELECT " + ", ".join(f"count({c})" for c in metric_cols)
+            + f" FROM {county} WHERE geometry IS NULL"
+        )
+        null_geom_cols = [c for c, n in zip(metric_cols, counts) if n]
+    n_cagr_null, n_cagr_null_ct = one(
+        f"SELECT count(*), count(*) FILTER (WHERE geoid LIKE '09%') FROM "
+        f"{county} WHERE geometry IS NOT NULL AND real_gdp_cagr_5yr IS NULL"
+    )
+
+    n_state = one(
+        "SELECT count(DISTINCT geoid) FROM t WHERE geo_level = 'state'"
+    )[0]
+    # TIGER state features with no BEA state row, from the join report.
+    tiger_states = joined["state_report"]["unmatched_tiger"]
+    if tiger_states["count"] != len(tiger_states["examples"]):
+        raise SystemExit(
+            "assumption broken: the state join report does not list each "
+            "TIGER state feature that has no BEA row"
+        )
+    tiger_only_states = sorted(tuple(e) for e in tiger_states["examples"])
+    prefix_sql = ", ".join(f"'{code}'" for code, _ in tiger_only_states)
+    n_territory = one(
+        f"SELECT count(*) FROM code_span WHERE left(geoid, 2) IN ({prefix_sql})"
+    )[0] if tiger_only_states else 0
+    if n_component_in_table or n_territory:
+        raise SystemExit(
+            f"assumption broken: {n_component_in_table} crosswalk component "
+            f"code(s) and {n_territory} code(s) of a state without a BEA "
+            "row occur as a county geoid in the long table"
+        )
+    n_shared_line_codes = one("""
+        SELECT count(*) FROM (
+          SELECT line_code FROM t GROUP BY line_code
+          HAVING count(DISTINCT description) > 1)
+    """)[0]
+    n_duplicate_keys = one("""
+        SELECT count(*) FROM (
+          SELECT geoid, "table", line_code, year FROM t
+          GROUP BY ALL HAVING count(*) > 1)
+    """)[0]
+    crs_name, crs_code = _declared_crs(joined["county_path"])
+    state_crs = _declared_crs(joined["state_path"])
+    if state_crs != (crs_name, crs_code):
+        raise SystemExit(
+            f"assumption broken: the state copy declares {state_crs}, "
+            f"the county copy declares {(crs_name, crs_code)}"
+        )
+    return {
+        "max_year": max_year, "n_county": n_county, "n_direct": n_direct,
+        "combo": combo, "combo_first": combo_first,
+        "combo_last_min": combo_last_min,
+        "n_va_codes": sum(1 for g in combo if g.startswith("51")),
+        "n_expanded": n_expanded, "ended": ended, "n_ended": n_ended,
+        "ended_in_copy": ended_in_copy, "successors": successors,
+        "null_geom": null_geom, "null_geom_cols": null_geom_cols,
+        "n_cagr_null": n_cagr_null, "n_cagr_null_ct": n_cagr_null_ct,
+        "n_state": n_state, "tiger_only_states": tiger_only_states,
+        "n_shared_line_codes": n_shared_line_codes,
+        "n_duplicate_keys": n_duplicate_keys,
+        "crs_name": crs_name, "crs_code": crs_code,
+        "footer_notes": footer_notes,
+    }
+
+
+def _code_list(codes: list) -> str:
+    return ", ".join(f"`{c}`" for c in codes)
+
+
+def _crosswalk_asset_description(geo: dict) -> str:
+    return (
+        f"The {len(geo['combo'])} BEA combination codes ({geo['n_va_codes']} "
+        "Virginia `519xx` codes and Hawaii's `15901`), each mapped to the "
+        f"TIGER/Line {tiger_lib.tiger_vintage()} county and city GEOIDs "
+        "that it combines. AGENTS.md lists the other county codes that "
+        "are not a TIGER GEOID."
+    )
+
+
+def _county_joined_description(joined: dict, geo: dict) -> str:
+    report = joined["county_report"]
+    text = (
+        f"{HEADLINE_YEAR} headline indicators with TIGER/Line "
+        f"{tiger_lib.tiger_vintage()} county geometry: per-capita personal "
+        "income, GDP per capita, 5-year real GDP growth, largest industry "
+        "by GDP and two personal-income shares. "
+        f"{report['matched']:,} of {report['df_rows']:,} rows have "
+        "geometry. The value of each BEA combination code repeats on each "
+        f"TIGER county and city in the crosswalk asset ({geo['n_expanded']} "
+        "rows). "
+    )
+    if geo["null_geom"]:
+        text += (
+            f"{len(geo['null_geom'])} rows have a NULL geometry "
+            f"({', '.join(geo['null_geom'])}). They hold a value only in "
+            f"{', '.join(geo['null_geom_cols'])}. "
+        )
+    text += (
+        f"The geometry column declares {geo['crs_name']} "
+        f"({geo['crs_code']}). This file is the source of the PMTiles and "
+        "the map styles."
+    )
+    return text
+
+
+def _state_joined_description(joined: dict, geo: dict) -> str:
+    return (
+        f"The same {HEADLINE_YEAR} columns as the county-joined copy, from "
+        "BEA's state-level rows, with TIGER/Line "
+        f"{tiger_lib.tiger_vintage()} state geometry: "
+        f"{joined['state_rows']} rows. The geometry column declares "
+        f"{geo['crs_name']} ({geo['crs_code']})."
+    )
+
+
+def _pmtiles_description() -> str:
+    return (
+        f"County headline indicators for {HEADLINE_YEAR}, vector-tiled "
+        "from the county-joined GeoParquet, with the properties that the "
+        "map styles use."
+    )
+
+
+def _thumbnail_description() -> str:
+    default = next(s for s in _style_asset_docs() if s["default"])
+    return (
+        f"County choropleth of {default['title']}, {HEADLINE_YEAR}, "
+        "rendered from the default style and the county-joined copy."
+    )
+
+
+def _crosswalk_columns() -> list:
+    return [
+        {"name": "bea_geoid", "type": "string",
+         "description": "BEA's combination code (a Virginia 519xx code or "
+             "Hawaii's 15901)."},
+        {"name": "bea_geo_name", "type": "string",
+         "description": "BEA's GeoName for that code, verbatim."},
+        {"name": "tiger_geoid", "type": "string",
+         "description": f"One TIGER/Line {tiger_lib.tiger_vintage()} county "
+             "or city GEOID that bea_geoid combines. One row per GEOID."},
+        {"name": "tiger_name", "type": "string",
+         "description": "The NAMELSAD of that TIGER feature."},
+    ]
 
 
 def _table_columns() -> list:
     descriptions = {
-        "geoid": "BEA's own area code (GeoFIPS), 5 characters, kept exactly "
-            "as published, quotes and leading space stripped. Includes "
-            "BEA-specific combined-geography codes (Virginia independent-"
-            "city combinations, Hawaii's Kalawao+Maui, Connecticut planning "
-            "regions, historical Alaska and Wisconsin codes); see AGENTS.md.",
-        "geo_name": "BEA's own area name (GeoName), verbatim, including the "
-            "trailing '*' BEA appends to a footnoted combination or "
-            "historical-boundary area.",
-        "geo_level": "Derived from geoid's own pattern: 'nation' (00000), "
-            "'region' (BEA's eight combined regions), 'state' (including "
-            "DC), or 'county'. Only 'county' rows join to TIGER geometry.",
-        "table": "Which BEA bulk table this row came from: CAGDP2, CAGDP9, "
-            "CAINC1, CAINC4 or CAINC30 (see README for what each covers).",
-        "line_code": "BEA's own LineCode within `table`, decoded in "
-            "`description`. Not unique across tables; always filter on "
-            "`table` and `line_code` together.",
-        "description": "Derived. line_code decoded against this release's "
-            "own <table>__definition.xml, shipped in BEA's bulk zip.",
-        "naics_code": "2017 NAICS industry code(s) for a CAGDP2/CAGDP9 "
-            "industry line (for example '52', '11,21', '48-49'). NULL for "
-            "an aggregate line and for every CAINC1/CAINC4/CAINC30 row, "
-            "which BEA reports with '...' in this field.",
-        "unit": "BEA's own unit label for this line (for example "
-            "'Thousands of dollars', 'Number of persons', 'Dollars', or "
-            "CAGDP9's 'Thousands of chained 2017 dollars').",
+        "geoid": "BEA's area code (GeoFIPS), 5 characters, as published "
+            "with quotes and the leading space removed. Some county-level "
+            "codes are BEA combination codes or codes that BEA no longer "
+            "reports. AGENTS.md lists them.",
+        "geo_name": "BEA's area name (GeoName), verbatim. Some names end "
+            "in '*'.",
+        "geo_level": "Derived from geoid: 'nation' (00000), 'region' (one "
+            f"of {len(REGION_CODES)} BEA region codes), 'state' (a state "
+            "FIPS code plus 000) or 'county' (each other code).",
+        "table": "The BEA bulk table of the row: "
+            f"{', '.join(TABLES[:-1])} or {TABLES[-1]}.",
+        "line_code": "BEA's LineCode within `table`. `description` holds "
+            "its meaning. Filter on `table` and `line_code` together.",
+        "description": "Derived. The Description of line_code in the "
+            "<table>__definition.xml file of BEA's bulk zip.",
+        "naics_code": "BEA's IndustryClassification field (for example "
+            "'52', '11,21', '48-49'). NULL where BEA prints '...'.",
+        "unit": "BEA's Unit field for the line (for example 'Thousands of "
+            "dollars').",
         "year": "Calendar year.",
-        "value": "The measured value in `unit`. NULL where BEA suppressed "
-            "or did not report it; see value_suppressed_reason. A literal "
-            "0 is a real measured zero (BEA marks every withheld cell with "
-            "a (D)/(NA)/(NM) code, never a 0 placeholder; measured against "
-            "this release).",
-        "value_suppressed_reason": "Derived. Why value is NULL: BEA's own "
-            "(D) or (NA) code (verbatim reason from this release's "
-            "footnote file), via tools/lib/nulls.suppress_to_null. NULL "
-            "when value is present.",
+        "value": "The value in `unit`. NULL where BEA prints (D), (NA) or "
+            "(NM). value_suppressed_reason says which. A 0 is a value "
+            "that BEA published as 0.",
+        "value_suppressed_reason": "Derived. Why value is NULL. The text "
+            "is this catalog's label for BEA's (D), (NA) or (NM) code and "
+            "ends with the source code. NULL when value is present.",
     }
     type_map = {
         "geoid": "string", "geo_name": "string", "geo_level": "string",
@@ -1149,46 +1285,51 @@ def _table_columns() -> list:
     ]
 
 
-def _headline_table_columns() -> list:
+def _headline_table_columns(geo: dict) -> list:
+    vintage = tiger_lib.tiger_vintage()
     descriptions = {
-        "geoid": f"TIGER/Line {tiger_lib.tiger_vintage()} GEOID at this "
-            "asset's own level (5-digit county, or 2-digit state FIPS for "
-            "the state-joined copy). Not BEA's own GeoFIPS: Virginia and "
-            "Hawaii combination-area rows are expanded onto their TIGER "
-            "component geoid(s) here (see the crosswalk asset); state "
-            "rows use the bare STATEFP, not BEA's 5-digit state GeoFIPS.",
-        "geo_name": "BEA's own area name for the source row this geoid's "
-            "value came from.",
+        "geoid": f"TIGER/Line {vintage} GEOID: a 5-digit county GEOID in "
+            "the county copy, a 2-digit state FIPS code in the state copy. "
+            "A row of a BEA combination code has the GEOID of one TIGER "
+            "county or city from the crosswalk asset. A row with a NULL "
+            "geometry keeps BEA's code.",
+        "geo_name": "BEA's area name with a trailing '*' removed. A row "
+            "of a BEA combination code has the TIGER name from the "
+            "crosswalk asset.",
         "population": f"Population, {HEADLINE_YEAR} (CAINC1 line 2).",
         "personal_income_total": f"Personal income, {HEADLINE_YEAR}, "
             "thousands of dollars (CAINC4 line 10).",
         "per_capita_personal_income": f"Per-capita personal income, "
             f"{HEADLINE_YEAR}, dollars (CAINC1 line 3).",
-        "gdp_total": f"GDP, {HEADLINE_YEAR}, current dollars, thousands "
+        "gdp_total": f"GDP, {HEADLINE_YEAR}, thousands of current dollars "
             "(CAGDP2 line 1, all industry total).",
         "gdp_per_capita": f"Derived. gdp_total * 1000 / population, "
             f"{HEADLINE_YEAR}.",
-        "real_gdp_2025": f"Real GDP, {HEADLINE_YEAR}, chained 2017 "
-            "dollars, thousands (CAGDP9 line 1).",
-        "real_gdp_2020": f"Real GDP, {CAGR_BASE_YEAR}, chained 2017 "
-            "dollars, thousands (CAGDP9 line 1); the CAGR base year.",
+        "real_gdp_2025": f"Real GDP, {HEADLINE_YEAR}, thousands of chained "
+            "2017 dollars (CAGDP9 line 1).",
+        "real_gdp_2020": f"Real GDP, {CAGR_BASE_YEAR}, thousands of chained "
+            "2017 dollars (CAGDP9 line 1). The base year of "
+            "real_gdp_cagr_5yr.",
         "real_gdp_cagr_5yr": "Derived. "
             f"(real_gdp_{HEADLINE_YEAR}/real_gdp_{CAGR_BASE_YEAR})^"
             f"(1/{HEADLINE_YEAR - CAGR_BASE_YEAR}) - 1. NULL where either "
-            "year is NULL or non-positive.",
+            "year is NULL or the base year is not positive.",
         "dividends_interest_rent_share": "Derived. CAINC4 line 46 "
             "(dividends, interest and rent) divided by personal_income_total.",
         "transfer_receipts_share": "Derived. CAINC4 line 47 (personal "
             "current transfer receipts) divided by personal_income_total.",
-        "largest_industry_code": "Derived. The CAGDP2 line_code among the "
-            "15 top-level NAICS sectors (see AGENTS.md) with the highest "
-            f"{HEADLINE_YEAR} GDP for this geoid. NULL where every sector "
-            "is NULL (suppressed or not reported).",
-        "largest_industry": "Derived. largest_industry_code decoded "
-            "against CAGDP2's own definition.xml.",
-        "geometry": f"Derived. TIGER/Line {tiger_lib.tiger_vintage()} "
-            "polygon geometry (OGC:CRS84), joined on geoid via "
-            "tools/lib/tiger_join.",
+        "largest_industry_code": "Derived. The CAGDP2 line_code with the "
+            f"highest {HEADLINE_YEAR} GDP among "
+            f"{len(INDUSTRY_SECTOR_CODES)} industry lines "
+            f"({', '.join(INDUSTRY_SECTOR_CODES)}). NULL where each of "
+            "those lines is NULL.",
+        "largest_industry": "Derived. The CAGDP2 description of "
+            "largest_industry_code.",
+        "NAMELSAD": f"The NAMELSAD of the TIGER/Line {vintage} feature. "
+            "NULL where geometry is NULL.",
+        "geometry": f"Derived. TIGER/Line {vintage} polygon geometry, "
+            "joined on geoid. The file declares the CRS as "
+            f"{geo['crs_name']} ({geo['crs_code']}).",
         "bbox": "Derived. GeoParquet 1.1 bounding-box covering column.",
     }
     type_map = {
@@ -1200,11 +1341,11 @@ def _headline_table_columns() -> list:
         "dividends_interest_rent_share": "float64",
         "transfer_receipts_share": "float64",
         "largest_industry_code": "string", "largest_industry": "string",
+        "NAMELSAD": "string",
     }
-    order = HEADLINE_COLUMNS
     cols = [
         {"name": name, "type": type_map[name], "description": descriptions[name]}
-        for name in order
+        for name in [*HEADLINE_COLUMNS, "NAMELSAD"]
     ]
     cols.append({"name": "geometry", "type": "geometry",
                  "description": descriptions["geometry"]})
@@ -1218,8 +1359,7 @@ def _style_asset_docs() -> list:
         {"file": "gdp-per-capita.json", "title": "GDP per capita",
          "default": True, "description": (
              f"GDP per capita, {HEADLINE_YEAR}, sequential blue, 6 buckets "
-             "at measured quantile breaks. Energy and finance counties are "
-             "dramatic outliers (see AGENTS.md)."
+             "at measured quantile breaks."
          )},
         {"file": "per-capita-income.json", "title": "Per-capita personal income",
          "default": False, "description": (
@@ -1236,25 +1376,23 @@ def _style_asset_docs() -> list:
          )},
         {"file": "largest-industry.json", "title": "Largest industry by GDP share",
          "default": False, "description": (
-             f"Categorical: the CAGDP2 top-level NAICS sector with the "
-             f"largest share of county GDP in {HEADLINE_YEAR}, one color "
-             "per sector."
+             f"Categorical: the CAGDP2 industry line with the largest "
+             f"county GDP in {HEADLINE_YEAR} (largest_industry_code), one "
+             "color per line."
          )},
         {"file": "transfer-receipts-share.json",
          "title": "Transfer-receipts share of income", "default": False,
          "description": (
-             f"Share of {HEADLINE_YEAR} personal income from government "
-             "transfer receipts (Social Security, Medicare, Medicaid and "
-             "more), sequential amber, 6 buckets at measured quantile "
-             "breaks."
+             f"Share of {HEADLINE_YEAR} personal income from personal "
+             "current transfer receipts (CAINC4 line 47), sequential "
+             "amber, 6 buckets at measured quantile breaks."
          )},
         {"file": "dividends-interest-rent-share.json",
          "title": "Dividends, interest and rent share", "default": False,
          "description": (
              f"Share of {HEADLINE_YEAR} personal income from dividends, "
-             "interest and rent, sequential purple, 6 buckets at measured "
-             "quantile breaks. Highlights retirement and wealth "
-             "destinations."
+             "interest and rent (CAINC4 line 46), sequential purple, 6 "
+             "buckets at measured quantile breaks."
          )},
     ]
 
@@ -1262,90 +1400,136 @@ def _style_asset_docs() -> list:
 def _description(stats: dict, vintage: str) -> str:
     year_lo = min(r[1] for r in stats["year_range"])
     year_hi = max(r[2] for r in stats["year_range"])
+    tables = ", ".join(f"{t} ({TABLE_TITLES[t]})" for t, _ in stats["by_table"])
     body = (
-        f"County-, state- and region-level economic accounts from the "
+        f"County, state, region and national economic accounts from the "
         f"[Bureau of Economic Analysis Regional Economic Accounts]"
         f"(https://apps.bea.gov/regional/downloadzip.htm), reshaped from "
-        f"five bulk tables (CAGDP2 GDP by county, CAGDP9 real GDP by "
-        f"county, CAINC1 personal income summary, CAINC4 personal income "
-        f"by component, CAINC30 economic profile) into one long table: "
-        f"{stats['row_count']:,} rows spanning {year_lo}-{year_hi}, vintage "
-        f"{vintage}. Non-spatial, keyed on BEA's own GeoFIPS; read "
-        f"[AGENTS.md](AGENTS.md) for the join to TIGER county geometry, "
-        f"BEA's combined-geography GeoFIPS quirks (a Virginia "
-        f"independent-city crosswalk, Hawaii's Kalawao+Maui fold, "
-        f"Connecticut's county-to-planning-region switch) and the "
-        f"suppression columns. BEA revises prior years on every release "
-        f"and this collection replaces its whole time series each build; "
-        f"see versions.json for prior vintages."
+        f"BEA's wide bulk tables into one long table: {tables}. "
+        f"{stats['row_count']:,} rows, {year_lo}-{year_hi}, vintage "
+        f"{vintage}. The long table has no geometry and its key is BEA's "
+        f"GeoFIPS code. County and state GeoParquet copies of the "
+        f"{HEADLINE_YEAR} headline columns carry TIGER/Line geometry. Read "
+        f"[AGENTS.md](AGENTS.md) for the county codes that are not one "
+        f"TIGER county, the suppression column and the CRS of the joined "
+        f"copies. A new build replaces the whole table, and versions.json "
+        f"lists the recorded releases."
     )
     return meta_lib.render_description(
         meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID), body,
     )
 
 
-def _readme_body(vintage: str, stats: dict, joined: dict) -> str:
-    data_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        "economy/bea_regional_accounts/bea_regional_accounts.parquet"
-    )
-    by_table_rows = "\n".join(
-        f"| `{t}` | {TABLE_TITLES[t]} | {c:,} |"
-        for t, c in stats["by_table"]
-    )
-    year_rows = "\n".join(
-        f"| `{t}` | {lo}-{hi} |" for t, lo, hi in stats["year_range"]
+def _output_per_job_sql() -> str:
+    return f"""WITH gdp AS (
+  SELECT geoid, geo_name, value * 1000 AS gdp_dollars
+  FROM read_parquet('{DATA_URL}')
+  WHERE "table" = 'CAGDP2' AND line_code = '1' AND geo_level = 'county'
+    AND year = {HEADLINE_YEAR} AND value IS NOT NULL
+),
+jobs AS (
+  SELECT geoid, employment
+  FROM read_parquet('{QCEW_URL}')
+  WHERE agglvl_code = '70' AND employment > 0
+)
+SELECT geoid, geo_name, employment,
+       round(gdp_dollars / employment) AS gdp_per_job
+FROM gdp JOIN jobs USING (geoid)
+ORDER BY gdp_per_job DESC
+LIMIT 10;"""
+
+
+def _readme_body(vintage: str, stats: dict, joined: dict, geo: dict) -> str:
+    year_lo = min(r[1] for r in stats["year_range"])
+    year_hi = max(r[2] for r in stats["year_range"])
+    counts = dict(stats["by_table"])
+    table_rows = "\n".join(
+        f"| `{t}` | {TABLE_TITLES[t]} | {lo}-{hi} | {counts[t]:,} | "
+        f"{geo['footer_notes'].get(t, '')} |"
+        for t, lo, hi in stats["year_range"]
     )
     level_rows = "\n".join(
         f"| {lvl} | {c:,} |" for lvl, c in stats["by_level"]
     )
-    geoid_count_check = readme_lib.claim_check(
-        "bea-county-geoid-count",
-        f"SELECT count(DISTINCT geoid) AS n FROM read_parquet('{data_url}') "
-        f"WHERE geo_level = 'county' HAVING n != {stats['n_county_geoids']};",
+    territory_list = ", ".join(f"'{c}'" for c, _ in geo["tiger_only_states"])
+    territory_names = ", ".join(
+        f"{name} ({code})" for code, name in geo["tiger_only_states"]
     )
     table_col = '"table"'
+    geoid_count_check = readme_lib.claim_check(
+        "bea-county-geoid-count",
+        f"SELECT count(DISTINCT geoid) AS n FROM read_parquet('{DATA_URL}') "
+        f"WHERE geo_level = 'county' HAVING n != {stats['n_county_geoids']};",
+    )
+    direct_check = readme_lib.claim_check(
+        "bea-county-codes-with-geometry",
+        f"SELECT count(DISTINCT geoid) AS n FROM read_parquet('{DATA_URL}') "
+        f"WHERE geo_level = 'county' AND geoid IN (SELECT geoid FROM "
+        f"read_parquet('{COUNTY_URL}') WHERE geometry IS NOT NULL) "
+        f"HAVING n != {geo['n_direct']};",
+    )
+    territory_check = readme_lib.claim_check(
+        "bea-no-territory-county-codes",
+        f"SELECT DISTINCT geoid FROM read_parquet('{DATA_URL}') WHERE "
+        f"geo_level = 'county' AND left(geoid, 2) IN ({territory_list}) "
+        "LIMIT 10;",
+    )
     zero_check = readme_lib.claim_check(
         "bea-zero-never-suppressed",
         f"SELECT geoid, {table_col}, line_code, year FROM "
-        f"read_parquet('{data_url}') WHERE value = 0 AND "
+        f"read_parquet('{DATA_URL}') WHERE value = 0 AND "
         "value_suppressed_reason IS NOT NULL LIMIT 10;",
+    )
+    null_check = readme_lib.claim_check(
+        "bea-null-always-has-reason",
+        f"SELECT geoid, {table_col}, line_code, year FROM "
+        f"read_parquet('{DATA_URL}') WHERE value IS NULL AND "
+        "value_suppressed_reason IS NULL LIMIT 10;",
+    )
+    join_loss_check = readme_lib.claim_check(
+        "bea-qcew-join-loss-is-combination-codes",
+        f"SELECT DISTINCT geoid FROM read_parquet('{DATA_URL}') WHERE "
+        f"{table_col} = 'CAGDP2' AND line_code = '1' AND geo_level = "
+        f"'county' AND year = {HEADLINE_YEAR} AND value IS NOT NULL AND "
+        f"geoid NOT IN (SELECT geoid FROM read_parquet('{QCEW_URL}') WHERE "
+        f"agglvl_code = '70') AND geoid NOT IN (SELECT bea_geoid FROM "
+        f"read_parquet('{CROSSWALK_URL}')) LIMIT 10;",
     )
     suppression_rate = (
         100 * stats["n_suppressed"] / (stats["n_suppressed"] + stats["n_present"])
     )
+    n_other = geo["n_county"] - geo["n_direct"]
+    report = joined["county_report"]
+    null_geom_line = ""
+    if geo["null_geom"]:
+        null_geom_line = (
+            f" {len(geo['null_geom'])} rows have a NULL geometry and hold "
+            f"a value only in {_code_list(geo['null_geom_cols'])}."
+        )
     return f"""
-County-, state- and region-level economic accounts from the Bureau of
+County, state, region and national economic accounts from the Bureau of
 Economic Analysis [Regional Economic
-Accounts](https://apps.bea.gov/regional/downloadzip.htm): **{stats['row_count']:,}
-rows**, vintage **{vintage}**, reshaped from five bulk CSV tables into one
-long table (`geoid`, `table`, `line_code`, `year`, `value`). BEA's own
-[Regional Economic Accounts
-program](https://www.bea.gov/data/economic-accounts/regional) measures
-local economic output and income by county, metropolitan area and state;
-the [GDP-by-county
-methodology](https://apps.bea.gov/scb/issues/2020/03-march/pdf/0320-county-level-gdp.pdf)
-and [personal-income
-methodology](https://www.bea.gov/system/files/methodologies/BEA-County-Personal-Income-Concepts-and-Methods.pdf)
-pages describe how BEA estimates these figures. Read
-[AGENTS.md](AGENTS.md) for the TIGER join, the GeoFIPS crosswalk and
-tested queries.
+Accounts](https://apps.bea.gov/regional/downloadzip.htm):
+**{stats['row_count']:,} rows**, {year_lo}-{year_hi}, vintage
+**{vintage}**. The builder reshapes {len(stats['by_table'])} wide bulk
+tables into one long table (`geoid`, `table`, `line_code`, `year`,
+`value`). BEA documents its methods in its [GDP by county
+paper](https://apps.bea.gov/scb/issues/2020/03-march/pdf/0320-county-level-gdp.pdf)
+and in [County Personal Income: Concepts and
+Methods](https://www.bea.gov/system/files/methodologies/BEA-County-Personal-Income-Concepts-and-Methods.pdf).
+Read [AGENTS.md](AGENTS.md) for the TIGER join, the county codes that
+are not one TIGER county, and tested queries.
 
 ## Tables
 
-| Table | What it covers | Rows |
-|---|---|---:|
-{by_table_rows}
+The last column is the footer line of each bulk file in this release.
 
-## Year ranges (measured)
+| Table | BEA title | Years | Rows | BEA footer |
+|---|---|---|---:|---|
+{table_rows}
 
-| Table | Years |
-|---|---|
-{year_rows}
-
-BEA revises prior years on every release (this release's own footer:
-see AGENTS.md); this collection replaces its whole time series on each
-build and keeps prior releases under `versions/` (see `versions.json`).
+A new build replaces the whole table. `versions.json` lists the recorded
+releases.
 
 ## Geography levels
 
@@ -1353,423 +1537,445 @@ build and keeps prior releases under `versions/` (see `versions.json`).
 |---|---:|
 {level_rows}
 
-{stats['n_county_geoids']:,} distinct county-level `geoid` values. Only
-`geo_level = 'county'` rows join to TIGER/Line county geometry; `state`,
-`region` and `nation` rows are BEA's own rollups and carry no TIGER
-geometry. See AGENTS.md for BEA's combined-geography GeoFIPS codes (a
-Virginia independent-city crosswalk, Hawaii's Kalawao+Maui fold,
-Connecticut's switch to planning regions) and which ones TIGER 2026
-matches.
+The table has {stats['n_county_geoids']:,} distinct county-level `geoid`
+values. {geo['n_direct']:,} of them equal a TIGER/Line
+{tiger_lib.tiger_vintage()} county GEOID with geometry in the county
+copy. The other {n_other} are BEA combination codes and codes with no
+{geo['max_year']} value. AGENTS.md lists them. `state`, `region` and
+`nation` rows are BEA's totals. The table has {geo['n_state']}
+state-level areas. TIGER/Line has {len(geo['tiger_only_states'])} more
+state-level features: {territory_names}. No county code in this table
+starts with one of those state codes.
 {geoid_count_check}
+{direct_check}
+{territory_check}
 
 ## Suppression
 
 {stats['n_suppressed']:,} of {stats['n_suppressed'] + stats['n_present']:,}
-value cells ({suppression_rate:.1f}%) are NULL because BEA withheld or did
-not report them (`value_suppressed_reason` holds why); a literal 0 is
-always a real measured zero. See AGENTS.md for the rate by table.
+value cells ({suppression_rate:.1f}%) are NULL, and
+`value_suppressed_reason` says why. The footnote file in each [bulk
+zip](https://apps.bea.gov/regional/zip/{TABLES[0]}.zip) defines the
+source codes: "{' '.join(FOOTNOTE_CODES)}" The builder writes NULL only
+where BEA prints one of those codes. {stats['n_zero']:,} rows hold a
+`value` of 0, which BEA published as 0. AGENTS.md gives the rate by
+table.
 {zero_check}
+{null_check}
 
 ## Quick Start
 
 ```sql
 INSTALL httpfs; LOAD httpfs;
 SELECT geoid, geo_name, year, value
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet')
-WHERE \"table\" = 'CAINC1' AND line_code = '3' AND geo_level = 'county'
+FROM read_parquet('{DATA_URL}')
+WHERE "table" = 'CAINC1' AND line_code = '3' AND geo_level = 'county'
   AND year = {HEADLINE_YEAR}
-ORDER BY value DESC
-LIMIT 10;
-```
-
-## Per-capita personal income, top counties
-
-```sql
-SELECT geoid, geo_name, value AS per_capita_income
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet')
-WHERE \"table\" = 'CAINC1' AND line_code = '3' AND geo_level = 'county'
-  AND year = (SELECT max(year) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet'))
 ORDER BY value DESC
 LIMIT 10;
 ```
 
 ## Joined copies and map
 
-Two "middle path" joined-copy GeoParquet files ship alongside the long
-table, both for {HEADLINE_YEAR}, geometry from TIGER/Line
-{tiger_lib.tiger_vintage()}:
+Two GeoParquet copies hold the {HEADLINE_YEAR} headline columns with
+TIGER/Line {tiger_lib.tiger_vintage()} geometry. Both declare
+{geo['crs_name']} ({geo['crs_code']}), not OGC:CRS84. Read the CRS
+section of AGENTS.md before a spatial join to another collection.
 
-- `bea_regional_accounts_county.parquet`: {joined['county_rows']:,} counties
-  (per-capita personal income, GDP per capita, 5-year real GDP CAGR,
-  largest industry by GDP share, two personal-income shares). Virginia and
-  Hawaii combination-area values are repeated across their TIGER
-  component counties/cities so the map has no gap there (see AGENTS.md).
-- `bea_regional_accounts_state.parquet`: {joined['state_rows']:,} states,
-  the same indicators, BEA's own state-level rollup.
+- `bea_regional_accounts_county.parquet`: {joined['county_rows']:,} rows,
+  {report['matched']:,} with geometry. The value of each BEA combination
+  code repeats on each TIGER county and city that the code combines
+  ({geo['n_expanded']} rows).{null_geom_line}
+- `bea_regional_accounts_state.parquet`: {joined['state_rows']:,} rows
+  from BEA's state-level rows.
 
-The county copy also drives this collection's PMTiles and its six named
-map styles (GDP per capita, per-capita personal income, real GDP 5-year
-CAGR, largest industry by GDP share, transfer-receipts share, and
-dividends/interest/rent share) — open it in the data browser (link at the
-top of this page) to switch between them.
+The county copy is the source of the PMTiles and of the map styles in
+the table below.
 
 ## Suggested uses
 
 {meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID))}
 
-Beyond those attested uses: mapping GDP per capita or real GDP growth by
-county (CAGDP2/CAGDP9, or the county-joined copy above); comparing a
-county's industry mix by GDP share; measuring reliance on federal
-transfer payments (CAINC30/CAINC4's transfer-receipts share); or joining
-to BLS county employment and wages for output-per-job measures, as the
-next section shows.
-
 ## Output per job: this collection joined to QCEW employment
 
-The pattern worth stealing reads both economy collections at once. This
-table measures the output. [`economy/qcew_county`](../qcew_county/README.md)
-counts the covered jobs. The two share `geoid` and `year`, so one join
-gives GDP per covered job for every county.
+This table measures output.
+[`economy/qcew_county`](../qcew_county/README.md) counts covered jobs.
+Both have `geoid` and `year`.
 
 ```sql
-WITH gdp AS (
-  SELECT geoid, geo_name, value * 1000 AS gdp_dollars
-  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet')
-  WHERE "table" = 'CAGDP2' AND line_code = '1' AND geo_level = 'county'
-    AND year = 2025 AND value IS NOT NULL
-),
-jobs AS (
-  SELECT geoid, employment
-  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=2025/qcew_county.parquet')
-  WHERE agglvl_code = '70' AND employment > 0
-)
-SELECT geoid, geo_name, employment,
-       round(gdp_dollars / employment) AS gdp_per_job
-FROM gdp JOIN jobs USING (geoid)
-ORDER BY gdp_per_job DESC
-LIMIT 10;
+{_output_per_job_sql()}
 ```
 
-West Texas oil counties lead the result. Check the join loss before you
-trust a national total. A direct `geoid` join drops every Virginia
-independent-city combination and Hawaii's Kalawao fold, because QCEW
-reports those as single TIGER counties. The `bea_tiger_crosswalk.parquet`
-asset resolves them. The Connecticut legacy county codes drop too, for
-the reason the crosswalk section above gives. QCEW also covers Puerto
-Rico and the US Virgin Islands, which this collection does not.
+The join is on `geoid`, so a code with no partner drops out. Each BEA
+county code with a {HEADLINE_YEAR} GDP value and no QCEW
+{HEADLINE_YEAR} county row is one of the {len(geo['combo'])} combination
+codes. Join through `bea_tiger_crosswalk.parquet` to keep them. A QCEW
+row for one of the areas that this table does not cover (Geography
+levels above) finds no partner.
+{join_loss_check}
 
 ## Limitations
 
-County GDP and income are allocated from state totals using a mix of
-source data and statistical models (BEA's own [GDP-by-county
-methodology](https://apps.bea.gov/scb/issues/2020/03-march/pdf/0320-county-level-gdp.pdf)
-and [personal-income
-methodology](https://www.bea.gov/system/files/methodologies/BEA-County-Personal-Income-Concepts-and-Methods.pdf)
-describe the allocation), not a direct county-level census; small-county
-industry detail is more heavily modeled and more often suppressed (see the
-suppression rate by table in AGENTS.md). BEA's own combined-geography
-codes (Virginia, Hawaii, Connecticut, and historical Alaska/Wisconsin
-boundaries) mean `geoid` is not always a single TIGER county; read
-AGENTS.md before joining. This collection covers the 50 states and DC
-only: BEA's county-level tables do not report Puerto Rico or the other US
-territories.
+- `geoid` is BEA's code. It is not always one TIGER county. Read
+  AGENTS.md before a join.
+- The joined copies and the map hold the {HEADLINE_YEAR} headline
+  columns only. The long table holds each year.
+- {geo['n_cagr_null']} rows with geometry in the county copy have a NULL
+  `real_gdp_cagr_5yr`. {geo['n_cagr_null_ct']} of those rows have a
+  Connecticut code and no {CAGR_BASE_YEAR} value.
 """.strip()
 
 
 def _write_agents_md(
-    vintage: str, stats: dict, con, crosswalk_df, joined: dict,
+    vintage: str, stats: dict, con, crosswalk_df, joined: dict, geo: dict,
 ) -> None:
-    data_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        "economy/bea_regional_accounts/bea_regional_accounts.parquet"
+    table_col = '"table"'
+    tiger_v = tiger_lib.tiger_vintage()
+
+    income_sql = f"""SELECT geoid, geo_name, value AS per_capita_income
+FROM read_parquet('{DATA_URL}')
+WHERE "table" = 'CAINC1' AND line_code = '3' AND geo_level = 'county'
+  AND year = {HEADLINE_YEAR}
+ORDER BY value DESC LIMIT 5;"""
+    income_rows = "\n".join(
+        f"| {g} | {n} | {v:,.0f} |" for g, n, v in _run_doc_sql(con, income_sql)
     )
-    crosswalk_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        "economy/bea_regional_accounts/bea_tiger_crosswalk.parquet"
+
+    industry_sql = f"""SELECT geo_name, line_code, description, unit, value
+FROM read_parquet('{DATA_URL}')
+WHERE "table" = 'CAGDP2' AND geoid = '06075' AND year = {HEADLINE_YEAR}
+ORDER BY CAST(line_code AS INTEGER);"""
+    industry_first = _run_doc_sql(con, industry_sql)[0]
+
+    crosswalk_sql = f"""SELECT bea_geoid, bea_geo_name, tiger_geoid, tiger_name
+FROM read_parquet('{CROSSWALK_URL}')
+WHERE bea_geoid = '51919'
+ORDER BY tiger_geoid;"""
+    crosswalk_rows = "\n".join(
+        f"| {a} | {b} | {c} | {d} |"
+        for a, b, c, d in _run_doc_sql(con, crosswalk_sql)
     )
-    county_joined_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        "economy/bea_regional_accounts/bea_regional_accounts_county.parquet"
+
+    transfer_sql = f"""SELECT geoid, geo_name, description, unit, value
+FROM read_parquet('{DATA_URL}')
+WHERE "table" = 'CAINC30' AND line_code = '50' AND geo_level = 'county'
+  AND year = {HEADLINE_YEAR}
+ORDER BY value DESC LIMIT 1;"""
+    transfer = _run_doc_sql(con, transfer_sql)[0]
+
+    gdp_sql = f"""SELECT geoid, geo_name, gdp_per_capita
+FROM read_parquet('{COUNTY_URL}')
+ORDER BY gdp_per_capita DESC LIMIT 5;"""
+    gdp_rows = "\n".join(
+        f"| {g} | {n} | {v:,.0f} |" for g, n, v in _run_doc_sql(con, gdp_sql)
     )
-    top_gdp_per_capita = con.execute(
-        f"SELECT geoid, geo_name, gdp_per_capita FROM "
-        f"read_parquet('{joined['county_path']}') "
-        "ORDER BY gdp_per_capita DESC LIMIT 5"
-    ).fetchall()
-    top_gdp_rows = "\n".join(
-        f"| {g} | {n} | {v:,.0f} |" for g, n, v in top_gdp_per_capita
-    )
+
     suppression_by_table = con.execute(
         "SELECT \"table\", "
-        "  sum(CASE WHEN value_suppressed_reason IS NOT NULL THEN 1 ELSE 0 END) AS n_sup, "
-        "  count(*) AS n_total "
-        "FROM t WHERE value IS NOT NULL OR value_suppressed_reason IS NOT NULL "
-        "GROUP BY 1 ORDER BY 1"
+        "  count(*) FILTER (WHERE value_suppressed_reason IS NOT NULL), "
+        "  count(*) FROM t GROUP BY 1 ORDER BY 1"
     ).fetchall()
     suppression_rows = "\n".join(
         f"| `{t}` | {100 * sup / total:.1f}% ({sup:,} of {total:,}) |"
         for t, sup, total in suppression_by_table
     )
-    top_income = con.execute(
-        "SELECT geoid, geo_name, value FROM t WHERE \"table\"='CAINC1' "
-        "AND line_code='3' AND geo_level='county' "
-        "AND year=(SELECT max(year) FROM t WHERE \"table\"='CAINC1') "
-        "ORDER BY value DESC LIMIT 5"
-    ).fetchall()
-    sf_gdp_total = con.execute(
-        "SELECT value FROM t WHERE \"table\"='CAGDP2' AND geoid='06075' "
-        "AND line_code='1' AND year=2024"
-    ).fetchone()
-    top_income_rows = "\n".join(
-        f"| {g} | {n} | {v:,.0f} |" for g, n, v in top_income
+    reason_rows = "\n".join(
+        f"| {reason} | {count:,} |"
+        for reason, count in sorted(stats["suppression"], key=lambda r: -r[1])
     )
-    transfer_share = con.execute(
-        "SELECT geoid, geo_name, value FROM t WHERE \"table\"='CAINC30' "
-        "AND geo_level='county' "
-        "AND year=(SELECT max(year) FROM t WHERE \"table\"='CAINC30') "
-        "ORDER BY value DESC LIMIT 1"
-    ).fetchall()
-    n_va_tiger = sum(1 for r in crosswalk_df.itertuples() if r.bea_geoid.startswith("51"))
-    unmatched_rows = "\n".join(
-        f"| {label} | {count} | {years} | {note} |"
-        for label, count, years, note in UNMATCHED_HISTORICAL
+    line_3 = con.execute(
+        "SELECT DISTINCT description FROM t WHERE \"table\" = 'CAINC1' "
+        "AND line_code = '3'"
+    ).fetchone()[0]
+
+    ended_rows = "\n".join(
+        f"| {st} | {n} | `{lo}` | `{hi}` | "
+        f"{y_lo if y_lo == y_hi else f'{y_lo} to {y_hi}'} |"
+        for st, n, lo, hi, y_lo, y_hi in geo["ended"]
+    )
+    ended_by_state = {r[0]: r for r in geo["ended"]}
+    successor_by_state = {r[0]: r for r in geo["successors"]}
+    ct_note = wi_note = ""
+    if "CT" in ended_by_state and "CT" in successor_by_state:
+        e, s = ended_by_state["CT"], successor_by_state["CT"]
+        ct_note = (
+            f"Connecticut: BEA's footnote file says \"{FOOTNOTE_CONNECTICUT}\" "
+            f"Measured: the {e[1]} codes `{e[2]}` to `{e[3]}` hold values "
+            f"through {e[5]}, and the {s[1]} codes `{s[2]}` to `{s[3]}` "
+            f"hold values from {s[4]}. The second set has geometry in the "
+            "county copy."
+        )
+    if "WI" in ended_by_state and "WI" in successor_by_state:
+        e, s = ended_by_state["WI"], successor_by_state["WI"]
+        wi_note = (
+            f"Wisconsin: BEA's footnote file says \"{FOOTNOTE_WISCONSIN}\" "
+            f"Measured: `{e[2]}` holds values through {e[5]}, and "
+            f"{' and '.join('`' + c.replace(' (', '` (', 1) for c in s[5])} "
+            f"hold values from {s[4]}."
+        )
+    copy_note = "The county copy holds none of these codes."
+    if geo["ended_in_copy"]:
+        parts = ", ".join(
+            f"the {n} {st} codes ({n_null} with a NULL geometry)"
+            for st, n, n_null in geo["ended_in_copy"]
+        )
+        copy_note = (
+            f"Of the codes in this table, the county copy holds only "
+            f"{parts}. The build does not join the other codes to TIGER."
+        )
+
+    report, state_report = joined["county_report"], joined["state_report"]
+    tiger_states = state_report["unmatched_tiger"]
+    state_names = ""
+    if tiger_states["count"] == len(tiger_states["examples"]):
+        state_names = ": " + ", ".join(
+            sorted(name for _, name in tiger_states["examples"])
+        )
+    null_geom_text = ""
+    if geo["null_geom"]:
+        headline_cols = [
+            c for c in HEADLINE_COLUMNS
+            if c not in ("geoid", "geo_name", f"real_gdp_{CAGR_BASE_YEAR}")
+        ]
+        null_geom_check = readme_lib.claim_check(
+            "bea-null-geometry-rows-hold-no-headline-year-value",
+            f"SELECT geoid FROM read_parquet('{COUNTY_URL}') WHERE "
+            "geometry IS NULL AND ("
+            + " OR ".join(f"{c} IS NOT NULL" for c in headline_cols)
+            + ") LIMIT 10;",
+        )
+        null_geom_text = (
+            f"The other {len(geo['null_geom'])} rows are "
+            f"{_code_list(geo['null_geom'])}. They have a NULL `geometry` "
+            f"and hold a value only in {_code_list(geo['null_geom_cols'])}: "
+            f"each {HEADLINE_YEAR} column is NULL. Filter `WHERE geometry "
+            "IS NOT NULL` before you map or aggregate this file.\n"
+            f"{null_geom_check}"
+        )
+    key_check = readme_lib.claim_check(
+        "bea-row-key-is-unique",
+        f"SELECT geoid, {table_col}, line_code, year FROM "
+        f"read_parquet('{DATA_URL}') GROUP BY ALL HAVING count(*) > 1 "
+        "LIMIT 10;",
+    )
+    component_check = readme_lib.claim_check(
+        "bea-crosswalk-components-not-in-long-table",
+        f"SELECT DISTINCT geoid FROM read_parquet('{DATA_URL}') WHERE "
+        f"geoid IN (SELECT tiger_geoid FROM read_parquet('{CROSSWALK_URL}')) "
+        "LIMIT 10;",
+    )
+    crs_check = readme_lib.claim_check(
+        "bea-joined-copies-declared-crs",
+        f"SELECT * FROM (SELECT DISTINCT ST_CRS(geometry) AS crs FROM "
+        f"read_parquet('{COUNTY_URL}') UNION SELECT DISTINCT "
+        f"ST_CRS(geometry) FROM read_parquet('{STATE_URL}')) WHERE crs != "
+        f"'{geo['crs_code']}';",
+    )
+    crs_check += "\n" + readme_lib.claim_check(
+        "bea-setcrs-keeps-coordinates",
+        f"SELECT geoid FROM read_parquet('{COUNTY_URL}') WHERE ST_AsWKB(geometry) "
+        "!= ST_AsWKB(ST_SetCRS(geometry, 'OGC:CRS84')) LIMIT 10;",
+    )
+    hawaii_name = next(
+        r.bea_geo_name for r in crosswalk_df.itertuples()
+        if not r.bea_geoid.startswith("51")
+    )
+    methods_url = (
+        "https://www.bea.gov/system/files/methodologies/"
+        "BEA-County-Personal-Income-Concepts-and-Methods.pdf"
     )
     text = f"""# Agent guide: BEA regional economic accounts
 
-Long-format table, one row per area/table/line/year ({stats['row_count']:,}
-rows, vintage `{vintage}`, release date in `bea:release_date` in
-collection.json). Non-spatial Parquet (no geometry column), zstd,
-dictionary-encoded `table`/`geo_level`. Public domain (US government
-work); BEA asks to be cited.
+One row per area, table, line and year, vintage `{vintage}`.
+[collection.json](collection.json) holds the release date in
+`bea:release_date` and the row count in `table:row_count`.
 
-Data: `{data_url}`
-Crosswalk: `{crosswalk_url}`
+| File | URL |
+|---|---|
+| Long table, no geometry | `{DATA_URL}` |
+| Crosswalk for combination codes | `{CROSSWALK_URL}` |
+| County copy, {HEADLINE_YEAR}, with geometry | `{COUNTY_URL}` |
+| State copy, {HEADLINE_YEAR}, with geometry | `{STATE_URL}` |
 
 ## Keys
 
 | Column | Use |
 |---|---|
-| `geoid` | BEA's own GeoFIPS, 5 characters. Joins one-to-one to [us-census-tiger]({tiger_catalog_url()}) county GEOIDs for `geo_level = 'county'` rows that are not one of the quirks below. State/region/nation rows carry no TIGER geometry. |
-| `table` + `line_code` | Together identify one BEA measure (for example `CAINC1` + `3` = per-capita personal income). `line_code` alone repeats across tables with different meanings. |
-| `geoid` + `table` + `line_code` + `year` | Unique row. |
+| `geoid` | BEA's GeoFIPS code, 5 characters. `geo_level` says if the code is a county, state, region or nation code. |
+| `table` + `line_code` | Together they identify one BEA measure. `CAINC1` + `3` is "{line_3}". {geo['n_shared_line_codes']} line codes have more than one `description` across tables, so filter on both columns. |
+| `geoid` + `table` + `line_code` + `year` | Unique. |
+{key_check}
 
-## Why `geoid` is not always one TIGER county
+## County codes that are not one TIGER county
 
-BEA keeps its own combined-geography codes rather than a county's real
-FIPS code in five situations, all kept verbatim in this table and
-resolved (where resolvable) in the crosswalk asset above:
+{geo['n_direct']:,} of the {geo['n_county']:,} county-level codes equal a
+TIGER/Line {tiger_v} county GEOID with geometry in the county copy. The
+other {geo['n_county'] - geo['n_direct']} are the two groups below.
 
-1. **Virginia independent-city combinations** (23 codes, `519xx`, every
-   year): BEA's [County Personal Income: Concepts and
-   Methods](https://www.bea.gov/system/files/methodologies/BEA-County-Personal-Income-Concepts-and-Methods.pdf),
-   paragraph 1.49(2), states "The independent cities of Virginia with
-   populations of less than 100,000 have been combined with an adjacent
-   county and given codes starting at 901."
-   The crosswalk has one row per component; a `519xx` code never appears
-   split in BEA's own data. {n_va_tiger} crosswalk rows total.
-2. **Hawaii: Kalawao folded into Maui** (`15901`, every year). TIGER
-   carries Kalawao (`15005`) and Maui (`15009`) separately; the crosswalk
-   maps `15901` to both.
-3. **Connecticut: counties to planning regions.** BEA's own footnote:
-   "Estimates for 2024 forward reflect Connecticut county-level
-   statistics using the states nine planning regions." Measured in this
-   release: the 8 legacy county codes (`09001`-`09015`) are NULL from
-   2024 forward, and the 9 planning-region codes (`09110`-`09190`) are
-   NULL before 2024 — perfectly complementary, never both populated for
-   the same year. The planning-region codes equal TIGER/Line 2026's own
-   Connecticut GEOIDs exactly (no crosswalk row needed); the legacy
-   county codes match nothing in TIGER 2026 and need an older TIGER
-   vintage, which this catalog does not carry.
-4. **Wisconsin: Shawano+Menominee before 1989** (`55901`), same
-   complementary-coverage pattern as Connecticut, just older (measured
-   cutoff: 1988/1989) and smaller (one code, one county pair).
-5. **Alaska: historical census areas and divisions** (25 codes), each
-   superseded on its own date per BEA's footnote (1979 through 2019).
+### {len(geo['combo'])} combination codes
 
-### Measured, no TIGER 2026 match at all
+`bea_tiger_crosswalk.parquet` maps each code to the TIGER counties and
+cities that it combines ({len(crosswalk_df)} rows). Each code holds
+values from {geo['combo_first']} through {geo['combo_last_min']}.
+No `tiger_geoid` of the crosswalk occurs as a `geoid` in the long table.
+{component_check}
 
-| Codes | Count | Populated years | Why |
-|---|---:|---|---|
-{unmatched_rows}
+BEA's [County Personal Income: Concepts and Methods]({methods_url}),
+paragraph 1.49, gives the rule for both kinds:
 
-### Measured, TIGER-only (BEA's county tables do not cover them)
+- {geo['n_va_codes']} Virginia codes (`519xx`): "The independent cities
+  of Virginia with populations of less than 100,000 have been combined
+  with an adjacent county and given codes starting at 901."
+- `15901` ({hawaii_name}): "Kalawao County, Hawaii is combined with Maui
+  County and the combined area is designated 901."
 
-91 TIGER 2026 county-equivalent GEOIDs have no BEA row at any geo_level:
-78 Puerto Rico municipios, 5 American Samoa, 4 Northern Mariana Islands, 3
-US Virgin Islands and 1 Guam. BEA's regional accounts cover the 50 states
-and DC only.
+### {geo['n_ended']} codes with no {geo['max_year']} value
 
-## Suppression rate by table (measured)
+| State | Codes | First code | Last code | Last year with a value |
+|---|---:|---|---|---|
+{ended_rows}
 
-| Table | Suppressed |
+{ct_note}
+
+{wi_note}
+
+{copy_note}
+
+### TIGER features with no BEA row
+
+{report['unmatched_tiger']['count']} of the {report['tiger_rows']:,}
+TIGER/Line {tiger_v} county features have no row in the county copy.
+{tiger_states['count']} of the {state_report['tiger_rows']} TIGER state
+features have no row in the state copy{state_names}. The long table has
+{geo['n_state']} state-level areas.
+
+## Suppression
+
+| Table | NULL `value` cells |
 |---|---|
 {suppression_rows}
 
-A literal `0` in `value` is always a real measured zero: BEA marks every
-withheld cell with `(D)`, `(NA)` or `(NM)` (confirmed against this
-release's own footnote file), never a 0 placeholder. Do not `COALESCE`
-`value` to 0 before checking `value_suppressed_reason`, or a suppressed
-cell silently becomes a real zero in a sum or mean.
+| `value_suppressed_reason` | Rows |
+|---|---:|
+{reason_rows}
 
-## Recipes (all run against this release's output)
+The reason text is this catalog's label and ends with BEA's source code.
+The README quotes BEA's definition of each code. Do not `COALESCE`
+`value` to 0: a suppressed cell then counts as a zero in a sum or a
+mean.
 
-Per-capita personal income, top 5 counties, latest year:
+## Joined copies and CRS
+
+`bea_regional_accounts_county.parquet` and
+`bea_regional_accounts_state.parquet` hold the {HEADLINE_YEAR} headline
+columns (`_headline_sql` in `tools/build_bea.py` gives each source line)
+with TIGER/Line {tiger_v} geometry.
+
+**CRS.** Both files declare {geo['crs_name']} (`{geo['crs_code']}`), not
+OGC:CRS84. DuckDB 1.5 and 2.0 read the column as
+`GEOMETRY('{geo['crs_code']}')`. They read a GeoParquet column with no
+declared CRS as `GEOMETRY('OGC:CRS84')`. `ST_Intersects` between the two
+stops with a Binder Error. `ST_SetCRS(geometry, 'OGC:CRS84')` changes
+the declared CRS and moves no coordinate, and the comparison then runs.
+This query uses it:
 
 ```sql
-SELECT geoid, geo_name, value AS per_capita_income
-FROM read_parquet('{data_url}')
-WHERE "table" = 'CAINC1' AND line_code = '3' AND geo_level = 'county'
-  AND year = (SELECT max(year) FROM read_parquet('{data_url}') WHERE "table"='CAINC1')
-ORDER BY value DESC LIMIT 5;
+INSTALL spatial; LOAD spatial;
+SELECT geoid, geo_name, ST_CRS(geometry) AS declared_crs
+FROM read_parquet('{COUNTY_URL}')
+WHERE ST_Contains(ST_SetCRS(geometry, 'OGC:CRS84'),
+                  ST_SetCRS(ST_Point(-118.24, 34.05), 'OGC:CRS84'));
+```
+{crs_check}
+
+**County copy.** {report['matched']:,} of {report['df_rows']:,} rows have
+geometry. {geo['n_expanded']} of them repeat the value of a combination
+code on one TIGER county or city from the crosswalk, so a sum over this
+file counts those values more than once. {null_geom_text}
+
+{geo['n_cagr_null']} rows with geometry have a NULL `real_gdp_cagr_5yr`.
+{geo['n_cagr_null_ct']} of those rows have a Connecticut code (`09xxx`)
+and no {CAGR_BASE_YEAR} value.
+
+**State copy.** {state_report['matched']} of {state_report['df_rows']}
+rows have geometry. `geoid` is the 2-digit state FIPS code, not BEA's
+5-digit state code.
+
+The county copy is the source of the PMTiles (layer `counties`). The
+breaks of each sequential and diverging style are quantiles of the
+county copy (`_measured_breaks` in `tools/build_bea.py`).
+
+## Recipes
+
+The builder runs each query on this release and prints the result.
+
+Per-capita personal income, top 5 counties:
+
+```sql
+{income_sql}
 ```
 
-Result:
-
-| geoid | geo_name | Per-capita income |
+| geoid | geo_name | per_capita_income |
 |---|---|---:|
-{top_income_rows}
+{income_rows}
 
-GDP by industry for one county (join `line_code` to `description` for
-human-readable industry names):
-
-```sql
-SELECT line_code, description, year, value
-FROM read_parquet('{data_url}')
-WHERE "table" = 'CAGDP2' AND geoid = '06075' AND year = 2024
-ORDER BY line_code;
-```
-
-Result (first row): San Francisco, CA all-industry-total GDP in 2024 was
-${sf_gdp_total[0]:,.0f} thousand.
-
-Resolve a Virginia combination-area code to its component TIGER counties:
+GDP by industry for one county:
 
 ```sql
-SELECT bea_geoid, bea_geo_name, tiger_geoid, tiger_name
-FROM read_parquet('{crosswalk_url}')
-WHERE bea_geoid = '51919';
+{industry_sql}
 ```
 
-County with the highest measured transfer-receipts total in CAINC30,
-latest year (sanity-check only; CAINC30's line codes are totals, not
-shares — divide by CAINC1 personal income for a share):
+First row: {industry_first[0]}, line {industry_first[1]},
+{industry_first[2]}, {industry_first[4]:,.0f}
+({industry_first[3].lower()}).
+
+The TIGER counties and cities of one combination code:
 
 ```sql
-SELECT geoid, geo_name, value
-FROM read_parquet('{data_url}')
-WHERE "table" = 'CAINC30' AND geo_level = 'county'
-  AND year = (SELECT max(year) FROM read_parquet('{data_url}') WHERE "table"='CAINC30')
-ORDER BY value DESC LIMIT 1;
+{crosswalk_sql}
 ```
 
-Result: {transfer_share[0][1]} ({transfer_share[0][0]}),
-${transfer_share[0][2]:,.0f} thousand in total transfer receipts.
+| bea_geoid | bea_geo_name | tiger_geoid | tiger_name |
+|---|---|---|---|
+{crosswalk_rows}
 
-Top 5 counties by GDP per capita, {HEADLINE_YEAR} (from the county-joined
-copy, not the long table):
+The county with the largest value of one CAINC30 line. CAINC30 mixes
+totals, per-capita lines and a population line, so name the line:
 
 ```sql
-SELECT geoid, geo_name, gdp_per_capita
-FROM read_parquet('{county_joined_url}')
-ORDER BY gdp_per_capita DESC LIMIT 5;
+{transfer_sql}
 ```
 
-Result:
+Result: {transfer[1]} (`{transfer[0]}`), {transfer[2]},
+{transfer[4]:,.0f} ({transfer[3].lower()}).
 
-| geoid | geo_name | GDP per capita ($) |
+Top 5 counties by GDP per capita, from the county copy:
+
+```sql
+{gdp_sql}
+```
+
+| geoid | geo_name | gdp_per_capita |
 |---|---|---:|
-{top_gdp_rows}
-
-## Joined copies, PMTiles and styles
-
-`bea_regional_accounts_county.parquet` and `bea_regional_accounts_state.parquet`
-are the "middle path" joined copies (`tools/lib/tiger_join.write_joined_copy`):
-the {HEADLINE_YEAR} headline slice (see `_headline_table` in
-`tools/build_bea.py` for the exact pivot) joined to TIGER/Line
-{tiger_lib.tiger_vintage()} polygon geometry. Measured TIGER join report,
-this build:
-
-- County: {joined['county_report']['matched']:,}/{joined['county_report']['df_rows']:,}
-  rows matched a TIGER county GEOID; {joined['county_report']['unmatched_df']['count']}
-  unmatched df geoid(s); {joined['county_report']['unmatched_tiger']['count']}
-  TIGER county/city feature(s) this slice never references (mostly US
-  territories BEA does not cover, and counties already folded into their
-  state total if that state reports no counties at all this year, neither
-  of which this collection claims to cover). The unmatched df geoid(s) are
-  the legacy Connecticut county codes ({', '.join(joined['county_report']['unmatched_df']['examples'])}).
-  `bea_regional_accounts_county.parquet` therefore carries
-  {joined['county_report']['unmatched_df']['count']} row(s) with a real
-  {HEADLINE_YEAR} value and a NULL `geometry`: TIGER {tiger_lib.tiger_vintage()}
-  carries only Connecticut's 9 planning regions (see the Connecticut
-  crosswalk note above). Filter `WHERE geometry IS NOT NULL` before
-  mapping this asset, or those rows render as a gap.
-- State: {joined['state_report']['matched']:,}/{joined['state_report']['df_rows']:,}
-  rows matched (BEA's 5-digit state GeoFIPS is truncated to the bare
-  2-digit STATEFP before this join; see the county-joined copy's own
-  `table:columns` note on `geoid`).
-
-**Join trap, fixed 2026-12-04**: `_headline_sql` used to `GROUP BY
-geoid, geo_name`, not `geoid` alone. BEA's own CAINC1/CAINC4/CAINC30
-tables carry a trailing `*` on some single-county `geo_name` values
-(e.g. "Aleutians East Borough, AK*") that its CAGDP2/CAGDP9 tables omit
-for that identical geoid -- a BEA source-table footnote inconsistency,
-not a real naming difference. Grouping by the raw `geo_name` split 18
-real county geoids into two half-NULL rows apiece: one row carried
-`population`/`personal_income_total`/`per_capita_personal_income` from
-the asterisked tables with `gdp_total` and every other GDP column NULL,
-the other carried `gdp_total`/`real_gdp_2025`/`real_gdp_2020` from the
-plain tables with `population` NULL -- so `gdp_per_capita`
-(`gdp_total * 1000 / population`) was silently NULL for all 18 geoids,
-never flagged as suppressed. The fix groups by `geoid` alone and
-normalizes `geo_name` with `trim(geo_name, '*')` before picking a
-value, so every source table's columns for one geoid land in the one
-row. This was a build-time bug, not BEA-published data; it never
-affected `bea_regional_accounts.parquet` (the long table), only the
-county-joined copy.
-
-The county copy also backs this collection's PMTiles (layer `counties`)
-and its six named map styles: GDP per capita (sequential blue, default),
-per-capita personal income (sequential green), real GDP 5-year CAGR
-(diverging teal/maroon), largest industry by GDP share (categorical, 15
-sectors), transfer-receipts share (sequential amber) and dividends/
-interest/rent share (sequential purple). Every sequential/diverging
-style's breaks are measured quantiles of the county-joined copy's own
-column (`_measured_breaks` in `tools/build_bea.py`), recomputed every
-build; none is hand-typed. The palette uses a different hue family from
-`energy/eia860m_generators`' warm energy-technology colors. The clash
-check against `economy/qcew_county` is now complete: that collection's
-default is a pink-to-purple pay ramp, this one's default is a blue GDP
-ramp, so the two read apart in a card grid. The one near-collision is
-this collection's purple dividends/interest/rent ramp against QCEW's
-purple public-share ramp. Neither is a default, so no catalog page shows
-them side by side.
+{gdp_rows}
 
 ## How this file was built
 
-`tools/build_bea.py` downloads the five keyless bulk zips from
-https://apps.bea.gov/regional/downloadzip.htm, reads each one's own
-combined `<TABLE>__ALL_AREAS_*.csv` (dropping the trailing footer/note
-rows by requiring a 5-digit GeoFIPS), melts the wide year columns to long
-rows, decodes `line_code` against that same zip's own
-`<TABLE>__definition.xml`, and converts BEA's `(D)`/`(NA)`/`(NM)` codes to
-NULL plus a reason via `tools/lib/nulls.suppress_to_null` before any
-numeric coercion. Written as a single Parquet file (not hive-partitioned
-by table): the full long-format reshape is small ({stats['row_count']:,}
-rows), so one file lets a reader filter on `table`/`geoid`/`year` via
-Parquet row-group statistics (sorted `table`, `geoid`, `line_code`, `year`
-before writing) without needing to know a partition layout up front.
+`tools/build_bea.py` downloads the bulk zips from
+https://apps.bea.gov/regional/downloadzip.htm. It reads the
+`<TABLE>__ALL_AREAS_*.csv` file of each zip and keeps rows with a
+5-digit GeoFIPS. It melts the year columns to rows, reads `description`
+from `<TABLE>__definition.xml`, and writes NULL plus a reason for `(D)`,
+`(NA)` and `(NM)` (`tools/lib/nulls.py`). It sorts by `table`, `geoid`,
+`line_code` and `year` and writes one Parquet file.
 
 ## Related collections
 
-- [us-census-tiger]({tiger_catalog_url()}): the TIGER county/state geometry
-  this collection's `geoid` joins to.
-- `economy/qcew_county` (built, same catalog): BLS county employment and
-  wages. It joins on `geoid` and `year`. See the output-per-job recipe in
-  this collection's README. QCEW reports Virginia independent cities and
-  Hawaii's Kalawao as separate TIGER counties, so resolve this
-  collection's combination codes through `bea_tiger_crosswalk.parquet`
-  before you join. QCEW covers Puerto Rico and the US Virgin Islands.
-  This collection does not.
+- [us-census-tiger]({tiger_catalog_url()}): the source of the county and
+  state geometry.
+- [`economy/qcew_county`](../qcew_county/AGENTS.md): BLS county
+  employment and wages, with `geoid` and `year`. The README has an
+  output-per-job query and the measured join loss.
 """
     (COLL_DIR / "AGENTS.md").write_text(text.strip() + "\n")
 

@@ -39,8 +39,8 @@ discipline (attested/cited/derived):
   distinct legally designated sub-area sharing one administrative unit
   code, for example `DENA` = "Denali National Park" + "Denali National
   Preserve", `GRSA` = "Great Sand Dunes National Park" +
-  "...National Preserve"; all 8 are Alaska or Colorado park+preserve
-  pairs). `AreaID` is the unique key for a polygon feature; `UNIT_CODE` is
+  "...National Preserve"; AGENTS.md lists the designation pair of each
+  code). `AreaID` is the unique key for a polygon feature; `UNIT_CODE` is
   not. 421 features carry `Status='Official'` and 16 carry
   `Status='Legacy'`; the service's own field metadata gives no definition
   of the distinction, so this collection reports the counts and does not
@@ -53,16 +53,17 @@ discipline (attested/cited/derived):
   downstream file is plain OGC:CRS84, and checks (and logs, see `build()`)
   whether any individual feature's reprojected ring still crosses +/-180
   degrees of longitude.
-- **Derived** (measured 2026-12-04): the IRMA Stats visitation endpoint
-  ignores a `unitCode=`/`parkCode=` query parameter entirely — three
-  identical calls (bare, with `unitCode=YELL`, with `parkCode=YELL`)
-  returned byte-identical XML, every unit, no filtering. `startYear`/
-  `endYear` do work. A bare call with no year params returns HTTP 500.
-  The response is XML (a WCF data-contract document), not JSON, despite
-  `v3/rest` in the path; no `f=json` equivalent was found. There is no
-  separate annual-only endpoint or park-list endpoint (`totalVisitation`
-  and `parks` both 404); this builder sums the 12 (or fewer) monthly rows
-  itself for any annual figure.
+- **Attested** (the service help page,
+  https://irmaservices.nps.gov/v3/rest/stats/help, fetched 2026-12-08). The
+  page documents `visitation?unitCodes={UNITCODES}&startMonth={STARTMONTH}
+  &startYear={STARTYEAR}&endMonth={ENDMONTH}&endYear={ENDYEAR}` and
+  `total/{year}`.
+- **Derived** (measured 2026-12-08). `unitCodes=YELL` with `startYear` and
+  `endYear` returns the rows of that unit only. The service ignores a
+  parameter that the help page does not document, for example the singular
+  `unitCode`. A call with no year parameter returns HTTP 500. The response
+  is XML. This builder gets all units in one call and sums the monthly
+  rows for an annual figure.
 - **Derived** (measured 2026-12-04, binary search over `startYear`/
   `endYear`): the earliest year with any data is 1979 (every year
   1904-1978 queried returns an empty `<ArrayOfVisitationData/>`); the
@@ -378,16 +379,10 @@ def _build_metrics(visits: pd.DataFrame, latest_year: int) -> pd.DataFrame:
 def build_county_crosswalk(boundary: gpd.GeoDataFrame) -> pd.DataFrame:
     """unit_code x county_geoid overlap table, by real polygon intersection.
 
-    NPS units are not reported at the county level by NPS itself, and most
-    units span more than one county (a park boundary is drawn from the
-    terrain, not from county lines), so there is no single `county_geoid`
-    column this table could honestly carry per unit — the catalog's own
-    `county_geoid` convention (a many-to-one FK) does not fit a many-to-many
-    relationship. This builds the many-to-many crosswalk instead, the same
-    "ship a crosswalk asset" pattern `economy/bea_regional_accounts` uses
-    for its own un-matchable GeoFIPS codes, but computed by real spatial
-    overlap here rather than hand-matched by name, since NPS gives no
-    GEOID-like code to match on at all.
+    A unit can overlap more than one county, so one `county_geoid` column
+    cannot hold the relation. This function builds a many-to-many table
+    from the polygon overlap. AGENTS.md states the measured count of units
+    with more than one county.
 
     Dissolves `boundary` to one geometry per `unit_code` first (so the 8
     two-polygon units contribute one crosswalk row per overlapping county,
@@ -702,9 +697,9 @@ def _style_asset_docs(stats: dict) -> list:
     return [
         {"file": "unit-type.json", "title": "Unit type", "default": True,
          "description": (
-             "Categorical by NPS's own unit-type designation (national "
-             "park, monument, historic site and more; 22 measured in "
-             "this release), green/teal/olive hues."
+             "Categorical by NPS's own unit-type designation "
+             f"({stats['n_unit_types']} distinct values in this release), "
+             "green/teal/olive hues."
          )},
         {"file": "visits-per-km2.json", "title": "Recreation visits per km2",
          "default": False, "description": (
@@ -738,8 +733,7 @@ def _style_asset_docs(stats: dict) -> list:
         {"file": "area.json", "title": "Unit area (log scale)",
          "default": False, "description": (
              "Sequential green, 6 buckets at measured quantile breaks of "
-             "log10(area_km2) — a linear scale would show almost every "
-             "unit as the smallest bucket next to Wrangell-St Elias. The "
+             "log10(area_km2). The "
              "PMTiles carry a tiling-only `area_km2_log10` property "
              "(log10 of the GeoParquet's own area_km2, not a separately "
              "published column) for this one style's paint expression."
@@ -751,16 +745,16 @@ def _style_asset_docs(stats: dict) -> list:
 def _boundary_columns(stats: dict) -> list:
     descr = {
         "objectid": "ArcGIS feature id for this row in the source "
-            "service. Not a stable long-term key across a future NPS "
-            "re-publish of the service; use area_id.",
-        "area_id": "NPS Land Resources Division's own stable identifier "
-            "for one polygon (sub-area) in this boundary layer. Primary "
-            "key for a row in this table. `unit_code` is NOT unique: 8 "
-            "unit codes each cover 2 rows, one per legally distinct "
-            "sub-area sharing that administrative code (see AGENTS.md).",
+            "service. Use area_id as the key.",
+        "area_id": "The source service's AreaID field, one value for "
+            "each polygon in this boundary layer. Unique: the primary "
+            "key for a row in this table. `unit_code` is NOT unique: "
+            f"{stats['n_split']} unit codes each cover 2 rows with "
+            "different unit_type values (see AGENTS.md).",
         "unit_code": "NPS's 4-letter alpha unit code. Joins to the visits "
             "table and the county crosswalk, many-to-one from this table's "
-            "own grain (see AGENTS.md: 8 codes have 2 rows here).",
+            f"own grain (see AGENTS.md: {stats['n_split']} codes have 2 "
+            "rows here).",
         "unit_name": "This polygon's own name (for a split unit, the "
             "sub-area's name, for example 'Denali National Preserve' "
             "distinct from 'Denali National Park').",
@@ -771,43 +765,42 @@ def _boundary_columns(stats: dict) -> list:
             "differ); kept because the source ships both.",
         "unit_type": "NPS's own designation category (for example "
             "'National Parks', 'National Monuments', 'National Historic "
-            "Sites'). 22 distinct values measured in this release.",
-        "state": "State(s)/territory postal code(s), exactly as NPS "
-            "publishes it: usually one code, sometimes hyphen-joined for "
-            "a multi-state unit (for example 'ID-MT-WY'), and for at "
-            "least one long linear unit a free-text direction instead of "
-            "a clean list (the Appalachian National Scenic Trail's own "
-            "row reads 'ME TO GA'). Do not split on '-' and assume every "
-            "token is a 2-letter code without checking.",
-        "region": "NPS regional office code (for example IMR, PWR, NCR, "
-            "AKR).",
+            f"Sites'). {stats['n_unit_types']} distinct values measured in "
+            "this release.",
+        "state": "State text as NPS publishes it, not a clean code list. "
+            f"{stats['n_state_plain']} rows hold one two-letter code and "
+            f"{stats['n_state_hyphen']} hold a hyphen-joined list (for "
+            "example 'ID-MT-WY'). The other values in this release are: "
+            f"{stats['state_other_phrase']}. The service gives no "
+            "description of the field or of the trailing 'N/' marks.",
+        "region": "NPS region code as the service publishes it: "
+            f"{stats['region_phrase']}. The service gives no decode and "
+            "this catalog adds none.",
         "status": "NPS Land Resources Division's own Status field: "
-            "'Official' or 'Legacy', measured at 421/16 across 437 rows "
-            "in this release. The service's own field metadata gives no "
+            f"'Official' on {stats['n_official']} rows and 'Legacy' on "
+            f"{stats['n_legacy']} of {stats['n_features']} in this "
+            "release. The service's own field metadata gives no "
             "definition of the distinction; see AGENTS.md.",
         "date_edit": "Derived. Date this polygon was last edited in the "
             "source service (DATE_EDIT, an epoch-millisecond field "
             "there), as an ISO date.",
-        "metadata_url": "Per-polygon FGDC metadata XML, linked from the "
-            "source service's own METADATA field. Measured: this URL's "
-            "host (landsnet.nps.gov) did not resolve from outside NPS's "
-            "network during this collection's own research (DNS "
-            "failure); kept as-published, not verified reachable.",
-        "irma_reference": "Link to the IRMA DataStore download page for "
-            "this boundary release (the same reference nearly every "
-            "feature in the source service points to).",
+        "metadata_url": "The source service's own METADATA field, a "
+            "URL for each polygon. The host is "
+            f"{stats['metadata_hosts_phrase']} on each row. That host did "
+            "not resolve in a DNS lookup on 2026-12-08. Kept as "
+            "published.",
+        "irma_reference": "The source service's own IRMAReference field, "
+            f"an IRMA DataStore URL. {stats['n_irma_reference_values']} "
+            "distinct value(s) in this release.",
         "area_km2": "Derived. Geodesic area in square kilometers "
             "(pyproj, WGS84 ellipsoid), computed from this row's own "
-            "geometry — not an NPS-supplied acreage figure, and not a "
-            "planar/projected approximation (this collection's polygons "
-            "span Guam to Puerto Rico, too wide a longitude range for "
-            "one low-distortion projected CRS).",
+            "geometry. It is not an NPS-supplied acreage figure and "
+            "not a planar approximation.",
         "area_acres": "Derived. area_km2 * 247.10538.",
         "geometry": "Derived. Polygon/multipolygon (WKB, OGC:CRS84), "
             "reprojected from the source service's own custom CRS (Esri "
-            "wkid 104145) at fetch time. Checked for an antimeridian-"
-            "crossing ring after reprojection (none found in this "
-            "release; see AGENTS.md).",
+            "wkid 104145) at fetch time. "
+            f"{stats['antimeridian_phrase']}",
         "bbox": "Derived. GeoParquet 1.1 bounding-box covering column.",
     }
     types = {
@@ -840,13 +833,11 @@ def _visits_columns() -> list:
             "unit_code, not on a name match.",
         "year": "Calendar year.",
         "month": "Calendar month, 1-12.",
-        "recreation_visitors": "Monthly recreation visits, as NPS Stats "
-            "defines and each unit reports them. Counting method differs "
-            "by unit type (road counters, ticket/permit sales, sampled "
-            "estimates); cross-type comparisons are rough (see AGENTS.md).",
-        "non_recreation_visitors": "Monthly non-recreation visits (for "
-            "example through-traffic on a road that crosses a unit "
-            "without stopping), as NPS Stats reports them.",
+        "recreation_visitors": "Monthly recreation visits, as the NPS "
+            "Stats service reports them. Counting methods differ between "
+            "units (see AGENTS.md).",
+        "non_recreation_visitors": "Monthly non-recreation visits, as the "
+            "NPS Stats service reports them.",
     }
     types = {
         "unit_code": "string", "unit_name": "string", "year": "int32",
@@ -858,12 +849,14 @@ def _visits_columns() -> list:
     return [{"name": c, "type": types[c], "description": descr[c]} for c in order]
 
 
-def _joined_columns(latest_year: int, baseline_year: int) -> list:
+def _joined_columns(stats: dict) -> list:
+    latest_year, baseline_year = stats["latest_year"], stats["baseline_year"]
     descr = {
         "unit_code": "See the boundary table. NOT unique here either: "
             "this is the joined copy at the boundary table's own grain "
-            "(437 rows), so an 8 split unit's 2 polygons both carry the "
-            "same unit-level visits metrics, repeated.",
+            f"({stats['n_joined']} rows), so the 2 polygons of each of "
+            f"the {stats['n_split']} split units both carry the same "
+            "unit-level visits metrics.",
         "unit_name": "This polygon's own name (see the boundary table).",
         "parkname": "See the boundary table.",
         "unit_type": "See the boundary table.",
@@ -874,11 +867,10 @@ def _joined_columns(latest_year: int, baseline_year: int) -> list:
         "area_acres": "See the boundary table.",
         "visits_latest_year": f"Derived. Sum of recreation_visitors for "
             f"{latest_year}, the latest year with data at build time, "
-            "across whatever months are on file for that unit (12 most "
-            "years). NULL where a unit has zero rows for this year "
-            "(see AGENTS.md's no-visits-data unit list) — a unit that "
-            "reported but had zero visitors would show 0, not NULL; "
-            "this is a row-presence check, not a suppression rule.",
+            "across the months on file for that unit. NULL where a unit "
+            f"has no row for this year ({stats['n_latest_null']} rows). "
+            f"A unit with rows that sum to zero shows 0 "
+            f"({stats['n_latest_zero']} row(s)).",
         "visits_baseline_year": f"Derived. The same sum for {baseline_year} "
             f"({CHANGE_WINDOW_YEARS} years before visits_latest_year), the "
             "denominator of visits_change_10yr_pct.",
@@ -895,8 +887,10 @@ def _joined_columns(latest_year: int, baseline_year: int) -> list:
         "peak_month": f"Derived. The calendar month (1-12) with the "
             f"highest total recreation_visitors summed over the trailing "
             f"{SEASONALITY_WINDOW_YEARS} years ending {latest_year}. A "
-            "tie keeps the lower month number. NULL where a unit's "
-            "recreation_visitors are zero in every one of those months.",
+            "tie keeps the lower month number. NULL where the unit has "
+            "no row in those years or its rows sum to zero "
+            f"({stats['n_peak_null']} rows). The file stores the column "
+            "as a float because of the NULLs.",
         "peak_month_name": "Derived. peak_month's calendar name.",
         "geometry": "See the boundary table.",
         "bbox": "Derived. GeoParquet 1.1 bounding-box covering column.",
@@ -907,7 +901,7 @@ def _joined_columns(latest_year: int, baseline_year: int) -> list:
         "status": "string", "area_km2": "float64", "area_acres": "float64",
         "visits_latest_year": "float64", "visits_baseline_year": "float64",
         "visits_change_10yr_pct": "float64", "visits_per_km2": "float64",
-        "peak_month": "int32", "peak_month_name": "string",
+        "peak_month": "float64", "peak_month_name": "string",
     }
     order = [
         "unit_code", "unit_name", "parkname", "unit_type", "state",
@@ -921,12 +915,16 @@ def _joined_columns(latest_year: int, baseline_year: int) -> list:
     return cols
 
 
-def _crosswalk_columns() -> list:
+def _crosswalk_columns(stats: dict) -> list:
     descr = {
-        "unit_code": "NPS's 4-letter alpha unit code. Many rows per code "
-            "where a unit's boundary spans more than one county (most "
-            "units: measured mean of just over 2 counties per unit in "
-            "this release).",
+        "unit_code": "NPS's 4-letter alpha unit code. One row for each "
+            "county that the unit's boundary overlaps: "
+            f"{stats['n_crosswalk_multi']} of the "
+            f"{stats['n_crosswalk_units']} units in this table have more "
+            f"than one row (median {stats['crosswalk_median']:g}, maximum "
+            f"{stats['crosswalk_max']} for {stats['crosswalk_max_unit']}). "
+            f"{stats['n_no_crosswalk']} unit codes in the boundary table "
+            "have no row here.",
         "county_geoid": f"TIGER/Line {tiger_lib.tiger_vintage()} county "
             "GEOID this unit's boundary geometrically overlaps.",
         "county_name": "That county's own NAMELSAD.",
@@ -938,10 +936,9 @@ def _crosswalk_columns() -> list:
             "polygon sets (see AGENTS.md).",
         "overlap_share_of_unit": "Derived. overlap_area_km2 divided by "
             "this unit's own total area_km2 (from the dissolved "
-            "boundary, which for an 8 split unit sums both its "
-            "polygons' area, unlike the per-polygon area_km2 in the "
-            "boundary and joined-copy tables). The county with the "
-            "highest share for a unit_code is its 'primary' county.",
+            "boundary, which for a split unit sums the area of both "
+            "polygons, unlike the per-polygon area_km2 in the boundary "
+            "and joined-copy tables).",
     }
     types = {
         "unit_code": "string", "county_geoid": "string",
@@ -954,12 +951,88 @@ def _crosswalk_columns() -> list:
 
 
 # --- description / README / AGENTS.md ------------------------------------
+def _doc_stats(con, antimeridian_units: list) -> dict:
+    """The measured facts that the docs and the column descriptions state.
+    `con` has the views `boundary`, `joined` and `crosswalk`."""
+    one = lambda sql: con.execute(sql).fetchone()[0]  # noqa: E731
+    per_unit = "(SELECT unit_code, count(*) AS n FROM crosswalk GROUP BY 1)"
+    max_unit, max_n = con.execute(
+        f"SELECT unit_code, n FROM {per_unit} ORDER BY n DESC, unit_code LIMIT 1"
+    ).fetchone()
+    split_pairs = con.execute(
+        "SELECT unit_code, list(unit_type ORDER BY unit_type) FROM boundary "
+        "WHERE unit_code IN (SELECT unit_code FROM boundary GROUP BY 1 "
+        "HAVING count(*) > 1) GROUP BY 1 ORDER BY 1"
+    ).fetchall()
+    state_other = con.execute(
+        "SELECT state, count(*) FROM boundary WHERE state IS NULL OR NOT "
+        "regexp_full_match(state, '[A-Z]{2}(-[A-Z]{2})*') GROUP BY 1 ORDER BY 1"
+    ).fetchall()
+    regions = con.execute(
+        "SELECT region, count(*) FROM boundary GROUP BY 1 ORDER BY 1"
+    ).fetchall()
+    hosts = [r[0] for r in con.execute(
+        "SELECT DISTINCT regexp_extract(metadata_url, 'https?://([^/]+)', 1) "
+        "FROM boundary WHERE metadata_url IS NOT NULL ORDER BY 1"
+    ).fetchall()]
+    return {
+        "n_unit_types": one("SELECT count(DISTINCT unit_type) FROM boundary"),
+        "n_state_plain": one(
+            "SELECT count(*) FROM boundary WHERE regexp_full_match(state, '[A-Z]{2}')"
+        ),
+        "n_state_hyphen": one(
+            "SELECT count(*) FROM boundary WHERE "
+            "regexp_full_match(state, '[A-Z]{2}(-[A-Z]{2})+')"
+        ),
+        "state_other": state_other,
+        "state_other_phrase": ", ".join(f"'{v}'" for v, _n in state_other),
+        "region_phrase": ", ".join(f"{v} ({n})" for v, n in regions),
+        "metadata_hosts_phrase": ", ".join(hosts),
+        "n_irma_reference_values": one(
+            "SELECT count(DISTINCT irma_reference) FROM boundary"
+        ),
+        "antimeridian_phrase": (
+            "No polygon's bounding box spans the antimeridian in this release."
+            if not antimeridian_units else
+            "Bounding boxes that span the antimeridian in this release: "
+            + ", ".join(antimeridian_units) + "."
+        ),
+        "n_latest_null": one("SELECT count(*) FROM joined WHERE visits_latest_year IS NULL"),
+        "n_latest_zero": one("SELECT count(*) FROM joined WHERE visits_latest_year = 0"),
+        "n_crosswalk_multi": one(f"SELECT count(*) FROM {per_unit} WHERE n > 1"),
+        "crosswalk_median": one(f"SELECT median(n) FROM {per_unit}"),
+        "crosswalk_max": max_n,
+        "crosswalk_max_unit": max_unit,
+        "n_no_crosswalk": one(
+            "SELECT count(DISTINCT unit_code) FROM boundary WHERE unit_code "
+            "NOT IN (SELECT unit_code FROM crosswalk)"
+        ),
+        "no_crosswalk_max_km2": one(
+            "SELECT max(area_km2) FROM boundary WHERE unit_code "
+            "NOT IN (SELECT unit_code FROM crosswalk)"
+        ),
+        "split_pairs": split_pairs,
+        "n_tiny_area": one("SELECT count(*) FROM boundary WHERE area_km2 < 0.01"),
+    }
+
+
+def _split_pairs_phrase(stats: dict) -> str:
+    """The measured unit_type pairs of the split unit codes, as prose."""
+    groups: dict[str, list] = {}
+    for code, types in stats["split_pairs"]:
+        groups.setdefault(" + ".join(types), []).append(code)
+    return "; ".join(
+        f"{pair} for {', '.join(f'`{c}`' for c in codes)}"
+        for pair, codes in sorted(groups.items(), key=lambda kv: -len(kv[1]))
+    )
+
+
 def _description(stats: dict) -> str:
     body = (
-        f"Every National Park Service unit's legislated boundary "
+        f"National Park Service unit boundaries "
         f"({stats['n_features']:,} polygons, {stats['n_units']:,} "
         f"distinct unit codes, {stats['n_split']} codes covering 2 "
-        "polygons each — see AGENTS.md), from the [NPS Land Resources "
+        "polygons each; see AGENTS.md), from the [NPS Land Resources "
         "Division's boundary and tract data "
         "service](https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer), "
         "paired with a monthly [NPS Visitor Use "
@@ -969,10 +1042,9 @@ def _description(stats: dict) -> str:
         f"{stats['latest_year']} recreation visits, {CHANGE_WINDOW_YEARS}-"
         "year visit change and peak visitation month alongside its "
         "polygon. Boundaries are the unit's legislated extent, not a "
-        "record of NPS land ownership (inholdings exist inside most "
-        "units; see AGENTS.md and the linked tract layer). Visit-counting "
-        "methods differ by unit type, so a cross-type comparison of "
-        "recreation visits is rough, per NPS's own program description. "
+        "record of NPS land ownership (see AGENTS.md and the linked "
+        "tract layer). Visit-counting methods differ between units, so "
+        "a comparison of recreation visits across units is rough. "
         "Read the [AGENTS.md](AGENTS.md) guide for the unit_code join key, "
         "the county crosswalk and tested queries."
     )
@@ -982,25 +1054,24 @@ def _description(stats: dict) -> str:
 
 
 def _no_visits_breakdown_phrase(stats: dict) -> str:
-    """Measured unit_type composition of the boundary-but-no-visits
-    units, as a short prose fragment -- never hand-typed, since which
-    designation categories dominate can shift release to release."""
+    """The two most frequent unit_type values of the polygons that have
+    no visits row, as a short prose fragment."""
     by_type = stats.get("no_visits_by_type") or {}
-    total = len(stats["no_visits"]) or sum(by_type.values()) or 1
-    ranked = sorted(by_type.items(), key=lambda kv: -kv[1])
-    top = ranked[:2]
-    if not top:
-        return "composition not available in docs-only mode"
-    parts = [
-        f"{name} ({n} of {total}, {round(100 * n / total)}%)"
-        for name, n in top
-    ]
-    return " and ".join(parts) + " together account for the majority"
+    ranked = sorted(by_type.items(), key=lambda kv: (-kv[1], kv[0]))[:2]
+    if not ranked:
+        return "no unit_type breakdown"
+    return "most frequent `unit_type` values: " + ", ".join(
+        f"{name} ({n} polygons)" for name, n in ranked
+    )
 
 
 def _readme_body(stats: dict) -> str:
     no_boundary_list = ", ".join(f"`{c}`" for c in stats["no_boundary"])
     no_visits_preview = ", ".join(f"`{c}`" for c in stats["no_visits"][:10])
+    no_visits_more = (
+        f" and {len(stats['no_visits']) - 10} more"
+        if len(stats["no_visits"]) > 10 else ""
+    )
     split_list = ", ".join(f"`{c}`" for c in stats["split_units"])
     boundary_url = f"{stac_lib.coll_url(SUB_CATALOG, COLLECTION_ID)}/nps_parks.parquet"
     feature_count_check = readme_lib.claim_check(
@@ -1017,19 +1088,24 @@ def _readme_body(stats: dict) -> str:
         )
         if no_boundary_codes else ""
     )
-    anti_note = (
-        "None of this release's reprojected rings cross +/-180 degrees "
-        "longitude (checked, not assumed)."
-        if not stats["antimeridian_units"] else
-        "Checked: " + ", ".join(stats["antimeridian_units"])
-        + " cross +/-180 degrees longitude after reprojection."
+    anti_note = stats["antimeridian_phrase"]
+    crosswalk_url = (
+        f"{stac_lib.coll_url(SUB_CATALOG, COLLECTION_ID)}"
+        "/nps_parks_county_crosswalk.parquet"
+    )
+    crosswalk_multi_check = readme_lib.claim_check(
+        "nps-crosswalk-multi-county-units",
+        "SELECT count(*) AS n FROM (SELECT unit_code FROM "
+        f"read_parquet('{crosswalk_url}') GROUP BY 1 HAVING count(*) > 1) "
+        f"HAVING n != {stats['n_crosswalk_multi']};",
     )
     return f"""
-Every National Park Service unit's legislated boundary, from the
+National Park Service unit boundaries from the
 [NPS Land Resources Division's boundary and tract data
-service](https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer)
-(the authoritative current ArcGIS FeatureServer for NPS unit boundaries),
-paired with monthly recreation-visit counts from the [NPS Visitor Use
+service](https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer),
+which describes itself: "This feature service depicts the authoritative
+tract and boundary data for the National Park Service." The boundaries
+are paired with monthly recreation-visit counts from the [NPS Visitor Use
 Statistics
 program](https://www.nps.gov/subjects/socialscience/visitor-use-statistics.htm)
 ([IRMA Stats](https://irma.nps.gov/Stats/)), joined on the 4-letter NPS
@@ -1044,32 +1120,30 @@ spanning **{stats['earliest_year']}-{stats['latest_year']}** across
 joined copy** (polygons plus {stats['latest_year']} recreation visits,
 {CHANGE_WINDOW_YEARS}-year visit change and peak month); and a
 **{stats['n_crosswalk']:,}-row county crosswalk** ({stats['n_crosswalk_units']}
-units x {stats['n_crosswalk_counties']} counties, by real polygon
-overlap with TIGER — see AGENTS.md for why this is a crosswalk and not a
+units x {stats['n_crosswalk_counties']} counties, by polygon
+overlap with TIGER; see AGENTS.md for why this is a crosswalk and not a
 `county_geoid` column). The [AGENTS.md](AGENTS.md) guide carries the join
-keys, every quirk below in full and tested recipes.
+keys, each quirk below in full and tested recipes.
 {feature_count_check}
 
 ## What a row is
 
 The boundary and joined-copy tables are keyed at the **polygon** grain,
 not the unit grain: {split_list} each have 2 rows sharing one unit_code
-(a park/preserve pair, for example `DENA` = Denali National Park +
-Denali National Preserve). `unit_code` is the join key to the visits
+(`unit_type` pairs: {_split_pairs_phrase(stats)}). `unit_code` is the
+join key to the visits
 table and the county crosswalk, many-to-one from this grain.
 
 ## Coverage gaps (measured, both kept)
 
 - **{len(stats['no_boundary'])} unit(s) have visitation data but no
   boundary polygon** in this service: {no_boundary_list}. Kept in the
-  visits table; absent from the boundary and joined-copy tables (there is
-  no geometry to put them in).
+  visits table; absent from the boundary and joined-copy tables.
 - **{len(stats['no_visits'])} unit(s) have a boundary polygon but no
   visitation row** in {stats['earliest_year']}-{stats['latest_year']}
-  ({_no_visits_breakdown_phrase(stats)}, measured this release -- not
-  only trails and rivers): {no_visits_preview}
-  {'...' if len(stats['no_visits']) > 10 else ''}. Kept in the boundary
-  table; NULL in every visits-derived column of the joined copy.
+  ({_no_visits_breakdown_phrase(stats)}): {no_visits_preview}{no_visits_more}.
+  Kept in the boundary table; NULL in every visits-derived column of the
+  joined copy.
 {no_boundary_check}
 
 {anti_note}
@@ -1077,8 +1151,6 @@ table and the county crosswalk, many-to-one from this grain.
 ## Quick Start
 
 ```sql
--- After first publish, this URL is live. Until then it is the layout
--- this collection will publish to.
 INSTALL spatial; LOAD spatial;
 SELECT unit_code, unit_name, unit_type, area_km2
 FROM read_parquet('{stac_lib.coll_url(SUB_CATALOG, COLLECTION_ID)}/nps_parks.parquet')
@@ -1095,25 +1167,28 @@ recreation visits per km2 (the joined copy's `visits_per_km2`); finding
 which units are growing or shrinking in visitation over
 {CHANGE_WINDOW_YEARS} years; grouping units by peak visitation month to
 separate summer destinations from winter/shoulder-season ones; joining
-the county crosswalk to county-level statistics in this catalog's
-`economy/` and `health/` sub-catalogs once those land.
+the county crosswalk to a county-level collection in this catalog, for
+example `economy/bea_regional_accounts` (recipe in AGENTS.md).
 
 ## Limitations
 
 Boundaries are NPS's **legislated** extent, not a record of land
-ownership: inholdings (private or other-agency land inside a unit's
-boundary) and NPS interests outside it both exist and are not visible
-here — see the linked tract (ownership) layer in AGENTS.md. Visit-
-counting methods differ by unit type -- NPS's own [visitor statistics
+ownership: the service's own description, quoted in AGENTS.md, states
+that NPS does not necessarily own each parcel inside a boundary and may
+own parcels outside it. See the linked tract (ownership) layer.
+Visit-counting methods differ between units: NPS's own [visitor statistics
 FAQ](https://www.nps.gov/subjects/socialscience/statistics-faq.htm)
 describes traffic, door and trail counters, hand counting, and
-mathematical estimation for remote areas -- so comparing raw
-recreation-visit counts across very different unit types is rough.
-`visits_per_km2`, `visits_change_10yr_pct` and `peak_month` are all this
-catalog's own derived metrics, not NPS-published figures. `county_geoid`
-is not a column here on purpose: most units span more than one county,
-so there is no single honest value to put in a per-unit row (see
-AGENTS.md's crosswalk).
+mathematical estimation for remote areas. A comparison of raw
+recreation-visit counts across units is rough.
+`visits_per_km2`, `visits_change_10yr_pct` and `peak_month` are this
+catalog's own derived metrics, not NPS-published figures. There is no
+`county_geoid` column: {stats['n_crosswalk_multi']} of the
+{stats['n_crosswalk_units']} units in the county crosswalk overlap more
+than one county (median {stats['crosswalk_median']:g}, maximum
+{stats['crosswalk_max']} for `{stats['crosswalk_max_unit']}`), so the
+crosswalk table holds the relation.
+{crosswalk_multi_check}
 """.strip()
 
 
@@ -1136,9 +1211,7 @@ def _write_agents_md(stats: dict, con) -> None:
         "ORDER BY visits_per_km2 DESC LIMIT 5"
     ).fetchall()
     top_density_rows = "\n".join(f"| {n} | {t} | {v:,.0f} |" for n, t, v in top_visits_density)
-    n_tiny_area = con.execute(
-        "SELECT count(*) FROM boundary WHERE area_km2 < 0.01"
-    ).fetchone()[0]
+    n_tiny_area = stats["n_tiny_area"]
     top_density_name, _, top_density_vpk = top_visits_density[0]
     top_density_area = con.execute(
         "SELECT area_km2 FROM boundary WHERE unit_name = ?", [top_density_name],
@@ -1167,16 +1240,46 @@ def _write_agents_md(stats: dict, con) -> None:
     )
 
     no_boundary_list = ", ".join(f"`{c}`" for c in stats["no_boundary"])
-    split_rows = "\n".join(f"- `{c}`" for c in stats["split_units"])
+    split_rows = "\n".join(
+        f"| `{code}` | {' + '.join(types)} |" for code, types in stats["split_pairs"]
+    )
+    bea_url = (
+        f"{stac_lib.coll_url('economy', 'bea_regional_accounts')}"
+        "/bea_regional_accounts_county.parquet"
+    )
+    key_check = readme_lib.claim_check(
+        "nps-area-id-unique",
+        f"SELECT area_id FROM read_parquet('{boundary_url}') GROUP BY 1 "
+        "HAVING count(*) > 1 LIMIT 5;",
+    ) + "\n" + readme_lib.claim_check(
+        "nps-joined-unit-name-unique",
+        f"SELECT unit_name FROM read_parquet('{joined_url}') GROUP BY 1 "
+        "HAVING count(*) > 1 LIMIT 5;",
+    )
+    split_check = readme_lib.claim_check(
+        "nps-split-unit-count",
+        "SELECT count(*) AS n FROM (SELECT unit_code FROM "
+        f"read_parquet('{boundary_url}') GROUP BY 1 HAVING count(*) > 1) "
+        f"HAVING n != {len(stats['split_pairs'])};",
+    )
+    state_check = readme_lib.claim_check(
+        "nps-state-values-other",
+        f"SELECT count(*) AS n FROM read_parquet('{boundary_url}') WHERE "
+        "state IS NULL OR NOT regexp_full_match(state, '[A-Z]{2}(-[A-Z]{2})*') "
+        f"HAVING n != {sum(n for _v, n in stats['state_other'])};",
+    )
+    bea_unique_check = readme_lib.claim_check(
+        "nps-bea-county-geoid-unique",
+        f"SELECT geoid FROM read_parquet('{bea_url}') GROUP BY 1 "
+        "HAVING count(*) > 1 LIMIT 5;",
+    )
 
     text = f"""# Agent guide: NPS unit boundaries and visitor use statistics
 
-Four files, joined on the 4-letter NPS unit code: polygon boundaries
-({stats['n_features']:,} rows), monthly visits ({stats['n_visits_rows']:,}
-rows, {stats['earliest_year']}-{stats['latest_year']}), a joined copy
-(polygons plus {stats['latest_year']} visits metrics, {stats['n_joined']:,}
-rows — this is this collection's PMTiles source), and a county crosswalk
-({stats['n_crosswalk']:,} rows). Public domain.
+Four files, joined on the 4-letter NPS unit code: polygon boundaries,
+monthly visits ({stats['earliest_year']}-{stats['latest_year']}), a
+joined copy (polygons plus {stats['latest_year']} visits metrics, the
+source of the PMTiles), and a county crosswalk.
 
 Data:
 
@@ -1189,41 +1292,39 @@ Data:
 
 | Column | Use |
 |---|---|
-| `area_id` | Primary key for one row of the boundary or joined-copy table (one polygon). |
+| `area_id` | Primary key of the boundary table (one polygon). The joined copy has the same rows but no `area_id` column: `unit_name` is unique there. |
 | `unit_code` | Join key from boundary/joined-copy to the visits table and the county crosswalk. NOT unique in the boundary/joined-copy tables: {len(stats['split_units'])} codes each cover 2 rows. NOT a foreign key to a single `county_geoid`: use the crosswalk (many-to-many). |
 | `county_geoid` | Lives only in the crosswalk table, many rows per `unit_code` where a boundary spans more than one county. See "Why a crosswalk, not a column" below. |
+{key_check}
 
 ### Unit codes with 2 polygon rows
 
+| `unit_code` | `unit_type` of the 2 rows |
+|---|---|
 {split_rows}
 
-Each pair is two legally distinct sub-areas sharing one administrative
-unit code (a park and its adjoining preserve, in every one of these 8
-cases). A query that assumes `unit_code` is unique in the boundary table
-will double-count area or silently pick one row for these 8 units.
+A query that assumes `unit_code` is unique in the boundary table
+double-counts area or picks one row for these
+{len(stats['split_pairs'])} units.
+{split_check}
 
 ### Why a crosswalk, not a `county_geoid` column
 
-This catalog's own convention (`catalog/AGENTS.md`) gives `county_geoid`
-to a table reported at a finer geography or as an event, joining
-many-to-one to a county. NPS units do not fit that: most span more than
-one county (the boundary follows terrain, not county lines), so a single
-`county_geoid` value per unit would silently pick one county and hide
-the rest. `tools/build_nps.py` instead computes a real spatial overlap
-between each unit's dissolved boundary and TIGER/Line
-{tiger_lib.tiger_vintage()} counties (geodesic intersection area, via
-`tools/lib/tiger_join.cached_geometry_path`), the same "ship a crosswalk
-asset" pattern `economy/bea_regional_accounts` uses for its own
-un-matchable area codes — but computed from geometry here, since NPS
-gives no GEOID-like code to match on at all. Overlaps under
-{MIN_CROSSWALK_OVERLAP_KM2} km2 are dropped as boundary-snapping slivers
-between two independently digitized polygon sets; {stats['crosswalk_dropped']}
-such sliver(s) were measured and dropped building this release. The
-county with the highest `overlap_share_of_unit` for a `unit_code` is its
-"primary" county.
+{stats['n_crosswalk_multi']} of the {stats['n_crosswalk_units']} units in
+the crosswalk overlap more than one county (median
+{stats['crosswalk_median']:g} county per unit, maximum
+{stats['crosswalk_max']} for `{stats['crosswalk_max_unit']}`), so one
+`county_geoid` value per unit would hide counties. `tools/build_nps.py`
+computes the overlap of each unit's dissolved boundary with TIGER/Line
+{tiger_lib.tiger_vintage()} counties (geodesic intersection area). It
+drops an overlap under {MIN_CROSSWALK_OVERLAP_KM2} km2 as a sliver between
+two independently digitized polygon sets: {stats['crosswalk_dropped']}
+in this release. {stats['n_no_crosswalk']} unit codes in the boundary
+table have no crosswalk row: the largest of them has an `area_km2` of
+{stats['no_crosswalk_max_km2']:.4f}, under that floor. To get one county
+per unit, take the row with the highest `overlap_share_of_unit`.
 
-Acadia National Park (`ACAD`), as an example — split across two Maine
-counties:
+Acadia National Park (`ACAD`), as an example:
 
 | County | GEOID | Share of ACAD's area |
 |---|---|---:|
@@ -1235,62 +1336,61 @@ counties:
   "The boundary polygons represent the current legislated boundary of a
   given NPS unit. NPS does not necessarily have full fee ownership or
   hold another interest (easement, right of way, etc...) in all parcels
-  contained within this boundary." NPS's own tract (land-ownership) layer
-  — {stats['tract_count']:,} parcels, not mirrored by this collection —
-  is the authoritative answer to who owns what inside (or outside) a
-  unit's boundary; see
+  contained within this boundary." The same service's tract layer
+  ({stats['tract_count']:,} features at build time, not mirrored by this
+  collection) holds the land-ownership parcels; see
   `https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/1`.
 - **{len(stats['no_boundary'])} unit(s) have visits but no boundary
   polygon** in this service: {no_boundary_list}. They stay in the visits
-  table and are simply absent from the boundary and joined-copy tables.
+  table and are absent from the boundary and joined-copy tables.
 - **{len(stats['no_visits'])} unit(s) have a boundary polygon but no
   visitation row** at all in {stats['earliest_year']}-{stats['latest_year']}
-  (NULL, not 0, in every visits-derived joined-copy column) —
-  {_no_visits_breakdown_phrase(stats)}, not only trails and rivers.
+  (NULL, not 0, in every visits-derived joined-copy column;
+  {_no_visits_breakdown_phrase(stats)}).
 - **`status`** is `Official` for {stats['n_official']:,} polygons and
   `Legacy` for {stats['n_legacy']} ({stats['n_features']:,} total). The
   source service's own field metadata gives no definition of the
   distinction; do not assume "Legacy" means "retired" or "inaccurate"
   beyond what the field name itself suggests.
-- **`state`** is raw NPS text, not a clean list: usually one postal
-  code, sometimes hyphen-joined for a multi-state unit ('ID-MT-WY'), and
-  for the Appalachian National Scenic Trail a free-text direction
-  ('ME TO GA') instead of a code list at all. Splitting on '-' and
-  assuming every token is a 2-letter postal code will corrupt that row.
-- **`metadata_url`** (per-polygon FGDC XML) points at
-  `landsnet.nps.gov`, which did not resolve in this collection's own
-  research (DNS failure from outside NPS's network); kept as published,
-  not verified reachable.
-- **Visit-counting methods differ by unit type.** NPS's own [visitor
+- **`state`** is raw NPS text, not a clean list.
+  {stats['n_state_plain']} rows hold one two-letter code and
+  {stats['n_state_hyphen']} hold a hyphen-joined list (for example
+  'ID-MT-WY'). The other values are {stats['state_other_phrase']}: text
+  ranges, names in place of postal codes, and codes with a trailing
+  'N/' mark that the service does not explain. Match on the exact value
+  or with `LIKE`, and do not assume that a split on '-' gives two-letter
+  codes.
+- **`region`** holds NPS region codes with no decode in the service or
+  in this catalog: {stats['region_phrase']}.
+- **`metadata_url`** points at `{stats['metadata_hosts_phrase']}` on each
+  row. That host did not resolve in a DNS lookup on 2026-12-08. Kept as
+  published.
+- **Visit-counting methods differ between units.** NPS's own [visitor
   statistics FAQ](https://www.nps.gov/subjects/socialscience/statistics-faq.htm)
   states: "The NPS employs a wide-variety of technologies for counting
   visits. Counts can be automated, such as with traffic counters, door
   counters, or trail counters, or they can be done manually by hand
-  counting the number of visitors in an area," and that "mathematical
-  relationships are used to estimate the number of visits to remote
-  areas based on a count of visits in a more accessible area." A
-  cross-type comparison of raw recreation-visit counts (a drive-through
-  parkway against a reservation-only cave tour, say) is correspondingly
-  rough.
-- **The IRMA Stats visitation endpoint ignores its own
-  `unitCode`/`parkCode` parameters** (measured: three identical calls,
-  one bare, one with each parameter set to `YELL`, returned
-  byte-identical XML for every unit). This builder always pulls a full
-  year range and filters client-side; do not rely on that parameter if
-  you call the live endpoint yourself. A bare call with no `startYear`/
-  `endYear` returns HTTP 500.
-- **No suppression coding in this source.** A unit with zero recreation
-  visitors in a month is a real reported 0, not a withheld value; this
-  collection's build does not call `tools/lib/nulls.suppress_to_null`. A
-  NULL in `visits_latest_year` or `peak_month` means "no row(s) at all
-  for this unit in that window," never "a reported value was withheld."
-- **No antimeridian-crossing rings were found** in this release (checked
-  by bounding box after reprojecting the source's own custom CRS, Esri
-  wkid 104145, to OGC:CRS84 — the reason NPS uses that custom CRS at all
-  is to avoid this exact problem for a dataset spanning Guam to Puerto
-  Rico). A future release that adds a Pacific unit whose ring truly
-  crosses +/-180 degrees would need this collection's own antimeridian
-  handling revisited; `build()` logs this check every run.
+  counting the number of visitors in an area. Where needed and
+  appropriate, mathematical relationships are used to estimate the
+  number of visits to remote areas based on a count of visits in a more
+  accessible area of the park." A comparison of raw recreation-visit
+  counts across units is rough.
+- **The live IRMA Stats service filters by unit with `unitCodes`.** Its
+  [help page](https://irmaservices.nps.gov/v3/rest/stats/help) documents
+  `visitation?unitCodes={{UNITCODES}}&startMonth={{STARTMONTH}}&startYear={{STARTYEAR}}&endMonth={{ENDMONTH}}&endYear={{ENDYEAR}}`.
+  Tested on 2026-12-08: `unitCodes=YELL&startYear=2025&endYear=2025`
+  returned the rows of that unit only, the singular `unitCode=YELL` had
+  no effect, and a call with no year parameter returned HTTP 500. This
+  collection's visits table holds all units, so a query here needs no
+  call to the service.
+- **This build applies no suppression rule.** A 0 in the visits table is
+  the value the service reports. A NULL in `visits_latest_year` means
+  that the unit has no row for {stats['latest_year']}. A NULL in
+  `peak_month` means that the unit has no row in the window or that its
+  rows sum to zero. `peak_month` is a DOUBLE in the file: cast it to
+  INTEGER for display.
+- **Antimeridian.** {stats['antimeridian_phrase']} The source service
+  uses a custom CRS (Esri wkid 104145), and the build requests OGC:CRS84.
 - **`visits_per_km2`, `visits_change_10yr_pct` and `peak_month` are this
   catalog's derived metrics**, not NPS-published figures:
   `visits_change_10yr_pct` compares {stats['latest_year']} to
@@ -1298,6 +1398,7 @@ counties:
   that unit or the baseline year is 0; `peak_month` is the month with
   the most recreation visitors summed over the trailing
   {SEASONALITY_WINDOW_YEARS} years, a tie keeping the lower month number.
+{state_check}
 
 ## Recipes (all run against this release's output)
 
@@ -1331,15 +1432,11 @@ Result:
 |---|---|---:|
 {top_density_rows}
 
-**This ranking is dominated by tiny denominators, not true density.**
-{n_tiny_area} units (measured, this release) have `area_km2` under
-0.01 ({top_density_name}, this top row, sits on a
-{top_density_area:.5f} km2 boundary -- {top_density_vpk:,.0f}
-visits/km2 is that small a denominator, not genuinely heavy per-area
-traffic). Dividing by a near-zero area inflates a small urban monument
-far above any large park with real heavy visitation; read this column
-as "visits per km2 of a very small footprint" for the top rows, not a
-density comparison across unit types.
+**Small denominators drive this ranking.** {n_tiny_area} polygons have
+`area_km2` under 0.01. The top row, {top_density_name}, has a boundary
+of {top_density_area:.5f} km2, which gives {top_density_vpk:,.0f}
+visits/km2. Do not read the top rows as a density comparison across
+units.
 
 Biggest {CHANGE_WINDOW_YEARS}-year visit growth:
 
@@ -1389,29 +1486,25 @@ WHERE unit_code = 'ACAD'
 ORDER BY overlap_share_of_unit DESC;
 ```
 
-Join the crosswalk onward to `economy/bea_regional_accounts` (published
-in this catalog) for per-capita income by the county a unit mostly sits
-in. **Two fan-out traps, both worked around below, neither an
-oversight:** (1) `joined` is at the *polygon* grain
-({stats['n_features']} rows for {stats['n_units']} unit codes --
-{stats['n_split']} split units carry 2 rows each), so a naive
-`JOIN ... USING (unit_code)` against the crosswalk ({stats['n_crosswalk']}
-rows) returns more rows than the crosswalk has, not one row per
-crosswalk entry -- dedupe `joined` to one row per unit_code first. (2)
-`bea_regional_accounts_county.parquet` is itself not unique on `geoid`
-(a BEA quirk documented in that collection's own AGENTS.md, out of
-scope here) -- `GROUP BY` or otherwise aggregate it before joining, or
-expect a few units to fan out again on the BEA side too:
+Join the crosswalk to `economy/bea_regional_accounts` for per-capita
+income in the county that holds the largest share of each unit. The
+joined copy is at the polygon grain ({stats['n_features']} rows for
+{stats['n_units']} unit codes), so a plain `JOIN ... USING (unit_code)`
+repeats the {stats['n_split']} split units: the recipe takes one name
+per `unit_code` first. `geoid` is unique in
+`bea_regional_accounts_county.parquet`, so that side needs no
+aggregation. The inner join drops a crosswalk county that the BEA table
+does not hold.
+{bea_unique_check}
 
 ```sql
 SELECT j.unit_name, cw.county_geoid, econ.per_capita_personal_income
-FROM (SELECT DISTINCT unit_code, unit_name FROM read_parquet('{joined_url}')) j
+FROM (
+  SELECT unit_code, min(unit_name) AS unit_name
+  FROM read_parquet('{joined_url}') GROUP BY 1
+) j
 JOIN read_parquet('{crosswalk_url}') cw USING (unit_code)
-JOIN (
-  SELECT geoid, max(per_capita_personal_income) AS per_capita_personal_income
-  FROM read_parquet('{stac_lib.coll_url("economy", "bea_regional_accounts")}/bea_regional_accounts_county.parquet')
-  GROUP BY 1
-) econ ON econ.geoid = cw.county_geoid
+JOIN read_parquet('{bea_url}') econ ON econ.geoid = cw.county_geoid
 WHERE cw.overlap_share_of_unit = (
   SELECT max(overlap_share_of_unit) FROM read_parquet('{crosswalk_url}') x
   WHERE x.unit_code = cw.unit_code
@@ -1420,43 +1513,26 @@ WHERE cw.overlap_share_of_unit = (
 
 ## How this file was built
 
-`tools/build_nps.py` queries the boundary layer's ArcGIS FeatureServer
-directly (`outSR=4326`, one request: {stats['n_features']} features is
-well under the service's own 2,000-row page limit), drops always-empty
-or redundant ArcGIS housekeeping fields, and computes `area_km2` with
-`pyproj`'s geodesic area (not a projected CRS: this dataset spans too
-much longitude for one low-distortion projection). It fetches the IRMA
-Stats visitation XML for {stats['earliest_year']}-{stats['latest_year']}
-in one request (the endpoint has no real pagination or per-unit filter),
-parses it with `xml.etree.ElementTree`, and derives `visits_latest_year`,
-`visits_change_10yr_pct` and `peak_month` per unit. The county crosswalk
-uses each TIGER county's spatial index to shortlist candidate counties
-per unit before computing an exact geodesic intersection area, rather
-than a full unit x county overlay. Both polygon GeoParquet files are
-written with `geopandas.to_parquet(write_covering_bbox=True,
-schema_version="1.1.0")` directly, then reordered along a Hilbert
-curve with DuckDB `ST_Hilbert` (`tools/lib/tiles.py`'s `hilbert_resort`,
-the same step `tools/lib/tiger_join.py`'s joined-copy writer runs).
-Tiling the joined copy (the exact command this build ran, including the
-tiling-only `area_km2_log10` property and its staged input file -- not
-the published `nps_parks_latest.parquet`, which does not carry that
-column):
-
-```
-{stats['tiling_command']}
-```
+`tools/build_nps.py` queries the boundary layer of the ArcGIS
+FeatureServer in one request (`outSR=4326`), drops the ArcGIS
+housekeeping fields, and computes `area_km2` with `pyproj`'s geodesic
+area. It fetches the IRMA Stats visitation XML for
+{stats['earliest_year']}-{stats['latest_year']} in one request, parses it
+with `xml.etree.ElementTree`, and derives `visits_latest_year`,
+`visits_change_10yr_pct` and `peak_month` for each unit. It writes both
+polygon GeoParquet files with `geopandas.to_parquet(write_covering_bbox=True,
+schema_version="1.1.0")`, then orders the rows along a Hilbert curve with
+DuckDB `ST_Hilbert`. The `nps:tiling_command` field of
+[collection.json](collection.json) holds the exact `tylertoo` command.
+Its input is a staged copy of the joined file with one more column,
+`area_km2_log10`, that the published file does not carry.
 
 ## Related collections
 
 - [us-census-tiger]({tiger_catalog_url()}): the county crosswalk's join
   target.
-- NPS Land Resources Division's own tract (land-ownership) layer
-  (`https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/1`,
-  {stats['tract_count']:,} parcels measured) — linked, not mirrored.
-- The [USGS Protected Areas Database
-  (PAD-US)](https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-data-overview):
-  all federal, state and local protected land, a natural companion to
-  this NPS-only collection; not mirrored in this catalog.
+- [economy/bea_regional_accounts]({stac_lib.coll_url("economy", "bea_regional_accounts")}/collection.json):
+  the county table that the last recipe joins to.
 """
     (COLL_DIR / "AGENTS.md").write_text(text.strip() + "\n")
 
@@ -1616,6 +1692,7 @@ def build() -> None:
     con.execute(f"CREATE VIEW boundary AS SELECT * FROM read_parquet('{paths['boundary']}')")
     con.execute(f"CREATE VIEW joined AS SELECT * FROM read_parquet('{paths['joined']}')")
     con.execute(f"CREATE VIEW crosswalk AS SELECT * FROM read_parquet('{paths['crosswalk']}')")
+    stats.update(_doc_stats(con, antimeridian_units))
     real_bbox = con.execute(
         "SELECT min(bbox.xmin), min(bbox.ymin), max(bbox.xmax), max(bbox.ymax) FROM boundary"
     ).fetchone()
@@ -1686,8 +1763,9 @@ def build() -> None:
                 f"One row per unit code, year and month, "
                 f"{stats['earliest_year']}-{stats['latest_year']}. "
                 "Non-spatial: joins to the boundary and joined-copy "
-                "tables on unit_code. See AGENTS.md for the 8 units "
-                "with no boundary polygon that live only here."
+                "tables on unit_code. See AGENTS.md for the "
+                f"{len(stats['no_boundary'])} units with no boundary "
+                "polygon that are only in this table."
             ),
             primary_geometry=None, key="visits",
         )[1],
@@ -1696,11 +1774,11 @@ def build() -> None:
             f"Boundaries joined with {stats['latest_year']} visits metrics (PMTiles source)",
             row_count=stats["n_joined"],
             description=(
-                "The 'joined copy' the issue asked for: every boundary "
+                "The joined copy: each boundary "
                 f"polygon plus its unit's {stats['latest_year']} "
                 f"recreation visits, {CHANGE_WINDOW_YEARS}-year visit "
-                "change and peak visitation month. This is what this "
-                "collection's PMTiles and every map style are built from."
+                "change and peak visitation month. The PMTiles and the "
+                "map styles are built from this table."
             ),
             primary_geometry="geometry", key="latest-visits",
         )[1],
@@ -1709,7 +1787,7 @@ def build() -> None:
             "Unit-to-county crosswalk (polygon overlap with TIGER)",
             row_count=stats["n_crosswalk"],
             description=(
-                "Every unit/county pair with a geodesic overlap of at "
+                "Each unit/county pair with a geodesic overlap of at "
                 f"least {MIN_CROSSWALK_OVERLAP_KM2} km2 between this "
                 f"unit's dissolved boundary and TIGER/Line "
                 f"{tiger_lib.tiger_vintage()} counties, with the overlap "
@@ -1720,8 +1798,8 @@ def build() -> None:
         )[1],
     }
     extra_assets["visits"]["table:columns"] = _visits_columns()
-    extra_assets["latest-visits"]["table:columns"] = _joined_columns(latest_year, baseline_year)
-    extra_assets["crosswalk"]["table:columns"] = _crosswalk_columns()
+    extra_assets["latest-visits"]["table:columns"] = _joined_columns(stats)
+    extra_assets["crosswalk"]["table:columns"] = _crosswalk_columns(stats)
 
     stac_lib.write_collection(
         sub_catalog=SUB_CATALOG,
@@ -1754,7 +1832,7 @@ def build() -> None:
         pmtiles_description=(
             "Vector tiles of the joined copy (boundaries plus latest-"
             "year visits metrics), carrying the properties this "
-            "collection's 5 map styles use."
+            "collection's map styles use."
         ),
         styles=_style_asset_docs(stats),
         extra_assets=extra_assets,
@@ -1797,10 +1875,20 @@ def build() -> None:
 def docs() -> None:
     """Regenerate README.md/AGENTS.md with no network call and no rebuild.
 
-    Reads the already-published files and the `nps:*` fields `build()`
-    stamped into collection.json, re-measures what AGENTS.md needs with
-    DuckDB, and re-renders. Run: python3 tools/build_nps.py --docs-only
+    Run: python3 tools/build_nps.py --docs-only
     """
+    stats, con = _published_stats()
+    body = _readme_body(stats)
+    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
+    _write_agents_md(stats, con)
+    con.close()
+    log(COLLECTION_ID, "README.md/AGENTS.md regenerated (docs-only; no network, no rebuild)")
+
+
+def _published_stats() -> tuple[dict, object]:
+    """(stats, con) measured from the published files and from the `nps:*`
+    fields that build() records in collection.json. `con` has the views
+    `boundary`, `joined` and `crosswalk`."""
     coll = json.loads((COLL_DIR / "collection.json").read_text())
     latest_year = coll["nps:visitation_through_year"]
     baseline_year = coll["nps:visitation_baseline_year"]
@@ -1849,6 +1937,11 @@ def docs() -> None:
             "ORDER BY 1"
         ).fetchall()
     ]
+    # The same test as `_crosses_antimeridian`, on the bbox column.
+    antimeridian_units = [r[0] for r in con.execute(
+        "SELECT DISTINCT unit_code FROM boundary "
+        "WHERE bbox.xmin < -170 AND bbox.xmax > 170 ORDER BY 1"
+    ).fetchall()]
     no_visits_by_type = {}
     if no_visits:
         no_visits_rows = con.execute(
@@ -1876,7 +1969,7 @@ def docs() -> None:
         "crosswalk_dropped": crosswalk_dropped,
         "no_boundary": no_boundary, "no_visits": no_visits,
         "no_visits_by_type": no_visits_by_type,
-        "antimeridian_units": [],
+        "antimeridian_units": antimeridian_units,
         "tract_count": tract_count,
         "n_parkname_mismatch": int(n_parkname_mismatch),
         "parkname_mismatch_units": parkname_mismatch_units,
@@ -1887,11 +1980,8 @@ def docs() -> None:
         "peak_null_stopped_units": peak_null["stopped_reporting_units"],
     }
 
-    body = _readme_body(stats)
-    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    _write_agents_md(stats, con)
-    con.close()
-    log(COLLECTION_ID, "README.md/AGENTS.md regenerated (docs-only; no network, no rebuild)")
+    stats.update(_doc_stats(con, antimeridian_units))
+    return stats, con
 
 
 if __name__ == "__main__":

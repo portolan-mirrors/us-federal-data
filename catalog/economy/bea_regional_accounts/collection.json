@@ -9,7 +9,7 @@
   ],
   "id": "economy/bea_regional_accounts",
   "title": "BEA regional economic accounts",
-  "description": "County-, state- and region-level economic accounts from the [Bureau of Economic Analysis Regional Economic Accounts](https://apps.bea.gov/regional/downloadzip.htm), reshaped from five bulk tables (CAGDP2 GDP by county, CAGDP9 real GDP by county, CAINC1 personal income summary, CAINC4 personal income by component, CAINC30 economic profile) into one long table: 13,831,898 rows spanning 1969-2025, vintage 2026-12. Non-spatial, keyed on BEA's own GeoFIPS; read [AGENTS.md](AGENTS.md) for the join to TIGER county geometry, BEA's combined-geography GeoFIPS quirks (a Virginia independent-city crosswalk, Hawaii's Kalawao+Maui fold, Connecticut's county-to-planning-region switch) and the suppression columns. BEA revises prior years on every release and this collection replaces its whole time series each build; see versions.json for prior vintages. Source: BEA Regional Economic Accounts (CAGDP2, CAGDP9, CAINC1, CAINC4, CAINC30) (https://apps.bea.gov/regional/downloadzip.htm). License: Public domain (US government work).",
+  "description": "County, state, region and national economic accounts from the [Bureau of Economic Analysis Regional Economic Accounts](https://apps.bea.gov/regional/downloadzip.htm), reshaped from BEA's wide bulk tables into one long table: CAGDP2 (Gross domestic product (GDP) by county), CAGDP9 (Real GDP by county), CAINC1 (County personal income summary: personal income, population, per capita personal income), CAINC30 (Economic profile), CAINC4 (Personal income by major component). 13,831,898 rows, 1969-2025, vintage 2026-12. The long table has no geometry and its key is BEA's GeoFIPS code. County and state GeoParquet copies of the 2025 headline columns carry TIGER/Line geometry. Read [AGENTS.md](AGENTS.md) for the county codes that are not one TIGER county, the suppression column and the CRS of the joined copies. A new build replaces the whole table, and versions.json lists the recorded releases. Source: BEA Regional Economic Accounts (CAGDP2, CAGDP9, CAINC1, CAINC4, CAINC30) (https://apps.bea.gov/regional/downloadzip.htm). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "GDP",
@@ -69,42 +69,42 @@
     {
       "name": "geoid",
       "type": "string",
-      "description": "BEA's own area code (GeoFIPS), 5 characters, kept exactly as published, quotes and leading space stripped. Includes BEA-specific combined-geography codes (Virginia independent-city combinations, Hawaii's Kalawao+Maui, Connecticut planning regions, historical Alaska and Wisconsin codes); see AGENTS.md."
+      "description": "BEA's area code (GeoFIPS), 5 characters, as published with quotes and the leading space removed. Some county-level codes are BEA combination codes or codes that BEA no longer reports. AGENTS.md lists them."
     },
     {
       "name": "geo_name",
       "type": "string",
-      "description": "BEA's own area name (GeoName), verbatim, including the trailing '*' BEA appends to a footnoted combination or historical-boundary area."
+      "description": "BEA's area name (GeoName), verbatim. Some names end in '*'."
     },
     {
       "name": "geo_level",
       "type": "string",
-      "description": "Derived from geoid's own pattern: 'nation' (00000), 'region' (BEA's eight combined regions), 'state' (including DC), or 'county'. Only 'county' rows join to TIGER geometry."
+      "description": "Derived from geoid: 'nation' (00000), 'region' (one of 8 BEA region codes), 'state' (a state FIPS code plus 000) or 'county' (each other code)."
     },
     {
       "name": "table",
       "type": "string",
-      "description": "Which BEA bulk table this row came from: CAGDP2, CAGDP9, CAINC1, CAINC4 or CAINC30 (see README for what each covers)."
+      "description": "The BEA bulk table of the row: CAGDP2, CAGDP9, CAINC1, CAINC4 or CAINC30."
     },
     {
       "name": "line_code",
       "type": "string",
-      "description": "BEA's own LineCode within `table`, decoded in `description`. Not unique across tables; always filter on `table` and `line_code` together."
+      "description": "BEA's LineCode within `table`. `description` holds its meaning. Filter on `table` and `line_code` together."
     },
     {
       "name": "description",
       "type": "string",
-      "description": "Derived. line_code decoded against this release's own <table>__definition.xml, shipped in BEA's bulk zip."
+      "description": "Derived. The Description of line_code in the <table>__definition.xml file of BEA's bulk zip."
     },
     {
       "name": "naics_code",
       "type": "string",
-      "description": "2017 NAICS industry code(s) for a CAGDP2/CAGDP9 industry line (for example '52', '11,21', '48-49'). NULL for an aggregate line and for every CAINC1/CAINC4/CAINC30 row, which BEA reports with '...' in this field."
+      "description": "BEA's IndustryClassification field (for example '52', '11,21', '48-49'). NULL where BEA prints '...'."
     },
     {
       "name": "unit",
       "type": "string",
-      "description": "BEA's own unit label for this line (for example 'Thousands of dollars', 'Number of persons', 'Dollars', or CAGDP9's 'Thousands of chained 2017 dollars')."
+      "description": "BEA's Unit field for the line (for example 'Thousands of dollars')."
     },
     {
       "name": "year",
@@ -114,12 +114,12 @@
     {
       "name": "value",
       "type": "float64",
-      "description": "The measured value in `unit`. NULL where BEA suppressed or did not report it; see value_suppressed_reason. A literal 0 is a real measured zero (BEA marks every withheld cell with a (D)/(NA)/(NM) code, never a 0 placeholder; measured against this release)."
+      "description": "The value in `unit`. NULL where BEA prints (D), (NA) or (NM). value_suppressed_reason says which. A 0 is a value that BEA published as 0."
     },
     {
       "name": "value_suppressed_reason",
       "type": "string",
-      "description": "Derived. Why value is NULL: BEA's own (D) or (NA) code (verbatim reason from this release's footnote file), via tools/lib/nulls.suppress_to_null. NULL when value is present."
+      "description": "Derived. Why value is NULL. The text is this catalog's label for BEA's (D), (NA) or (NM) code and ends with the source code. NULL when value is present."
     }
   ],
   "assets": {
@@ -132,14 +132,14 @@
       ],
       "file:size": 55003705,
       "file:checksum": "1220f2d8cfbb8acce658936e8c018df0b8a3ea40408e5b221606539537c7f0663391",
-      "description": "One row per area, table, line and year, reshaped from BEA's wide bulk CSVs. Non-spatial: geoid joins to US Census TIGER county geometry (geo_level='county' only; state/region/nation rows do not join). See AGENTS.md for the join, the GeoFIPS crosswalk and tested queries.",
+      "description": "One row per area, table, line and year, reshaped from BEA's wide bulk CSVs. No geometry. See AGENTS.md for the county codes that are not one TIGER county and for tested queries.",
       "table:row_count": 13831898
     },
     "pmtiles": {
       "href": "./bea_regional_accounts.pmtiles",
       "type": "application/vnd.pmtiles",
       "title": "BEA regional accounts, county headline PMTiles (layer: counties)",
-      "description": "County headline indicators for 2025, vector-tiled from the county-joined GeoParquet, carrying the properties this collection's six map styles use.",
+      "description": "County headline indicators for 2025, vector-tiled from the county-joined GeoParquet, with the properties that the map styles use.",
       "roles": [
         "visual"
       ],
@@ -153,7 +153,7 @@
       "href": "./styles/gdp-per-capita.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "GDP per capita",
-      "description": "GDP per capita, 2025, sequential blue, 6 buckets at measured quantile breaks. Energy and finance counties are dramatic outliers (see AGENTS.md).",
+      "description": "GDP per capita, 2025, sequential blue, 6 buckets at measured quantile breaks.",
       "roles": [
         "style",
         "default"
@@ -187,7 +187,7 @@
       "href": "./styles/largest-industry.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Largest industry by GDP share",
-      "description": "Categorical: the CAGDP2 top-level NAICS sector with the largest share of county GDP in 2025, one color per sector.",
+      "description": "Categorical: the CAGDP2 industry line with the largest county GDP in 2025 (largest_industry_code), one color per line.",
       "roles": [
         "style"
       ],
@@ -198,7 +198,7 @@
       "href": "./styles/transfer-receipts-share.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Transfer-receipts share of income",
-      "description": "Share of 2025 personal income from government transfer receipts (Social Security, Medicare, Medicaid and more), sequential amber, 6 buckets at measured quantile breaks.",
+      "description": "Share of 2025 personal income from personal current transfer receipts (CAINC4 line 47), sequential amber, 6 buckets at measured quantile breaks.",
       "roles": [
         "style"
       ],
@@ -209,7 +209,7 @@
       "href": "./styles/dividends-interest-rent-share.json",
       "type": "application/vnd.mapbox.style+json",
       "title": "Dividends, interest and rent share",
-      "description": "Share of 2025 personal income from dividends, interest and rent, sequential purple, 6 buckets at measured quantile breaks. Highlights retirement and wealth destinations.",
+      "description": "Share of 2025 personal income from dividends, interest and rent (CAINC4 line 46), sequential purple, 6 buckets at measured quantile breaks.",
       "roles": [
         "style"
       ],
@@ -220,7 +220,7 @@
       "href": "./thumbnail.png",
       "type": "image/png",
       "title": "Thumbnail rendered from the default style",
-      "description": "County choropleth of per-capita personal income, 2025, rendered from the TIGER-joined county copy.",
+      "description": "County choropleth of GDP per capita, 2025, rendered from the default style and the county-joined copy.",
       "roles": [
         "thumbnail"
       ],
@@ -236,28 +236,28 @@
       ],
       "file:size": 4345,
       "file:checksum": "122077019d55c5714b0ef8d05c95ce54e979ae868cc57b75eee956893c8999e53544",
-      "description": "Every BEA combined-geography GeoFIPS code that never matches a single TIGER/Line 2026 GEOID (23 Virginia independent-city combinations plus Hawaii's Kalawao+Maui combination), mapped to the TIGER county/city GEOID(s) folded into it. See AGENTS.md for the full reconciliation, including codes with no TIGER match at all (historical Connecticut counties, Alaska census areas, and the pre-1989 Wisconsin combination).",
+      "description": "The 24 BEA combination codes (23 Virginia `519xx` codes and Hawaii's `15901`), each mapped to the TIGER/Line 2026 county and city GEOIDs that it combines. AGENTS.md lists the other county codes that are not a TIGER GEOID.",
       "table:row_count": 53,
       "table:columns": [
         {
           "name": "bea_geoid",
           "type": "string",
-          "description": "BEA's combined-geography GeoFIPS code (a Virginia 519xx code or Hawaii's 15901)."
+          "description": "BEA's combination code (a Virginia 519xx code or Hawaii's 15901)."
         },
         {
           "name": "bea_geo_name",
           "type": "string",
-          "description": "BEA's own GeoName for that code, verbatim."
+          "description": "BEA's GeoName for that code, verbatim."
         },
         {
           "name": "tiger_geoid",
           "type": "string",
-          "description": "One TIGER/Line 2026 county or county-equivalent GEOID folded into bea_geoid. A bea_geoid with two or three components has two or three rows."
+          "description": "One TIGER/Line 2026 county or city GEOID that bea_geoid combines. One row per GEOID."
         },
         {
           "name": "tiger_name",
           "type": "string",
-          "description": "That TIGER unit's own NAMELSAD."
+          "description": "The NAMELSAD of that TIGER feature."
         }
       ]
     },
@@ -270,19 +270,19 @@
       ],
       "file:size": 43884928,
       "file:checksum": "12209b8ddf707f8e5822c259eb67b46687567f7227d0c2cb7179ebc75028327e187a",
-      "description": "The 'middle path' joined copy: 2025 per-capita personal income, GDP per capita, 5-year real GDP CAGR, largest industry by GDP share, and two personal-income shares, one row per TIGER/Line 2026 county, geometry included. Virginia and Hawaii combination-area values are repeated on every TIGER county/city they cover (see the crosswalk asset); historical-only GeoFIPS codes with no 2025 data are absent. This is the source for this collection's own PMTiles and map styles.",
+      "description": "2025 headline indicators with TIGER/Line 2026 county geometry: per-capita personal income, GDP per capita, 5-year real GDP growth, largest industry by GDP and two personal-income shares. 3,144 of 3,152 rows have geometry. The value of each BEA combination code repeats on each TIGER county and city in the crosswalk asset (53 rows). 8 rows have a NULL geometry (09001, 09003, 09005, 09007, 09009, 09011, 09013, 09015). They hold a value only in real_gdp_2020. The geometry column declares NAD83 (EPSG:4269). This file is the source of the PMTiles and the map styles.",
       "table:primary_geometry": "geometry",
       "table:row_count": 3152,
       "table:columns": [
         {
           "name": "geoid",
           "type": "string",
-          "description": "TIGER/Line 2026 GEOID at this asset's own level (5-digit county, or 2-digit state FIPS for the state-joined copy). Not BEA's own GeoFIPS: Virginia and Hawaii combination-area rows are expanded onto their TIGER component geoid(s) here (see the crosswalk asset); state rows use the bare STATEFP, not BEA's 5-digit state GeoFIPS."
+          "description": "TIGER/Line 2026 GEOID: a 5-digit county GEOID in the county copy, a 2-digit state FIPS code in the state copy. A row of a BEA combination code has the GEOID of one TIGER county or city from the crosswalk asset. A row with a NULL geometry keeps BEA's code."
         },
         {
           "name": "geo_name",
           "type": "string",
-          "description": "BEA's own area name for the source row this geoid's value came from."
+          "description": "BEA's area name with a trailing '*' removed. A row of a BEA combination code has the TIGER name from the crosswalk asset."
         },
         {
           "name": "population",
@@ -302,7 +302,7 @@
         {
           "name": "gdp_total",
           "type": "float64",
-          "description": "GDP, 2025, current dollars, thousands (CAGDP2 line 1, all industry total)."
+          "description": "GDP, 2025, thousands of current dollars (CAGDP2 line 1, all industry total)."
         },
         {
           "name": "gdp_per_capita",
@@ -312,17 +312,17 @@
         {
           "name": "real_gdp_2025",
           "type": "float64",
-          "description": "Real GDP, 2025, chained 2017 dollars, thousands (CAGDP9 line 1)."
+          "description": "Real GDP, 2025, thousands of chained 2017 dollars (CAGDP9 line 1)."
         },
         {
           "name": "real_gdp_2020",
           "type": "float64",
-          "description": "Real GDP, 2020, chained 2017 dollars, thousands (CAGDP9 line 1); the CAGR base year."
+          "description": "Real GDP, 2020, thousands of chained 2017 dollars (CAGDP9 line 1). The base year of real_gdp_cagr_5yr."
         },
         {
           "name": "real_gdp_cagr_5yr",
           "type": "float64",
-          "description": "Derived. (real_gdp_2025/real_gdp_2020)^(1/5) - 1. NULL where either year is NULL or non-positive."
+          "description": "Derived. (real_gdp_2025/real_gdp_2020)^(1/5) - 1. NULL where either year is NULL or the base year is not positive."
         },
         {
           "name": "dividends_interest_rent_share",
@@ -337,17 +337,22 @@
         {
           "name": "largest_industry_code",
           "type": "string",
-          "description": "Derived. The CAGDP2 line_code among the 15 top-level NAICS sectors (see AGENTS.md) with the highest 2025 GDP for this geoid. NULL where every sector is NULL (suppressed or not reported)."
+          "description": "Derived. The CAGDP2 line_code with the highest 2025 GDP among 15 industry lines (3, 6, 10, 11, 12, 34, 35, 36, 45, 50, 59, 68, 75, 82, 83). NULL where each of those lines is NULL."
         },
         {
           "name": "largest_industry",
           "type": "string",
-          "description": "Derived. largest_industry_code decoded against CAGDP2's own definition.xml."
+          "description": "Derived. The CAGDP2 description of largest_industry_code."
+        },
+        {
+          "name": "NAMELSAD",
+          "type": "string",
+          "description": "The NAMELSAD of the TIGER/Line 2026 feature. NULL where geometry is NULL."
         },
         {
           "name": "geometry",
           "type": "geometry",
-          "description": "Derived. TIGER/Line 2026 polygon geometry (OGC:CRS84), joined on geoid via tools/lib/tiger_join."
+          "description": "Derived. TIGER/Line 2026 polygon geometry, joined on geoid. The file declares the CRS as NAD83 (EPSG:4269)."
         },
         {
           "name": "bbox",
@@ -365,19 +370,19 @@
       ],
       "file:size": 6401855,
       "file:checksum": "122003d12491f4b01e19a75b943cbdce8458a291fcd7eb71d7b273f1580cdaee07b5",
-      "description": "The same headline indicators as the county-joined copy, rolled up at the state level BEA itself reports (not summed from counties), geometry included.",
+      "description": "The same 2025 columns as the county-joined copy, from BEA's state-level rows, with TIGER/Line 2026 state geometry: 51 rows. The geometry column declares NAD83 (EPSG:4269).",
       "table:primary_geometry": "geometry",
       "table:row_count": 51,
       "table:columns": [
         {
           "name": "geoid",
           "type": "string",
-          "description": "TIGER/Line 2026 GEOID at this asset's own level (5-digit county, or 2-digit state FIPS for the state-joined copy). Not BEA's own GeoFIPS: Virginia and Hawaii combination-area rows are expanded onto their TIGER component geoid(s) here (see the crosswalk asset); state rows use the bare STATEFP, not BEA's 5-digit state GeoFIPS."
+          "description": "TIGER/Line 2026 GEOID: a 5-digit county GEOID in the county copy, a 2-digit state FIPS code in the state copy. A row of a BEA combination code has the GEOID of one TIGER county or city from the crosswalk asset. A row with a NULL geometry keeps BEA's code."
         },
         {
           "name": "geo_name",
           "type": "string",
-          "description": "BEA's own area name for the source row this geoid's value came from."
+          "description": "BEA's area name with a trailing '*' removed. A row of a BEA combination code has the TIGER name from the crosswalk asset."
         },
         {
           "name": "population",
@@ -397,7 +402,7 @@
         {
           "name": "gdp_total",
           "type": "float64",
-          "description": "GDP, 2025, current dollars, thousands (CAGDP2 line 1, all industry total)."
+          "description": "GDP, 2025, thousands of current dollars (CAGDP2 line 1, all industry total)."
         },
         {
           "name": "gdp_per_capita",
@@ -407,17 +412,17 @@
         {
           "name": "real_gdp_2025",
           "type": "float64",
-          "description": "Real GDP, 2025, chained 2017 dollars, thousands (CAGDP9 line 1)."
+          "description": "Real GDP, 2025, thousands of chained 2017 dollars (CAGDP9 line 1)."
         },
         {
           "name": "real_gdp_2020",
           "type": "float64",
-          "description": "Real GDP, 2020, chained 2017 dollars, thousands (CAGDP9 line 1); the CAGR base year."
+          "description": "Real GDP, 2020, thousands of chained 2017 dollars (CAGDP9 line 1). The base year of real_gdp_cagr_5yr."
         },
         {
           "name": "real_gdp_cagr_5yr",
           "type": "float64",
-          "description": "Derived. (real_gdp_2025/real_gdp_2020)^(1/5) - 1. NULL where either year is NULL or non-positive."
+          "description": "Derived. (real_gdp_2025/real_gdp_2020)^(1/5) - 1. NULL where either year is NULL or the base year is not positive."
         },
         {
           "name": "dividends_interest_rent_share",
@@ -432,17 +437,22 @@
         {
           "name": "largest_industry_code",
           "type": "string",
-          "description": "Derived. The CAGDP2 line_code among the 15 top-level NAICS sectors (see AGENTS.md) with the highest 2025 GDP for this geoid. NULL where every sector is NULL (suppressed or not reported)."
+          "description": "Derived. The CAGDP2 line_code with the highest 2025 GDP among 15 industry lines (3, 6, 10, 11, 12, 34, 35, 36, 45, 50, 59, 68, 75, 82, 83). NULL where each of those lines is NULL."
         },
         {
           "name": "largest_industry",
           "type": "string",
-          "description": "Derived. largest_industry_code decoded against CAGDP2's own definition.xml."
+          "description": "Derived. The CAGDP2 description of largest_industry_code."
+        },
+        {
+          "name": "NAMELSAD",
+          "type": "string",
+          "description": "The NAMELSAD of the TIGER/Line 2026 feature. NULL where geometry is NULL."
         },
         {
           "name": "geometry",
           "type": "geometry",
-          "description": "Derived. TIGER/Line 2026 polygon geometry (OGC:CRS84), joined on geoid via tools/lib/tiger_join."
+          "description": "Derived. TIGER/Line 2026 polygon geometry, joined on geoid. The file declares the CRS as NAD83 (EPSG:4269)."
         },
         {
           "name": "bbox",
@@ -514,6 +524,41 @@
     },
     {
       "rel": "related",
+      "href": "https://apps.bea.gov/regional/zip/CAGDP2.zip",
+      "type": "application/zip",
+      "title": "CAGDP2 bulk zip (GDP by county, current dollars; original, mirrored vintage)",
+      "description": "The exact bulk zip this collection was built from, including BEA's own definition.xml (line-code decode table) and Footnotes.html (suppression-code definitions and geography-change notes). BEA replaces this URL's content on every release; the content at this URL today may no longer match what this collection mirrors. See versions.json for the release history. A link, not an asset: a file:size/file:checksum of the bytes this catalog fetched would misdescribe what is currently at this URL."
+    },
+    {
+      "rel": "related",
+      "href": "https://apps.bea.gov/regional/zip/CAGDP9.zip",
+      "type": "application/zip",
+      "title": "CAGDP9 bulk zip (real GDP by county, chained 2017 dollars)",
+      "description": "BEA replaces this URL's content on every release, the same as CAGDP2 above; a link, not an asset, for the same reason."
+    },
+    {
+      "rel": "related",
+      "href": "https://apps.bea.gov/regional/zip/CAINC1.zip",
+      "type": "application/zip",
+      "title": "CAINC1 bulk zip (personal income summary)",
+      "description": "BEA replaces this URL's content on every release, the same as CAGDP2 above; a link, not an asset, for the same reason."
+    },
+    {
+      "rel": "related",
+      "href": "https://apps.bea.gov/regional/zip/CAINC4.zip",
+      "type": "application/zip",
+      "title": "CAINC4 bulk zip (personal income by major component)",
+      "description": "BEA replaces this URL's content on every release, the same as CAGDP2 above; a link, not an asset, for the same reason."
+    },
+    {
+      "rel": "related",
+      "href": "https://apps.bea.gov/regional/zip/CAINC30.zip",
+      "type": "application/zip",
+      "title": "CAINC30 bulk zip (economic profile, per-capita and transfer-receipts detail)",
+      "description": "BEA replaces this URL's content on every release, the same as CAGDP2 above; a link, not an asset, for the same reason."
+    },
+    {
+      "rel": "related",
       "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
       "type": "application/json",
       "title": "US Census TIGER/Line boundaries (county join target)"
@@ -550,41 +595,6 @@
       "pmtiles:layers": [
         "counties"
       ]
-    },
-    {
-      "rel": "related",
-      "href": "https://apps.bea.gov/regional/zip/CAGDP2.zip",
-      "type": "application/zip",
-      "title": "CAGDP2 bulk zip (GDP by county, current dollars; original, mirrored vintage)",
-      "description": "The exact bulk zip this collection was built from, including BEA's own definition.xml (line-code decode table) and Footnotes.html (suppression-code definitions and geography-change notes). BEA replaces this URL's content on every release; the content at this URL today may no longer match what this collection mirrors. See versions.json for the release history. A link, not an asset: a file:size/file:checksum of the bytes this catalog fetched would misdescribe what is currently at this URL."
-    },
-    {
-      "rel": "related",
-      "href": "https://apps.bea.gov/regional/zip/CAGDP9.zip",
-      "type": "application/zip",
-      "title": "CAGDP9 bulk zip (real GDP by county, chained 2017 dollars)",
-      "description": "BEA replaces this URL's content on every release, the same as CAGDP2 above; a link, not an asset, for the same reason."
-    },
-    {
-      "rel": "related",
-      "href": "https://apps.bea.gov/regional/zip/CAINC1.zip",
-      "type": "application/zip",
-      "title": "CAINC1 bulk zip (personal income summary)",
-      "description": "BEA replaces this URL's content on every release, the same as CAGDP2 above; a link, not an asset, for the same reason."
-    },
-    {
-      "rel": "related",
-      "href": "https://apps.bea.gov/regional/zip/CAINC4.zip",
-      "type": "application/zip",
-      "title": "CAINC4 bulk zip (personal income by major component)",
-      "description": "BEA replaces this URL's content on every release, the same as CAGDP2 above; a link, not an asset, for the same reason."
-    },
-    {
-      "rel": "related",
-      "href": "https://apps.bea.gov/regional/zip/CAINC30.zip",
-      "type": "application/zip",
-      "title": "CAINC30 bulk zip (economic profile, per-capita and transfer-receipts detail)",
-      "description": "BEA replaces this URL's content on every release, the same as CAGDP2 above; a link, not an asset, for the same reason."
     }
   ],
   "bea:vintage": "2026-12",

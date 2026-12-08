@@ -2,31 +2,22 @@
 # number here: tools/build_places.py injects those into collection.json,
 # README.md and AGENTS.md at build time.
 source_name: CDC PLACES, ZCTA Data (GIS Friendly Format), 2025 release
-source_page: https://www.cdc.gov/places/index.html
+source_page: https://data.cdc.gov/d/kee5-23sr
 tagline: >-
-  Forty modeled chronic-disease and health-outcome measures for every US
-  ZIP Code Tabulation Area.
+  Forty modeled chronic-disease and health-outcome measures by ZIP Code
+  Tabulation Area. The table has no state column, and some measures have
+  no estimate on many rows.
 suggested_uses:
   - >-
-    CDC's own [About PLACES](https://www.cdc.gov/places/about/index.html)
-    page states PLACES provides data "for all U.S. counties, incorporated
-    and census designated places, census tracts, and ZIP Code Tabulation
-    Areas (ZCTAs)." The same page states "A small area estimation
-    methodology is used to obtain data on 40 chronic disease and other
-    health-related measures for the entire United States" -- ZCTA is the
-    geography health plans and ZIP-code-oriented public health reporting
-    use most often.
-  - >-
-    The [interactive map tool](https://www.cdc.gov/places/tools/interactive-map-tool.html)
-    renders this same ZCTA release for ZIP-code-level exploration.
+    Make ZCTA maps. CDC's [ZCTA dataset
+    record](https://data.cdc.gov/api/views/kee5-23sr.json) states:
+    "These data can be joined with the Census 2020 ZCTA boundary file in
+    a GIS system to produce maps for 40 measures at the ZCTA level."
 license: other
 license_title: Public domain (US government work)
 license_url: https://www.usa.gov/government-copyright
 license_note: >-
-  CDC's [PLACES FAQ](https://www.cdc.gov/places/faqs/index.html) and
-  dataset pages carry no separate copyright notice; CDC statistical
-  products are a work of the US federal government and are not subject to
-  copyright in the United States (17 U.S.C. 105).
+  The basis is in the [Health README](../README.md#license).
 attribution: >-
   Centers for Disease Control and Prevention, PLACES: Local Data for Better
   Health, in partnership with the Robert Wood Johnson Foundation and the
@@ -65,7 +56,11 @@ links:
   - rel: related
     href: https://parquetry.geomermaids.com/census/catalog/catalog.json
     type: application/json
-    title: US Census TIGER/Line boundaries (ZCTA520 geometry, PMTiles fallback target)
+    title: US Census TIGER/Line boundaries (ZCTA520 geometry of the PMTiles)
+  - rel: related
+    href: https://www.cdc.gov/places/index.html
+    type: text/html
+    title: CDC PLACES program page
   - rel: related
     href: https://www.cdc.gov/places/methodology/index.html
     type: text/html
@@ -77,21 +72,24 @@ links:
   - rel: related
     href: https://www.cdc.gov/places/current-release-notes/index.html
     type: text/html
-    title: PLACES current release notes (Kentucky/Pennsylvania BRFSS gap, geography vintage)
+    title: PLACES current release notes
   - rel: related
     href: https://www.cdc.gov/places/about/index.html
     type: text/html
-    title: About PLACES (RWJF and CDC Foundation partnership)
-  - rel: related
-    href: https://data.cdc.gov/d/kee5-23sr
-    type: text/html
-    title: Source dataset page on data.cdc.gov
+    title: About PLACES
+schema_families:
+  - suffix: _crudeprev
+    stem: measure
+    description: >-
+      Crude prevalence, in percent, one column for each [measure id](../AGENTS.md#measure-ids).
+  - suffix: _crude95ci
+    stem: measure
+    description: >-
+      Confidence interval of the crude prevalence, as `(low, high)` text.
 changes_note: >-
-  Changes from the source: CDC's wide GIS-Friendly CSV columns are
-  snake_cased (ACCESS2_CrudePrev -> access2_crudeprev); Geolocation is
-  dropped; a blank cell stays NULL, never 0. ZCTA data carries no
-  state/county fields and crude prevalence only (no age-adjusted columns);
-  see AGENTS.md. Measure full names and categories are decoded at build
-  time from this release's own Socrata metadata, never hand-typed. Columns
-  marked *Derived.* are computed by this catalog; every other value is as
+  Changes from the source: the id fields are renamed (zcta5 to geoid,
+  totalpopulation to total_population, totalpop18plus to
+  total_population_18plus); the geolocation point is split into point_lon
+  and point_lat; a blank cell stays NULL, never 0. Columns marked
+  *Derived.* are computed by this catalog; every other value is as
   published.

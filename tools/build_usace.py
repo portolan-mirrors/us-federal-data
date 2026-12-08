@@ -1,109 +1,54 @@
 #!/usr/bin/env python3
 """Builder for transport/usace_ports.
 
-USACE's Waterborne Commerce Statistics Center (WCSC) ranks US ports by
-total tonnage every year and reports domestic, foreign, import and export
-tons for the top 150 ("Principal Ports"). BTS distributes the series
-through the National Transportation Atlas Database (NTAD), both as a live
-feature service and as an archive of every annual vintage since 2013 on
-the National Transportation Library's ROSA P repository. Source:
-https://doi.org/10.21949/1522248 (current-year NTAD catalog entry);
-https://doi.org/10.21949/1520847 (the ROSA P "Principal Ports 2013-Present"
-archive this builder actually downloads from).
+The US Army Corps of Engineers (USACE) compiles the Principal Ports
+dataset. The Bureau of Transportation Statistics (BTS) distributes it in
+the National Transportation Atlas Database (NTAD). This builder reads the
+"Principal Ports 2013-Present" archive of the National Transportation
+Library (https://doi.org/10.21949/1520847). The archive holds one zip
+file for each NTAD edition. The builder publishes the newest edition.
+The NTAD catalog entry is https://doi.org/10.21949/1522248.
 
-Research facts recorded here, each with its source, per the bootstrap
-discipline (attested/cited/derived):
+Facts that this builder relies on, each with its source:
 
-- **Attested** (the NTAD catalog's own ISO 19139 abstract, bundled in every
-  vintage's `Principal_Ports.xml`, this release): "The ports are defined
-  by port limits or Corps projects. The determination for the published
-  Principal Ports is based upon the total tonnage for the port for the
-  particular year, therefore the top 150 list can vary from year to
-  year." This is this collection's own citation for "principal = ranked
-  by total tonnage."
-- **Attested** (`Principal_Ports.xlsx`'s ATTRLABL/ATTRDEF/EDOMV data
-  dictionary, bundled in the 2024-vintage package): TOTAL, FOREIGN_,
-  DOMESTIC, IMPORTS and EXPORTS are all "short tons"; TYPE's enumerated
-  domain is C="Coastal", I="Inland", L="Lake"; RANK is "Numerical rank
-  denoting the top 150 ports in total tonnage" (range 1-150).
-- **Attested** (the NTL README bundled with the ROSA P archive,
-  2025-05-29 revision): "These data are in the Public Domain." Recommended
-  citation and the archive's own file list are both reproduced verbatim in
-  `.portolan/metadata.yaml`.
-- **Derived** (measured against the live `geo.dot.gov` feature service on
-  2026-12-04, repeated across six attempts roughly 20 seconds apart): the
-  service's own top-level definition (`FeatureServer?f=json`) resolves and
-  lists exactly one layer, id 0, named "principal_ports", geometryType
-  "esriGeometryPolygon" (port-limit areas, not point centroids). Every
-  query against that layer -- including its own `?f=json` schema request,
-  with no filter at all -- was returning HTTP 500 `{"error":{"code":500,
-  "message":"The connection attempt failed."}}`, a backend database error
-  distinct from an auth or not-found response, on 2026-12-04. A later
-  re-probe the same day returned HTTP 200 with a normal schema response
-  (geometryType still "esriGeometryPolygon"); see `source-live-service` in
-  metadata.yaml for both results. This builder still downloads from the
-  ROSA P archive (same USACE/BTS series, point geometry), the channel
-  that was working when this collection was first built.
-- **Derived** (measured, this vintage's own `Principal_Ports.xml`): the
-  ISO 19139 metadata record contradicts itself on tonnage currency. The
-  main abstract -- one sentence after the "principal ports can vary from
-  year to year" definition quoted above -- states "Data as of CY 2022.".
-  The same file's Entity and Attribute Overview citation states "Data as
-  of CY 2021." instead, and the temporal extent element
-  (`EX_TemporalExtent/.../timePosition`) is `2022-12-31`, agreeing with
-  the abstract, not the Entity and Attribute Overview. This builder
-  extracts the abstract's "Data as of CY ####" claim at build time
-  (`_data_year_facts`, never hand-typed) as `usace:data_year` and this
-  collection's temporal extent, since it is the record's primary summary
-  and agrees with the temporal element; the Entity and Attribute
-  Overview's conflicting claim is recorded as a quirk in AGENTS.md, not
-  used. `usace:data_year` (tonnage currency, 2022) is kept separate from
-  `usace:ntad_edition` (the archive/publication vintage this builder
-  downloads, 2024): the two numbers answer different questions and this
-  source conflates them under one "vintage" label.
-- **Derived** (measured): the ROSA P archive bundles nine annual vintages
-  (2013, 2014, 2015, 2016, 2018, 2019, 2022, 2023, 2024 -- 2017, 2020 and
-  2021 are absent from the archive itself, not dropped by this builder),
-  each with exactly 150 port rows. A combined by-port-by-year table was
-  attempted and found impractical within this build: the source's own
-  `PORT` code is a letter-prefixed code in 2013-2018 (`C2420`), an
-  unprefixed float-like string in 2022-2023 (`"4420.0"`), and a bare
-  integer in 2024 (`4420`), so no single code format joins cleanly across
-  every vintage. `PORT_NAME` string equality does little better: measured
-  overlap with the 2024 roster is 50/150 (2013) through 127/150 (2023),
-  reflecting two real, separate effects this builder cannot and should not
-  try to paper over -- genuine turnover in which 150 ports clear the
-  tonnage cutoff each year, and the same port being renamed or its port
-  district restructured between vintages (for example 2023's "Cincinnati-
-  Northern KY, Ports of" vs. 2024's separate "Cincinnati, OH"). Per the
-  dataset issue's own fallback ("if impractical, latest-year only and say
-  so"), this collection ships the single most recent vintage only. The
-  full nine-vintage archive is cited as a related source asset
-  (`source-rosap-archive` in metadata.yaml) for anyone who wants to
-  reconcile port identity across years themselves.
-- **Derived** (measured, 2024 vintage): `TOTAL == DOMESTIC + FOREIGN_` and
-  `FOREIGN_ == IMPORTS + EXPORTS` hold exactly for all 150 rows. The same
-  two identities measured false for a handful of rows in the 2015 and
-  2016 vintages (not shipped here; noted for anyone working from the
-  wider archive).
-- **Derived** (measured, 2024 vintage): all 23 `TYPE == "L"` ports sit in
-  Great Lakes states (MI, OH, WI, MN, IL) on the Great Lakes/St. Lawrence
-  Seaway system, so this builder's `port_type` column uses the more
-  specific label `great_lakes` for USACE's own `Lake` domain value.
-- **Derived** (measured, 2024 vintage): the source carries no separate
-  state column. `port_name` embeds a two-letter USPS state code after a
-  comma for 149/150 rows (the regex `,\\s*([A-Z]{2})\\b` against the 56
-  real USPS state/territory codes); the one miss, "Coos Bay OR, Port of",
-  has no comma before its code and is handled as a special case. Three
-  ports name more than one state (`Duluth-Superior, MN and WI`;
-  `Mid-America Port, IA, IL and MO`; `New York, NY & NJ`); this builder
-  keeps the first state named as `state` and documents the other(s) in
-  AGENTS.md rather than inventing a multi-valued column.
+- Edition metadata (`Principal_Ports.xml` in the edition package). The
+  abstract holds the text of `ABSTRACT_DEFINITION` and a sentence in the
+  form "Data as of CY ####." The Entity and Attribute Overview of the
+  same file holds a second sentence in that form. `_data_year_facts`
+  reads the two years. The year in the abstract becomes
+  `usace:data_year` and the temporal extent. The other year becomes
+  `usace:data_year_entity_attribute`. AGENTS.md states the two years
+  when they are different.
+- `usace:ntad_edition` is the `NTAD<year>` label in the name of the
+  edition file. It is not the tonnage year.
+- Data dictionary (`Principal_Ports.xlsx` in the edition package). The
+  unit of TOTAL, FOREIGN_, DOMESTIC, IMPORTS and EXPORTS is "short
+  tons". The TYPE codes are C = "Coastal", I = "Inland" and L = "Lake".
+  RANK is "Numerical rank denoting the top 150 ports in total tonnage".
+  The dictionary lists no code for a missing value.
+- `port_type`. This catalog writes `great_lakes` for the TYPE code L.
+  `_measure` reads the states of the `great_lakes` ports from the data,
+  and AGENTS.md lists them.
+- `state`. The newest edition has no state column. `derive_state` takes the
+  first two-letter USPS code after a comma in `port_name`.
+  `STATE_SPECIAL_CASE` holds the names that have no comma before the
+  code. `_measure` finds the names with more than one code, and
+  AGENTS.md lists them.
+- Import and export columns. `import_export_check` compares the sign of
+  EXPORTS - IMPORTS between the newest edition and the edition before
+  it. For the NTAD 2024 edition, the sign is opposite for most of the
+  ports in the two editions. The build writes the counts into
+  `usace:import_export_check`, and the documentation prints them. This
+  builder publishes the two columns as the edition has them.
+- Other editions. `archive_editions` reads each edition in the archive
+  and measures the row count, an example `PORT` value and the count of
+  `PORT_NAME` values that are also in the newest edition. The build
+  writes the result into `usace:archive_editions`. AGENTS.md prints it.
+  The form of the `PORT` code and the port names change between
+  editions, so this builder does not make a by-year table.
 
-Probe type in tools/sources.yaml is "manual" (annual cadence,
-workflow_dispatch only); `probe()` still does a real check (HTTP HEAD
-Last-Modified on the ROSA P archive zip, compared against the vintage
-year already recorded in `collection.json`).
+`probe()` reads the Last-Modified header of the archive. The probe type
+in tools/sources.yaml is "manual".
 """
 from __future__ import annotations
 
@@ -121,7 +66,8 @@ from lib import stac as stac_lib
 from lib import styles as styles_lib
 from lib import thumbnails as thumb_lib
 from lib import tiles as tiles_lib
-from lib.fedcommon import STAGING, log, now_iso
+from lib import tiger_join as tiger_lib
+from lib.fedcommon import HOST_PROVIDER, REPO, STAGING, log, now_iso
 
 SUB_CATALOG = "transport"
 COLLECTION_ID = "usace_ports"
@@ -130,6 +76,25 @@ ARCHIVE_URL = (
     "Principal_Ports_NTAD2013_Present.zip"
 )
 NTAD_CATALOG_PAGE = "https://doi.org/10.21949/1522248"
+ARCHIVE_DOI = "https://doi.org/10.21949/1520847"
+DATA_URL = (
+    f"{stac_lib.coll_url(SUB_CATALOG, COLLECTION_ID)}/{COLLECTION_ID}.parquet"
+)
+TIGER_CATALOG_URL = tiger_lib.tiger_base_url().rstrip("/") + "/catalog.json"
+BUILDER_URL = f"{REPO}/blob/main/tools/build_usace.py"
+METADATA_URL = (
+    f"{REPO}/blob/main/catalog/{SUB_CATALOG}/{COLLECTION_ID}/"
+    ".portolan/metadata.yaml"
+)
+# Two sentences of the abstract in the edition metadata file
+# (`Principal_Ports.xml`). `_check_abstract` stops the build when the file
+# does not hold this text or a quotation in `.portolan/metadata.yaml`.
+ABSTRACT_DEFINITION = (
+    "The ports are defined by port limits or Corps projects. The "
+    "determination for the published Principal Ports is based upon the "
+    "total tonnage for the port for the particular year, therefore the top "
+    "150 list can vary from year to year."
+)
 USER_AGENT = (
     "portolan-mirrors-us-federal-data "
     "(+https://github.com/portolan-mirrors/us-federal-data)"
@@ -138,11 +103,8 @@ USER_AGENT = (
 STAGE = STAGING / "usace"
 COLL_DIR = stac_lib.CATALOG / SUB_CATALOG / COLLECTION_ID
 
-# USACE's own EDOMV/EDOMVD domain for TYPE (Principal_Ports.xlsx data
-# dictionary, 2024 vintage): C=Coastal, I=Inland, L=Lake. This catalog
-# renames "Lake" to "great_lakes" -- measured true for every L-coded port
-# in this release (see module docstring) -- since "lake" alone reads as
-# any inland lake, not specifically the Great Lakes system.
+# The TYPE codes of the data dictionary: C = "Coastal", I = "Inland",
+# L = "Lake". This catalog writes `great_lakes` for L.
 TYPE_LABELS = {"C": "coastal", "I": "inland", "L": "great_lakes"}
 
 USPS_CODES = set(
@@ -151,15 +113,12 @@ USPS_CODES = set(
     "WA WV WI WY PR DC VI GU AS MP".split()
 )
 STATE_PATTERN = re.compile(r",\s*([A-Z]{2})\b")
-# The one port_name with no comma before its state code (measured; see
-# module docstring).
+# The port names that have no comma before the state code.
 STATE_SPECIAL_CASE = {"Coos Bay OR, Port of": "OR"}
 
 VINTAGE_DIR_PATTERN = re.compile(r"^NTAD(\d{4})_")
-# "Data as of CY ####." appears twice in this vintage's ISO 19139 XML: once
-# in the main abstract, once (with a different year) in the Entity and
-# Attribute Overview citation -- see the module docstring's "source
-# self-contradiction" note.
+# The edition metadata holds this sentence in the abstract and in the
+# Entity and Attribute Overview. The two years can be different.
 DATA_YEAR_PATTERN = re.compile(r"Data as of CY\s*(\d{4})\.")
 
 COLUMN_ORDER = [
@@ -167,6 +126,10 @@ COLUMN_ORDER = [
     "total_tons", "foreign_tons", "domestic_tons", "import_tons",
     "export_tons", "net_export_share", "county_geoid", "state_geoid",
 ]
+# State codes outside the 48 contiguous states and DC. The documentation
+# names the ones that the data holds.
+NON_CONTIGUOUS = ["AK", "HI", "PR", "VI", "GU", "AS", "MP"]
+USPS_TOKEN_PATTERN = re.compile(r"\b[A-Z]{2}\b")
 
 
 # --- Fetching -------------------------------------------------------------
@@ -198,22 +161,11 @@ def download_archive() -> Path:
 
 
 def latest_vintage_entry(archive: Path) -> tuple[int, str]:
-    """(year, full member name) of the newest `NTAD<year>_...zip` member in
-    the archive, found by scanning every entry's basename rather than
-    hardcoding this build's own 2024 vintage, so a later rebuild against a
-    re-downloaded archive picks up a new vintage automatically.
+    """(year, member name) of the newest `NTAD<year>_*.zip` member.
 
-    Each vintage is one `NTAD<year>_..._....zip` *file* one level inside
-    the archive's own wrapper folder (`Principal_Ports_NTAD2013_Present/`),
-    not a directory -- measured directly against this archive.
+    Each edition is one zip file in the top folder of the archive.
     """
-    with zipfile.ZipFile(archive) as zf:
-        names = zf.namelist()
-    years = {}
-    for name in names:
-        match = VINTAGE_DIR_PATTERN.match(Path(name).name)
-        if match and name.lower().endswith(".zip"):
-            years[int(match.group(1))] = name
+    years = _edition_members(archive)
     if not years:
         raise SystemExit(f"no NTAD<year>_*.zip member found in {archive}")
     newest = max(years)
@@ -221,13 +173,9 @@ def latest_vintage_entry(archive: Path) -> tuple[int, str]:
 
 
 def _extract_nested_zips(root: Path) -> None:
-    """Extract every `.zip` found under `root`, in place, once.
+    """Extract each `.zip` file below `root` in place, one time.
 
-    The archive nests a `.gdb.zip` (or a plain `.zip` shapefile bundle)
-    one or two levels inside each vintage's own top-level folder; this
-    walks the tree until no unextracted zip remains, rather than
-    hardcoding the nesting depth per vintage (it differs: 2022's GDB zip
-    sits one level deeper than 2023's).
+    The depth of the nested zip files is not the same in all editions.
     """
     for _ in range(3):
         found = list(root.rglob("*.zip"))
@@ -242,17 +190,11 @@ def _extract_nested_zips(root: Path) -> None:
 
 
 def find_vector_source(root: Path) -> Path:
-    """The real `.gdb` directory under `root` (one that holds its own
-    `.gdbtable` files directly), else the first `.shp` file.
+    """The `.gdb` directory below `root` that holds `.gdbtable` files. If
+    there is none, the first `.shp` file.
 
-    Measured against this archive's own 2024 vintage: a `.gdb.zip`
-    extracted in place names its *container* directory `....gdb` too (the
-    zip's own top-level entry), one level above the real ESRI file
-    geodatabase directory of the same name pattern -- a bare
-    `root.rglob("*.gdb")` finds that empty-looking wrapper first and GDAL
-    rejects it. Filtering to a `.gdb` directory that actually contains a
-    `.gdbtable` file avoids that trap without hardcoding the nesting
-    depth, which differs by vintage.
+    An extracted `.gdb.zip` gives a folder with the suffix `.gdb` that
+    holds the geodatabase folder. GDAL does not read the outer folder.
     """
     gdbs = [p for p in sorted(root.rglob("*.gdb")) if any(p.glob("*.gdbtable"))]
     if gdbs:
@@ -271,13 +213,9 @@ def _xml_metadata_path(extract_root: Path) -> Path:
 
 
 def _data_year_facts(xml_path: Path) -> dict:
-    """The (contradictory) "Data as of CY ####." tonnage-currency claims
-    measured straight out of this vintage's own ISO 19139 metadata XML, in
-    document order: the main abstract's claim first (authoritative here --
-    feeds `usace:data_year` and this collection's temporal extent, and
-    agrees with the file's own `EX_TemporalExtent`), the Entity and
-    Attribute Overview's second (measured to differ; see the module
-    docstring -- recorded as a quirk, never used for a stamp)."""
+    """The years of the "Data as of CY ####." sentences in the edition
+    metadata, in document order. The first is in the abstract. The second
+    is in the Entity and Attribute Overview."""
     text = xml_path.read_text(encoding="utf-8", errors="replace")
     matches = DATA_YEAR_PATTERN.findall(text)
     if not matches:
@@ -292,6 +230,159 @@ def _data_year_facts(xml_path: Path) -> dict:
     }
 
 
+def _check_abstract(xml_path: Path) -> None:
+    """Stop when the edition metadata does not hold a text that the
+    documentation quotes from it.
+
+    The texts are ABSTRACT_DEFINITION and each quotation of 5 words or
+    more in the `license_note` and the provider descriptions of
+    `.portolan/metadata.yaml`.
+    """
+    text = " ".join(xml_path.read_text(encoding="utf-8", errors="replace").split())
+    meta = meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID)
+    authored = [meta["license_note"], *[p["description"] for p in meta["providers"]]]
+    quotes = [ABSTRACT_DEFINITION]
+    for entry in authored:
+        quotes += [
+            " ".join(q.split()) for q in re.findall(r'"([^"]+)"', entry)
+            if len(q.split()) >= 5
+        ]
+    for quote in quotes:
+        if quote not in text:
+            raise SystemExit(
+                f"{xml_path} does not hold this quoted text: {quote!r}. "
+                "Correct the quotation."
+            )
+
+
+def _edition_members(archive: Path) -> dict[int, str]:
+    """{edition year: member name} for each `NTAD<year>_*.zip` member."""
+    with zipfile.ZipFile(archive) as zf:
+        names = zf.namelist()
+    members = {}
+    for name in names:
+        match = VINTAGE_DIR_PATTERN.match(Path(name).name)
+        if match and name.lower().endswith(".zip"):
+            members[int(match.group(1))] = name
+    return members
+
+
+def _extract_edition(archive: Path, member: str) -> Path:
+    """Extract one edition below STAGE and return its folder."""
+    root = STAGE / "extracted" / Path(member).stem
+    if not root.exists():
+        root.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(archive) as zf:
+            with zf.open(member) as handle:
+                with zipfile.ZipFile(handle) as inner:
+                    inner.extractall(root)
+    _extract_nested_zips(root)
+    return root
+
+
+def _read_editions(archive: Path) -> tuple[dict, dict]:
+    """({edition year: member name}, {edition year: table}) for the
+    archive. Each table has upper-case column names."""
+    import geopandas as gpd
+
+    members = _edition_members(archive)
+    frames = {}
+    for year, member in sorted(members.items()):
+        frame = gpd.read_file(find_vector_source(_extract_edition(archive, member)))
+        frame.columns = [str(c).upper() for c in frame.columns]
+        frame["PORT_NAME"] = frame["PORT_NAME"].astype(str).str.strip()
+        frames[year] = frame
+    return members, frames
+
+
+def archive_editions(members: dict, frames: dict) -> list[dict]:
+    """One record for each edition in the archive, oldest first.
+
+    Each record has the edition label, the member file name, the row
+    count, the `PORT` value of the first port in name order as text, and
+    the count of distinct `PORT_NAME` values that are also in the newest
+    edition.
+    """
+    latest_names = set(frames[max(frames)]["PORT_NAME"])
+    out = []
+    for year, frame in frames.items():
+        out.append({
+            "edition": str(year),
+            "file": Path(members[year]).name,
+            "rows": int(len(frame)),
+            "port_code_example": str(
+                frame.sort_values("PORT_NAME")["PORT"].iloc[0]
+            ).strip(),
+            "names_in_latest": len(set(frame["PORT_NAME"]) & latest_names),
+        })
+    return out
+
+
+def import_export_check(frames: dict) -> dict | None:
+    """Compare the sign of EXPORTS - IMPORTS between the newest edition
+    and the edition before it, for the port names in the two editions.
+
+    A large count of opposite signs shows that the two columns do not
+    have the same meaning in the two editions. None if the archive has
+    one edition.
+    """
+    years = sorted(frames)
+    if len(years) < 2:
+        return None
+
+    def balance(frame) -> pd.Series:
+        tons = {
+            col: pd.to_numeric(
+                frame[col].astype(str).str.replace(",", ""), errors="coerce",
+            )
+            for col in ("IMPORTS", "EXPORTS")
+        }
+        diff = tons["EXPORTS"] - tons["IMPORTS"]
+        diff.index = frame["PORT_NAME"]
+        return diff[~diff.index.duplicated()]
+
+    new, old = balance(frames[years[-1]]), balance(frames[years[-2]])
+    shared = new.index.intersection(old.index)
+    new, old = new.loc[shared], old.loc[shared]
+    comparable = (new != 0) & (old != 0) & new.notna() & old.notna()
+    return {
+        "edition": str(years[-1]),
+        "compared_edition": str(years[-2]),
+        "shared_names": int(len(shared)),
+        "comparable": int(comparable.sum()),
+        "opposite_sign": int(((new * old) < 0)[comparable].sum()),
+    }
+
+
+def stamp_archive_facts() -> None:
+    """Measure the editions of the staged archive and write the result
+    into collection.json. Then write the documentation again.
+
+    Run: python3 tools/build_usace.py --archive-facts-only
+    """
+    archive = STAGE / "Principal_Ports_NTAD2013_Present.zip"
+    if not archive.is_file():
+        raise SystemExit(f"{archive} is absent. Run a full build first.")
+    path = COLL_DIR / "collection.json"
+    coll = json.loads(path.read_text())
+    members, frames = _read_editions(archive)
+    editions = archive_editions(members, frames)
+    newest = editions[-1]["edition"]
+    if newest != str(coll["usace:ntad_edition"]):
+        raise SystemExit(
+            f"the newest edition in the staged archive is {newest}, but "
+            f"collection.json has edition {coll['usace:ntad_edition']}"
+        )
+    _check_abstract(_xml_metadata_path(
+        STAGE / "extracted" / Path(editions[-1]["file"]).stem
+    ))
+    coll["usace:archive_editions"] = editions
+    coll["usace:import_export_check"] = import_export_check(frames)
+    path.write_text(json.dumps(coll, indent=2, ensure_ascii=False) + "\n")
+    log(COLLECTION_ID, f"usace:archive_editions written ({len(editions)} editions)")
+    docs()
+
+
 def derive_state(port_name: str) -> str | None:
     if port_name in STATE_SPECIAL_CASE:
         return STATE_SPECIAL_CASE[port_name]
@@ -301,8 +392,8 @@ def derive_state(port_name: str) -> str | None:
 
 # --- probe / build --------------------------------------------------------
 def probe() -> bool:
-    """True when the archive's own Last-Modified postdates the vintage
-    already recorded in collection.json, or when nothing is built yet."""
+    """Log the Last-Modified header of the archive and the recorded
+    edition. Always True, because the header does not show the edition."""
     coll_path = COLL_DIR / "collection.json"
     if not coll_path.is_file():
         log(COLLECTION_ID, "no collection.json yet; due=True")
@@ -314,14 +405,24 @@ def probe() -> bool:
         f"recorded vintage: {recorded_vintage}; archive Last-Modified: "
         f"{last_modified or 'unknown (HEAD failed)'}",
     )
-    # A manual-tier source with no reliable per-vintage HTTP signal: treat
-    # "unknown" as due, so a human running this by hand always gets a real
-    # rebuild attempt rather than a silently skipped one.
+    # The archive has no HTTP signal for a new edition. A manual run
+    # always does a rebuild.
     return True
 
 
+def _connect(data_path: Path):
+    """A DuckDB connection with view `t` on the GeoParquet file."""
+    import duckdb
+
+    con = duckdb.connect()
+    con.execute("INSTALL spatial; LOAD spatial;")
+    con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{data_path}')")
+    return con
+
+
 def docs() -> None:
-    """Regenerate README.md/AGENTS.md with no network call and no rebuild.
+    """Write README.md, AGENTS.md and the documentation fields of
+    collection.json again. No network call and no data rebuild.
 
     Run: python3 tools/build_usace.py --docs-only
     """
@@ -329,22 +430,29 @@ def docs() -> None:
     vintage = coll["usace:ntad_edition"]
     data_year = coll["usace:data_year"]
     eao_year = coll.get("usace:data_year_entity_attribute")
+    editions = coll.get("usace:archive_editions")
+    trade_check = coll.get("usace:import_export_check")
     data_path = COLL_DIR / f"{COLLECTION_ID}.parquet"
 
-    import duckdb
-    con = duckdb.connect()
-    con.execute("INSTALL spatial; LOAD spatial;")
-    con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{data_path}')")
+    con = _connect(data_path)
     stats = _measure(con)
-    body = _readme_body(vintage, data_year, stats)
-    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    _write_agents_md(vintage, data_year, eao_year, stats, con)
     con.close()
-    log(COLLECTION_ID, "README.md/AGENTS.md regenerated (docs-only)")
+    _check_declared_types(data_path, _table_columns(stats))
+
+    _sync_collection_json(vintage, data_year, stats)
+    readme_lib.write_readme(
+        SUB_CATALOG, COLLECTION_ID,
+        _readme_body(vintage, data_year, stats, editions, trade_check),
+    )
+    _write_agents_md(vintage, data_year, eao_year, stats, editions, trade_check)
+    log(COLLECTION_ID,
+        "README.md, AGENTS.md and collection.json documentation fields "
+        "written (docs-only; no network, no rebuild)")
 
 
 def styles_only() -> None:
-    """Rebuild styles/*.json and re-tile from the already-built GeoParquet.
+    """Write styles/*.json and the thumbnail again from the built
+    GeoParquet file.
 
     Run: python3 tools/build_usace.py --styles-only
     """
@@ -353,10 +461,7 @@ def styles_only() -> None:
     data_path = COLL_DIR / f"{COLLECTION_ID}.parquet"
     pmtiles_path = COLL_DIR / f"{COLLECTION_ID}.pmtiles"
 
-    import duckdb
-    con = duckdb.connect()
-    con.execute("INSTALL spatial; LOAD spatial;")
-    con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{data_path}')")
+    con = _connect(data_path)
     stats = _measure(con)
     con.close()
 
@@ -385,23 +490,50 @@ def _measure(con) -> dict:
         "SELECT count(*) FROM t WHERE foreign_tons = 0"
     ).fetchone()[0]
     no_county = con.execute("SELECT count(*) FROM t WHERE county_geoid IS NULL").fetchone()[0]
+    no_foreign_by_type = con.execute(
+        "SELECT port_type, count(*) FROM t WHERE foreign_tons = 0 "
+        "GROUP BY port_type ORDER BY 2 DESC, 1"
+    ).fetchall()
+    identity_fail = con.execute(
+        "SELECT count(*) FROM t WHERE total_tons != domestic_tons + foreign_tons "
+        "OR foreign_tons != import_tons + export_tons"
+    ).fetchone()[0]
+    keys = con.execute(
+        "SELECT count(DISTINCT port_code), count(DISTINCT port_name), "
+        "count(DISTINCT rank), min(rank), max(rank), "
+        "count(*) FILTER (WHERE regexp_full_match(port_code, '[0-9]+')) FROM t"
+    ).fetchone()
+    states = [
+        r[0] for r in con.execute(
+            "SELECT DISTINCT state FROM t WHERE state IS NOT NULL ORDER BY 1"
+        ).fetchall()
+    ]
+    type_states = {
+        r[0]: r[1] for r in con.execute(
+            "SELECT port_type, list(DISTINCT state ORDER BY state) FROM t "
+            "WHERE state IS NOT NULL GROUP BY port_type"
+        ).fetchall()
+    }
+    # The port names that hold more than one USPS code.
+    multi_state = [
+        (name, state) for name, state in con.execute(
+            "SELECT port_name, state FROM t ORDER BY port_name"
+        ).fetchall()
+        if len({c for c in USPS_TOKEN_PATTERN.findall(name) if c in USPS_CODES}) > 1
+    ]
     share = con.execute(
         "SELECT net_export_share FROM t WHERE net_export_share IS NOT NULL"
     ).df()["net_export_share"]
-    # Zero-anchored diverging edges (never a plain quantile split -- see
-    # tools/lib/styles.diverging_edges's own docstring for why that
-    # mis-colors a value on the wrong side of 0): 3 colors below 0
-    # (importers), 3 at-or-above 0 (exporters).
+    # Diverging edges with the break at 0. Three colors are below 0 and
+    # three colors are at 0 or above.
     export_edges, export_breaks = styles_lib.diverging_edges(
         share,
         neg_colors=["#7f2704", "#d94801", "#fd8d3c"],
         pos_colors=["#9ecae1", "#4292c6", "#08519c"],
         round_to=3,
     )
-    # Sequential navy/steel ramp for the "Total tonnage" default style,
-    # broken at measured quartiles of this vintage's own total_tons (not a
-    # fixed scale, so a future vintage with a different tonnage spread
-    # still gets a legend that matches its own data).
+    # The breaks of the default style are quantiles of `total_tons` in
+    # this edition.
     totals = con.execute("SELECT total_tons FROM t").df()["total_tons"]
     tonnage_breaks = [int(totals.quantile(q)) for q in (0.25, 0.5, 0.75, 0.9)]
     tonnage_colors = ["#c9d6e3", "#8ca7bf", "#5c7f9e", "#2f5f7e", "#0b2e4a"]
@@ -416,6 +548,17 @@ def _measure(con) -> dict:
         "no_state": no_state,
         "no_foreign": no_foreign,
         "no_county": no_county,
+        "no_foreign_by_type": no_foreign_by_type,
+        "identity_fail": identity_fail,
+        "port_code_distinct": keys[0],
+        "port_name_distinct": keys[1],
+        "rank_distinct": keys[2],
+        "rank_min": keys[3],
+        "rank_max": keys[4],
+        "port_code_digits": keys[5],
+        "states": states,
+        "type_states": type_states,
+        "multi_state": multi_state,
         "total_tons_edges": total_tons_edges,
         "total_tons_breaks": tonnage_breaks,
         "export_share_edges": export_edges,
@@ -429,27 +572,24 @@ def build() -> None:
     vintage_year, vintage_entry = latest_vintage_entry(archive)
     log(COLLECTION_ID, f"latest vintage in archive: {vintage_year} ({vintage_entry})")
 
-    vintage_stem = Path(vintage_entry).stem
-    extract_root = STAGE / "extracted" / vintage_stem
-    if not extract_root.exists():
-        extract_root.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(archive) as zf:
-            with zf.open(vintage_entry) as member:
-                with zipfile.ZipFile(member) as inner:
-                    inner.extractall(extract_root)
-    _extract_nested_zips(extract_root)
+    extract_root = _extract_edition(archive, vintage_entry)
     vector_path = find_vector_source(extract_root)
     log(COLLECTION_ID, f"reading {vector_path}")
 
     xml_path = _xml_metadata_path(extract_root)
+    _check_abstract(xml_path)
     data_year_facts = _data_year_facts(xml_path)
     data_year = data_year_facts["data_year"]
     log(
         COLLECTION_ID,
-        f"data year (from the abstract's own '{data_year_facts['abstract_quote']}'): "
-        f"{data_year}; Entity and Attribute Overview claims "
-        f"'{data_year_facts['eao_quote']}' instead (see AGENTS.md quirk)",
+        f"data year in the abstract: {data_year}. Data year in the Entity "
+        f"and Attribute Overview: {data_year_facts['eao_year']}",
     )
+    members, frames = _read_editions(archive)
+    editions = archive_editions(members, frames)
+    trade_check = import_export_check(frames)
+    log(COLLECTION_ID, f"archive editions: {editions}")
+    log(COLLECTION_ID, f"import and export check: {trade_check}")
 
     import geopandas as gpd
 
@@ -476,28 +616,21 @@ def build() -> None:
         "import_tons": pd.to_numeric(gdf["IMPORTS"], errors="coerce").astype("int64"),
         "export_tons": pd.to_numeric(gdf["EXPORTS"], errors="coerce").astype("int64"),
     })
-    # Derived: (exports - imports) / foreign tonnage, NULL where a port
-    # reports zero foreign tonnage (no foreign trade to take a share of,
-    # not a withheld value). Feeds the zero-anchored "Import vs export
-    # balance" style below.
+    # Derived: (exports - imports) / foreign tonnage. NULL where the
+    # foreign tonnage is 0.
     foreign = out["foreign_tons"].astype("float64")
     share = (out["export_tons"] - out["import_tons"]).astype("float64") / foreign
     out["net_export_share"] = share.where(foreign != 0)
     n_no_type = int(out["port_type"].isna().sum())
     n_no_rank = int(out["rank"].isna().sum())
-    log(COLLECTION_ID, f"{n_no_type} row(s) with no port_type, {n_no_rank} with no rank "
-        "(this vintage's own source columns)")
+    log(COLLECTION_ID, f"{n_no_type} row(s) with no port_type, {n_no_rank} with no rank")
 
     gdf_out = gpd_from(out, gdf.geometry.values)
 
-    # county_geoid: point-in-polygon spatial join against TIGER counties.
-    # Ports are port-area centroids (see AGENTS.md); a point over open
-    # water falls outside every county polygon and this join never moves
-    # or snaps it to land, so some misses are expected, not a bug.
-    from lib import tiger_join
-
+    # county_geoid: point-in-polygon join to the TIGER counties. The join
+    # does not move a point. A point in no county polygon gets NULL.
     gdf_out = gdf_out.set_index("port_name", drop=False)
-    gdf_out, county_join_report = tiger_join.spatial_join(gdf_out, level="county")
+    gdf_out, county_join_report = tiger_lib.spatial_join(gdf_out, level="county")
     gdf_out = gdf_out.reset_index(drop=True)
     log(COLLECTION_ID, f"county_geoid spatial join: {county_join_report}")
     gdf_out = gdf_out[COLUMN_ORDER + ["geometry"]]
@@ -513,12 +646,12 @@ def build() -> None:
     shutil.copy2(final_parquet, COLL_DIR / final_parquet.name)
     data_path = COLL_DIR / final_parquet.name
 
-    import duckdb
-    con = duckdb.connect()
-    con.execute("INSTALL spatial; LOAD spatial;")
-    con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{data_path}')")
+    con = _connect(data_path)
     stats = _measure(con)
+    con.close()
     log(COLLECTION_ID, f"top 5 by total tonnage: {stats['top_tonnage']}")
+    columns = _table_columns(stats)
+    _check_declared_types(data_path, columns)
 
     include_props = [
         "port_code", "port_name", "port_type", "state", "rank",
@@ -544,95 +677,57 @@ def build() -> None:
         COLL_DIR / "thumbnail.png", sized_points=True,
     )
 
-    columns = _table_columns()
-
+    extra_fields = {
+        "usace:ntad_edition": str(vintage_year),
+        "usace:data_year": str(data_year),
+        "usace:data_year_entity_attribute": (
+            str(data_year_facts["eao_year"])
+            if data_year_facts["eao_year"] is not None else None
+        ),
+        "usace:archive_editions": editions,
+        "usace:import_export_check": trade_check,
+        "usace:extracted": now_iso(),
+    }
     stac_lib.write_collection(
         sub_catalog=SUB_CATALOG,
         collection_id=COLLECTION_ID,
         title="USACE Principal Ports",
-        description=_description(vintage_year, data_year, stats),
+        description=_description(str(vintage_year), data_year, stats),
         keywords=[
             "ports", "maritime", "shipping", "tonnage", "waterborne commerce",
             "USACE", "NTAD", "harbors", "coastal", "inland waterways",
             "Great Lakes",
         ],
         bbox=list(stats["bbox"]),
-        # The tonnage data's own currency (CY{data_year}), not the NTAD
-        # archive/publication vintage (usace:ntad_edition) -- see the
-        # module docstring's "source self-contradiction" note.
+        # The temporal extent is the tonnage year. It is not the NTAD
+        # edition year.
         temporal=(f"{data_year}-01-01T00:00:00Z", f"{data_year}-12-31T23:59:59Z"),
         row_count=stats["row_count"],
         columns=columns,
         data_path=data_path,
         data_title="USACE Principal Ports, GeoParquet (points)",
-        data_description=(
-            "One row per principal port (the top 150 US ports by total "
-            "tonnage), with point geometry in OGC:CRS84. Query it in place "
-            "over HTTP range requests with DuckDB; see AGENTS.md for "
-            "tested recipes."
-        ),
+        data_description=DATA_DESCRIPTION,
         pmtiles_path=pmtiles_path,
         pmtiles_title="USACE Principal Ports, PMTiles (layer: ports)",
-        pmtiles_description=(
-            "Vector tiles of the same 150 ports for web maps, carrying "
-            "every attribute the styles use."
-        ),
-        thumbnail_description=(
-            "Continental US preview rendered from the default Total "
-            "tonnage style, circles sized by total tons."
-        ),
-        styles=[
-            {"file": "total-tonnage.json", "title": "Total tonnage", "default": True,
-             "description": (
-                 "Circles sized by total tonnage; the largest Gulf Coast "
-                 "ports dominate."
-             )},
-            {"file": "foreign-domestic-share.json", "title": "Foreign vs domestic",
-             "default": False, "description": (
-                 "Colored by foreign share of total tonnage, separating "
-                 "export/import gateways from domestic river and lake "
-                 "ports."
-             )},
-            {"file": "import-export-balance.json", "title": "Import vs export balance",
-             "default": False, "description": (
-                 "A zero-anchored diverging ramp on (exports minus "
-                 "imports) / foreign tonnage: blue where a port exports "
-                 "more than it imports, orange where it imports more."
-             )},
-            {"file": "port-type.json", "title": "Port type", "default": False,
-             "description": (
-                 "Categorical by port_type: coastal, inland or "
-                 "great_lakes."
-             )},
-            {"file": "great-lakes-inland.json", "title": "Great Lakes & inland highlight",
-             "default": False, "description": (
-                 "Great Lakes and inland river ports highlighted in color, "
-                 "coastal ports dimmed to grey, isolating the non-coastal "
-                 "waterway network."
-             )},
-        ],
-        extra_fields={
-            "usace:ntad_edition": str(vintage_year),
-            "usace:data_year": str(data_year),
-            "usace:data_year_entity_attribute": (
-                str(data_year_facts["eao_year"])
-                if data_year_facts["eao_year"] is not None else None
-            ),
-            "usace:extracted": now_iso(),
-        },
+        pmtiles_description=PMTILES_DESCRIPTION,
+        thumbnail_description=THUMBNAIL_DESCRIPTION,
+        styles=_style_entries(),
+        extra_fields=extra_fields,
     )
 
-    body = _readme_body(str(vintage_year), data_year, stats)
-    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
+    readme_lib.write_readme(
+        SUB_CATALOG, COLLECTION_ID,
+        _readme_body(str(vintage_year), data_year, stats, editions, trade_check),
+    )
     _write_agents_md(
-        str(vintage_year), data_year, data_year_facts["eao_year"], stats, con,
+        str(vintage_year), data_year, data_year_facts["eao_year"], stats,
+        editions, trade_check,
     )
 
     touched = stac_lib.regenerate_links()
     log(COLLECTION_ID, f"regenerated child links in {len(touched)} catalog.json file(s)")
     doc_touched = stac_lib.regenerate_catalog_docs()
     log(COLLECTION_ID, f"regenerated collections table in {len(doc_touched)} README(s)")
-    con.close()
     log(COLLECTION_ID, "build complete")
 
 
@@ -749,64 +844,97 @@ def _style_docs(pmtiles_name: str, stats: dict) -> dict:
 
 
 # --- Documentation ----------------------------------------------------------
-def _table_columns() -> list:
+def _check_declared_types(parquet_path: Path, columns: list) -> None:
+    """Stop when a declared column type does not match the Parquet file."""
+    import pyarrow.parquet as pq
+
+    arrow_names = {
+        "string": {"string", "large_string"},
+        "int32": {"int32"},
+        "int64": {"int64"},
+        "float64": {"double"},
+        "bool": {"bool"},
+        "geometry": {"binary", "large_binary"},
+    }
+    schema = pq.read_schema(parquet_path)
+    declared = {c["name"]: c["type"] for c in columns}
+    if list(declared) != schema.names:
+        raise SystemExit(
+            f"{parquet_path.name}: declared columns {list(declared)} do not "
+            f"match the file columns {schema.names}"
+        )
+    for field in schema:
+        want, have = declared[field.name], str(field.type)
+        ok = have.startswith("struct") if want == "struct" else have in arrow_names[want]
+        if not ok:
+            raise SystemExit(
+                f"{parquet_path.name}: column {field.name} is {have} in the "
+                f"file but {want} in table:columns"
+            )
+
+
+def _table_columns(stats: dict) -> list:
+    n = stats["row_count"]
+    digits = (
+        " All values in this edition have digits only."
+        if stats["port_code_digits"] == n else ""
+    )
+    rank_note = (
+        f" Values {stats['rank_min']} to {stats['rank_max']}, each one time."
+        if stats["rank_distinct"] == n else ""
+    )
+    total_note = (
+        " Equal to domestic_tons + foreign_tons in all rows of this edition."
+        if stats["identity_fail"] == 0 else ""
+    )
+    foreign_note = (
+        " Equal to import_tons + export_tons in all rows of this edition."
+        if stats["identity_fail"] == 0 else ""
+    )
     descriptions = {
-        "port_code": "USACE-assigned port code identifier, as the source "
-            "reports it. Not a stable cross-year key: the format itself "
-            "differs by vintage (see AGENTS.md).",
-        "port_name": "Port name, as deemed by legislation or by "
-            "municipality (USACE's own definition).",
-        "port_type": "Derived. 'coastal', 'inland' or 'great_lakes', "
-            "decoded from the source's TYPE code (C/I/L). USACE's own "
-            "data dictionary labels L as 'Lake'; this catalog uses "
-            "'great_lakes' since every L-coded port in this release sits "
-            "on the Great Lakes/St. Lawrence Seaway system.",
-        "state": "Derived. Two-letter USPS state/territory code, parsed "
-            "from port_name (the source carries no separate state "
-            "column). NULL where no code could be parsed. A port whose "
-            "name embeds more than one state (for example 'New York, NY "
-            "& NJ') keeps only the first; see AGENTS.md.",
-        "rank": "Numerical rank (1-150) by total tonnage for this "
-            "vintage, as the source reports it (USACE's own data "
-            "dictionary definition).",
-        "total_tons": "Total commodity tonnage (short tons). "
-            "total_tons = domestic_tons + foreign_tons, measured exactly "
-            "for every row in this vintage.",
-        "foreign_tons": "Foreign commodity tonnage (short tons). "
-            "foreign_tons = import_tons + export_tons, measured exactly "
-            "for every row in this vintage.",
-        "domestic_tons": "Domestic commodity tonnage (short tons).",
-        "import_tons": "Import commodity tonnage (short tons).",
-        "export_tons": "Export commodity tonnage (short tons).",
+        "port_code": "Source `PORT` column (\"USACE assigned port code "
+            f"identifier\"), stored as text.{digits} The form of the code "
+            "is not the same in all editions of the archive (see AGENTS.md).",
+        "port_name": "Source `PORT_NAME` column. The data dictionary "
+            "states \"Port name as deemed by legistlation or by "
+            "municipality.\" (spelling as in the source).",
+        "port_type": "Derived. `coastal`, `inland` or `great_lakes`, from "
+            "the source `TYPE` codes C (\"Coastal\"), I (\"Inland\") and L "
+            "(\"Lake\"). This catalog writes `great_lakes` for L.",
+        "state": "Derived. The first two-letter USPS code in `port_name`. "
+            "This edition has no state column. NULL where the name has no "
+            f"code ({stats['no_state']} row(s)).",
+        "rank": "Source `RANK` column (\"Numerical rank denoting the top "
+            f"150 ports in total tonnage\").{rank_note}",
+        "total_tons": "Source `TOTAL` column (\"Commodity tonnage total.\"), "
+            f"in short tons.{total_note}",
+        "foreign_tons": "Source `FOREIGN_` column (\"Commodity tonnage "
+            f"foreign\"), in short tons.{foreign_note}",
+        "domestic_tons": "Source `DOMESTIC` column (\"Commodity tonnage "
+            "domestic.\"), in short tons.",
+        "import_tons": "Source `IMPORTS` column (\"Commodity tonnage imports "
+            "to port.\"), in short tons.",
+        "export_tons": "Source `EXPORTS` column (\"Commodity tonnage exports "
+            "from port\"), in short tons.",
         "net_export_share": "Derived. (export_tons - import_tons) / "
-            "foreign_tons: a zero-anchored net-export share of this "
-            "port's foreign trade, positive where exports exceed imports. "
-            "NULL where foreign_tons is 0 (no foreign trade to take a "
-            "share of, not a withheld value). Drives the 'Import vs "
-            "export balance' style.",
-        "county_geoid": "Derived. Census county GEOID, from a "
-            "point-in-polygon spatial join against US Census TIGER "
-            "counties (tools/lib/tiger_join.py's spatial_join). NULL "
-            "where this port's point falls outside every county polygon, "
-            "which happens for a port point that plots over open water "
-            "(see the geometry column and AGENTS.md); not a withheld "
-            "value.",
-        "state_geoid": "Derived. Two-digit Census state FIPS code, the "
-            "first two characters of county_geoid. NULL under the same "
-            "condition as county_geoid.",
-        "geometry": "Point (WKB, OGC:CRS84), reprojected from the "
-            "source's own Web Mercator (EPSG:3857). USACE defines ports "
-            "by port limits or Corps projects and these points are "
-            "port-area centroids, not building or dock footprints: some "
-            "points (river and harbor ports especially) fall over open "
-            "water. This catalog does not move or 'fix' them.",
+            "foreign_tons. Positive where `export_tons` is larger than "
+            "`import_tons`. See the import and export quirk in AGENTS.md. "
+            f"NULL where foreign_tons is 0 ({stats['no_foreign']} row(s)).",
+        "county_geoid": "Derived. Census county GEOID from a "
+            "point-in-polygon join to US Census TIGER/Line counties. NULL "
+            "where the point is in no county polygon "
+            f"({stats['no_county']} row(s)).",
+        "state_geoid": "Derived. The first two characters of `county_geoid`.",
+        "geometry": "Point (WKB, OGC:CRS84). The source gives one point for "
+            "each port. The builder reprojects the point if the source "
+            "uses a different coordinate system.",
         "bbox": "Derived. GeoParquet 1.1 bounding-box covering column "
-            "(xmin, ymin, xmax, ymax); for a point it repeats the "
+            "(xmin, ymin, xmax, ymax). For a point, it repeats the "
             "coordinates.",
     }
     type_map = {
         "port_code": "string", "port_name": "string", "port_type": "string",
-        "state": "string", "rank": "int32", "total_tons": "int64",
+        "state": "string", "rank": "int64", "total_tons": "int64",
         "foreign_tons": "int64", "domestic_tons": "int64",
         "import_tons": "int64", "export_tons": "int64",
         "net_export_share": "float64", "county_geoid": "string",
@@ -823,111 +951,219 @@ def _table_columns() -> list:
     return cols
 
 
-def _description(vintage_year: int, data_year: int, stats: dict) -> str:
-    top = ", ".join(f"{name} ({state})" for name, state, _ in stats["top_tonnage"][:3])
+def _data_year_quote(data_year) -> str:
+    """The sentence that `_data_year_facts` matches in the edition metadata."""
+    return f"Data as of CY {data_year}."
+
+
+def _description(vintage, data_year, stats: dict) -> str:
+    top = "; ".join(name for name, _state, _tons in stats["top_tonnage"][:3])
     body = (
-        f"The {stats['row_count']} largest US ports by total tonnage "
-        f"(NTAD {vintage_year} edition, tonnage as of CY {data_year}), as "
-        f"USACE's Waterborne Commerce Statistics Center ranks them: 'the "
-        f"determination for the published Principal Ports is based upon "
-        f"the total tonnage for the port for the particular year' "
-        f"(USACE's own definition). Each port carries total, domestic, "
-        f"foreign, import and export tonnage in short tons, a port_type "
-        f"(coastal/inland/great_lakes) and a derived state. The three "
-        f"largest by total tonnage this vintage: {top}. Points are "
-        f"port-area centroids, not building footprints; read the "
-        f"[AGENTS.md](AGENTS.md) guide for that quirk, the short-tons "
-        f"unit, and why this collection ships only the latest vintage "
-        f"rather than a by-port-by-year table."
+        f"US Principal Ports, NTAD {vintage} edition: {stats['row_count']} "
+        "ports that the US Army Corps of Engineers (USACE) ranks by total "
+        "tonnage, with total, domestic, foreign, import and export tonnage "
+        "in short tons, a port type and a derived state. The edition "
+        f"metadata states \"{_data_year_quote(data_year)}\" The three "
+        f"ports with the most tonnage: {top}. Each port is one point. Read "
+        "[AGENTS.md](AGENTS.md) for the units, the keys and the other "
+        "editions in the archive."
     )
     return meta_lib.render_description(
         meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID), body,
     )
 
 
-def _county_miss_sentence_readme(stats: dict) -> str:
-    n, total = stats["no_county"], stats["row_count"]
-    if n == 0:
-        return (
-            f"0 of {total} port(s) miss a `county_geoid` this vintage; a "
-            "miss would mean the port's point fell outside every county "
-            "polygon (see AGENTS.md for why that does not always happen "
-            "even for a point over open water)."
-        )
+def _style_entries() -> list:
+    return [
+        {"file": "total-tonnage.json", "title": "Total tonnage", "default": True,
+         "description": "Circle size and color show total tonnage."},
+        {"file": "foreign-domestic-share.json", "title": "Foreign vs domestic",
+         "default": False,
+         "description": "Color shows the foreign share of total tonnage."},
+        {"file": "import-export-balance.json", "title": "Import vs export balance",
+         "default": False, "description": (
+             "Diverging ramp of `net_export_share` with the break at 0: blue "
+             "where `export_tons` is larger than `import_tons`, orange where "
+             "`import_tons` is larger. Ports with no foreign tonnage are grey."
+         )},
+        {"file": "port-type.json", "title": "Port type", "default": False,
+         "description": "One color for each `port_type`."},
+        {"file": "great-lakes-inland.json", "title": "Great Lakes & inland highlight",
+         "default": False, "description": (
+             "`great_lakes` and `inland` ports are in color. `coastal` ports "
+             "are grey."
+         )},
+    ]
+
+
+DATA_DESCRIPTION = (
+    "One row for each port, with a point in OGC:CRS84. AGENTS.md has tested "
+    "DuckDB queries."
+)
+PMTILES_DESCRIPTION = (
+    "Vector tiles of the same ports for web maps, with the attributes that "
+    "the styles use."
+)
+THUMBNAIL_DESCRIPTION = (
+    "Preview of the contiguous United States in the default Total tonnage "
+    "style."
+)
+
+
+def _sync_collection_json(vintage, data_year, stats: dict) -> None:
+    """Write the documentation fields of collection.json again.
+
+    The data fields stay as they are: sizes, checksums, extent, row counts
+    and `updated`. Use this after a change to a description in this file
+    or to `.portolan/metadata.yaml`, when the data did not change.
+    """
+    path = COLL_DIR / "collection.json"
+    before = path.read_text()
+    coll = json.loads(before)
+    meta = meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID)
+
+    coll["description"] = _description(vintage, data_year, stats)
+    coll["license"] = meta["license"]
+    coll["providers"] = [*meta["providers"], HOST_PROVIDER]
+    coll["attribution"] = meta["attribution"]
+    coll["table:columns"] = _table_columns(stats)
+
+    assets = coll["assets"]
+    assets["data"]["description"] = DATA_DESCRIPTION
+    assets["pmtiles"]["description"] = PMTILES_DESCRIPTION
+    assets["thumbnail"]["description"] = THUMBNAIL_DESCRIPTION
+    for style in _style_entries():
+        asset = assets["style-" + Path(style["file"]).stem]
+        asset["title"] = style["title"]
+        asset["description"] = style["description"]
+
+    # Link order follows lib.stac.write_collection.
+    old = coll["links"]
+    head_rels = ("root", "parent", "describedby", "agents")
+    nav_rels = stac_lib.NAV_CONTRACT_RELS
+    replaced = (*head_rels, *nav_rels, "via", "license", "related")
+    _source_assets, source_links = stac_lib.source_asset_links(meta)
+    coll["links"] = [
+        *[link for link in old if link["rel"] in head_rels],
+        {"rel": "via", "href": meta["source_page"], "type": "text/html",
+         "title": f"{meta['source_name']} (original source)"},
+        {"rel": "license", "href": meta["license_url"], "type": "text/html",
+         "title": meta["license_title"]},
+        *[link for link in old if link["rel"] in nav_rels],
+        *source_links,
+        *meta.get("links", []),
+        *[link for link in old if link["rel"] not in replaced],
+    ]
+
+    after = json.dumps(coll, indent=2, ensure_ascii=False) + "\n"
+    if after != before:
+        path.write_text(after)
+
+
+def _type_rows(stats: dict) -> str:
+    return "\n".join(f"| {t} | {c:,} |" for t, c in stats["type_counts"])
+
+
+def _non_contiguous(stats: dict) -> str:
+    return ", ".join(s for s in NON_CONTIGUOUS if s in stats["states"])
+
+
+def _other_editions(editions: list | None, vintage) -> list:
+    return [e for e in editions or [] if str(e["edition"]) != str(vintage)]
+
+
+def _trade_check_sentence(check: dict | None) -> str:
+    """The measured comparison of the import and export columns with the
+    edition before. Empty when collection.json has no such value."""
+    if not check or not check["opposite_sign"]:
+        return ""
     return (
-        f"{n} of {total} port(s) get no `county_geoid` this vintage, "
-        "because their point falls outside every county polygon (see "
-        "AGENTS.md for why a port point over open water does not always "
-        "miss)."
+        f"{check['comparable']} port names are in the {check['edition']} "
+        f"edition and in the {check['compared_edition']} edition with "
+        "`EXPORTS` not equal to `IMPORTS` in each. For "
+        f"{check['opposite_sign']} of them, the larger of the two columns "
+        "is not the same column in the two editions. This catalog "
+        f"publishes the two columns as the {check['edition']} edition has "
+        "them. Compare with a second source before you use `import_tons`, "
+        "`export_tons` or `net_export_share` for the direction of trade."
     )
 
 
-def _readme_body(vintage: str, data_year: int, stats: dict) -> str:
-    type_rows = "\n".join(
-        f"| {t} | {c:,} |" for t, c in stats["type_counts"]
-    )
+def _readme_body(
+    vintage, data_year, stats: dict, editions: list | None,
+    trade_check: dict | None,
+) -> str:
+    n = stats["row_count"]
     top_rows = "\n".join(
-        f"| {i + 1} | {name} | {state or '?'} | {tons:,} |"
+        f"| {i + 1} | {name} | {state or ''} | {tons:,} |"
         for i, (name, state, tons) in enumerate(stats["top_tonnage"])
     )
     bbox = stats["bbox"]
-    county_sentence = _county_miss_sentence_readme(stats)
+    others = _other_editions(editions, vintage)
+    other_text = (
+        f" The archive holds {len(others)} more edition(s). Port codes and "
+        "port names do not match across the editions. AGENTS.md shows the "
+        "measured overlap."
+        if others else ""
+    )
+    zero_foreign_check = readme_lib.claim_check(
+        "usace-zero-foreign-count",
+        f"SELECT count(*) AS n FROM read_parquet('{DATA_URL}') WHERE "
+        f"foreign_tons = 0 HAVING n != {stats['no_foreign']};",
+    )
+    county_check = readme_lib.claim_check(
+        "usace-no-county-count",
+        f"SELECT count(*) AS n FROM read_parquet('{DATA_URL}') WHERE "
+        f"county_geoid IS NULL HAVING n != {stats['no_county']};",
+    )
     return f"""
-The {stats['row_count']} largest US ports by total tonnage (**NTAD
-{vintage} edition**, tonnage as of **CY {data_year}**), ranked by USACE's
-[Waterborne Commerce Statistics
-Center](https://www.iwr.usace.army.mil/About/Technical-Centers/NDC-Navigation-and-Civil-Works-Decision-Support/)
-and distributed through BTS's [National Transportation Atlas Database
-(NTAD)](https://www.bts.gov/ntad). USACE's own definition of
-"principal": "the determination for the published Principal Ports is based
-upon the total tonnage for the port for the particular year, therefore the
-top 150 list can vary from year to year." Each port carries total,
-domestic, foreign, import and export tonnage in **short tons**, a
-`port_type` (coastal, inland or great_lakes) and a derived `state`. Read
-the [AGENTS.md](AGENTS.md) guide for the port-area-centroid quirk, the
-short-tons unit, and why this collection ships only the {vintage} vintage
-rather than a by-port-by-year table.
+The {n} US ports in the NTAD {vintage} edition of **Principal Ports**. The
+US Army Corps of Engineers (USACE) compiles the dataset and the Bureau of
+Transportation Statistics (BTS) distributes it in the
+[National Transportation Atlas Database (NTAD)]({NTAD_CATALOG_PAGE}). The
+edition metadata states: "{ABSTRACT_DEFINITION}" It also states
+"{_data_year_quote(data_year)}" Each port has total, domestic, foreign,
+import and export tonnage in **short tons**, a `port_type` and a derived
+`state`. Read [AGENTS.md](AGENTS.md) for the units, the keys and tested
+queries.
 
 ## Port type
 
-| Type | Ports |
+| `port_type` | Ports |
 |---|---:|
-{type_rows}
+{_type_rows(stats)}
 
 ## Top 5 by total tonnage
 
-| Rank | Port | State | Total tons |
+| Rank | Port | `state` | Total tons |
 |---|---|---|---:|
 {top_rows}
 
 ## Coverage
 
-The spatial extent measured from the data is
-[{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (lon/lat),
-reaching from Hawaii and Alaska to Puerto Rico and the US Virgin Islands.
-{stats['no_state']} port(s) have no derived `state` (see AGENTS.md).
-{stats['no_foreign']} port(s) report zero foreign tonnage (an
-all-domestic/inland port, not a withheld value: USACE codes a withheld
-cell differently, and this collection carries no suppression codes at
-all).
+The extent of the points is
+[{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (longitude,
+latitude). The `state` column holds {len(stats['states'])} distinct codes,
+which include {_non_contiguous(stats)}. {stats['no_state']} port(s) have a
+NULL `state`. {stats['no_foreign']} port(s) have `foreign_tons` = 0 and a
+NULL `net_export_share`.
+{zero_foreign_check}
 
 ## Quick Start
 
 ```sql
--- After first publish, this URL is live. Until then it is the layout
--- this collection will publish to.
 INSTALL spatial; LOAD spatial;
 SELECT port_name, state, port_type, total_tons
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/usace_ports.parquet')
+FROM read_parquet('{DATA_URL}')
 ORDER BY total_tons DESC
 LIMIT 10;
 ```
 
-## Foreign vs domestic share by state
+## Foreign share of tonnage by state
 
 ```sql
 SELECT state, round(sum(foreign_tons) * 100.0 / sum(total_tons), 1) AS foreign_pct
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/usace_ports.parquet')
+FROM read_parquet('{DATA_URL}')
 WHERE state IS NOT NULL
 GROUP BY state
 ORDER BY foreign_pct DESC
@@ -938,283 +1174,237 @@ LIMIT 10;
 
 {meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID))}
 
-Beyond those attested uses: mapping the Gulf Coast's dominance of total US
-waterborne tonnage; comparing foreign-gateway ports (high foreign share)
-against domestic river and Great Lakes ports; screening which ports are
-net exporters versus net importers by commodity-flow balance.
+Other uses: compare ports that have a high foreign share with ports that
+have domestic tonnage only.
 
 ## Limitations
 
-This is the **NTAD {vintage} edition only** (tonnage as of **CY
-{data_year}**): USACE's own top-150 list changes composition and even
-port identity (renamed or restructured port districts) from year to
-year, and this build measured that no single source join key (`PORT`
-code or `port_name`) tracks a given port consistently across the nine
-vintages BTS has archived since 2013 — see AGENTS.md for the measured
-overlap rates. `county_geoid` comes from a point-in-polygon spatial join
-to [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json)
-counties (`tools/lib/tiger_join.spatial_join`); {county_sentence} Points
-are port-area centroids, not dock or building footprints; several river
-and harbor ports' points plot over open water, which this catalog
-neither corrects nor flags per-row.
+This collection holds one edition: NTAD {vintage}, with {data_year}
+tonnage.{other_text} The source gives one point for each port. Do not use
+the point as the location of a dock or a terminal.
+
+{_trade_check_sentence(trade_check)}
+
+`county_geoid` comes
+from a point-in-polygon join to
+[us-census-tiger]({TIGER_CATALOG_URL}) counties.
+{stats['no_county']} of {n} port(s) have a NULL `county_geoid`.
+{county_check}
 """.strip()
 
 
-def _county_miss_quirk_agents(stats: dict) -> str:
-    n, total = stats["no_county"], stats["row_count"]
-    if n == 0:
-        return (
-            f"Measured this vintage: 0 of {total} port(s) miss a "
-            "`county_geoid`; a miss would mean the port's point fell "
-            "outside every county polygon. A port point that plots over "
-            "open water (see the centroid quirk above) would be the "
-            "expected cause, but many TIGER county polygons extend out "
-            "into the bay or harbor they border, so a port point over "
-            "open water does not always miss. Treat 0 as this vintage's "
-            "measured count, not a promise about the next one."
+def _edition_rows(editions: list, vintage) -> str:
+    lines = []
+    for e in editions:
+        mark = " (this collection)" if str(e["edition"]) == str(vintage) else ""
+        if e.get("rows") is None:
+            lines.append(
+                f"| {e['edition']}{mark} | `{e['file']}` | not read | | |"
+            )
+            continue
+        lines.append(
+            f"| {e['edition']}{mark} | `{e['file']}` | {e['rows']} | "
+            f"`{e['port_code_example']}` | {e['names_in_latest']} |"
         )
-    return (
-        f"Measured this vintage: {n} of {total} port(s) get no "
-        "`county_geoid`, because their point falls outside every county "
-        "polygon. A port point that plots over open water (see the "
-        "centroid quirk above) is the expected cause of any miss, but "
-        "many TIGER county polygons extend out into the bay or harbor "
-        "they border, so a port point over open water does not always "
-        f"miss. Treat {n} as this vintage's measured count, not a "
-        "promise about the next one."
-    )
+    return "\n".join(lines)
+
+
+def _editions_section(editions: list | None, vintage) -> str:
+    """The AGENTS.md section on the archive editions. Empty when
+    collection.json has no `usace:archive_editions` value."""
+    if not editions:
+        return ""
+    return f"""
+## Editions in the archive
+
+The [ROSA P archive]({ARCHIVE_DOI}) holds {len(editions)} editions. The
+builder reads each one and measures the values below. The edition number
+is the `NTAD<year>` label in the file name.
+
+| Edition | File in the archive | Rows | `PORT` value of the first port in name order | `PORT_NAME` values also in the {vintage} edition |
+|---|---|---:|---|---:|
+{_edition_rows(editions, vintage)}
+
+The form of the `PORT` code and the port names change between editions,
+so this collection does not join them into one table by year.
+"""
 
 
 def _write_agents_md(
-    vintage: str, data_year: int, eao_year: int | None, stats: dict, con,
+    vintage, data_year, eao_year, stats: dict, editions: list | None,
+    trade_check: dict | None,
 ) -> None:
-    data_url = (
-        "https://data.source.coop/portolan-mirrors/us-federal-data/"
-        "transport/usace_ports/usace_ports.parquet"
-    )
+    n = stats["row_count"]
     top_rows = "\n".join(
-        f"| {name} | {state or '?'} | {tons:,} |"
+        f"| {name} | {state or ''} | {tons:,} |"
         for name, state, tons in stats["top_tonnage"]
     )
-    # stats["type_counts"] groups by the already-decoded port_type label
-    # (coastal/inland/great_lakes), not the source's raw C/I/L code.
-    great_lakes_count = next(
-        (c for t, c in stats["type_counts"] if t == "great_lakes"), 0
-    )
-    inland_count = next((c for t, c in stats["type_counts"] if t == "inland"), 0)
-    coastal_count = next((c for t, c in stats["type_counts"] if t == "coastal"), 0)
-    county_quirk = _county_miss_quirk_agents(stats)
-    if eao_year is not None and eao_year != data_year:
-        contradiction_quirk = (
-            f"The source metadata contradicts itself on that currency: "
-            f"`Principal_Ports.xml`'s main abstract states \"Data as of "
-            f"CY {data_year}.\", one sentence after the \"principal ports "
-            f"can vary from year to year\" definition quoted above, while "
-            f"the same file's Entity and Attribute Overview citation "
-            f"states \"Data as of CY {eao_year}.\" instead. The file's "
-            f"own `EX_TemporalExtent` element (`{data_year}-12-31`) "
-            f"agrees with the abstract, not the Entity and Attribute "
-            f"Overview, which is why this builder uses the abstract's "
-            f"claim and records the Entity and Attribute Overview's "
-            f"conflicting one here rather than using it for a stamp."
+    if eao_year is not None and str(eao_year) != str(data_year):
+        year_conflict = (
+            " The Entity and Attribute Overview in the same file states "
+            f"\"{_data_year_quote(eao_year)}\" This catalog uses the year "
+            "in the abstract."
         )
     else:
-        contradiction_quirk = (
-            f"No contradiction was measured this vintage between the "
-            f"abstract's \"Data as of CY {data_year}.\" claim and the "
-            f"Entity and Attribute Overview's own claim."
-        )
+        year_conflict = ""
+
+    multi = stats["multi_state"]
+    multi_text = (
+        f" {len(multi)} port name(s) hold more than one code, and `state` "
+        "has the first: "
+        + "; ".join(f"`{name}` -> `{state}`" for name, state in multi) + "."
+        if multi else ""
+    )
+    lake_states = ", ".join(stats["type_states"].get("great_lakes", []))
+    lake_text = (
+        f" The `great_lakes` ports of this edition are in these states: "
+        f"{lake_states}."
+        if lake_states else ""
+    )
+    zero_by_type = ", ".join(
+        f"{c} {t}" for t, c in stats["no_foreign_by_type"] if c
+    )
+    trade_sentence = _trade_check_sentence(trade_check)
+    trade_quirk = f"- {trade_sentence}\n" if trade_sentence else ""
+    unique = lambda count: "Unique in this edition." if count == n else "Not unique."  # noqa: E731
+    identity_check = readme_lib.claim_check(
+        "usace-tonnage-identities",
+        f"SELECT count(*) AS n FROM read_parquet('{DATA_URL}') WHERE "
+        "total_tons != domestic_tons + foreign_tons OR foreign_tons != "
+        f"import_tons + export_tons HAVING n != {stats['identity_fail']};",
+    )
+    rank_check = readme_lib.claim_check(
+        "usace-key-distinct-counts",
+        f"SELECT count(DISTINCT port_code) AS codes, count(DISTINCT port_name) "
+        f"AS names, count(DISTINCT rank) AS ranks FROM read_parquet('{DATA_URL}') "
+        f"HAVING codes != {stats['port_code_distinct']} OR names != "
+        f"{stats['port_name_distinct']} OR ranks != {stats['rank_distinct']};",
+    )
+
     text = f"""# Agent guide: USACE Principal Ports
 
-Points, one row per port, the top 150 US ports by total tonnage
-({stats['row_count']} rows, NTAD {vintage} edition, tonnage as of CY
-{data_year}). GeoParquet 1.1, WKB point geometry in OGC:CRS84 (longitude,
-latitude), a `bbox` covering column, Hilbert-sorted, zstd. Public domain.
-Tonnage in **short tons**.
+GeoParquet 1.1 with WKB points in OGC:CRS84 (longitude, latitude) and a
+`bbox` covering column. One row for each port of the NTAD {vintage}
+edition. Tonnage is in short tons.
 
-Data: `{data_url}`
+Data: `{DATA_URL}`
 
 ## Keys
 
 | Column | Use |
 |---|---|
-| `port_code` | USACE's own port code, this vintage only. **Not** a stable cross-year key — see Quirks below. |
-| `port_name` | Human-readable port name. The closest thing to a cross-year key this source offers, and it is still imperfect (see Quirks). |
-| `rank` | 1-150 by total tonnage, this vintage only; re-measured (and can reorder) every vintage. |
-| `county_geoid` | Census county GEOID, join to [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) counties. NULL for {stats['no_county']} of {stats['row_count']} port(s) this vintage — see Quirks. |
+| `port_code` | USACE port code, as text. {unique(stats['port_code_distinct'])} |
+| `port_name` | Port name. {unique(stats['port_name_distinct'])} |
+| `rank` | Rank by total tonnage, {stats['rank_min']} to {stats['rank_max']}. {unique(stats['rank_distinct'])} |
+| `county_geoid` | Census county GEOID. Joins to [us-census-tiger]({TIGER_CATALOG_URL}) counties. |
+{rank_check}
 
-## Quirks a query will hit
+## Source definitions
 
-- **Tonnage is short tons** (2,000 lb), per USACE's own data dictionary
-  (`Principal_Ports.xlsx`, ATTRUNIT column). Do not assume metric tonnes.
-- **Points are port-area centroids, not dock or building footprints**
-  (USACE's own definition: "ports are defined by port limits or Corps
-  projects"). Several river and harbor ports' points plot over open
-  water rather than on land. This catalog does not move or flag them —
-  treat any point-in-polygon join against a land/county layer as
-  expecting some misses for exactly this reason.
-- **`port_code`'s own format changes by vintage**, measured directly
-  against the ROSA P archive's other eight vintages: letter-prefixed text
-  in 2013-2018 (`C2420` = Coastal port 2420), an unprefixed float-like
-  string in 2022-2023 (`"4420.0"`), a bare integer in 2024. This
-  collection keeps the 2024 vintage's own format (plain digits, as text)
-  and does not attempt to normalize across vintages.
-- **No cross-year `PORT_NAME` join is reliable either**: measured overlap
-  between the 2024 roster and each earlier vintage's `PORT_NAME` set
-  ranges from 50/150 (2013) to 127/150 (2023). This reflects two separate,
-  real effects — which 150 ports clear the tonnage cutoff changes every
-  vintage, and some ports are renamed or have their port district
-  restructured between vintages. This is why this collection ships the
-  {vintage} vintage only rather than a by-port-by-year table; see the
-  `source-rosap-archive` link in metadata.yaml for the other eight
-  vintages if you want to attempt your own reconciliation.
-- **`state` is derived, not sourced**: this vintage carries no state
-  column. It is parsed from the two-letter USPS code `port_name` embeds
-  (matched against the real 56 USPS state/territory codes, not any
-  two-letter substring). {stats['no_state']} port(s) have a NULL `state`
-  after that parse. Three ports name more than one state and keep only
-  the first: `Duluth-Superior, MN and WI` -> `MN`; `Mid-America Port, IA,
-  IL and MO` -> `IA`; `New York, NY & NJ` -> `NY`.
-- **`port_type` counts this vintage**: {coastal_count} coastal,
-  {inland_count} inland, {great_lakes_count} great_lakes. USACE's own
-  data dictionary calls the great_lakes value `Lake`; every one of those
-  {great_lakes_count} ports sits on a Great Lakes state and the Great
-  Lakes/St. Lawrence Seaway system (measured against this vintage), hence
-  the more specific label here.
-- **No NULL-suppression codes**: unlike BLS QCEW or CDC PLACES elsewhere
-  in this catalog, USACE's own data dictionary defines no withheld-value
-  code for this table ("Missing data codes: None", per the ROSA P
-  archive's README). {stats['no_foreign']} port(s) report a literal `0`
-  foreign_tons; per the arithmetic identity below, that is a real measured
-  zero (an all-domestic or inland port), not a withheld value, so this
-  builder does not call `tools/lib/nulls.suppress_to_null`.
-- **Arithmetic identities hold exactly** for every row this vintage:
-  `total_tons = domestic_tons + foreign_tons` and
-  `foreign_tons = import_tons + export_tons` (USACE's own derived
-  totals, not independently re-summed by this catalog).
-- **`net_export_share`'s diverging breaks are measured, zero-anchored,
-  per-side quantiles** (`tools/lib/styles.diverging_edges`, not a plain
-  quantile split of the whole series, which would paint some positive
-  values with a "net importer" color): this vintage's breaks are
-  {stats['export_share_breaks']}.
-- **`county_geoid` comes from a point-in-polygon spatial join**
-  (`tools/lib/tiger_join.spatial_join`, the shared helper, not a second
-  implementation of its own) against US Census TIGER counties at this
-  catalog's pinned vintage. {county_quirk} `state_geoid` is the first two
-  characters of `county_geoid` and is NULL under the same condition.
-- **The NTAD edition (archive/publication vintage) and the tonnage data
-  year are not the same number, and this source conflates them under one
-  "vintage" label**: this collection downloads the NTAD {vintage} edition
-  (published 2024-10-29), but that edition's own metadata states the
-  tonnage is "as of CY {data_year}" -- this catalog's `usace:data_year`
-  and temporal extent (`usace:ntad_edition` carries the {vintage} archive
-  number separately). {contradiction_quirk}
-- **The live NTAD feature service was unreachable, then reachable again,
-  at build time**: see `source-live-service` in `.portolan/metadata.yaml`
-  for the exact HTTP 500 responses measured earlier on 2026-12-04 and the
-  HTTP 200 a later re-probe the same day returned, and note that its own
-  definition reports polygon geometry (port limits), not the point
-  centroids this collection and the ROSA P archive both carry.
+The edition has a metadata file (`Principal_Ports.xml`) and a data
+dictionary (`Principal_Ports.xlsx`). They are in the edition package of
+the [ROSA P archive]({ARCHIVE_DOI}).
 
-## Recipes (all run against this vintage's output)
+- Abstract: "{ABSTRACT_DEFINITION}"
+- Tonnage year: the abstract states "{_data_year_quote(data_year)}"{year_conflict}
+  The `usace:data_year` field and the temporal extent of collection.json
+  hold {data_year}. The `usace:ntad_edition` field holds {vintage}, the
+  `NTAD<year>` label of the edition file.
+- Unit: the data dictionary gives "short tons" as the unit of `TOTAL`,
+  `FOREIGN_`, `DOMESTIC`, `IMPORTS` and `EXPORTS`.
+- `TYPE`: "Port type as identified by its geography." with the values
+  C = "Coastal", I = "Inland" and L = "Lake".
+- Missing values: the data dictionary gives a numeric range for each
+  tonnage column and lists no code for a missing value.
 
-Top 5 ports by total tonnage:
+## Quirks
+
+- The source gives one point for each port. Do not use the point as the
+  location of a dock or a terminal.
+- `state` is derived. This edition has no state column. The builder takes
+  the first two-letter USPS code in `port_name`. {stats['no_state']}
+  port(s) have a NULL `state`.{multi_text}
+- `port_type` is `great_lakes` where the source `TYPE` is L.{lake_text}
+{trade_quirk}- {stats['no_foreign']} port(s) have `foreign_tons` = 0 ({zero_by_type}).
+  Their `net_export_share` is NULL.
+- `total_tons` = `domestic_tons` + `foreign_tons` and `foreign_tons` =
+  `import_tons` + `export_tons` in {n - stats['identity_fail']} of {n}
+  rows.
+- `county_geoid` comes from a point-in-polygon join to TIGER/Line
+  counties. {stats['no_county']} of {n} port(s) have a NULL
+  `county_geoid`.
+- Geometry is OGC:CRS84 in degrees. For a distance in metres, run
+  `SET geometry_always_xy = true;` and then use `ST_Distance_Sphere`.
+{identity_check}
+{_editions_section(editions, vintage)}
+## Recipes
+
+Ports with the most total tonnage:
 
 ```sql
 SELECT port_name, state, total_tons
-FROM read_parquet('{data_url}')
+FROM read_parquet('{DATA_URL}')
 ORDER BY total_tons DESC LIMIT 5;
 ```
 
 Result:
 
-| Port | State | Total tons |
+| Port | `state` | Total tons |
 |---|---|---:|
 {top_rows}
 
-Net exporters vs net importers (by tonnage balance, foreign trade only):
+Ports with the largest `export_tons` minus `import_tons`:
 
 ```sql
 SELECT port_name, state, export_tons - import_tons AS net_export_tons
-FROM read_parquet('{data_url}')
+FROM read_parquet('{DATA_URL}')
 WHERE foreign_tons > 0
 ORDER BY net_export_tons DESC
 LIMIT 10;
 ```
 
-Great Lakes and inland ports only:
+Great Lakes and inland ports:
 
 ```sql
 SELECT port_name, state, port_type, total_tons
-FROM read_parquet('{data_url}')
+FROM read_parquet('{DATA_URL}')
 WHERE port_type IN ('great_lakes', 'inland')
 ORDER BY total_tons DESC
 LIMIT 10;
 ```
 
-Arithmetic identity check (should return zero rows):
-
-<!-- empty-ok -->
-```sql
-SELECT port_name
-FROM read_parquet('{data_url}')
-WHERE total_tons != domestic_tons + foreign_tons
-   OR foreign_tons != import_tons + export_tons;
-```
-
-Ports within 50 km of a point (DuckDB spatial, filtering on `bbox` first
-so only nearby row groups are read):
+Ports within 50 km of a point, with a `bbox` filter first:
 
 ```sql
 INSTALL spatial; LOAD spatial;
 SET geometry_always_xy = true;
 SELECT port_name, state, total_tons,
        round(ST_Distance_Sphere(geometry, ST_Point(-95.37, 29.76)) / 1000, 1) AS km
-FROM read_parquet('{data_url}')
+FROM read_parquet('{DATA_URL}')
 WHERE bbox.xmin BETWEEN -97 AND -93 AND bbox.ymin BETWEEN 27.7 AND 31.7
   AND ST_Distance_Sphere(geometry, ST_Point(-95.37, 29.76)) < 50000
 ORDER BY km;
 ```
 
-Ports with no `county_geoid` this vintage ({stats['no_county']} row(s); see
-Quirks for why a miss happens):
+## How this collection is built
 
-<!-- empty-ok -->
-```sql
-SELECT port_name, state, port_type
-FROM read_parquet('{data_url}')
-WHERE county_geoid IS NULL
-ORDER BY port_name;
-```
+[`tools/build_usace.py`]({BUILDER_URL}) downloads the ROSA P archive,
+finds the newest `NTAD<year>` edition in it, and reads the vector layer
+of that edition. It changes the column names to snake_case, derives
+`port_type`, `state` and `net_export_share`, and adds `county_geoid` with
+a point-in-polygon join. It sorts the rows with `gpio sort hilbert` and
+makes the PMTiles with `tylertoo`. The authored metadata is in
+[`.portolan/metadata.yaml`]({METADATA_URL}).
 
-## How this file was built
-
-`tools/build_usace.py` downloads the National Transportation Library's
-ROSA P "Principal Ports 2013-Present" archive, finds the newest
-`NTAD<year>_*` vintage folder inside it (scanned, not hardcoded),
-extracts whatever nested zip(s) that vintage wraps its shapefile or file
-geodatabase in, and reads the vector layer with geopandas. Columns are
-renamed to snake_case; `port_type` and `state` are derived (see Quirks);
-geometry is reprojected from the source's own Web Mercator to OGC:CRS84.
-Then:
-
-```
-gpio sort hilbert --add-bbox --geoparquet-version 1.1 --compression zstd --row-group-size 16384 --overwrite usace_ports.parquet usace_ports.parquet
-tylertoo tiles usace_ports.parquet usace_ports.pmtiles --layer-name ports --max-zoom auto:12 --name "USACE Principal Ports" --attribution "USACE / BTS NTAD (public domain)" --no-density-drop --point-thinning 1 --include-property port_code --include-property port_name --include-property port_type --include-property state --include-property rank --include-property total_tons --include-property foreign_tons --include-property domestic_tons --include-property import_tons --include-property export_tons --include-property net_export_share
-```
-
-## Related collections
+## Related
 
 - [World Port Index (NGA Pub. 150)](https://github.com/portolan-sdi/portolan-data/issues/62):
-  proposed, not yet built anywhere in Portolan. ~3,800 ports worldwide
-  with harbor-facility attributes (depth, services, anchorage) and no US
-  tonnage, complementing this collection's 150 US ports with tonnage and
-  no facility attributes.
-- [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json):
-  this collection's `county_geoid` joins directly to its county boundaries
-  at this catalog's pinned vintage.
+  a dataset request in portolan-data.
+- [us-census-tiger]({TIGER_CATALOG_URL}): the counties for
+  `county_geoid`.
 """
-    (COLL_DIR / "AGENTS.md").write_text(text.strip() + "\n")
+    import re as _re
+    (COLL_DIR / "AGENTS.md").write_text(_re.sub(r"\n{3,}", "\n\n", text).strip() + "\n")
 
 
 if __name__ == "__main__":
@@ -1224,5 +1414,7 @@ if __name__ == "__main__":
         docs()
     elif "--styles-only" in sys.argv:
         styles_only()
+    elif "--archive-facts-only" in sys.argv:
+        stamp_archive_facts()
     else:
         build()

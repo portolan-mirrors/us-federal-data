@@ -1,123 +1,57 @@
 #!/usr/bin/env python3
 """Builder for transport/faa_airports.
 
-FAA publishes two annual statistics series as standalone Excel workbooks,
-with no coordinates: calendar-year passenger boarding (enplanement) counts
-and all-cargo landed weight, both by FAA Location Identifier ("Locid").
-Source: https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger
+FAA publishes two annual statistics series as Excel workbooks with no
+coordinates: calendar-year passenger boardings (enplanements) and
+all-cargo landed weight. Each row has an FAA Location Identifier
+("Locid"). Source page:
+https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger
 
-Research facts recorded here, each with its source, per the bootstrap
-discipline (attested/cited/derived):
+Locations come from the BTS National Transportation Atlas Database
+(NTAD) "Aviation Facilities" feature service. Its `ARPT_ID` field holds
+the FAA Location Identifier. This builder does not read the FAA NASR
+subscription files. The service description says that BTS updates the
+layer from FAA data each 28 days.
 
-- **Attested** (FAA's own page text, fetched 2026-12-04): "Passenger
-  boarding (enplanement) and all-cargo data is extracted from the FAA's
-  Air Carrier Activity database. This database supports the FAA's airport
-  categories for use in apportionment formula calculations under the
-  Airport Improvement Program (AIP) and Infrastructure Investment and
-  Jobs Act programs." Also: "Passenger boarding and all-cargo data is
-  collected for a full calendar year and is used in calculating airport
-  categories and entitlements for the next full fiscal year (i.e.,
-  Calendar Year 2025 data determines Fiscal Year 2027 category and
-  funds)."
-- **Attested** (same page, "Abbreviations" section): "Hub = Hub Size and
-  applies to Commercial Service Airport Categories (L = Large, M =
-  Medium, S = Small, N = Nonhub Primary, and None = All airports but
-  Primary) based on total CY enplanements." The live page's own xlsx link
-  `title` attributes read "...Preliminary Data" for the current release;
-  this builder treats that as a stale template string, not a live status
-  flag, because the FY-ahead historical landing page for the *prior* CY
-  (confirmed by fetching `.../passenger/cy24_all_enplanements`, which is
-  unambiguously final data by now) carries no such title at all on its
-  own download link. The page's own release-schedule text for the next
-  cycle ("Final Calendar Year 2026... late August 2027") implies the
-  CY2025 release mirrored here, posted/updated September 2026, is
-  already FAA's final figure for CY2025, not preliminary.
-- **Attested** (https://www.faa.gov/airports/planning_capacity/categories,
-  fetched 2026-12-04): "Commercial Service [airports]: Publicly owned
-  airports with at least 2,500 annual enplanements and scheduled air
-  carrier service (§47102(7)). Primary airports are a commercial service
-  airport with more than 10,000 annual enplanements (§47102(16)). Large
-  Hub: Receives 1 percent or more of the annual U.S. commercial
-  enplanements [Primary]. Medium Hub: 0.25 to 1.0 percent [Primary].
-  Small Hub: 0.05 to 0.25 percent [Primary]. Nonhub: less than 0.05
-  percent but more than 10,000 [Primary]." Reliever airports are defined
-  at §47102(23); General Aviation at §47102(8); the Nonprimary
-  entitlement category at §47114(d)(3). All citations are to 49 U.S.C.
-- **Derived** (measured from the CY2025 workbooks): the all-cargo table
-  marks a non-primary airport's Hub cell with the sentinel `-`; the
-  all-enplanements table marks the same case with the literal string
-  `None`. Both are normalized to a real NULL `hub_class` by this builder
-  (`normalize_hub`), never kept as a fourth hub "category". Concretely:
-  Tucumcari Municipal (`TCC`) appears in the CY2025 all-cargo table
-  (landed weight fell to a real, measured 0 lbs this year) but has **no
-  row at all** in the CY2025 all-enplanements table -- this builder's
-  documented example of "an
-  airport in the cargo table may not be a primary airport, so its
-  enplanements are NULL" (issue #97), confirmed by a direct lookup
-  against both downloaded workbooks before this docstring was written.
-  `TCC` is not the only airport with a measured-zero landed weight this
-  release; see AGENTS.md for the full, measured list.
-- **Derived**: a workbook's two year-comparison columns are detected by
-  header text, not position -- `cy21-cargo-airports_0.xlsx`'s own header
-  swaps `City`/`Airport Name` relative to every other year's cargo
-  workbook, and `% Change`'s column position also moves. `_read_side`
-  below builds a name->index map from each workbook's own header row and
-  never assumes a fixed column order.
-- **Derived**: a footer/summary row (a "Total", "Large Count", or
-  "Nonprimary Commeercial Service" -- FAA's own misspelling, kept verbatim
-  only in this comment, never in published data) carries no value in the
-  `RO` (FAA Regional Office) column; every real data row does, including
-  the `Rank = 9999` sentinel FAA uses for an airport whose landed weight
-  or enplanements fell to zero this year while it had a real prior-year
-  value. This builder filters on `RO` and `Locid` both being present,
-  never on `Rank`, so those legitimate zero-this-year rows are kept (a
-  real measured zero, not a withheld value).
-- **Derived**: clean xlsx workbooks are available back to CY2021 (both
-  series); CY2020 has no CY2020-vintage xlsx on FAA's site at all (the
-  `previous_years` page links only a PDF for CY2020 and earlier). This
-  builder recovers CY2020 anyway, for both series, from the CY2021
-  workbook's own prior-year comparison column -- the only clean
-  structured source for that year that FAA publishes. The by-year table
-  asset therefore covers CY2020-CY2025 (6 years), not just the 5 years
-  with their own xlsx.
-- **Cited**: FAA carries no page equivalent to
-  https://www.eia.gov/about/copyrights_reuse.php. Its own
-  `/about/foia` page (this collection's prior license link) returns
-  HTTP 404; `/foia`, the live FOIA page, states nothing about
-  copyright either. This collection anchors to 17 U.S.C. 105 instead,
-  the same US-government-work basis every other source in this
-  catalog uses; see `.portolan/metadata.yaml`'s `license_note` for the
-  exact citation used.
+Facts that this builder relies on, each with its source:
 
-Locations: this builder joins to the BTS National Transportation Atlas
-Database (NTAD) "Aviation Facilities" ArcGIS feature service
-(https://geodata.bts.gov, service root
-https://services.arcgis.com/xOi1kZaI0eWDREZv/ArcGIS/rest/services/NTAD_Aviation_Facilities/FeatureServer/0),
-not the raw FAA NASR subscription files, because:
+- FAA source page, read 2026-12-08. "S/L = Service Level - These are
+  Airport Categories (P = Primary, CS = Commercial Service, GA = General
+  Aviation)." "Hub = Hub Size and applies to Commercial Service Airport
+  Categories (L = Large, M = Medium, S = Small, N = Nonhub Primary, and
+  None = All airports but Primary) based on total CY enplanements."
+- Measured from the workbooks. The all-cargo workbook writes `-` in the
+  Hub cell of an airport with no hub class. The all-enplanements
+  workbook writes `None`. `normalize_hub` changes each value to NULL.
+- Measured. The column order is not the same in all workbooks. The
+  CY2021 all-cargo workbook has City before Airport Name. The later
+  all-cargo workbooks have the opposite order. `_read_side` finds each
+  column by its header text.
+- Measured. A summary row has no value in the `RO` column or no value in
+  the `Locid` column. A data row has the two values. A data row can have
+  `Rank` 9999, which FAA uses for an airport with a zero value in the
+  current year. `_read_side` keeps a row only when the two values are
+  present.
+- Years. This builder reads one pair of workbooks for each year from
+  `FIRST_WORKBOOK_YEAR` to the current year. It takes the year before
+  `FIRST_WORKBOOK_YEAR` from the prior-year columns of the first pair.
+  A workbook has one `S/L` column and one `Hub` column. Thus the rows of
+  that earlier year have the service level and the hub class of the
+  workbook year. `year_sources` states this mapping. The build and the
+  documentation use it.
+- The FAA previous-years page links workbooks for earlier years. On
+  2026-12-08 it linked `cy20-all-enplanements.xlsx` and
+  `cy20-cargo-airports.xlsx`, and each answered HTTP 200. This builder
+  does not read them. The CY2020 all-cargo workbook has the header
+  `FAA Region` where the later workbooks have `RO`. `_read_side` does
+  not accept that header.
+- `CODE_LISTS` holds the code definitions of the NTAD Aviation
+  Facilities data dictionary (https://doi.org/10.21949/1529011, read
+  2026-12-08).
 
-1. Its `ARPT_ID` field is, by direct comparison, the exact same FAA
-   Location Identifier namespace as the `Locid` column in both statistics
-   workbooks (spot-checked: `ATL` -> `HARTSFIELD/JACKSON ATLANTA INTL`).
-2. It ships ready `LAT_DECIMAL`/`LONG_DECIMAL` columns -- no packed
-   degrees-minutes-seconds parsing, unlike the raw NASR subscription's own
-   fixed-width files (a quirk this catalog's `energy/msha_mines` sibling
-   already documents for its own packed-DMS source).
-3. It is queryable over plain HTTP as paginated JSON, instead of
-   downloading and parsing NASR's ~50-file fixed-width subscription
-   bundle for an airport-only subset of it.
-4. Its own `EFF_DATE` field tracks the FAA NASR 28-day AIRAC cycle
-   directly: a record fetched 2026-12-04 carried `EFF_DATE` 2026/11/26,
-   matching the NASR subscription page's own "Current Subscription
-   effective November 26, 2026" line
-   (https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/).
-   `probe()` reads that same NASR page (not the NTAD service) for the
-   release-tag check in `tools/sources.yaml`, so the refresh trigger is
-   the authoritative 28-day cycle announcement even though the geometry
-   itself comes from NTAD.
-
-Probe type in tools/sources.yaml is "release-tag"; this builder
-interprets that as "the NASR page's own 'Current Subscription effective'
-date differs from the one recorded in collection.json at the last build".
+`probe()` reads the "Current Subscription effective" date on the FAA
+NASR subscription page. It compares that date with
+`faa_airports:nasr_cycle` in collection.json.
 """
 from __future__ import annotations
 
@@ -136,12 +70,18 @@ from lib import stac as stac_lib
 from lib import styles as styles_lib
 from lib import tiger_join as tiger_lib
 from lib import tiles as tiles_lib
-from lib.fedcommon import STAGING, log, now_iso
+from lib.fedcommon import HOST_PROVIDER, REPO, STAGING, log, now_iso
 
 SUB_CATALOG = "transport"
 COLLECTION_ID = "faa_airports"
 
 PAGE_URL = "https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger"
+PREVIOUS_YEARS_URL = f"{PAGE_URL}/previous_years"
+CATEGORIES_URL = "https://www.faa.gov/airports/planning_capacity/categories"
+NTAD_PAGE_URL = "https://geodata.bts.gov/datasets/usdot::aviation-facilities"
+DATA_DICTIONARY_URL = "https://doi.org/10.21949/1529011"
+DATASET_ISSUE_URL = "https://github.com/portolan-sdi/portolan-data/issues/97"
+BUILDER_URL = f"{REPO}/blob/main/tools/build_faa_nasr.py"
 NASR_PAGE_URL = (
     "https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/"
 )
@@ -157,10 +97,76 @@ USER_AGENT = (
 STAGE = STAGING / "faa_airports"
 COLL_DIR = stac_lib.CATALOG / SUB_CATALOG / COLLECTION_ID
 
-# Clean xlsx workbooks exist for these years on FAA's own historical
-# landing pages (see module docstring); CY2020 is recovered separately
-# from CY2021's own prior-year column, not listed here.
-HIST_YEARS = [2021, 2022, 2023, 2024]
+# The first year for which this builder reads a pair of workbooks.
+FIRST_WORKBOOK_YEAR = 2021
+
+# FAA Airport Categories page: a Primary airport has "more than 10,000
+# annual enplanements".
+PRIMARY_MIN_ENPLANEMENTS = 10_000
+
+# Code definitions from the NTAD Aviation Facilities data dictionary
+# (DATA_DICTIONARY_URL, columns EDOMV and EDOMVD, read 2026-12-08).
+CODE_LISTS = {
+    "site_type_code": {
+        "A": "Airport Facility",
+        "B": "Balloon Launch and Landing Facility",
+        "C": "Facility for sea plane operations",
+        "G": "Facility for glider operations",
+        "H": "Facility for helicopter operations",
+        "U": "Facility for ultralight operations",
+    },
+    "ownership_type_code": {
+        "CG": "Coast Guard owned",
+        "MA": "Air Force owned",
+        "MN": "Navy owned",
+        "MR": "Army owned",
+        "PR": "Privately owned",
+        "PU": "Publicly owned",
+    },
+    "facility_use_code": {"PU": "Open to the public", "PR": "Private"},
+    "arpt_status": {
+        "CI": "Closed indefinitely",
+        "CP": "Closed permanently",
+        "O": "Operational",
+    },
+    "far_139_carrier_ser_code": {
+        "S": "Airports receiving scheduled Air Carrier Service from "
+             "carriers certified by the Civil Aeronautics Board.",
+        "U": "Airports not receiving scheduled service.",
+    },
+}
+# Two sentences of the data dictionary definition of FAR_139_TYPE_CODE.
+FAR_139_FORMAT = (
+    "Format is the class code ('I', 'II', 'III', or 'IV') followed by a "
+    "one character code A, B, C, D, E, or L."
+)
+FAR_139_BLANK = "Blank indicates the Facility is not certificated."
+
+PMTILES_DESCRIPTION = (
+    "Vector tiles of the same airports for web maps. A row with a NULL "
+    "geometry is not in the tiles."
+)
+THUMBNAIL_DESCRIPTION = (
+    "Preview of the contiguous United States in the default Passengers "
+    "style."
+)
+
+HUB_ORDER = ["L", "M", "S", "N", None]
+# State codes outside the 48 contiguous states and DC. The documentation
+# names the ones that the data holds.
+NON_CONTIGUOUS = ["AK", "HI", "PR", "VI", "GU", "AS", "MP"]
+
+COLUMN_ORDER = [
+    "locid", "icao_id", "airport_name", "city", "state", "county_name",
+    "region_code", "service_level", "hub_class",
+    "enplanements", "enplanements_prior_year", "enplanements_pct_change",
+    "cargo_landed_weight_lbs", "cargo_landed_weight_prior_lbs",
+    "cargo_pct_change", "is_cargo_airport",
+    "site_type_code", "ownership_type_code", "facility_use_code",
+    "elevation_ft", "far_139_type_code", "far_139_carrier_ser_code",
+    "activation_date", "arpt_status", "nasr_eff_date",
+    "county_geoid", "state_geoid",
+]
 
 NTAD_FIELDS = [
     "ARPT_ID", "ICAO_ID", "SITE_TYPE_CODE", "COUNTY_NAME", "ARPT_NAME",
@@ -218,14 +224,51 @@ def current_release() -> tuple[int, str, str]:
     return year, _abs(enplan_m.group(1)), _abs(cargo_m.group(1))
 
 
+def workbook_years(current_year: int) -> list[int]:
+    """The years for which this builder reads a pair of workbooks."""
+    return list(range(FIRST_WORKBOOK_YEAR, current_year + 1))
+
+
+def workbook_pages(year: int, current_year: int | None) -> tuple[str, str]:
+    """(all-enplanements page, all-cargo page) that link the workbooks of
+    `year`. The current year is on the main page. Each earlier year has
+    two landing pages."""
+    if year == current_year:
+        return PAGE_URL, PAGE_URL
+    yy = f"{year % 100:02d}"
+    return (
+        f"{PAGE_URL}/cy{yy}_all_enplanements",
+        f"{PAGE_URL}/cy{yy}_cargo_airports",
+    )
+
+
+def year_sources(years: list[int], current_year: int) -> list[dict]:
+    """The workbook year and the column side that supply each year.
+
+    A year with its own workbooks uses their current-year columns. The
+    year before the first workbook year uses the prior-year columns of
+    the first workbooks. No other year is possible.
+    """
+    own = workbook_years(current_year)
+    out = []
+    for year in sorted(years):
+        if year in own:
+            out.append({"year": year, "workbook_year": year, "column": "current"})
+        elif year == own[0] - 1:
+            out.append({"year": year, "workbook_year": own[0], "column": "prior"})
+        else:
+            raise SystemExit(
+                f"year {year} has no source: workbooks cover {own[0]}-{own[-1]}"
+            )
+    return out
+
+
 def discover_node_files(year: int) -> tuple[str, str]:
     """(all-enplanements xlsx url, all-cargo xlsx url) for a past CY,
     scraped from FAA's own per-year landing pages, each of which carries
     exactly one xlsx link.
     """
-    yy = f"{year % 100:02d}"
-    enplan_node = f"{PAGE_URL}/cy{yy}_all_enplanements"
-    cargo_node = f"{PAGE_URL}/cy{yy}_cargo_airports"
+    enplan_node, cargo_node = workbook_pages(year, None)
     enplan_html = _fetch(enplan_node).decode("utf-8", errors="replace")
     cargo_html = _fetch(cargo_node).decode("utf-8", errors="replace")
     m1 = re.search(r'href="([^"]+\.xlsx)"', enplan_html, re.I)
@@ -354,15 +397,15 @@ def _read_side(xlsx_path: Path, kind: str) -> dict[str, tuple[int, pd.DataFrame]
 def _collect_year_frames() -> tuple[dict[int, pd.DataFrame], dict[int, pd.DataFrame], int, dict[str, str]]:
     """(enplan_by_year, cargo_by_year, current_year, urls_used).
 
-    Downloads every workbook needed to cover CY2020 through the live
-    current year, and splits each into its two sides (see `_read_side`).
+    Downloads the workbooks of each year in `workbook_years` and splits
+    each workbook into its two sides (see `_read_side`).
     """
     current_year, cur_enplan_url, cur_cargo_url = current_release()
     urls_used = {
         f"enplan-{current_year}": cur_enplan_url,
         f"cargo-{current_year}": cur_cargo_url,
     }
-    years = sorted(y for y in HIST_YEARS if y < current_year) + [current_year]
+    years = workbook_years(current_year)
     earliest = min(years)
 
     enplan_by_year: dict[int, pd.DataFrame] = {}
@@ -393,8 +436,8 @@ def _collect_year_frames() -> tuple[dict[int, pd.DataFrame], dict[int, pd.DataFr
         cargo_by_year[year] = c_df
 
         if year == earliest:
-            # No CY2020-vintage workbook exists; recover it from CY2021's
-            # own prior-year comparison column (see module docstring).
+            # The year before the first workbook year comes from the
+            # prior-year columns of the first workbooks (see year_sources).
             p_e_year, p_e_df = enplan_sides["prior"]
             p_c_year, p_c_df = cargo_sides["prior"]
             enplan_by_year[p_e_year] = p_e_df
@@ -500,38 +543,27 @@ def probe() -> bool:
 
 
 def docs() -> None:
-    """Regenerate README.md with no network call and no data rebuild.
+    """Write README.md, AGENTS.md and the documentation fields of
+    collection.json again. No network call and no data rebuild.
 
-    Run: python3 tools/build_faa.py --docs-only
+    Run: python3 tools/build_faa_nasr.py --docs-only
     """
     coll = json.loads((COLL_DIR / "collection.json").read_text())
-    stats_year = coll["faa_airports:stats_year"]
     data_path = COLL_DIR / f"{COLLECTION_ID}.parquet"
+    by_year_path = COLL_DIR / "faa_airports_by_year.parquet"
 
-    import duckdb
-    con = duckdb.connect()
-    con.execute("INSTALL spatial; LOAD spatial;")
-    con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{data_path}')")
-    row_count = con.execute("SELECT count(*) FROM t").fetchone()[0]
-    n_no_coords = con.execute("SELECT count(*) FROM t WHERE geometry IS NULL").fetchone()[0]
-    n_no_enplan = con.execute(
-        "SELECT count(*) FROM t WHERE enplanements IS NULL"
-    ).fetchone()[0]
-    n_cargo = con.execute("SELECT count(*) FROM t WHERE is_cargo_airport").fetchone()[0]
-    hub_counts = con.execute(
-        "SELECT hub_class, count(*) FROM t GROUP BY hub_class ORDER BY hub_class"
-    ).fetchall()
-    bbox_row = con.execute(
-        "SELECT min(ST_X(geometry)), min(ST_Y(geometry)), "
-        "max(ST_X(geometry)), max(ST_Y(geometry)) FROM t WHERE geometry IS NOT NULL"
-    ).fetchone()
+    con = _connect(data_path, by_year_path)
+    stats = _measure(con, coll["faa_airports:stats_year"])
     con.close()
+    _check_declared_types(data_path, _table_columns(stats))
+    _check_declared_types(by_year_path, _by_year_columns())
 
-    body = _readme_body(
-        row_count, stats_year, n_no_coords, n_no_enplan, n_cargo, hub_counts, bbox_row,
-    )
-    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    log(COLLECTION_ID, "README.md regenerated (docs-only; no network, no rebuild)")
+    _sync_collection_json(stats)
+    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, _readme_body(stats))
+    _write_agents_md(stats, coll)
+    log(COLLECTION_ID,
+        "README.md, AGENTS.md and collection.json documentation fields "
+        "written (docs-only; no network, no rebuild)")
 
 
 def build() -> None:
@@ -587,9 +619,7 @@ def build() -> None:
         f"join coverage: {len(stats_locids & ntad_locids)}/{len(stats_locids)} "
         f"stats airport(s) matched a NTAD location; "
         f"{len(stats_without_location)} unmatched ({stats_without_location[:20]}); "
-        f"{locations_without_stats} NTAD facilities have no CY{current_year} stats row "
-        "(expected: most of NTAD's ~19,000 facilities are small GA fields with no "
-        "FAA statistics series at all)")
+        f"{locations_without_stats} NTAD facilities have no CY{current_year} stats row")
 
     ntad_renamed = ntad.rename(columns={
         "ARPT_ID": "locid", "ICAO_ID": "icao_id", "SITE_TYPE_CODE": "site_type_code",
@@ -622,17 +652,7 @@ def build() -> None:
     gdf = gdf.reset_index(drop=True)
     log(COLLECTION_ID, f"county spatial join: {county_report}")
 
-    column_order = [
-        "locid", "icao_id", "airport_name", "city", "state", "county_name",
-        "region_code", "service_level", "hub_class",
-        "enplanements", "enplanements_prior_year", "enplanements_pct_change",
-        "cargo_landed_weight_lbs", "cargo_landed_weight_prior_lbs",
-        "cargo_pct_change", "is_cargo_airport",
-        "site_type_code", "ownership_type_code", "facility_use_code",
-        "elevation_ft", "far_139_type_code", "far_139_carrier_ser_code",
-        "activation_date", "arpt_status", "nasr_eff_date",
-        "county_geoid", "state_geoid",
-    ]
+    column_order = COLUMN_ORDER
     for col in column_order:
         if col not in gdf.columns:
             gdf[col] = pd.NA
@@ -649,47 +669,6 @@ def build() -> None:
     final_parquet = STAGE / f"{COLLECTION_ID}.parquet"
     check = tiles_lib.gpio_sort(unsorted, final_parquet)
     log(COLLECTION_ID, f"gpio check: {check}")
-
-    import duckdb
-    con = duckdb.connect()
-    con.execute("INSTALL spatial; LOAD spatial;")
-    con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{final_parquet}')")
-    row_count = con.execute("SELECT count(*) FROM t").fetchone()[0]
-    n_no_enplan = con.execute("SELECT count(*) FROM t WHERE enplanements IS NULL").fetchone()[0]
-    n_cargo = con.execute("SELECT count(*) FROM t WHERE is_cargo_airport").fetchone()[0]
-    cargo_zero_locids = [
-        r[0] for r in con.execute(
-            "SELECT locid FROM t WHERE cargo_landed_weight_lbs = 0 ORDER BY locid"
-        ).fetchall()
-    ]
-    hub_counts = con.execute(
-        "SELECT hub_class, count(*) FROM t GROUP BY hub_class ORDER BY hub_class"
-    ).fetchall()
-    bbox_row = con.execute(
-        "SELECT min(ST_X(geometry)), min(ST_Y(geometry)), "
-        "max(ST_X(geometry)), max(ST_Y(geometry)) FROM t WHERE geometry IS NOT NULL"
-    ).fetchone()
-    enplan_vals = [
-        r[0] for r in con.execute(
-            "SELECT enplanements FROM t WHERE enplanements IS NOT NULL"
-        ).fetchall()
-    ]
-    cargo_vals = [
-        r[0] for r in con.execute(
-            "SELECT cargo_landed_weight_lbs FROM t WHERE cargo_landed_weight_lbs IS NOT NULL"
-        ).fetchall()
-    ]
-    pct_vals = pd.Series([
-        r[0] for r in con.execute(
-            "SELECT enplanements_pct_change FROM t WHERE enplanements_pct_change IS NOT NULL"
-        ).fetchall()
-    ])
-    top_cargo = con.execute(
-        "SELECT airport_name, city, state, cargo_landed_weight_lbs FROM t "
-        "WHERE is_cargo_airport ORDER BY cargo_landed_weight_lbs DESC LIMIT 3"
-    ).fetchall()
-    log(COLLECTION_ID, f"hub_class counts: {hub_counts}")
-    log(COLLECTION_ID, f"top 3 cargo airports by landed weight: {top_cargo}")
 
     import shutil
     shutil.copy2(final_parquet, COLL_DIR / final_parquet.name)
@@ -718,6 +697,32 @@ def build() -> None:
         f"wrote {by_year_path.name} ({len(by_year_out):,} rows, "
         f"{by_year_path.stat().st_size / 1e6:.1f} MB)")
 
+    # --- measured values for the styles and the documentation -----------
+    con = _connect(data_path, by_year_path)
+    stats = _measure(con, current_year)
+    enplan_vals = [
+        r[0] for r in con.execute(
+            "SELECT enplanements FROM t WHERE enplanements IS NOT NULL"
+        ).fetchall()
+    ]
+    cargo_vals = [
+        r[0] for r in con.execute(
+            "SELECT cargo_landed_weight_lbs FROM t WHERE cargo_landed_weight_lbs IS NOT NULL"
+        ).fetchall()
+    ]
+    pct_vals = pd.Series([
+        r[0] for r in con.execute(
+            "SELECT enplanements_pct_change FROM t WHERE enplanements_pct_change IS NOT NULL"
+        ).fetchall()
+    ])
+    con.close()
+    log(COLLECTION_ID, f"service level and hub class counts: {stats['class_counts']}")
+    log(COLLECTION_ID, f"top 3 cargo airports by landed weight: {stats['top_cargo']}")
+    columns = _table_columns(stats)
+    by_year_columns = _by_year_columns()
+    _check_declared_types(data_path, columns)
+    _check_declared_types(by_year_path, by_year_columns)
+
     # --- tiling and styles ------------------------------------------------
     include_props = [
         "locid", "icao_id", "airport_name", "city", "state", "service_level",
@@ -729,133 +734,73 @@ def build() -> None:
         final_parquet, pmtiles_path,
         layer="airports", name="FAA airports",
         description=(
-            f"US commercial-service airport points, CY{current_year} FAA "
-            "enplanement and all-cargo statistics"
+            f"US airport points with CY{current_year} FAA enplanement and "
+            "all-cargo statistics"
         ),
         attribution="FAA / BTS NTAD (public domain)",
         include=include_props,
     )
     log(COLLECTION_ID, f"tylertoo: {tile_stats}")
 
-    stats = _style_stats(enplan_vals, cargo_vals, pct_vals)
-    styles_lib.write_style_files(COLL_DIR, _style_docs(pmtiles_path.name, stats))
+    style_stats = _style_stats(enplan_vals, cargo_vals, pct_vals)
+    styles_lib.write_style_files(COLL_DIR, _style_docs(pmtiles_path.name, style_stats))
 
     from lib import thumbnails as thumb_lib
     default_style_path = COLL_DIR / "styles" / "passengers.json"
     thumb_lib.render_thumbnail(default_style_path, data_path, COLL_DIR / "thumbnail.png")
     log(COLLECTION_ID, f"thumbnail rendered from {default_style_path.name}")
 
-    columns = _table_columns(n_no_coords, n_no_enplan)
-    by_year_columns = _by_year_columns()
-
     extra_assets = {
         "by_year": stac_lib.data_asset(
             by_year_path,
-            f"FAA airports by year, {by_year['year'].min()}-{by_year['year'].max()}",
+            _by_year_title(stats),
             row_count=len(by_year_out),
-            description=(
-                "One row per airport per calendar year: enplanements, "
-                "all-cargo landed weight, hub class and service level. "
-                "Non-spatial; join to the point data asset on `locid`. "
-                "CY2020 is recovered from the CY2021 workbook's own "
-                "prior-year column (no CY2020-vintage workbook exists); "
-                "every other year comes from that year's own workbook. "
-                "See AGENTS.md for exactly which source cell backs each "
-                "year."
-            ),
+            description=_by_year_description(stats),
             primary_geometry=None, key="by_year",
         )[1],
     }
     extra_assets["by_year"]["table:columns"] = by_year_columns
 
+    extra_fields = {
+        "faa_airports:stats_year": current_year,
+        "faa_airports:nasr_cycle": nasr_cycle,
+        "faa_airports:county_spatial_join": county_report,
+        "faa_airports:hub_class_disagreements": hub_mismatch,
+        "faa_airports:extracted": now_iso(),
+    }
     stac_lib.write_collection(
         sub_catalog=SUB_CATALOG,
         collection_id=COLLECTION_ID,
         title="FAA airports",
-        description=_description(row_count, current_year, n_no_enplan, n_cargo, hub_counts),
+        description=_description(stats),
         keywords=[
             "airports", "aviation", "enplanements", "passenger boardings",
             "air cargo", "hub classification", "FAA", "NTAD",
             "airport categories", "landed weight",
         ],
-        bbox=list(bbox_row),
+        bbox=list(stats["bbox"]),
         temporal=(f"{current_year}-01-01T00:00:00Z", f"{current_year}-12-31T23:59:59Z"),
-        row_count=row_count,
+        row_count=stats["row_count"],
         columns=columns,
         data_path=data_path,
         data_title="FAA airports, GeoParquet (points)",
-        data_description=(
-            f"One row per airport with FAA statistics, CY{current_year} "
-            "enplanements, all-cargo landed weight and hub class, joined "
-            "to BTS NTAD Aviation Facilities locations on the FAA "
-            "Location Identifier. Query it in place over HTTP range "
-            "requests with DuckDB; see AGENTS.md for tested recipes."
-        ),
+        data_description=_data_description(stats),
         pmtiles_path=pmtiles_path,
         pmtiles_title="FAA airports, PMTiles (layer: airports)",
-        pmtiles_description=(
-            "Vector tiles of the same airports for web maps. Rows with "
-            "no NTAD location cannot be tiled and are absent here."
-        ),
-        thumbnail_description=(
-            "Continental US preview rendered from the default Passengers "
-            "style, one dot per airport colored by hub class."
-        ),
-        styles=[
-            {"file": "passengers.json", "title": "Passengers", "default": True,
-             "description": (
-                 "Circles sized by CY enplanements, colored by hub class "
-                 "(large/medium/small/nonhub); non-primary airports in grey."
-             )},
-            {"file": "cargo.json", "title": "Cargo", "default": False,
-             "description": (
-                 "Only airports with all-cargo statistics, circles sized "
-                 "by landed weight in pounds. The largest circles are "
-                 "Anchorage, Louisville/Muhammad Ali International and "
-                 "Memphis, measured in this release's own top 3."
-             )},
-            {"file": "growth.json", "title": "Growth vs prior year", "default": False,
-             "description": (
-                 "Zero-anchored diverging ramp of the enplanement percent "
-                 "change versus the prior calendar year; red for decline, "
-                 "blue for growth, break exactly at 0 percent change."
-             )},
-            {"file": "passenger-vs-cargo.json", "title": "Passenger vs cargo mix",
-             "default": False, "description": (
-                 "Cargo airports only, colored by landed weight per "
-                 "enplanement -- a rough freight-intensity measure that "
-                 "separates passenger-dominant airports from freight-"
-                 "dominant ones."
-             )},
-            {"file": "small-nonhub.json", "title": "Small and nonhub airports",
-             "default": False, "description": (
-                 "Highlights small-hub and nonhub primary airports plus "
-                 "non-primary commercial service airports; large and "
-                 "medium hubs fade to a muted grey."
-             )},
-        ],
+        pmtiles_description=PMTILES_DESCRIPTION,
+        thumbnail_description=THUMBNAIL_DESCRIPTION,
+        styles=_style_entries(stats),
         extra_assets=extra_assets,
-        extra_fields={
-            "faa_airports:stats_year": current_year,
-            "faa_airports:nasr_cycle": nasr_cycle,
-            "faa_airports:county_spatial_join": county_report,
-            "faa_airports:extracted": now_iso(),
-        },
+        extra_fields=extra_fields,
     )
 
-    body = _readme_body(row_count, current_year, n_no_coords, n_no_enplan, n_cargo, hub_counts, bbox_row)
-    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
-    _write_agents_md(
-        row_count, current_year, n_no_coords, n_no_enplan, stats_without_location,
-        locations_without_stats, hub_mismatch, con, by_year, cargo_zero_locids,
-        county_report,
-    )
+    readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, _readme_body(stats))
+    _write_agents_md(stats, extra_fields)
 
     touched = stac_lib.regenerate_links()
     log(COLLECTION_ID, f"regenerated child links in {len(touched)} catalog.json file(s)")
     docs_touched = stac_lib.regenerate_catalog_docs()
     log(COLLECTION_ID, f"regenerated Built-collections tables in {len(docs_touched)} README(s)")
-    con.close()
     log(COLLECTION_ID, "build complete")
 
 
@@ -992,81 +937,286 @@ def _style_docs(pmtiles_name: str, stats: dict) -> dict:
 
 
 # --- schema / docs text ---------------------------------------------------
-def _table_columns(n_no_coords: int, n_no_enplan: int) -> list:
+def _connect(data_path: Path, by_year_path: Path):
+    """A DuckDB connection with view `t` (points) and view `y` (by year)."""
+    import duckdb
+
+    con = duckdb.connect()
+    con.execute("INSTALL spatial; LOAD spatial;")
+    con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{data_path}')")
+    con.execute(f"CREATE VIEW y AS SELECT * FROM read_parquet('{by_year_path}')")
+    return con
+
+
+def _measure(con, year: int) -> dict:
+    """Each number and each list that the documentation states.
+
+    All values come from the two Parquet files. No value comes from the
+    network or from a staged workbook.
+    """
+    def one(sql: str):
+        return con.execute(sql).fetchone()[0]
+
+    def rows(sql: str) -> list:
+        return con.execute(sql).fetchall()
+
+    def column(sql: str) -> list:
+        return [r[0] for r in rows(sql)]
+
+    s: dict = {"year": year}
+    s["row_count"] = one("SELECT count(*) FROM t")
+    s["dup_locids"] = one(
+        "SELECT count(*) FROM (SELECT locid FROM t GROUP BY locid HAVING count(*) > 1)"
+    )
+    s["no_coords_locids"] = column(
+        "SELECT locid FROM t WHERE geometry IS NULL ORDER BY locid"
+    )
+    s["n_no_enplan"] = one("SELECT count(*) FROM t WHERE enplanements IS NULL")
+    s["n_zero_enplan"] = one("SELECT count(*) FROM t WHERE enplanements = 0")
+    s["n_no_prior"] = one("SELECT count(*) FROM t WHERE enplanements_prior_year IS NULL")
+    s["n_no_pct"] = one("SELECT count(*) FROM t WHERE enplanements_pct_change IS NULL")
+    s["n_cargo"] = one("SELECT count(*) FROM t WHERE is_cargo_airport")
+    s["cargo_no_enplan"] = rows(
+        "SELECT locid, airport_name FROM t "
+        "WHERE is_cargo_airport AND enplanements IS NULL ORDER BY locid"
+    )
+    s["cargo_zero_locids"] = column(
+        "SELECT locid FROM t WHERE cargo_landed_weight_lbs = 0 ORDER BY locid"
+    )
+    s["class_counts"] = rows(
+        "SELECT service_level, hub_class, count(*) FROM t GROUP BY 1, 2"
+    )
+    s["hub_not_primary"] = one(
+        "SELECT count(*) FROM t "
+        "WHERE hub_class IS NOT NULL AND service_level IS DISTINCT FROM 'P'"
+    )
+    s["bbox"] = con.execute(
+        "SELECT min(ST_X(geometry)), min(ST_Y(geometry)), "
+        "max(ST_X(geometry)), max(ST_Y(geometry)) FROM t WHERE geometry IS NOT NULL"
+    ).fetchone()
+    s["states"] = column("SELECT DISTINCT state FROM t ORDER BY 1")
+    s["regions"] = column("SELECT DISTINCT region_code FROM t ORDER BY 1")
+    s["nasr_eff_dates"] = column("SELECT DISTINCT nasr_eff_date FROM t ORDER BY 1")
+    s["codes"] = {
+        col: rows(f"SELECT {col}, count(*) FROM t GROUP BY 1 ORDER BY 2 DESC, 1")
+        for col in [*CODE_LISTS, "far_139_type_code", "service_level"]
+    }
+    text_columns = [
+        r[0] for r in rows("DESCRIBE SELECT * FROM t") if r[1] == "VARCHAR"
+    ]
+    s["empty_strings"] = {}
+    for col in text_columns:
+        n = one(f"SELECT count(*) FROM t WHERE {col} = ''")
+        if n:
+            s["empty_strings"][col] = n
+    s["county_null_locids"] = column(
+        "SELECT locid FROM t WHERE county_geoid IS NULL ORDER BY locid"
+    )
+    s["top_enplan"] = rows(
+        "SELECT locid, airport_name, state, enplanements FROM t "
+        "WHERE enplanements IS NOT NULL ORDER BY enplanements DESC LIMIT 5"
+    )
+    s["top_cargo"] = rows(
+        "SELECT airport_name, state, cargo_landed_weight_lbs FROM t "
+        "WHERE is_cargo_airport ORDER BY cargo_landed_weight_lbs DESC LIMIT 3"
+    )
+
+    # The by-year table.
+    s["by_year_rows"] = one("SELECT count(*) FROM y")
+    s["year_rows"] = rows(
+        "SELECT year, count(*), count(enplanements), count(cargo_landed_weight_lbs) "
+        "FROM y GROUP BY year ORDER BY year"
+    )
+    s["dup_year_keys"] = rows(
+        "SELECT locid, year, count(*) FROM y GROUP BY 1, 2 "
+        "HAVING count(*) > 1 ORDER BY 2, 1"
+    )
+    s["by_year_hub_not_primary"] = rows(
+        "SELECT locid, year, service_level, hub_class FROM y "
+        "WHERE hub_class IS NOT NULL AND service_level IS DISTINCT FROM 'P' "
+        "ORDER BY 2, 1"
+    )
+    years = [r[0] for r in s["year_rows"]]
+    s["year_sources"] = year_sources(years, year)
+    s["derived_years"] = []
+    for src in s["year_sources"]:
+        if src["column"] != "prior":
+            continue
+        d, w = src["year"], src["workbook_year"]
+        s["derived_years"].append({
+            "year": d,
+            "workbook_year": w,
+            "rows": one(f"SELECT count(*) FROM y WHERE year = {d}"),
+            "class_mismatch": one(_derived_class_mismatch_sql("y", d, w)),
+            "primary_small": one(_derived_primary_small_sql("y", d)),
+            "zero_enplan": one(_derived_zero_sql("y", d)),
+        })
+    return s
+
+
+def _derived_class_mismatch_sql(table: str, d: int, w: int) -> str:
+    """Count the year `d` rows with no year `w` row that has the same
+    airport, the same service level and the same hub class."""
+    return (
+        f"SELECT count(*) AS n FROM {table} d WHERE d.year = {d} AND NOT EXISTS ("
+        f"SELECT 1 FROM {table} w WHERE w.year = {w} AND w.locid = d.locid "
+        "AND w.service_level IS NOT DISTINCT FROM d.service_level "
+        "AND w.hub_class IS NOT DISTINCT FROM d.hub_class)"
+    )
+
+
+def _derived_primary_small_sql(table: str, d: int) -> str:
+    return (
+        f"SELECT count(*) AS n FROM {table} WHERE year = {d} "
+        f"AND service_level = 'P' AND enplanements <= {PRIMARY_MIN_ENPLANEMENTS}"
+    )
+
+
+def _derived_zero_sql(table: str, d: int) -> str:
+    return f"SELECT count(*) AS n FROM {table} WHERE year = {d} AND enplanements = 0"
+
+
+def _check_declared_types(parquet_path: Path, columns: list) -> None:
+    """Stop when a declared column type does not match the Parquet file."""
+    import pyarrow.parquet as pq
+
+    arrow_names = {
+        "string": {"string", "large_string"},
+        "int32": {"int32"},
+        "int64": {"int64"},
+        "float64": {"double"},
+        "bool": {"bool"},
+        "geometry": {"binary", "large_binary"},
+    }
+    schema = pq.read_schema(parquet_path)
+    declared = {c["name"]: c["type"] for c in columns}
+    if list(declared) != schema.names:
+        raise SystemExit(
+            f"{parquet_path.name}: declared columns {list(declared)} do not "
+            f"match the file columns {schema.names}"
+        )
+    for field in schema:
+        want, have = declared[field.name], str(field.type)
+        ok = have.startswith("struct") if want == "struct" else have in arrow_names[want]
+        if not ok:
+            raise SystemExit(
+                f"{parquet_path.name}: column {field.name} is {have} in the "
+                f"file but {want} in table:columns"
+            )
+
+
+def _code_decodes(stats: dict, col: str) -> str:
+    """The codes that occur in `col`, each with its dictionary definition."""
+    parts = []
+    for code, _n in stats["codes"][col]:
+        if code == "":
+            continue
+        definition = CODE_LISTS[col].get(code)
+        parts.append(
+            f"{code} = {definition}" if definition
+            else f"{code} (not in the NTAD data dictionary)"
+        )
+    return "; ".join(parts)
+
+
+def _empty_note(stats: dict, col: str) -> str:
+    n = stats["empty_strings"].get(col, 0)
+    return f" Empty string, not NULL, in {n:,} row(s)." if n else ""
+
+
+def _locid_list(locids: list) -> str:
+    return ", ".join(f"`{x}`" for x in locids) if locids else "none"
+
+
+def _table_columns(stats: dict) -> list:
+    year = stats["year"]
+    far_values = [c for c, _n in stats["codes"]["far_139_type_code"] if c != ""]
+    far_example = f" Example value: `{far_values[0]}`." if far_values else ""
+    service_values = ", ".join(c for c, _n in stats["codes"]["service_level"])
+    unique = (
+        "Unique in this table."
+        if stats["dup_locids"] == 0
+        else f"{stats['dup_locids']} value(s) occur more than one time."
+    )
     descriptions = {
-        "locid": "FAA Location Identifier. Stable key; the join column "
-            "used by both source workbooks and by the BTS NTAD Aviation "
-            "Facilities location service (`ARPT_ID` there).",
-        "icao_id": "ICAO airport code, from NTAD. NULL where NTAD carries none.",
-        "airport_name": "Airport name, from the FAA statistics workbook "
-            "(mixed case). NTAD's own ARPT_NAME is all-caps and is not "
-            "kept separately.",
-        "city": "City, from the FAA statistics workbook.",
-        "state": "Two-letter state or territory postal code.",
-        "county_name": "County name as NTAD reports it, not a FIPS code. "
-            "Use `county_geoid` for a join to Census geography.",
-        "region_code": "FAA Regional Office code (for example SO, WP, EA).",
-        "service_level": "FAA airport category: P (Primary), CS "
-            "(Commercial Service, non-primary), R (Reliever) or GA "
-            "(General Aviation). See AGENTS.md for the statutory "
-            "definitions.",
-        "hub_class": "Hub classification for Primary airports only: L "
-            "(Large), M (Medium), S (Small), N (Nonhub). Derived: the "
-            "source tables mark a non-primary airport's hub cell with "
-            "two different sentinels (`None` or `-`); both become a "
-            "real NULL here, never a fifth category.",
-        "enplanements": "Revenue passenger boardings for the stats year "
-            "named in this collection's `faa_airports:stats_year` "
-            f"field. NULL for a cargo-only airport with no current-year "
-            f"enplanement row ({n_no_enplan} in this release) -- never 0.",
-        "enplanements_prior_year": "Enplanements for the year before "
-            "`faa_airports:stats_year`, from that year's own by-year row.",
-        "enplanements_pct_change": "Derived: "
-            "(enplanements - enplanements_prior_year) / "
-            "enplanements_prior_year, computed by this catalog rather "
-            "than trusted from the source's own `% Change` column, which "
-            "mixes numeric values with the literal string 'N/A'. NULL "
-            "when either year's value is NULL or the prior year is 0. "
-            "This is a fraction (0.05 for 5% growth), not a multiplied-"
-            "by-100 percent value, despite the `_pct_change` name -- "
-            "unlike education/ipeds_institutions's similarly named "
-            "`enrollment_12mo_change_5yr_pct`, which is x100.",
-        "cargo_landed_weight_lbs": "All-cargo aircraft landed weight in "
-            "pounds for the stats year. NULL for an airport with no "
-            "all-cargo statistics row at all (most airports); a real "
-            "measured zero (an airport that reported cargo operations in "
-            "a prior year but none this year) is kept as 0, not NULL.",
-        "cargo_landed_weight_prior_lbs": "Landed weight for the prior year.",
-        "cargo_pct_change": "Derived, same method as "
-            "enplanements_pct_change, for landed weight. Also a "
-            "fraction, not a multiplied-by-100 percent value.",
-        "is_cargo_airport": "Derived: true when this airport has a "
-            "current-year row in the all-cargo table.",
-        "site_type_code": "NTAD facility type (A=Airport, H=Heliport, "
-            "S=Seaplane base, G=Gliderport).",
-        "ownership_type_code": "NTAD ownership code (for example PU=Public, PR=Private).",
-        "facility_use_code": "NTAD facility-use code (PU=Public use, PR=Private use).",
-        "elevation_ft": "Field elevation in feet, from NTAD.",
-        "far_139_type_code": "14 CFR Part 139 airport certification "
-            "class, where applicable (commercial-service airports with "
-            "scheduled or unscheduled large-aircraft service).",
-        "far_139_carrier_ser_code": "Part 139 certificate service code, from NTAD.",
-        "activation_date": "Airport activation date (YYYY/MM), from NTAD.",
-        "arpt_status": "NTAD operational status code (O=Open, etc.).",
-        "nasr_eff_date": "The NASR 28-day cycle date this airport's NTAD "
-            "record was last effective as of, from NTAD's own EFF_DATE.",
-        "county_geoid": "Derived. Census county GEOID from a point-in-"
-            "polygon spatial join to US Census TIGER/Line counties "
-            "(`tools/lib/tiger_join.spatial_join`), not from NTAD's own "
-            "county name. NULL where the point has no NTAD location or "
-            "falls outside every TIGER county (open water, a territory "
-            "TIGER does not cover at the pinned vintage).",
-        "state_geoid": "Derived. The first two characters of county_geoid.",
-        "geometry": "Derived. Point (WKB, OGC:CRS84) from NTAD's own "
-            f"LAT_DECIMAL/LONG_DECIMAL. NULL for an airport with no NTAD "
-            f"match ({n_no_coords} in this release), excluded from the PMTiles.",
+        "locid": "FAA Location Identifier, from the workbook `Locid` column. "
+            f"{unique} Join key to the by-year table and to NTAD `ARPT_ID`.",
+        "icao_id": "ICAO identifier, from NTAD `ICAO_ID`."
+            + _empty_note(stats, "icao_id"),
+        "airport_name": "Airport name, from the FAA workbook.",
+        "city": "City, from the FAA workbook.",
+        "state": "FAA workbook `ST` column. FAA defines it as \"Abbreviation "
+            "for U.S. State or Territory\".",
+        "county_name": "County name, from NTAD `COUNTY_NAME`. It is a name, "
+            "not a FIPS code. Use `county_geoid` for a join to Census geography.",
+        "region_code": "FAA workbook `RO` column (\"FAA Regional Office\"). "
+            f"Values in this release: {', '.join(stats['regions'])}.",
+        "service_level": "FAA workbook `S/L` column. FAA defines the codes as "
+            "\"P = Primary, CS = Commercial Service, GA = General Aviation\". "
+            f"Values in this release: {service_values}.",
+        "hub_class": "FAA workbook `Hub` column. FAA defines the codes as "
+            "\"L = Large, M = Medium, S = Small, N = Nonhub Primary, and None "
+            "= All airports but Primary\". The workbooks write `None` or `-` "
+            "for an airport with no hub class. This catalog stores NULL for "
+            "these two values.",
+        "enplanements": f"Passenger boardings in calendar year {year}, from "
+            "the all-enplanements workbook. NULL where the airport has no row "
+            f"in that workbook ({stats['n_no_enplan']:,} row(s)). A missing "
+            f"value is not stored as 0. {stats['n_zero_enplan']:,} row(s) "
+            "hold a 0 that the workbook reports.",
+        "enplanements_prior_year": f"Enplanements in calendar year {year - 1}, "
+            f"from the {year - 1} rows of the by-year table. NULL in "
+            f"{stats['n_no_prior']:,} row(s).",
+        "enplanements_pct_change": "Derived. (enplanements - "
+            "enplanements_prior_year) / enplanements_prior_year. The value "
+            "is a fraction: 0.05 is 5 percent growth. NULL where one of the "
+            "two values is NULL or the prior-year value is 0 "
+            f"({stats['n_no_pct']:,} row(s)).",
+        "cargo_landed_weight_lbs": "Landed weight of all-cargo aircraft in "
+            f"pounds in calendar year {year}, from the all-cargo workbook. "
+            "NULL where the airport has no row in that workbook. "
+            f"{len(stats['cargo_zero_locids']):,} row(s) hold a 0 that the "
+            "workbook reports.",
+        "cargo_landed_weight_prior_lbs": "Landed weight in calendar year "
+            f"{year - 1}, from the {year - 1} rows of the by-year table.",
+        "cargo_pct_change": "Derived. The same method as "
+            "`enplanements_pct_change`, for landed weight. The value is a "
+            "fraction.",
+        "is_cargo_airport": "Derived. True where the airport has a row in "
+            f"the calendar year {year} all-cargo workbook.",
+        "site_type_code": "NTAD `SITE_TYPE_CODE` (\"Landing Facility Type\"). "
+            f"Values in this release: {_code_decodes(stats, 'site_type_code')}.",
+        "ownership_type_code": "NTAD `OWNERSHIP_TYPE_CODE` (\"Owner type\"). "
+            f"Values in this release: {_code_decodes(stats, 'ownership_type_code')}.",
+        "facility_use_code": "NTAD `FACILITY_USE_CODE` (\"Facility use "
+            f"code\"). Values in this release: {_code_decodes(stats, 'facility_use_code')}.",
+        "elevation_ft": "Airport elevation in feet above mean sea level, "
+            "from NTAD `ELEV`.",
+        "far_139_type_code": "NTAD `FAR_139_TYPE_CODE` (\"Airport ARFF "
+            "Certification Type Code\"). The NTAD data dictionary states: "
+            f"\"{FAR_139_FORMAT}\" and \"{FAR_139_BLANK}\"{far_example}"
+            + _empty_note(stats, "far_139_type_code"),
+        "far_139_carrier_ser_code": "NTAD `FAR_139_CARRIER_SER_CODE` "
+            "(\"Airport ARFF Certification Carrier Service Code\"). Values "
+            f"in this release: {_code_decodes(stats, 'far_139_carrier_ser_code')}"
+            + _empty_note(stats, "far_139_carrier_ser_code"),
+        "activation_date": "NTAD `ACTIVATION_DATE`, text in YYYY/MM form."
+            + _empty_note(stats, "activation_date"),
+        "arpt_status": "NTAD `ARPT_STATUS` (\"Airport status code\"). Values "
+            f"in this release: {_code_decodes(stats, 'arpt_status')}.",
+        "nasr_eff_date": "NTAD `EFF_DATE`, text in YYYY/MM/DD form. Values "
+            f"in this release: {', '.join(stats['nasr_eff_dates'])}.",
+        "county_geoid": "Derived. Census county GEOID from a "
+            "point-in-polygon join to US Census TIGER/Line counties. NULL "
+            "where the point is in no county polygon "
+            f"({len(stats['county_null_locids']):,} row(s): "
+            f"{_locid_list(stats['county_null_locids'])}).",
+        "state_geoid": "Derived. The first two characters of `county_geoid`.",
+        "geometry": "Derived. Point (WKB, OGC:CRS84) from the point geometry "
+            "of the NTAD feature service. NULL where the airport has no NTAD "
+            f"record ({len(stats['no_coords_locids']):,} row(s)).",
         "bbox": "Derived. GeoParquet 1.1 bounding-box covering column "
-            "(xmin, ymin, xmax, ymax); for a point it repeats the coordinates.",
+            "(xmin, ymin, xmax, ymax). For a point, it repeats the coordinates.",
     }
     type_map = {
         "locid": "string", "icao_id": "string", "airport_name": "string",
@@ -1083,20 +1233,9 @@ def _table_columns(n_no_coords: int, n_no_enplan: int) -> list:
         "arpt_status": "string", "nasr_eff_date": "string",
         "county_geoid": "string", "state_geoid": "string",
     }
-    order = [
-        "locid", "icao_id", "airport_name", "city", "state", "county_name",
-        "region_code", "service_level", "hub_class",
-        "enplanements", "enplanements_prior_year", "enplanements_pct_change",
-        "cargo_landed_weight_lbs", "cargo_landed_weight_prior_lbs",
-        "cargo_pct_change", "is_cargo_airport",
-        "site_type_code", "ownership_type_code", "facility_use_code",
-        "elevation_ft", "far_139_type_code", "far_139_carrier_ser_code",
-        "activation_date", "arpt_status", "nasr_eff_date",
-        "county_geoid", "state_geoid",
-    ]
     cols = [
         {"name": name, "type": type_map[name], "description": descriptions[name]}
-        for name in order
+        for name in COLUMN_ORDER
     ]
     cols.append({"name": "geometry", "type": "geometry", "description": descriptions["geometry"]})
     cols.append({"name": "bbox", "type": "struct", "description": descriptions["bbox"]})
@@ -1105,20 +1244,26 @@ def _table_columns(n_no_coords: int, n_no_enplan: int) -> list:
 
 def _by_year_columns() -> list:
     descriptions = {
-        "locid": "FAA Location Identifier; join key back to the point data asset.",
+        "locid": "FAA Location Identifier. Join key to the point table.",
         "year": "Calendar year.",
-        "region_code": "FAA Regional Office code for that year's row.",
-        "state": "Two-letter state or territory postal code for that year's row.",
-        "city": "City for that year's row.",
-        "airport_name": "Airport name for that year's row.",
-        "service_level": "FAA airport category for that year (P/CS/R/GA).",
-        "hub_class": "Hub classification for that year (L/M/S/N), NULL for non-primary.",
-        "enplanements": "Revenue passenger boardings that year. NULL, "
-            "never 0, when the airport has no row in that year's "
-            "all-enplanements table.",
-        "cargo_landed_weight_lbs": "All-cargo landed weight in pounds "
-            "that year. NULL, never 0, when the airport has no row in "
-            "that year's all-cargo table; a real measured zero is kept as 0.",
+        "region_code": "FAA workbook `RO` column, from the workbook that "
+            "supplies the row.",
+        "state": "FAA workbook `ST` column, from the workbook that supplies "
+            "the row.",
+        "city": "City, from the workbook that supplies the row.",
+        "airport_name": "Airport name, from the workbook that supplies the row.",
+        "service_level": "FAA workbook `S/L` column (P, CS or GA), from the "
+            "workbook that supplies the row. AGENTS.md shows which workbook "
+            "supplies each year.",
+        "hub_class": "FAA workbook `Hub` column (L, M, S or N), from the "
+            "workbook that supplies the row. NULL where the workbook writes "
+            "`None` or `-`.",
+        "enplanements": "Passenger boardings in that year. NULL where the "
+            "airport has no value in the all-enplanements workbook that "
+            "supplies the row.",
+        "cargo_landed_weight_lbs": "Landed weight of all-cargo aircraft in "
+            "pounds in that year. NULL where the airport has no value in "
+            "the all-cargo workbook that supplies the row.",
     }
     type_map = {
         "locid": "string", "year": "int32", "region_code": "string",
@@ -1134,47 +1279,248 @@ def _by_year_columns() -> list:
 
 
 def _by_year_schema_rows() -> str:
-    """Markdown table rows for faa_airports_by_year.parquet's own 10
-    columns, the same descriptions carried in the data asset's own
-    table:columns in collection.json -- not duplicated by hand here."""
+    """Markdown rows for the by-year schema, from `_by_year_columns`."""
     return "\n".join(
         f"| `{c['name']}` | {c['type']} | {c['description']} |"
         for c in _by_year_columns()
     )
 
 
-def _description(row_count: int, year: int, n_no_enplan: int, n_cargo: int, hub_counts: list) -> str:
-    hub_text = ", ".join(f"{c:,} {h or 'non-primary'}" for h, c in hub_counts)
+def _hub_counts(stats: dict) -> list:
+    """(hub_class, count) in the order L, M, S, N, no hub class."""
+    totals: dict = {}
+    for _service, hub, n in stats["class_counts"]:
+        totals[hub] = totals.get(hub, 0) + n
+    return [(h, totals[h]) for h in HUB_ORDER if h in totals]
+
+
+def _year_span(stats: dict) -> tuple[int, int]:
+    years = [r[0] for r in stats["year_rows"]]
+    return min(years), max(years)
+
+
+def _derived_sentence(stats: dict) -> str:
+    """One sentence for each year that comes from a prior-year column."""
+    return " ".join(
+        f"The {d['year']} rows come from the prior-year columns of the "
+        f"CY{d['workbook_year']} workbooks and have the CY{d['workbook_year']} "
+        "service level and hub class."
+        for d in stats["derived_years"]
+    )
+
+
+def _by_year_title(stats: dict) -> str:
+    y_min, y_max = _year_span(stats)
+    return f"FAA airports by year, {y_min}-{y_max}"
+
+
+def _by_year_description(stats: dict) -> str:
+    y_min, y_max = _year_span(stats)
+    return " ".join(part for part in [
+        f"One row for each airport and calendar year, {y_min} to {y_max}: "
+        "enplanements, all-cargo landed weight, service level and hub class. "
+        "No geometry. Join to the point table on `locid`.",
+        _derived_sentence(stats),
+        "AGENTS.md shows the source of each year.",
+    ] if part)
+
+
+def _data_description(stats: dict) -> str:
+    return (
+        "One row for each airport with FAA statistics for calendar year "
+        f"{stats['year']}: enplanements, all-cargo landed weight, service "
+        "level and hub class, with a point from the BTS NTAD Aviation "
+        "Facilities layer. AGENTS.md has tested DuckDB queries."
+    )
+
+
+def _style_entries(stats: dict) -> list:
+    top = [name for name, _state, _weight in stats["top_cargo"]]
+    largest = (
+        f" The three largest are {', '.join(top[:-1])} and {top[-1]}."
+        if len(top) == 3 else ""
+    )
+    return [
+        {"file": "passengers.json", "title": "Passengers", "default": True,
+         "description": (
+             "Circle size shows enplanements. Color shows hub class. "
+             "Airports with no hub class are grey."
+         )},
+        {"file": "cargo.json", "title": "Cargo", "default": False,
+         "description": (
+             "Only airports with all-cargo statistics. Circle size shows "
+             f"landed weight in pounds.{largest}"
+         )},
+        {"file": "growth.json", "title": "Growth vs prior year", "default": False,
+         "description": (
+             "Diverging ramp of `enplanements_pct_change` with the break at "
+             "0: red for a decrease, blue for an increase."
+         )},
+        {"file": "passenger-vs-cargo.json", "title": "Passenger vs cargo mix",
+         "default": False, "description": (
+             "Only airports with all-cargo statistics. Color shows landed "
+             "weight divided by enplanements."
+         )},
+        {"file": "small-nonhub.json", "title": "Small and nonhub airports",
+         "default": False, "description": (
+             "Small-hub airports, nonhub airports and airports with no hub "
+             "class are in color. Large and medium hubs are grey."
+         )},
+    ]
+
+
+def _description(stats: dict) -> str:
+    hub_text = ", ".join(
+        f"{c:,} {h or 'with no hub class'}" for h, c in _hub_counts(stats)
+    )
+    y_min, y_max = _year_span(stats)
     body = (
-        f"US airports with FAA Calendar Year {year} passenger boarding "
-        f"(enplanement) and all-cargo landed-weight statistics "
-        "([Passenger Boarding and All-Cargo Data]"
-        f"({PAGE_URL})), joined to BTS [NTAD Aviation Facilities]"
-        "(https://geodata.bts.gov/datasets/usdot::aviation-facilities) "
-        f"locations on the FAA Location Identifier: {row_count:,} "
-        f"airports, {n_cargo:,} with all-cargo statistics, hub "
-        f"classification where applicable ({hub_text}). "
-        f"{n_no_enplan:,} airport(s) carry a NULL `enplanements` because "
-        "they have all-cargo statistics but no current-year enplanement "
-        "row -- never a 0. Read the [AGENTS.md](AGENTS.md) guide for the "
-        "`locid` join key, the hub-class statutory definitions and "
-        "tested queries."
+        f"US airports with FAA Calendar Year {stats['year']} passenger "
+        "boarding (enplanement) and all-cargo landed-weight statistics "
+        f"([Passenger Boarding and All-Cargo Data]({PAGE_URL})), with point "
+        f"locations from the BTS [NTAD Aviation Facilities]({NTAD_PAGE_URL}) "
+        "layer, joined on the FAA Location Identifier. "
+        f"{stats['row_count']:,} airports, {stats['n_cargo']:,} with "
+        f"all-cargo statistics. Hub class: {hub_text}. A second table holds "
+        f"the statistics by year for {y_min} to {y_max}. Read "
+        "[AGENTS.md](AGENTS.md) for the join key, the code lists, the "
+        "source of each year and tested queries."
     )
     return meta_lib.render_description(
         meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID), body,
     )
 
 
-def _readme_body(
-    row_count: int, year: int, n_no_coords: int, n_no_enplan: int, n_cargo: int,
-    hub_counts: list, bbox: tuple,
-) -> str:
-    hub_rows = "\n".join(f"| {h or 'non-primary'} | {c:,} |" for h, c in hub_counts)
-    data_url = f"{stac_lib.coll_url(SUB_CATALOG, COLLECTION_ID)}/{COLLECTION_ID}.parquet"
+def _sync_collection_json(stats: dict) -> None:
+    """Write the documentation fields of collection.json again.
+
+    The data fields stay as they are: sizes, checksums, extent, row counts
+    and `updated`. Use this after a change to a description in this file
+    or to `.portolan/metadata.yaml`, when the data did not change.
+    """
+    path = COLL_DIR / "collection.json"
+    before = path.read_text()
+    coll = json.loads(before)
+    meta = meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID)
+
+    coll["description"] = _description(stats)
+    coll["license"] = meta["license"]
+    coll["providers"] = [*meta["providers"], HOST_PROVIDER]
+    coll["attribution"] = meta["attribution"]
+    coll["table:columns"] = _table_columns(stats)
+
+    assets = coll["assets"]
+    assets["data"]["description"] = _data_description(stats)
+    assets["pmtiles"]["description"] = PMTILES_DESCRIPTION
+    assets["thumbnail"]["description"] = THUMBNAIL_DESCRIPTION
+    assets["by_year"]["title"] = _by_year_title(stats)
+    assets["by_year"]["description"] = _by_year_description(stats)
+    assets["by_year"]["table:columns"] = _by_year_columns()
+    for style in _style_entries(stats):
+        asset = assets["style-" + Path(style["file"]).stem]
+        asset["title"] = style["title"]
+        asset["description"] = style["description"]
+
+    # Link order follows lib.stac.write_collection.
+    old = coll["links"]
+    head_rels = ("root", "parent", "describedby", "agents")
+    nav_rels = stac_lib.NAV_CONTRACT_RELS
+    replaced = (*head_rels, *nav_rels, "via", "license", "related")
+    _source_assets, source_links = stac_lib.source_asset_links(meta)
+    coll["links"] = [
+        *[link for link in old if link["rel"] in head_rels],
+        {"rel": "via", "href": meta["source_page"], "type": "text/html",
+         "title": f"{meta['source_name']} (original source)"},
+        {"rel": "license", "href": meta["license_url"], "type": "text/html",
+         "title": meta["license_title"]},
+        *[link for link in old if link["rel"] in nav_rels],
+        *source_links,
+        *meta.get("links", []),
+        *[link for link in old if link["rel"] not in replaced],
+    ]
+
+    after = json.dumps(coll, indent=2, ensure_ascii=False) + "\n"
+    if after != before:
+        path.write_text(after)
+
+
+def _class_rows(stats: dict) -> str:
+    """Markdown rows: service level, hub class, airports."""
+    hub_rank = {h: i for i, h in enumerate(HUB_ORDER)}
+    service_rank = {"P": 0, "CS": 1, "GA": 2}
+    ordered = sorted(
+        stats["class_counts"],
+        key=lambda r: (service_rank.get(r[0], 9), str(r[0]), hub_rank.get(r[1], 9)),
+    )
+    return "\n".join(
+        f"| {service} | {hub or 'NULL'} | {n:,} |" for service, hub, n in ordered
+    )
+
+
+def _non_contiguous(stats: dict) -> str:
+    present = [s for s in NON_CONTIGUOUS if s in stats["states"]]
+    return ", ".join(present)
+
+
+def _derived_readme_block(stats: dict, by_year_url: str) -> str:
+    """The README text and the claim checks for each derived year."""
+    blocks = []
+    for d in stats["derived_years"]:
+        year, w, n = d["year"], d["workbook_year"], d["rows"]
+        same = n - d["class_mismatch"]
+        table = f"read_parquet('{by_year_url}')"
+        checks = "\n".join([
+            readme_lib.claim_check(
+                f"faa-{year}-classes-equal-{w}",
+                _derived_class_mismatch_sql(table, year, w)
+                + f" HAVING n != {d['class_mismatch']};",
+            ),
+            readme_lib.claim_check(
+                f"faa-{year}-primary-small",
+                _derived_primary_small_sql(table, year)
+                + f" HAVING n != {d['primary_small']};",
+            ),
+            readme_lib.claim_check(
+                f"faa-{year}-zero-enplanements",
+                _derived_zero_sql(table, year) + f" HAVING n != {d['zero_enplan']};",
+            ),
+        ])
+        blocks.append(
+            f"The **{year}** rows do not come from a CY{year} workbook. They "
+            f"come from the prior-year columns of the CY{w} workbooks. A "
+            "workbook has one `S/L` column and one `Hub` column, so the "
+            f"{year} rows have the CY{w} `service_level` and `hub_class`: "
+            f"{same:,} of the {n:,} rows for {year} have the same two values "
+            f"as the {w} row of the same airport. {d['primary_small']:,} of "
+            f"the {year} rows have service level P and "
+            f"{PRIMARY_MIN_ENPLANEMENTS:,} or fewer enplanements in {year}. "
+            f"{d['zero_enplan']:,} of the {year} rows have `enplanements` = "
+            f"0. Use the {year} enplanement and landed-weight values. Do not "
+            f"use the {year} classes as CY{year} classes. FAA links "
+            f"workbooks for earlier years on its [previous years page]"
+            f"({PREVIOUS_YEARS_URL}). This release does not read them.\n"
+            f"{checks}"
+        )
+    return "\n\n".join(blocks)
+
+
+def _readme_body(stats: dict) -> str:
+    year = stats["year"]
+    coll_url = stac_lib.coll_url(SUB_CATALOG, COLLECTION_ID)
+    data_url = f"{coll_url}/{COLLECTION_ID}.parquet"
+    by_year_url = f"{coll_url}/faa_airports_by_year.parquet"
+    n_no_coords = len(stats["no_coords_locids"])
+    bbox = stats["bbox"]
     no_enplan_check = readme_lib.claim_check(
         "faa-no-enplanement-count",
         f"SELECT count(*) AS n FROM read_parquet('{data_url}') WHERE "
-        f"enplanements IS NULL HAVING n != {n_no_enplan};",
+        f"enplanements IS NULL HAVING n != {stats['n_no_enplan']};",
+    )
+    hub_check = readme_lib.claim_check(
+        "faa-hub-class-only-for-primary",
+        f"SELECT count(*) AS n FROM read_parquet('{data_url}') WHERE "
+        "hub_class IS NOT NULL AND service_level IS DISTINCT FROM 'P' "
+        f"HAVING n != {stats['hub_not_primary']};",
     )
     no_coords_check = readme_lib.claim_check(
         "faa-no-coords-count",
@@ -1182,43 +1528,47 @@ def _readme_body(
         f"geometry IS NULL HAVING n != {n_no_coords};",
     )
     return f"""
-US airports with FAA Calendar Year {year} passenger boarding
-(enplanement) and all-cargo landed-weight statistics, from the
-[Passenger Boarding and All-Cargo Data program]({PAGE_URL}), joined to
-[BTS National Transportation Atlas Database (NTAD) Aviation Facilities]
-(https://geodata.bts.gov/datasets/usdot::aviation-facilities) locations
-on the FAA Location Identifier: **{row_count:,} airports**, **{n_cargo:,}**
-with all-cargo statistics. FAA's own page states this data "supports the
-FAA's airport categories for use in apportionment formula calculations
-under the [Airport Improvement Program (AIP)](https://www.faa.gov/airports/aip)
-and Infrastructure Investment and Jobs Act programs." Read the
-[AGENTS.md](AGENTS.md) guide for the `locid` join key, the statutory hub
-classification definitions, and tested queries.
+US airports with FAA Calendar Year {year} passenger boarding (enplanement)
+and all-cargo landed-weight statistics, from the FAA
+[Passenger Boarding and All-Cargo Data]({PAGE_URL}) workbooks. Point
+locations come from the BTS [NTAD Aviation Facilities]({NTAD_PAGE_URL})
+layer, joined on the FAA Location Identifier. The table holds
+**{stats['row_count']:,} airports**. **{stats['n_cargo']:,}** have
+all-cargo statistics. FAA states that the database behind these workbooks
+"supports the FAA's airport categories for use in apportionment formula
+calculations under the Airport Improvement Program (AIP) and Infrastructure
+Investment and Jobs Act programs." Read [AGENTS.md](AGENTS.md) for the
+`locid` join key, the code lists, the source of each year and tested
+queries.
 
 ## What a row is
 
-One row per airport with FAA statistics this year, by hub class:
+One row for each airport with a row in the CY{year} all-enplanements
+workbook or the CY{year} all-cargo workbook.
 
-| Hub class | Airports |
-|---|---:|
-{hub_rows}
+| `service_level` | `hub_class` | Airports |
+|---|---|---:|
+{_class_rows(stats)}
 
-`hub_class` applies only to Primary commercial-service airports (more
-than 10,000 annual enplanements); every other airport -- Commercial
-Service (non-primary), Reliever and General Aviation -- carries NULL
-here, never a made-up category. **{n_no_enplan}** airport(s) have
-all-cargo statistics but no current-year enplanement row: their
-`enplanements` is NULL, not 0, per issue #97's own documented quirk.
+FAA defines the service levels as "P = Primary, CS = Commercial Service,
+GA = General Aviation" and the hub classes as "L = Large, M = Medium,
+S = Small, N = Nonhub Primary, and None = All airports but Primary". This
+table stores NULL where the workbook has no hub class.
+{stats['hub_not_primary']:,} row(s) have a hub class and a service level
+that is not P.
+{hub_check}
+
+**{stats['n_no_enplan']:,}** row(s) have a NULL `enplanements`, because
+the airport has no row in the CY{year} all-enplanements workbook.
 {no_enplan_check}
 
 ## Coverage
 
-**{n_no_coords}** airport(s) in this release have no matching BTS NTAD
-location (kept in the GeoParquet with NULL geometry, excluded from the
-PMTiles). The spatial extent measured from the data is
-[{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (lon/lat),
-reaching past the continental bbox into Alaska, Hawaii, Puerto Rico and
-other US territories.
+**{n_no_coords:,}** airport(s) have no NTAD record. Such a row has a NULL
+geometry and is not in the PMTiles. The extent of the points is
+[{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (longitude,
+latitude). The `state` column holds {len(stats['states'])} distinct
+codes, which include {_non_contiguous(stats)}.
 {no_coords_check}
 
 ## Quick Start
@@ -1226,187 +1576,330 @@ other US territories.
 ```sql
 INSTALL spatial; LOAD spatial;
 SELECT locid, airport_name, state, hub_class, enplanements, cargo_landed_weight_lbs
-FROM read_parquet('{stac_lib.coll_url(SUB_CATALOG, COLLECTION_ID)}/{COLLECTION_ID}.parquet')
+FROM read_parquet('{data_url}')
 ORDER BY enplanements DESC NULLS LAST
 LIMIT 10;
 ```
 
-## By-airport-by-year history
+## Statistics by year
+
+`faa_airports_by_year.parquet` holds {stats['by_year_rows']:,} rows, one
+for each airport and calendar year.
 
 ```sql
 SELECT year, count(*) AS airports, sum(enplanements) AS total_enplanements
-FROM read_parquet('{stac_lib.coll_url(SUB_CATALOG, COLLECTION_ID)}/faa_airports_by_year.parquet')
+FROM read_parquet('{by_year_url}')
 GROUP BY year
 ORDER BY year;
 ```
 
-`faa_airports_by_year.parquet` schema:
-
 | Column | Type | Description |
 |---|---|---|
 {_by_year_schema_rows()}
+
+{_derived_readme_block(stats, by_year_url)}
 
 ## Suggested uses
 
 {meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID))}
 
-Beyond those attested uses: ranking airports by enplanements or cargo
-landed weight; tracking an airport's growth or decline against the prior
-year or against any earlier year in the `faa_airports_by_year` table;
-separating passenger-dominant from freight-dominant airports; joining to
-[qcew_county](../../economy/qcew_county/README.md) on `county_geoid` for
-local employment context around an airport.
+Other uses: rank airports by enplanements or by landed weight, compare an
+airport with an earlier year in the by-year table, or join
+`county_geoid` to the `geoid` column of
+[qcew_county](../../economy/qcew_county/README.md).
 
 ## Limitations
 
-Enplanements count **boarding passengers only**, not the sum of boarding
-and deplaning passengers reported elsewhere. Cargo figures are all-cargo
-**aircraft landed weight in pounds**, not cargo tonnage, and do not
-include belly cargo carried on passenger flights. Hub class applies only
-to Primary airports; every other service level carries no hub
-classification at all (NULL, not "none" as a category). `county_name` is
-NTAD's own name, not a FIPS code -- use `county_geoid` from this
-collection's own TIGER spatial join instead. See
-[AGENTS.md](AGENTS.md) for the full set of quirks.
+Enplanements are passenger boardings. They are not the sum of the
+passengers who board and the passengers who leave an aircraft. Cargo
+values are the landed weight of all-cargo aircraft in pounds. They are not
+cargo tonnage. This table holds only the airports in the FAA workbooks. It
+is not a list of all US airports. [AGENTS.md](AGENTS.md) lists the
+columns that hold an empty string where the source has no value.
 """.strip()
 
 
-def _write_agents_md(
-    row_count: int, year: int, n_no_coords: int, n_no_enplan: int,
-    stats_without_location: list, locations_without_stats: int,
-    hub_mismatch: int, con, by_year: pd.DataFrame, cargo_zero_locids: list,
-    county_report: dict,
-) -> None:
-    data_url = f"{stac_lib.coll_url(SUB_CATALOG, COLLECTION_ID)}/{COLLECTION_ID}.parquet"
-    by_year_url = f"{stac_lib.coll_url(SUB_CATALOG, COLLECTION_ID)}/faa_airports_by_year.parquet"
+def _code_table(stats: dict, col: str) -> str:
+    """Markdown table of the values in `col`. A column with no entry in
+    CODE_LISTS gets no definition column."""
+    definitions = CODE_LISTS.get(col)
+    if definitions is None:
+        lines = ["| Value | Rows |", "|---|---:|"]
+        for code, n in stats["codes"][col]:
+            lines.append(f"| {'`' + code + '`' if code else '(empty string)'} | {n:,} |")
+        return "\n".join(lines)
+    lines = ["| Code | NTAD data dictionary definition | Rows |", "|---|---|---:|"]
+    for code, n in stats["codes"][col]:
+        if code == "":
+            lines.append(f"| (empty string) | | {n:,} |")
+            continue
+        definition = definitions.get(code, "not in the data dictionary")
+        lines.append(f"| `{code}` | {definition} | {n:,} |")
+    return "\n".join(lines)
+
+
+def _year_source_rows(stats: dict) -> str:
+    counts = {r[0]: r for r in stats["year_rows"]}
+    lines = []
+    for src in stats["year_sources"]:
+        y, w = src["year"], src["workbook_year"]
+        enplan_page, cargo_page = workbook_pages(w, stats["year"])
+        pages = (
+            f"[page]({enplan_page})" if enplan_page == cargo_page
+            else f"[enplanements]({enplan_page}), [cargo]({cargo_page})"
+        )
+        if src["column"] == "current":
+            values = f"CY{w} workbooks, current-year columns"
+            classes = f"CY{w} workbooks"
+        else:
+            values = f"CY{w} workbooks, prior-year columns"
+            classes = f"CY{w} workbooks (the CY{w} classes, not CY{y} classes)"
+        _year, n, n_enplan, n_cargo = counts[y]
+        lines.append(
+            f"| {y} | {n:,} | {n_enplan:,} | {n_cargo:,} | {values} | "
+            f"{classes} | {pages} |"
+        )
+    return "\n".join(lines)
+
+
+def _derived_agents_lines(stats: dict) -> str:
+    lines = []
+    for d in stats["derived_years"]:
+        year, w, n = d["year"], d["workbook_year"], d["rows"]
+        lines.append(
+            f"- The {year} rows have the CY{w} classes. {n - d['class_mismatch']:,} "
+            f"of the {n:,} rows for {year} have the same `service_level` and "
+            f"`hub_class` as the {w} row of the same airport. "
+            f"{d['primary_small']:,} of the {year} rows have service level P "
+            f"and {PRIMARY_MIN_ENPLANEMENTS:,} or fewer enplanements in {year}. "
+            f"{d['zero_enplan']:,} of the {year} rows have `enplanements` = 0. "
+            f"The {year} row set is the airport list of the CY{w} workbooks."
+        )
+    return "\n".join(lines)
+
+
+def _write_agents_md(stats: dict, coll: dict) -> None:
+    """Write AGENTS.md from the measured values and from collection.json.
+
+    `coll` supplies the values that the data files do not hold: the county
+    join report and the count of hub class disagreements between the two
+    workbooks. `build()` writes these two values into collection.json.
+    """
+    year = stats["year"]
+    coll_url = stac_lib.coll_url(SUB_CATALOG, COLLECTION_ID)
+    data_url = f"{coll_url}/{COLLECTION_ID}.parquet"
+    by_year_url = f"{coll_url}/faa_airports_by_year.parquet"
     tiger_url = tiger_lib.tiger_base_url().rstrip("/") + "/catalog.json"
+    county_report = coll["faa_airports:county_spatial_join"]
+    hub_mismatch = coll.get("faa_airports:hub_class_disagreements")
+    y_min, y_max = _year_span(stats)
 
-    top_enplan = con.execute(
-        "SELECT airport_name, state, enplanements FROM t "
-        "WHERE enplanements IS NOT NULL ORDER BY enplanements DESC LIMIT 5"
-    ).fetchall()
     top_enplan_rows = "\n".join(
-        f"| {n} | {s} | {e:,} |" for n, s, e in top_enplan
+        f"| {name} | {state} | {n:,} |"
+        for _locid, name, state, n in stats["top_enplan"]
     )
-    top_cargo = con.execute(
-        "SELECT airport_name, state, cargo_landed_weight_lbs FROM t "
-        "WHERE is_cargo_airport ORDER BY cargo_landed_weight_lbs DESC LIMIT 3"
-    ).fetchall()
     top_cargo_rows = "\n".join(
-        f"| {n} | {s} | {w:,} |" for n, s, w in top_cargo
+        f"| {name} | {state} | {w:,} |" for name, state, w in stats["top_cargo"]
     )
-    y_min, y_max = by_year["year"].min(), by_year["year"].max()
+    example_locid = stats["top_enplan"][0][0]
 
-    unmatched_text = (
-        ", ".join(stats_without_location[:20]) if stats_without_location else "none"
+    empty_rows = "\n".join(
+        f"| `{col}` | {n:,} |" for col, n in stats["empty_strings"].items()
     )
+    empty_columns = list(stats["empty_strings"])
+    empty_checks = "\n".join(
+        readme_lib.claim_check(
+            f"faa-empty-string-{col.replace('_', '-')}",
+            f"SELECT count(*) AS n FROM read_parquet('{data_url}') WHERE "
+            f"{col} = '' HAVING n != {n};",
+        )
+        for col, n in stats["empty_strings"].items()
+    )
+    empty_example = empty_columns[0] if empty_columns else "icao_id"
+
+    dup_keys = stats["dup_year_keys"]
+    dup_text = (
+        "Each (`locid`, `year`) pair occurs one time."
+        if not dup_keys
+        else (
+            f"{len(dup_keys)} (`locid`, `year`) pair(s) occur more than one "
+            "time: "
+            + ", ".join(f"`{locid}` in {y} ({n} rows)" for locid, y, n in dup_keys)
+            + ". The source workbook has these rows."
+        )
+    )
+    dup_check = readme_lib.claim_check(
+        "faa-by-year-duplicate-keys",
+        f"SELECT count(*) AS n FROM (SELECT locid, year FROM "
+        f"read_parquet('{by_year_url}') GROUP BY 1, 2 HAVING count(*) > 1) "
+        f"HAVING n != {len(dup_keys)};",
+    )
+
+    hub_rows = stats["by_year_hub_not_primary"]
+    hub_exception_text = (
+        "In the by-year table, each row with a hub class has service level P."
+        if not hub_rows
+        else (
+            f"In the by-year table, {len(hub_rows)} row(s) have a hub class "
+            "and a service level that is not P: "
+            + ", ".join(
+                f"`{locid}` in {y} ({service}, {hub})"
+                for locid, y, service, hub in hub_rows
+            )
+            + ". The builder takes the hub class from the all-cargo "
+            "workbook where the all-enplanements workbook has none."
+        )
+    )
+    hub_exception_check = readme_lib.claim_check(
+        "faa-by-year-hub-not-primary",
+        f"SELECT count(*) AS n FROM read_parquet('{by_year_url}') WHERE "
+        "hub_class IS NOT NULL AND service_level IS DISTINCT FROM 'P' "
+        f"HAVING n != {len(hub_rows)};",
+    )
+    mismatch_text = (
+        f" For {hub_mismatch:,} airport-year pair(s) in {y_min}-{y_max}, the "
+        "two workbooks give different hub classes (measured at build time "
+        "from the workbooks)."
+        if hub_mismatch is not None else ""
+    )
+
+    cargo_no_enplan = ", ".join(
+        f"{name} (`{locid}`)" for locid, name in stats["cargo_no_enplan"]
+    ) or "none"
+    county_unmatched = county_report["unmatched"]
 
     text = f"""# Agent guide: FAA airports
 
-Points, one row per airport with FAA Calendar Year {year} statistics
-({row_count:,} rows). GeoParquet 1.1, WKB point geometry in OGC:CRS84
-(longitude, latitude), a `bbox` covering column, Hilbert-sorted, zstd.
-Public domain.
+GeoParquet 1.1 with WKB points in OGC:CRS84 (longitude, latitude) and a
+`bbox` covering column. Statistics are for FAA Calendar Year {year}.
 
-Data: `{data_url}`
-
-A second, non-spatial data asset carries the same statistics by year,
-`{by_year_url}`:
-
-| Column | Type | Description |
-|---|---|---|
-{_by_year_schema_rows()}
+- Points: `{data_url}`
+- By year, no geometry: `{by_year_url}`
 
 ## Keys
 
 | Column | Use |
 |---|---|
-| `locid` | FAA Location Identifier. Stable; the only join key both source workbooks and the BTS NTAD location service share. Joins the point asset to the by-year asset. |
-| `icao_id` | ICAO code, from NTAD, where present. Not every FAA-id'd airport has one recorded in NTAD. |
+| `locid` | FAA Location Identifier. Joins the point table to the by-year table. {"Unique in the point table." if stats["dup_locids"] == 0 else "Not unique in the point table."} |
+| `county_geoid` | Census county GEOID. Joins to [us-census-tiger]({tiger_url}) counties. |
 
-## Entitlement-funding lag is two fiscal years, not one
+{dup_text}
+{dup_check}
 
-FAA's own program page states: "Passenger boarding and all-cargo data
-is collected for a full calendar year and is used in calculating
-airport categories and entitlements for the next full fiscal year
-(i.e., Calendar Year 2025 data determines Fiscal Year 2027 category
-and funds)." Read `faa_airports:stats_year` as CY{year} data informing
-category and AIP entitlement funding two fiscal years out, not the
-fiscal year that follows CY{year} by one year.
+## Code lists
 
-## Hub classification (statutory, 49 U.S.C. §47102)
+`service_level` and `hub_class` come from the FAA workbooks. The FAA
+[source page]({PAGE_URL}) defines them: "S/L = Service Level - These are
+Airport Categories (P = Primary, CS = Commercial Service, GA = General
+Aviation)." and "Hub = Hub Size and applies to Commercial Service Airport
+Categories (L = Large, M = Medium, S = Small, N = Nonhub Primary, and
+None = All airports but Primary) based on total CY enplanements."
 
-Quoted from FAA's own [Airport Categories](https://www.faa.gov/airports/planning_capacity/categories)
-page:
+The FAA [Airport Categories]({CATEGORIES_URL}) page gives the thresholds:
 
 - Commercial Service: "Publicly owned airports with at least 2,500
   annual enplanements and scheduled air carrier service (§47102(7))."
-- Primary: "a commercial service airport with more than 10,000 annual
-  enplanements (§47102(16))."
+- Primary: "Primary airports are a commercial service airport with more
+  than 10,000 annual enplanements (§47102(16))."
 - Large Hub: "Receives 1 percent or more of the annual U.S. commercial
-  enplanements" (Primary only).
-- Medium Hub: "0.25 to 1.0 percent" (Primary only).
-- Small Hub: "0.05 to 0.25 percent" (Primary only).
-- Nonhub: "less than 0.05 percent but more than 10,000" (Primary only).
-- Reliever airports: §47102(23). General Aviation airports: §47102(8).
-  The Nonprimary entitlement category: §47114(d)(3).
+  enplanements".
+- Medium Hub: "Receives 0.25 to 1.0 percent of the annual U.S. commercial
+  enplanements".
+- Small Hub: "Receives 0.05 to 0.25 percent of the annual U.S. commercial
+  enplanements".
+- Nonhub: "Receives less than 0.05 percent but more than 10,000 of the
+  annual U.S. commercial enplanements".
 
-`hub_class` in this collection is NULL for every airport that is not a
-Primary airport -- Commercial Service (non-primary), Reliever and
-General Aviation all carry NULL, not a fifth code.
+The other code columns come from NTAD. The definitions below are from the
+[NTAD Aviation Facilities data dictionary]({DATA_DICTIONARY_URL}). Each
+table shows only the codes in this release.
 
-## Quirks a query will hit
+`site_type_code` ("Landing Facility Type"):
 
-- Enplanements count **boardings only** (one direction), not total
-  passengers (boardings + deplanements). Cargo is **landed weight in
-  pounds** of all-cargo aircraft operations, not tonnage, and excludes
-  belly cargo on passenger flights.
-- An airport in the all-cargo table can have NULL `enplanements`: it has
-  cargo statistics but no row in the current-year all-enplanements
-  table. Measured in this release: **{n_no_enplan}** such airport(s).
-  Concrete example confirmed by direct lookup against both CY{year}
-  workbooks: Tucumcari Municipal (`TCC`) has no row at all in the
-  CY{year} all-enplanements table (`enplanements` is NULL), but does
-  have a CY{year} all-cargo row, with landed weight that fell to a
-  real, measured **0** lbs this year (down from a nonzero prior year)
-  -- the catalog's "NULL never 0" rule and a genuine zero, on the same
-  airport, in the same release. `TCC` is not the only airport with a
-  measured zero this release: {len(cargo_zero_locids)} airport(s)
-  carry `cargo_landed_weight_lbs = 0` ({", ".join(f"`{l}`" for l in cargo_zero_locids)}).
-- The two source workbooks mark "not a Primary airport" differently in
-  their own Hub column: the enplanements table uses the literal string
-  `None`; the all-cargo table uses `-`. Both are normalized to a real
-  NULL `hub_class` here. Measured disagreement between the two tables'
-  Hub codes, where both reported one for the same airport/year across
-  every year in the by-year table: **{hub_mismatch}** row(s).
-- The live FAA page's xlsx link `title` attribute for the current
-  release reads "...Preliminary Data" even though, by the page's own
-  stated release cadence, this is FAA's **final** CY{year} figure (see
-  module docstring in `tools/build_faa.py` for the full reasoning). Treat
-  that `title` text as stale boilerplate, not a status flag.
-- `county_name` is NTAD's own name, never a FIPS code. Use `county_geoid`
-  (from this collection's own point-in-polygon spatial join to
-  [us-census-tiger]({tiger_url}) counties, `tools/lib/tiger_join.spatial_join`)
-  for any Census join instead. Measured county spatial join: of the
-  {county_report['points']:,} airports with a geometry, `county_geoid`
-  is NULL for {county_report['unmatched']['count']} that fell outside
-  every county polygon ({", ".join(county_report['unmatched']['examples'])}),
-  same as every other GEOID-keyed collection in this catalog.
-- {n_no_coords} airport(s) in this release have no NTAD location match
-  (unmatched locid(s): {unmatched_text}).
-  Separately, {locations_without_stats:,} NTAD facilities have no FAA
-  statistics row at all this year -- expected, since NTAD covers every
-  public aerodrome in the National Airspace System, the overwhelming
-  majority of which are small general-aviation fields with no
-  enplanement or cargo reporting requirement.
-- Geometry is OGC:CRS84 (degrees). Use `ST_Distance_Sphere` for metres,
-  after `SET geometry_always_xy = true;` (DuckDB 2.0 refuses the function
-  until the axis order is explicit). With the setting on, a point is
-  (longitude, latitude).
+{_code_table(stats, "site_type_code")}
 
-## Recipes (all run against this release's output)
+`ownership_type_code` ("Owner type"):
 
-Busiest airports by enplanements, top 5:
+{_code_table(stats, "ownership_type_code")}
+
+`facility_use_code` ("Facility use code"):
+
+{_code_table(stats, "facility_use_code")}
+
+`arpt_status` ("Airport status code"):
+
+{_code_table(stats, "arpt_status")}
+
+`far_139_carrier_ser_code` ("Airport ARFF Certification Carrier Service
+Code"):
+
+{_code_table(stats, "far_139_carrier_ser_code")}
+
+`far_139_type_code` ("Airport ARFF Certification Type Code"). The data
+dictionary states: "{FAR_139_FORMAT}" and "{FAR_139_BLANK}" The catalog
+does not decode this column further.
+
+{_code_table(stats, "far_139_type_code")}
+
+## Empty strings
+
+These text columns hold an empty string, not NULL, where NTAD has no
+value. Filter with `{empty_example} <> ''`, not with `IS NOT NULL`.
+
+| Column | Rows with an empty string |
+|---|---:|
+{empty_rows}
+{empty_checks}
+
+## Source of each year in the by-year table
+
+| Year | Rows | Rows with enplanements | Rows with landed weight | Values from | `service_level` and `hub_class` from | FAA pages |
+|---|---:|---:|---:|---|---|---|
+{_year_source_rows(stats)}
+
+- Where an airport has a row in the two workbooks of a year, the name,
+  city, state, region, service level and hub class come from the
+  all-enplanements workbook. The all-cargo workbook supplies a value only
+  where the all-enplanements workbook has none.{mismatch_text}
+- {hub_exception_text}
+{_derived_agents_lines(stats)}
+- FAA links workbooks for earlier years on its
+  [previous years page]({PREVIOUS_YEARS_URL}). This release does not read
+  them.
+{hub_exception_check}
+
+## Quirks
+
+- Enplanements are passenger boardings, not boardings plus
+  deplanements. Cargo is the landed weight of all-cargo aircraft in
+  pounds, not cargo tonnage.
+- `enplanements` is NULL in {stats['n_no_enplan']:,} row(s) of the point
+  table. Airports with all-cargo statistics and no enplanement row:
+  {cargo_no_enplan}.
+- {len(stats['cargo_zero_locids']):,} airport(s) have
+  `cargo_landed_weight_lbs` = 0: {_locid_list(stats['cargo_zero_locids'])}.
+  The all-cargo workbook reports this zero. It is not a missing value.
+- `enplanements_pct_change` and `cargo_pct_change` are fractions, not
+  percent values.
+- FAA states the use of a year of data: "Passenger boarding and all-cargo
+  data is collected for a full calendar year and is used in calculating
+  airport categories and entitlements for the next full fiscal year (i.e.,
+  Calendar Year 2025 data determines Fiscal Year 2027 category and
+  funds)." ([source]({PAGE_URL}))
+- `county_name` is the NTAD name. `county_geoid` comes from a
+  point-in-polygon join to TIGER/Line {county_report['tiger_vintage']}
+  counties. Of {county_report['points']:,} points,
+  {county_unmatched['count']:,} are in no county polygon
+  ({_locid_list(county_unmatched['examples'])}).
+- {len(stats['no_coords_locids']):,} airport(s) have no NTAD record and a
+  NULL geometry ({_locid_list(stats['no_coords_locids'])}).
+- Geometry is OGC:CRS84 in degrees. For a distance in metres, run
+  `SET geometry_always_xy = true;` and then use `ST_Distance_Sphere`.
+  DuckDB 2.0 stops with an error if the setting is absent.
+
+## Recipes
+
+Airports with the most enplanements:
 
 ```sql
 SELECT airport_name, state, enplanements
@@ -1421,7 +1914,7 @@ Result:
 |---|---|---:|
 {top_enplan_rows}
 
-Busiest all-cargo airports by landed weight, top 3:
+Airports with the most all-cargo landed weight:
 
 ```sql
 SELECT airport_name, state, cargo_landed_weight_lbs
@@ -1436,24 +1929,25 @@ Result:
 |---|---|---:|
 {top_cargo_rows}
 
-Hub class distribution:
+Airports by service level and hub class:
 
 ```sql
-SELECT hub_class, count(*) AS airports
+SELECT service_level, hub_class, count(*) AS airports
 FROM read_parquet('{data_url}')
-GROUP BY hub_class ORDER BY hub_class;
+GROUP BY service_level, hub_class
+ORDER BY service_level, hub_class;
 ```
 
-Enplanement history for one airport, every year available ({y_min}-{y_max}):
+History of one airport, {y_min} to {y_max}:
 
 ```sql
-SELECT year, enplanements, cargo_landed_weight_lbs, hub_class
+SELECT year, enplanements, cargo_landed_weight_lbs, service_level, hub_class
 FROM read_parquet('{by_year_url}')
-WHERE locid = 'ATL'
+WHERE locid = '{example_locid}'
 ORDER BY year;
 ```
 
-Airports within 50 km of a point (DuckDB spatial, filtering on `bbox` first):
+Airports within 50 km of a point, with a `bbox` filter first:
 
 ```sql
 INSTALL spatial; LOAD spatial;
@@ -1467,38 +1961,28 @@ WHERE geometry IS NOT NULL
 ORDER BY km;
 ```
 
-## How this file was built
+## How this collection is built
 
-`tools/build_faa.py` downloads the live CY{year} all-enplanements and
-all-cargo workbooks (URLs discovered by reading the FAA page's own
-caption text), plus the four most recent prior years' workbooks from
-their own historical landing pages, parsing every workbook by header
-text rather than column position. It fetches every record of the BTS
-NTAD Aviation Facilities feature service, joins on the FAA Location
-Identifier, builds point geometry from NTAD's own decimal
-latitude/longitude, runs the point-in-polygon county spatial join
-(`tools/lib/tiger_join.spatial_join`), then
-`gpio sort hilbert --add-bbox --geoparquet-version 1.1 --compression
-zstd`. Tiling:
-
-```
-tylertoo tiles faa_airports.parquet faa_airports.pmtiles --layer-name airports --max-zoom auto:12 --name "FAA airports" --description "US commercial-service airport points, CY{year} FAA enplanement and all-cargo statistics" --attribution "FAA / BTS NTAD (public domain)" --no-density-drop --point-thinning 1 --include-property locid --include-property icao_id --include-property airport_name --include-property city --include-property state --include-property service_level --include-property hub_class --include-property enplanements --include-property enplanements_pct_change --include-property cargo_landed_weight_lbs --include-property cargo_pct_change --include-property is_cargo_airport
-```
+[`tools/build_faa_nasr.py`]({BUILDER_URL}) reads the FAA workbooks of the
+years in the table above. It finds each workbook column by its header
+text. It reads all records of the BTS NTAD Aviation Facilities feature
+service and joins them on the FAA Location Identifier. Where NTAD has
+more than one record for an identifier, it prefers the record with site
+type A. It adds `county_geoid` with a point-in-polygon join, sorts the
+rows with `gpio sort hilbert`, and makes the PMTiles with `tylertoo`. At
+the build, the FAA NASR page gave {coll['faa_airports:nasr_cycle']} as the
+date of the current cycle.
+The dataset request is [portolan-data issue 97]({DATASET_ISSUE_URL}).
 
 ## Related collections
 
-- [us-census-tiger]({tiger_url}): the county/state spatial join target
-  for `county_geoid`/`state_geoid`.
-- [economy/qcew_county](../../economy/qcew_county/README.md): joins on
-  `county_geoid` for local employment context.
+- [us-census-tiger]({tiger_url}): the counties for `county_geoid` and
+  `state_geoid`.
+- [economy/qcew_county](../../economy/qcew_county/README.md): its
+  `geoid` column holds the county code. Join it to `county_geoid`.
 - [global-airports-catalog](https://data.source.coop/portolan-mirrors/global-airports-catalog/catalog.json):
-  a different, global airports catalog (OurAirports/OpenStreetMap-based,
-  every airstrip and heliport worldwide, no US enplanement or cargo
-  statistics). This collection's distinct value is FAA's own official
-  passenger and cargo statistics, in the same FAA Location Identifier
-  namespace, joined to official FAA/BTS-sourced US commercial-airport
-  locations -- a narrower, US-only, stats-first collection rather than a
-  global location gazetteer.
+  a different Portolan Mirrors catalog, titled "Global airports and
+  airstrips".
 """
     (COLL_DIR / "AGENTS.md").write_text(text.strip() + "\n")
 

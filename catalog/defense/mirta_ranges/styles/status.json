@@ -3,7 +3,7 @@
   "name": "Status",
   "metadata": {
     "portolan:collection": "defense/mirta_ranges",
-    "description": "Categorical fill by MIRTA's own operational-status code, with a matching circle layer for collapsed sites."
+    "description": "Fill colored by `operational_status_code`: `act`, `care`, `clsd`, `excs`, `semi`. A circle layer shows polygons that collapse to a point."
   },
   "sources": {
     "mirta": {

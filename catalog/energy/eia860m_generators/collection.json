@@ -9,7 +9,7 @@
   ],
   "id": "energy/eia860m_generators",
   "title": "EIA-860M generators",
-  "description": "Every US electric generator at a power plant of 1 megawatt or greater combined nameplate capacity, as EIA tracks it in the October 2026 Preliminary Monthly Electric Generator Inventory (Form EIA-860M, a monthly supplement to the annual [Form EIA-860](https://www.eia.gov/electricity/data/eia860/)): 40,194 generator rows (1,750 canceled, 28,780 operating, 2,328 planned, 7,336 retired), as points with plant location, technology, energy source, nameplate capacity and status. Combines the workbook's Operating, Planned, Retired and Canceled or Postponed sheets, plus their Puerto Rico counterparts, into one table with a `status` column. Figures are EIA's preliminary estimates and are revised without notice in later months; planned units are proposals, not commitments. Read the [AGENTS.md](AGENTS.md) guide for the plant_id join key to EIA-860 and EIA-923, and for status-code and suppression quirks. Source: EIA-860M Preliminary Monthly Electric Generator Inventory (https://www.eia.gov/electricity/data/eia860m/). License: Public domain (US government work).",
+  "description": "Generating units at US electric power plants with 1 megawatt or greater of combined nameplate capacity, as EIA tracks them in the October 2026 Preliminary Monthly Electric Generator Inventory (Form EIA-860M, a monthly supplement to the annual [Form EIA-860](https://www.eia.gov/electricity/data/eia860/)): 40,194 generator rows (1,750 canceled, 28,780 operating, 2,328 planned, 7,336 retired), as points with plant location, technology, energy source, nameplate capacity and status. Combines the workbook's Operating, Planned, Retired and Canceled or Postponed sheets, plus their Puerto Rico counterparts, into one table with a `status` column. Figures are EIA's preliminary estimates, and EIA corrects them in later months without notice. Read the [AGENTS.md](AGENTS.md) guide for the keys and the status-code quirks. Source: EIA-860M Preliminary Monthly Electric Generator Inventory (https://www.eia.gov/electricity/data/eia860m/). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "electricity",
@@ -26,7 +26,7 @@
   "providers": [
     {
       "name": "U.S. Energy Information Administration",
-      "description": "Federal statistical agency within the Department of Energy. Collects Form EIA-860M, a monthly supplement to the annual Form EIA-860 Annual Electric Generator Report, and publishes the preliminary generator inventory as a monthly Excel workbook.",
+      "description": "Collects Form EIA-860M, a monthly supplement to the annual Form EIA-860, and publishes the Preliminary Monthly Electric Generator Inventory as a monthly Excel workbook.",
       "roles": [
         "producer",
         "licensor"
@@ -85,7 +85,7 @@
     {
       "name": "plant_id",
       "type": "int64",
-      "description": "EIA plant code. Stable key; joins to the annual Form EIA-860 and Form EIA-923 on plant_id."
+      "description": "EIA plant code (`Plant ID` in the workbook). Form EIA-860 assigns the code: see AGENTS.md."
     },
     {
       "name": "plant_name",
@@ -95,7 +95,7 @@
     {
       "name": "plant_state",
       "type": "string",
-      "description": "Two-letter state or territory postal code (includes PR for Puerto Rico)."
+      "description": "Two-letter postal code. This release holds 52 distinct values: 50 state codes and `DC`, `PR`."
     },
     {
       "name": "county",
@@ -105,7 +105,7 @@
     {
       "name": "balancing_authority_code",
       "type": "string",
-      "description": "EIA/NERC balancing authority code (for example MISO, PJM, ERCO). Not decoded in this table; see EIA's balancing authority reference at https://www.eia.gov/electricity/data/eia860m/."
+      "description": "Balancing authority code as EIA publishes it (for example MISO, PJM, ERCO). This table carries no decode. EIA's EIA-930 reference tables (https://www.eia.gov/electricity/930-content/EIA930_Reference_Tables.xlsx) list codes and names in the sheet 'BAs', but that sheet does not hold each code in this column (for example HECO)."
     },
     {
       "name": "sector",
@@ -115,12 +115,12 @@
     {
       "name": "generator_id",
       "type": "string",
-      "description": "Generator identifier, unique within a plant_id. Not always numeric (for example 'WT1'); kept as text."
+      "description": "Generator identifier. The pair (plant_id, generator_id) is unique in this release. Not always numeric (for example 'WT1'); kept as text. NULL on 3 row(s)."
     },
     {
       "name": "unit_code",
       "type": "string",
-      "description": "Multi-generator unit code shared by generators that operate as one unit (for example a combined-cycle train). NULL where the generator does not operate as part of a unit."
+      "description": "Unit code as EIA publishes it. NULL where the source cell is blank."
     },
     {
       "name": "nameplate_capacity_mw",
@@ -140,12 +140,12 @@
     {
       "name": "nameplate_energy_capacity_mwh",
       "type": "float64",
-      "description": "Nameplate energy capacity in megawatt-hours, reported for energy storage generators. NULL where not applicable (not a withheld value)."
+      "description": "Nameplate energy capacity in megawatt-hours. NULL where the source cell is blank. 1,212 of the 1,218 populated rows have technology 'Batteries'."
     },
     {
       "name": "dc_net_capacity_mw",
       "type": "float64",
-      "description": "DC net capacity in megawatts, reported for photovoltaic solar generators. NULL where not applicable."
+      "description": "DC net capacity in megawatts. NULL where the source cell is blank. 8,190 of the 8,201 populated rows have technology 'Solar Photovoltaic'."
     },
     {
       "name": "technology",
@@ -160,7 +160,7 @@
     {
       "name": "energy_source_description",
       "type": "string",
-      "description": "Derived. energy_source_code decoded, joined from EIA's own code list."
+      "description": "Derived. energy_source_code decoded, joined from EIA's own code list. NULL where the code is not in that list (3 row(s) in this release)."
     },
     {
       "name": "prime_mover_code",
@@ -170,61 +170,61 @@
     {
       "name": "prime_mover_description",
       "type": "string",
-      "description": "Derived. prime_mover_code decoded, joined from EIA's own code list."
+      "description": "Derived. prime_mover_code decoded, joined from EIA's own code list. NULL where the code is not in that list (0 row(s) in this release)."
     },
     {
       "name": "operating_month",
-      "type": "int32",
+      "type": "int64",
       "description": "Month of initial commercial operation (operating and retired generators)."
     },
     {
       "name": "operating_year",
-      "type": "int32",
+      "type": "int64",
       "description": "Year of initial commercial operation (operating and retired generators)."
     },
     {
       "name": "planned_operation_month",
-      "type": "int32",
+      "type": "int64",
       "description": "Expected month of initial commercial operation (planned generators). A proposal date, not a commitment."
     },
     {
       "name": "planned_operation_year",
-      "type": "int32",
+      "type": "int64",
       "description": "Expected year of initial commercial operation (planned generators)."
     },
     {
       "name": "retirement_month",
-      "type": "int32",
+      "type": "int64",
       "description": "Month the generator retired (retired generators only)."
     },
     {
       "name": "retirement_year",
-      "type": "int32",
+      "type": "int64",
       "description": "Year the generator retired (retired generators only)."
     },
     {
       "name": "planned_retirement_month",
-      "type": "int32",
-      "description": "Expected month of a future retirement, where EIA has one on file (operating generators only). NULL for most operating generators."
+      "type": "int64",
+      "description": "Expected month of a future retirement, where EIA has one on file (operating generators only). Populated on 513 rows."
     },
     {
       "name": "planned_retirement_year",
-      "type": "int32",
+      "type": "int64",
       "description": "Expected year of a future retirement, where EIA has one on file (operating generators only)."
     },
     {
       "name": "source_status",
       "type": "string",
-      "description": "EIA's own status text with its code, verbatim (for example '(SB) Standby/Backup: available for service but not normally used'). Present for operating and planned rows only; the code set differs between the two (Form EIA-860 instructions Table 4 for operating: OP/SB/OS/OA; EIA-860M's own planned-status codes for planned: P/U/L/V/T/TS/OT). NULL for retired and canceled rows, whose status is already the `status` column."
+      "description": "EIA's own status text with its code, verbatim (for example '(SB) Standby/Backup: available for service but not normally used'). Present for operating and planned rows only; the code set differs between the two (Form EIA-860 instructions Table 4, 'Generator Status Codes and Descriptions', for operating: OP/SB/OS/OA; Table 6, 'Proposed Generator Status Codes and Descriptions', for planned: P/U/L/V/T/TS/OT). NULL for retired and canceled rows."
     },
     {
       "name": "planned_derate_year",
-      "type": "int32",
+      "type": "int64",
       "description": "Expected year of a planned capacity derate."
     },
     {
       "name": "planned_derate_month",
-      "type": "int32",
+      "type": "int64",
       "description": "Expected month of a planned capacity derate."
     },
     {
@@ -234,12 +234,12 @@
     },
     {
       "name": "planned_uprate_year",
-      "type": "int32",
+      "type": "int64",
       "description": "Expected year of a planned capacity uprate."
     },
     {
       "name": "planned_uprate_month",
-      "type": "int32",
+      "type": "int64",
       "description": "Expected month of a planned capacity uprate."
     },
     {
@@ -249,22 +249,22 @@
     },
     {
       "name": "planned_repower_year",
-      "type": "int32",
+      "type": "int64",
       "description": "Expected year of a planned repowering."
     },
     {
       "name": "planned_repower_month",
-      "type": "int32",
+      "type": "int64",
       "description": "Expected month of a planned repowering."
     },
     {
       "name": "other_modification_year",
-      "type": "int32",
+      "type": "int64",
       "description": "Year of another planned modification not covered by uprate/derate/repower."
     },
     {
       "name": "other_modification_month",
-      "type": "int32",
+      "type": "int64",
       "description": "Month of another planned modification."
     },
     {
@@ -296,7 +296,7 @@
       "href": "./eia860m_generators.pmtiles",
       "type": "application/vnd.pmtiles",
       "title": "EIA-860M generators, PMTiles (layer: generators)",
-      "description": "Vector tiles of the same generators for web maps, carrying the fifteen attributes the styles use. Rows with no coordinates cannot be tiled and are absent here.",
+      "description": "Vector tiles of the same generators for web maps, with 15 of the table's attributes. Rows with no coordinates are absent here.",
       "roles": [
         "visual"
       ],
@@ -387,11 +387,11 @@
     "source-instructions": {
       "href": "https://www.eia.gov/survey/form/eia_860/instructions.pdf",
       "type": "application/pdf",
-      "title": "Form EIA-860 instructions (Table 2 prime movers, Table 4 generator status codes)",
+      "title": "Form EIA-860 instructions (Table 2 prime movers, Tables 4 and 6 generator status codes)",
       "roles": [
         "metadata"
       ],
-      "description": "The annual Form EIA-860 instructions that EIA-860M reuses: Table 2 defines the prime_mover_code values and Table 4 defines the (OP)/(SB)/(OS)/(OA) codes embedded in the Operating sheet's Status text.",
+      "description": "The annual Form EIA-860 instructions. Table 2 defines the prime_mover_code values. Table 4 defines the (OP)/(SB)/(OS)/(OA) codes in the Operating sheet's Status text. Table 6 defines the proposed-generator codes (P, L, T, U, V, TS, OT) in the Planned sheet's Status text.",
       "file:size": 782653,
       "file:checksum": "1220a8a620d9a3323914f1078881f9d6a31ca611263eb3616b64569efa9b1fa247c4"
     }
@@ -460,19 +460,19 @@
       "rel": "related",
       "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
       "type": "application/json",
-      "title": "US Census TIGER/Line boundaries (future county join target)"
+      "title": "US Census TIGER/Line boundaries (counties for a spatial join)"
     },
     {
       "rel": "related",
       "href": "https://www.eia.gov/electricity/data/eia860/",
       "type": "text/html",
-      "title": "Form EIA-860 Annual Electric Generator Report (fuller annual detail, joins on plant_id)"
+      "title": "Form EIA-860 detailed data (the annual survey that Form EIA-860M supplements)"
     },
     {
       "rel": "related",
       "href": "https://www.eia.gov/electricity/data/eia923/",
       "type": "text/html",
-      "title": "Form EIA-923 Power Plant Operations Report (generation and fuel use, joins on plant_id)"
+      "title": "Form EIA-923 detailed data"
     },
     {
       "rel": "pmtiles",
@@ -487,8 +487,8 @@
       "rel": "related",
       "href": "https://www.eia.gov/electricity/data/eia860m/xls/october_generator2026.xlsx",
       "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "title": "October 2026 EIA-860M workbook (original, mirrored vintage)",
-      "description": "The exact monthly workbook this collection was built from. EIA replaces this URL's content every month; the file at this URL today may no longer match what this collection mirrors. See versions.json for the fleet-snapshot history. A link, not an asset: a checksum of a URL whose content rotates monthly would fail for every reader after the next release, and this catalog does not mirror the workbook itself."
+      "title": "October 2026 EIA-860M workbook (the file this release is built from)",
+      "description": "The monthly workbook this collection is built from. The file name carries the month and the year. On 2026-12-08 this URL answered HTTP 200. On the same date the September 2026 workbook answered HTTP 200 at https://www.eia.gov/electricity/data/eia860m/archive/xls/september_generator2026.xlsx and its address under /xls/ answered a redirect. This is a link and not an asset: this catalog does not mirror the workbook, so it states no size and no checksum for it."
     }
   ],
   "table:primary_geometry": "geometry",

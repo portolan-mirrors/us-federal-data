@@ -3,7 +3,7 @@
   "name": "Component",
   "metadata": {
     "portolan:collection": "defense/mirta_ranges",
-    "description": "Categorical fill by DoD service reporting component, with a matching circle layer for sites that collapse to a point at coarse zooms."
+    "description": "Fill colored by service reporting component (`component_code`), with a circle layer for polygons that collapse to a point."
   },
   "sources": {
     "mirta": {

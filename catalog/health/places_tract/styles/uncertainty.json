@@ -2,7 +2,8 @@
   "version": 8,
   "name": "Uncertainty: diabetes confidence-interval width",
   "metadata": {
-    "portolan:collection": "health/places_tract"
+    "portolan:collection": "health/places_tract",
+    "description": "Teal fill by `ci_width`, the upper bound minus the lower bound of `diabetes_crude95ci`, in quantile classes. Darker is a wider interval, not a higher prevalence. Grey: no estimate."
   },
   "sources": {
     "places_tract": {

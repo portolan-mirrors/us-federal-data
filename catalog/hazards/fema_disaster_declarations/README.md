@@ -2,39 +2,33 @@
 
 [Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/hazards/fema_disaster_declarations/collection.json) · [Source repository](https://github.com/portolan-mirrors/us-federal-data) · [Report a problem](https://github.com/portolan-mirrors/us-federal-data/issues) · [Hosting repository](https://source.coop/portolan-mirrors/us-federal-data)
 
-Every federal disaster, emergency and fire-management declaration since
-1953, from FEMA's [OpenFEMA Disaster Declarations Summaries v2](https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2):
+FEMA's [OpenFEMA Disaster Declarations Summaries v2](https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2):
 **70,699 rows**, **5,298 distinct
-disasters**, **1953-05-02** through
-**2026-12-01**. FEMA's [OpenFEMA API
-documentation](https://www.fema.gov/about/openfema/api) and [how a
-disaster gets declared](https://www.fema.gov/disaster/how-declared) (the
-Stafford Act process) describe the program this data records. Read
-[AGENTS.md](AGENTS.md) for the county-000 overload, the New England
-duplicate-row dedup, and the Connecticut/Alaska geoid quirks.
+disaster numbers**, declaration dates **1953-05-02**
+to **2026-12-01**. FEMA's dataset page says:
+"This dataset lists all official FEMA Disaster Declarations, beginning with the first disaster declaration in 1953 and features all three disaster declaration types: major disaster, emergency, and fire management assistance." The collection adds a derived county rollup with
+geometry and a crosswalk for retired Alaska codes. Read
+[AGENTS.md](AGENTS.md) before a count or a join. It covers the `000`
+county code, the duplicate county rows, the codes with no TIGER county
+and the CRS of the rollup.
 
-**A declaration is an administrative act, not a measure of damage.** It
-records that a program was authorized for an area, not how much damage
-that area took; see Limitations below.
+## What a row is
 
-## Declaration types
+One row per disaster number and designated area. FEMA describes
+`declaration_type` as: "Two character code that defines if this is a major disaster, fire management, or emergency declaration."
 
-| Type | Count |
+| `declaration_type` | Rows |
 |---|---:|
 | `DR` | 46,836 |
 | `EM` | 21,698 |
 | `FM` | 2,165 |
 
-## Top 10 incident types (measured)
+## Top 10 incident types
 
-Ranked by area-rows (one row per disaster/designated-area, FEMA's own
-granularity); the distinct-disaster count differs because one disaster
-can name many areas. Fire leads by distinct disasters
-(1,790) despite ranking
-lower here, because a fire declaration typically names few areas per
-disaster while a storm or hurricane names many.
+Sorted by rows. One disaster number can have many rows, so the two
+counts differ.
 
-| Incident type | Area-rows | Distinct disasters |
+| `incident_type` | Rows | Distinct disaster numbers |
 |---|---:|---:|
 | Severe Storm | 19,507 | 1,150 |
 | Hurricane | 13,773 | 459 |
@@ -47,31 +41,23 @@ disaster while a storm or hurricane names many.
 | Winter Storm | 1,378 | 36 |
 | Drought | 1,292 | 46 |
 
-Full distribution in `fema:by_incident_type` in
-[collection.json](collection.json).
+`fema:by_incident_type` in [collection.json](collection.json) has each
+type.
 
-## The county-000 overload
+## `fips_county_code = '000'`
 
-FEMA's own field description for `fipsCountyCode` says it will be "000"
-for a statewide designation and separately warns that "Indian
-Reservations are not counties and thus will not have a FIPS county
-code" (use `placeCode` instead) -- but that undersells the overload:
-464
-rows are a true statewide declaration (`designated_area = 'Statewide'`),
-and 1,159 more share the same `000` code for a
-tribal or village area that simply has no standard county FIPS. This
-collection tells them apart with a derived `area_scope` column
-('county', 'statewide' or 'tribal') rather than trusting `000` alone, and
-the county rollup fans a statewide row out to every county in that state
-while excluding tribal rows entirely (counted, not guessed at).
+`000` is on 464 rows with
+`designated_area = 'Statewide'` and on
+1,159 rows with another
+`designated_area`. The derived `area_scope` column separates them:
+`county`, `statewide` or `tribal`. `county_geoid` is NULL on `statewide`
+and `tribal` rows.
 <!-- claim-check: fema-county-000-split
-SELECT fips_county_code, area_scope, designated_area, count(*) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/hazards/fema_disaster_declarations/fema_disaster_declarations.parquet') WHERE (fips_county_code = '000' AND area_scope NOT IN ('statewide', 'tribal')) OR (fips_county_code != '000' AND area_scope IN ('statewide', 'tribal')) GROUP BY 1, 2, 3 LIMIT 10;
+SELECT fips_county_code, area_scope, designated_area, count(*) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/hazards/fema_disaster_declarations/fema_disaster_declarations.parquet') WHERE (fips_county_code = '000') != (area_scope IN ('statewide', 'tribal')) OR (area_scope = 'statewide') != (fips_county_code = '000' AND designated_area = 'Statewide') GROUP BY 1, 2, 3 LIMIT 10;
 -->
 <!-- claim-check: fema-county-geoid-null-for-noncounty
 SELECT disaster_number, designated_area, area_scope, county_geoid FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/hazards/fema_disaster_declarations/fema_disaster_declarations.parquet') WHERE (area_scope != 'county' AND county_geoid IS NOT NULL) OR (area_scope = 'county' AND county_geoid IS NULL) LIMIT 10;
 -->
-See
-AGENTS.md for the full reasoning.
 
 ## Quick Start
 
@@ -87,45 +73,39 @@ LIMIT 10;
 
 ## County rollup and map
 
-The derived county rollup (`fema_disaster_declarations_county_rollup.parquet`,
-3,277 counties, TIGER/Line
-2026 geometry joined) counts declarations since
-2000, in the last 12 months, years since the last declaration, and the
-most frequent hazard type -- each measured **with and without** the 2020
-biological (COVID-19) declarations, because COVID-19 was declared in
-nearly every county at once and would otherwise swamp every other hazard
-signal. It also backs this collection's PMTiles and six named map styles
-(declarations since 2000, excluding and including COVID-19 as a
-deliberate before/after pair; most frequent hazard; years since last
-declaration; recent 12-month activity; and hurricane declarations) --
-open it in the data browser (link at the top of this page) to switch
-between them.
+`fema_disaster_declarations_county_rollup.parquet` has 3,277
+rows, one per county code. 3,235 rows have TIGER/Line
+2026 county geometry. The file counts distinct
+disaster numbers per county, with and without
+`incident_type = 'Biological'`. A statewide declaration counts for each
+TIGER county of the state. Rows with `area_scope = 'tribal'` are not
+counted. The geometry column declares NAD83
+(EPSG:4269), not OGC:CRS84. The rollup is the source of the
+PMTiles and of the map styles in the table below.
 
 ```sql
-SELECT county_geoid, declarations_since_2000_excl_biological
+SELECT county_geoid, NAMELSAD, declarations_since_2000_excl_biological
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/hazards/fema_disaster_declarations/fema_disaster_declarations_county_rollup.parquet')
-ORDER BY declarations_since_2000_excl_biological DESC
-LIMIT 10;
+ORDER BY declarations_since_2000_excl_biological DESC, county_geoid
+LIMIT 5;
 ```
+
+Result: Los Angeles County (`06037`) 65, Washoe County (`32031`) 48, Chelan County (`53007`) 46, Riverside County (`06065`) 45, Oklahoma County (`40109`) 43.
+
+**Connecticut shows a false zero on the map.** The rollup has 9 Connecticut rows with geometry (`09110` to `09190`). Each has `declarations_since_2000 = 0`, and the default style draws a value below 5 in its lowest class. That 0 is false. FEMA's Connecticut county rows use other codes (`09001` to `09015`): 8 rollup rows with no geometry and a `declarations_since_2000` of 20 to 27. The latest of FEMA's Connecticut county rows has the declaration date 2024-10-24. For a Connecticut count, read the rows with no geometry.
+<!-- claim-check: fema-connecticut-rows-with-geometry-are-zero
+SELECT county_geoid, declarations_since_2000 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/hazards/fema_disaster_declarations/fema_disaster_declarations_county_rollup.parquet') WHERE county_geoid LIKE '09%' AND (geometry IS NULL) = (declarations_since_2000 = 0) LIMIT 10;
+-->
 
 ## Suggested uses
 
-- OpenFEMA's own [Disaster Declarations Summaries v2 dataset page](https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2) states "This dataset lists all official FEMA Disaster Declarations," the same record emergency managers, insurers, researchers and journalists query to see how often a given county has been hit, and by what kind of hazard.
-- The dataset's own issue proposal (portolan-sdi/portolan-data#94) singles out comparing counties "with and without biological incidents," because COVID-19 (2020) was declared in nearly every county at once and would otherwise swamp every other hazard signal in a naive count.
+- FEMA's [Disaster Declarations Summaries v2 dataset page](https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2) describes the data: "Disaster Declarations Summaries is a summarized dataset describing all federally declared disasters."
 
-Beyond those attested uses: mapping which counties are declared most
-often and by what hazard; tracking years since a county's last
-declaration as a crude recency signal; or joining the county rollup to
-economy/bea_regional_accounts or health/places_county for a
-hazard-frequency-against-income or hazard-frequency-against-health
-comparison, as the next section shows.
-
-## Declaration frequency joined to county income
+## Declarations joined to county income
 
 [`economy/bea_regional_accounts`](../../economy/bea_regional_accounts/README.md)
-and [`economy/qcew_county`](../../economy/qcew_county/README.md) both share
-`county_geoid`/`geoid`. **Run this yourself** against the published
-URLs; it is not pre-computed here.
+has per capita personal income by county code. Read both agent guides
+before a join on the code.
 
 ```sql
 WITH hazards AS (
@@ -146,28 +126,14 @@ LIMIT 10;
 
 ## Limitations
 
-A declaration is an administrative act -- a program was authorized for
-an area -- not a measure of physical damage, deaths or dollars lost; two
-counties with the same declaration count can have taken very different
-damage. FEMA's own designated-area list changes shape over time
-(renamed boroughs, retired census areas, a state's own county
-reorganization), and this collection's county_geoid resolves only the
-cases AGENTS.md documents with a citation; everything else is left
-unmatched rather than guessed at. The freely-associated Pacific nations
-(FM, MH, PW) receive declarations too but have no TIGER county geometry
-at all, so they never appear on the map, only in the raw declarations
-table.
-
-**Connecticut is a hole in the default map.** 42
-county_geoid(s) measured this build never match a TIGER county and so
-never render on the county rollup map, only in the raw declarations
-table: all 8 Connecticut legacy counties (`09001`-`09015`, no
-resolution exists -- see AGENTS.md), the unresolved Alaska retired-area
-combinations, the old Shannon County, SD code (now Oglala Lakota
-County) and the old Bedford City, VA code (now part of Bedford County),
-and the Pacific compact-nation codes (FM, MH, PW). If your map looks
-empty over Connecticut, this is why; join on `county_geoid` against the
-raw declarations table, not the map, for a complete Connecticut count.
+- The table records declarations and the programs declared. It has no
+  column for damage, cost or deaths.
+- FEMA's dataset page says: "The dataset includes declared recovery programs and geographic areas (county not available before 1964; Fire Management records are considered partial due to historical nature of the dataset)."
+- 42 rollup rows have a code with no TIGER/Line
+  2026 county and a NULL geometry. AGENTS.md lists
+  them by state.
+- The rollup has no row with geometry for the `state` values
+  `FM`, `MH`, `PW`.
 
 ## Files
 
@@ -185,37 +151,37 @@ Row count: 70,699 (`table:row_count` in
 
 | Column | Type | Description |
 |---|---|---|
-| `id` | string | FEMA's own UUID for this record. |
-| `disaster_number` | int16 | Sequentially assigned number for the declared event (FEMA's disasterNumber). |
-| `fema_declaration_string` | string | FEMA's own unique identifier: declarationType-disasterNumber-state, for example DR-4393-NC. |
-| `declaration_type` | string | Two-character code: DR (major disaster), EM (emergency) or FM (fire management). |
-| `state` | string | FEMA's state/territory/compact-nation postal abbreviation (50 states, DC, 5 US territories, and the freely-associated Pacific nations FM, MH and PW, none of which has TIGER county geometry). |
-| `fips_state_code` | string | FEMA's 2-digit FIPS state code, as published. |
-| `fips_county_code` | string | FEMA's 3-digit FIPS county code, as published. '000' is overloaded: see area_scope and AGENTS.md. |
-| `place_code` | string | FEMA's internal location code: '0' for a true statewide declaration, '99' + the 3-digit county FIPS for most county rows, but a real, distinct place code (not a formula) for every area_scope='tribal' row and for 2,786 rows measured in this release overall -- FEMA's own field guidance says to identify a reservation by placeCode, not fipsCountyCode (see AGENTS.md). |
-| `designated_area` | string | FEMA's own name for the designated area: a county, a tribal/village area, or the literal text 'Statewide'. |
-| `county_geoid` | string | Derived. fips_state_code + fips_county_code, kept as published, for area_scope='county' rows only; NULL for 'statewide' and 'tribal' rows, which do not name a single county. Not resolved against the Alaska/Connecticut crosswalk here -- that resolution happens only in the county rollup asset; see AGENTS.md. |
-| `area_scope` | string | Derived. 'county' (a normal county-level row), 'statewide' (fips_county_code='000', designated_area='Statewide') or 'tribal' (fips_county_code='000', every other designated_area -- a tribal or village area with no standard county FIPS). See AGENTS.md for the measured split. |
-| `declaration_date` | date32 | Date the disaster was declared. |
-| `fy_declared` | int16 | Fiscal year in which the disaster was declared. |
-| `incident_type` | string | FEMA's primary incident type (for example Hurricane, Flood, Biological). One value per disaster_number (measured, this release). |
-| `declaration_title` | string | FEMA's own title for the disaster. |
-| `tribal_request` | bool | Whether this declaration was requested directly by a Tribal Nation, independent of a state. Narrower than, and not the same test as, area_scope='tribal' -- see AGENTS.md. |
-| `ih_program_declared` | bool | Whether the Individuals and Households program was declared. |
-| `ia_program_declared` | bool | Whether Individual Assistance was declared. |
-| `pa_program_declared` | bool | Whether Public Assistance was declared. |
-| `hm_program_declared` | bool | Whether Hazard Mitigation was declared. |
-| `incident_begin_date` | date32 | Date the incident itself began. |
-| `incident_end_date` | date32 | Date the incident itself ended; NULL for an ongoing or never-closed incident. |
-| `disaster_closeout_date` | date32 | Date all financial transactions for every program closed; NULL until closeout. |
-| `declaration_request_number` | string | FEMA's number for the declaration request. |
-| `declaration_request_date` | date32 | Date the declaration request was made. |
-| `last_ia_filing_date` | date32 | Last date Individual Assistance requests could be filed; populated for 1998 forward only. |
-| `incident_id` | string | FEMA's identifier for the underlying incident, which may or may not become a declared disaster. |
-| `region` | int16 | FEMA region (1-10) where the disaster occurred. |
-| `designated_incident_types` | string | Comma-separated incident-type codes FEMA designated for this area (for example 'H' hurricane, 'F' flood). |
-| `last_refresh` | timestamp | Timestamp FEMA last updated this record in the API data store (OpenFEMA refreshes roughly every 20 minutes). |
-| `hash` | string | FEMA's own MD5 hash of this record's fields and values. |
+| `id` | string | FEMA: "Unique ID assigned to the record" |
+| `disaster_number` | int16 | FEMA: "Sequentially assigned number used to designate an event or incident declared as a disaster." Not unique in this table: one row per designated area. |
+| `fema_declaration_string` | string | FEMA: "Agency standard method for uniquely identifying Stafford Act declarations - Concatenation of declaration type, disaster number and state code. Ex: DR-4393-NC" |
+| `declaration_type` | string | FEMA: "Two character code that defines if this is a major disaster, fire management, or emergency declaration." |
+| `state` | string | FEMA: "The name or phrase describing the U.S. state, district, or territory" 59 distinct values. The county rollup has no row with geometry for FM, MH, PW. |
+| `fips_state_code` | string | FEMA: "FIPS two-digit numeric code used to identify the United States, the District of Columbia, US territories, outlying areas of the US and freely associated states" |
+| `fips_county_code` | string | FEMA: "FIPS three-digit numeric code used to identify counties and county equivalents in the United States, the District of Columbia, US territories, outlying areas of the US and freely associated states. Please note that Indian Reservations are not counties and thus will not have a FIPS county code, please utilize the placeCode field instead. If the designation is made for the entire state, this value will be 000 as multiple (all) counties cannot be entered." '000' is on statewide rows and on tribal-area rows. See area_scope. |
+| `place_code` | string | FEMA: "A unique code system FEMA uses internally to recognize locations that takes the numbers '99' + the 3-digit county FIPS code. There are some declared locations that dont have recognized FIPS county codes in which case we assigned a unique identifier" '0' on each statewide row. '99' + fips_county_code on 67,449 of 69,076 county rows. |
+| `designated_area` | string | FEMA: "The name or phrase describing the geographic area that was included in the declaration" |
+| `county_geoid` | string | Derived. fips_state_code + fips_county_code where area_scope = 'county', else NULL. FEMA's code as published: the crosswalk asset is not applied here. |
+| `area_scope` | string | Derived. 'county' (fips_county_code is not '000'), 'statewide' (fips_county_code '000' and designated_area 'Statewide') or 'tribal' (fips_county_code '000' and another designated_area). |
+| `declaration_date` | date32 | FEMA: "Date the disaster was declared" |
+| `fy_declared` | int16 | FEMA: "Fiscal year in which the disaster was declared" |
+| `incident_type` | string | FEMA: "The primary or official type of incident such as fire or flood. Secondary incident types may have been designated. See the designatedIncidentTypes field." One value per disaster_number. |
+| `declaration_title` | string | FEMA: "Title for the disaster" |
+| `tribal_request` | bool | FEMA: "Denotes that a declaration request was submitted directly to the President, independently of a state, by a Tribal Nation." Not the test for a tribal area. See area_scope. |
+| `ih_program_declared` | bool | FEMA: "Denotes whether the Individuals and Households program was declared for this disaster." |
+| `ia_program_declared` | bool | FEMA: "Denotes whether the Individual Assistance program was declared for this disaster." |
+| `pa_program_declared` | bool | FEMA: "Denotes whether the Public Assistance program was declared for this disaster." |
+| `hm_program_declared` | bool | FEMA: "Denotes whether the Hazard Mitigation program was declared for this disaster." |
+| `incident_begin_date` | date32 | FEMA: "Date the incident itself began" |
+| `incident_end_date` | date32 | FEMA: "Date the incident itself ended" |
+| `disaster_closeout_date` | date32 | FEMA: "Date all financial transactions for all programs are completed" |
+| `declaration_request_number` | string | FEMA: "Number assigned to the declaration request" |
+| `declaration_request_date` | date32 | FEMA: "The date when the declaration request was made" |
+| `last_ia_filing_date` | date32 | FEMA: "Last date when IA requests can be filed. Data available after 1998 only. The date only applies if IA has been approved for the disaster." |
+| `incident_id` | string | FEMA: "Unique identifier for an incident. Incidents are events that may or may not become declared disasters." |
+| `region` | int16 | FEMA: "Number (1-10) used to represent the FEMA region where the disaster occurred." |
+| `designated_incident_types` | string | FEMA: "A comma-separated list of incident types designated for the disaster. The primary incident type is described in the incidentType field." FEMA's code list gives these meanings for the codes in this table, most frequent first: W: Severe Storm; F: Flood; T: Tornado; M: Mud/Landslide; 2: Straight-Line Winds; H: Hurricane; 4: Tropical Storm; 5: Winter Storm; S: Snowstorm; Z: Other; R: Fire; C: Coastal Storm; 8: Tropical Depression; O: Severe Ice Storm; D: Drought; G: Freezing; Q: Crop Losses; I: Terrorist; K: Dam/Levee Break; J: Typhoon; P: Fishing Losses; Y: Human Cause; 1: Explosion; A: Tsunami; E: Earthquake; V: Volcanic Eruption; L: Chemical. NULL on 47,812 rows. |
+| `last_refresh` | timestamp | FEMA: "Date the record was last updated in the API data store" |
+| `hash` | string | FEMA: "MD5 Hash of the fields and values of the record" |
 
 Generated from `table:columns` in [collection.json](collection.json); see
 the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
@@ -224,12 +190,12 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 
 | Style | What it shows |
 |---|---|
-| Declarations since 2000 (excluding COVID-19) (default) | Count of distinct disaster declarations per county since 2000, excluding the 2020 biological (COVID-19) declarations that hit nearly every county at once. Sequential orange-red, 6 buckets at measured quantile breaks. |
-| Declarations since 2000 (including COVID-19) | The same count, including COVID-19. Compare against the excl-COVID-19 default style: 3,231 of 3,277 counties (98.6%) jump by exactly 2 declarations (mean +1.97), because the 2020 biological declaration landed as both a DR and an EM number almost everywhere -- the distortion this pair is built to make visible, not an interesting hazard pattern. |
-| Most frequent hazard (excluding COVID-19) | Categorical: the incident type with the most distinct declarations per county, excluding biological declarations. One color per hazard type that actually occurs: 12 of 15 defined hazard colors are measured as some county's top type in this release (biological can never appear here by construction); unused colors are left out of the style rather than shipped as dead legend entries. |
-| Years since last declaration (excluding COVID-19) | Years since each county's most recent non-biological declaration, sequential orange-red reversed: counties hit most recently are the hottest color. 6 buckets at measured quantile breaks. |
-| Declared in the last 12 months (excluding COVID-19) | Count of distinct non-biological declarations in the 12 months before this release's own latest record, sequential orange-red, 4 buckets (most counties have 0-2 recent declarations, so several quantiles collapse to the same break and are dropped rather than shipped as duplicate, MapLibre-invalid stops). |
-| Hurricane declarations | Count of distinct Hurricane-type declarations per county, sequential orange-red, 5 buckets at measured quantile breaks (a collapsed quantile is dropped, not shipped as a duplicate stop). Picked over a floods-only style for its sharper coastal-band spatial story; see AGENTS.md for the measured comparison. |
+| Declarations since 2000 (excluding COVID-19) (default) | Count of distinct disaster numbers per county since 2000, without incident_type 'Biological' (declarations_since_2000_excl_biological). Sequential orange-red at quantile breaks. |
+| Declarations since 2000 (including COVID-19) | The same count with incident_type 'Biological' (declarations_since_2000). 3,231 of 3,277 rollup rows are higher by 2 than in the default style. |
+| Most frequent hazard (excluding COVID-19) | Categorical: the incident type with the most distinct disaster numbers per county, without 'Biological' (most_frequent_incident_type_excl_biological). One color for each of the 12 incident types that occur in the column. |
+| Years since last declaration (excluding COVID-19) | Years from the latest declaration of the county to fema:as_of, without 'Biological' (years_since_last_declaration_excl_biological). Reversed orange-red at quantile breaks: the lowest value has the darkest color. |
+| Declared in the last 12 months (excluding COVID-19) | Count of distinct disaster numbers in the 365 days before fema:as_of, without 'Biological' (declarations_last_12mo_excl_biological). Sequential orange-red at quantile breaks. |
+| Hurricane declarations | Count of distinct disaster numbers with incident_type 'Hurricane' per county (hurricanes_count). Sequential orange-red at quantile breaks. |
 
 ## Source and license
 
@@ -237,11 +203,11 @@ Producer: [Federal Emergency Management Agency](https://www.fema.gov/about/openf
 Original source: [FEMA OpenFEMA Disaster Declarations Summaries (v2)](https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2).
 - [OpenFEMA full-file Parquet download (original, mirrored vintage)](https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries.parquet)
 
-License: [Public domain (US government work); OpenFEMA citation required](https://www.fema.gov/about/openfema/terms-conditions). FEMA's OpenFEMA [Terms and Conditions](https://www.fema.gov/about/openfema/terms-conditions), Citing Data section, states: "Users should cite the specific API endpoint (including the version) either by name or preferably by URL," "Users should cite the date and preferably the time when the FEMA data are accessed, retrieved, or downloaded," and "Users must clearly state that 'This product uses the Federal Emergency Management Agency's OpenFEMA API, but is not endorsed by FEMA. The Federal Government or FEMA cannot vouch for the data or analyses derived from these data after the data have been retrieved from the Agency's website(s).'" The same page disclaims all warranties: "FEMA's APIs are provided 'as is' and on an 'as-available' basis." As a work of the US federal government, the underlying data is not subject to copyright in the United States (17 U.S.C. 105); the citation requirement above is OpenFEMA's own terms of use, not a copyright license.
+License: [Public domain (US government work); OpenFEMA citation required](https://www.fema.gov/about/openfema/terms-conditions). FEMA's OpenFEMA [Terms and Conditions](https://www.fema.gov/about/openfema/terms-conditions) say: "Users should cite the specific API endpoint (including the version) either by name or preferably by URL." They also say: "Users should cite the date and preferably the time when the FEMA data are accessed, retrieved, or downloaded using the API or from the OpenFEMA site." The citation below uses the statement that the same page gives: "This product uses the Federal Emergency Management Agency's OpenFEMA API, but is not endorsed by FEMA. The Federal Government or FEMA cannot vouch for the data or analyses derived from these data after the data have been retrieved from the Agency's website(s)." The page has a warranty disclaimer: "FEMA hereby disclaims all warranties of any kind, express or implied, including without limitation the warranties of merchantability, fitness for a particular purpose, and non-infringement." [17 U.S.C. 105](https://www.copyright.gov/title17/92chap1.html) says: "Copyright protection under this title is not available for any work of the United States Government"
 
 Attribution: *Federal Emergency Management Agency (FEMA), OpenFEMA Disaster Declarations Summaries v2*
 
 Cite as: *This product uses the Federal Emergency Management Agency's OpenFEMA API, but is not endorsed by FEMA. The Federal Government or FEMA cannot vouch for the data or analyses derived from these data after the data have been retrieved from the Agency's website(s). https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2*
 
-Changes from the source: snake_case column names; a derived `county_geoid` (the raw 5-digit FIPS state+county code, kept as published, NULL for a statewide or tribal-area row) and a derived `area_scope` ('county', 'statewide' or 'tribal') added to the declarations table so a reader does not have to re-derive FEMA's own county-000 overload (see AGENTS.md). The derived county rollup asset is new: it deduplicates FEMA's own repeated rows (New England towns and similar cases listed separately under one county FIPS code), resolves the handful of retired Alaska codes this release's own data still carries where resolvable, fans a statewide declaration out to every county in that state, and excludes tribal-area rows (counted, not guessed at). Connecticut's 8 legacy county codes carry no resolution at all: the US Bureau of Labor Statistics' own technical note on the Connecticut switch (OMB approved moving from counties to planning regions in 2022, effective in published data starting with 2024) states "there is no direct mapping between the old and new counties," so those rows are kept, counted and left unmatched rather than forced onto a planning region crosswalk that does not exist. Columns marked *Derived.* are computed by this catalog; every other value is as FEMA published it.
+Changes from the source: snake_case column names, and two derived columns in the declarations table, `county_geoid` and `area_scope`. The county rollup and the crosswalk are new files that this catalog derives. Columns marked *Derived.* are computed by this catalog. Each other value is as FEMA published it.
 The producer does not endorse this mirror.

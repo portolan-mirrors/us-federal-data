@@ -1,102 +1,103 @@
 # Agent guide: MIRTA installations
 
-Points, one row per DoD installation site MIRTA's "DoD Sites - Point"
-layer carries (737 rows, FY2024 release). GeoParquet
-1.1, WKB point geometry in OGC:CRS84, a `bbox` covering column,
-Hilbert-sorted, zstd. Public domain (US government work); see
-[metadata.yaml](https://github.com/portolan-mirrors/us-federal-data/blob/main/catalog/defense/mirta_installations/.portolan/metadata.yaml) for the separate CC BY 4.0 fact
-about a different, decommissioned Esri-hosted copy of this dataset.
+One row for each point in the MIRTA layer "DoD Sites - Point". The file is
+GeoParquet 1.1 with WKB points in OGC:CRS84, a `bbox` covering column and
+zstd compression.
 
 Data: `https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_installations/mirta_installations.parquet`
 
 ## Keys between the two MIRTA collections
 
-MIRTA ships no column that reliably joins a point in
-`mirta_installations` to its boundary in `mirta_ranges`. Two columns look
-like identifiers and are not: `MIRTALOCATIONSIDPK` ("Primary Key
-Identifier") is blank on every one of the 737 point rows and
-every one of the 825 boundary rows in this release; `SDSID`
-(a GUID) is NULL on nearly every row of both. `OBJECTID` is present and
-unique within each layer, but it is an Esri service-internal row id with
-no guarantee of stability across a future release, and the two layers do
-not share it.
+No column joins a point in `mirta_installations` to its boundary in
+[`mirta_ranges`](../mirta_ranges/AGENTS.md). `source_object_id` is the
+OBJECTID of the row in its own layer. A join on `source_object_id` gives
+737 pairs, and 0 of them have the same
+site name.
+<!-- claim-check: mirta-join-object-id
+SELECT count(*) AS pairs, count(*) FILTER (WHERE lower(p.site_name) = lower(b.site_name)) AS same_name FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_installations/mirta_installations.parquet') p JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_ranges/mirta_ranges.parquet') b ON p.source_object_id = b.source_object_id HAVING pairs != 737 OR same_name != 0;
+-->
 
-The best available join is `site_name`, measured directly against this
-release:
+Join on `site_name` or with a point-in-polygon test. Measured on the two
+published files:
 
-- **Name match**: 726 of 737 unique
-  point site names (98.5%)
-  have an exact (case-insensitive) match among
-  821 unique boundary site names.
-  11 point name(s) have no boundary counterpart
-  (examples: boles system annex, bonito lake system annex, cso hunters point annex, cso ns treasure island, cso nsy mare island), and
-  95 boundary name(s) have no point counterpart
-  (examples: 1lt john a fera usarc, 1sg robert l kuhn usarc, bristol county usarc, butte usarc, cecil field nadep) -- mostly Army
-  Reserve centers and similar sites MIRTA maps as a boundary with no
-  matching point.
-- **Spatial join**: a point-in-polygon join independently matches
-  724 of 737 distinct point rows
-  to at least one boundary, as 752
-  point-boundary pairs (752 exceeds
-  724 because some points sit inside more than
-  one overlapping boundary); 725 of those
-  point-boundary pairs share the point's own `site_name`, consistent with
-  the name-based join above.
+- **Name.** 726 of 737 distinct point names
+  have an equal boundary name, with case ignored. 11 point
+  names have no boundary. Examples: Boles System Annex, Bonito Lake System Annex, CSO Hunters Point Annex, CSO NS Treasure Island, CSO NSY Mare Island.
+  95 of 821 distinct boundary names have no
+  point. 34 of those 95 are US Army Reserve sites.
+  All components: US Army Reserve 34, Army National Guard 18, US Navy 17, US Air Force 12, Air National Guard 4, US Army 3, US Marine Corps Reserve 3, US Navy Reserve 3, US Marine Corps 1.
+- **Point in polygon.** 724 of 737 points
+  are within one boundary or more. The join gives 752
+  pairs, because boundaries overlap. 725 pairs have
+  the same site name.
+<!-- claim-check: mirta-join-name-match
+WITH p AS (SELECT DISTINCT lower(site_name) AS k FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_installations/mirta_installations.parquet')), b AS (SELECT DISTINCT lower(site_name) AS k FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_ranges/mirta_ranges.parquet')) SELECT (SELECT count(*) FROM p) AS pts, (SELECT count(*) FROM b) AS poly, (SELECT count(*) FROM p JOIN b USING (k)) AS matched WHERE pts != 737 OR poly != 821 OR matched != 726;
+-->
+<!-- claim-check: mirta-join-boundary-only-top-component
+WITH p AS (SELECT DISTINCT lower(site_name) AS k FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_installations/mirta_installations.parquet')), b AS (SELECT lower(site_name) AS k, min(component) AS component FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_ranges/mirta_ranges.parquet') GROUP BY 1) SELECT count(*) AS total, count(*) FILTER (WHERE component = 'US Army Reserve') AS top FROM b ANTI JOIN p USING (k) HAVING total != 95 OR top != 34;
+-->
+<!-- claim-check: mirta-join-point-in-polygon
+SELECT count(*) AS pairs, count(DISTINCT p.source_object_id) AS points, count(*) FILTER (WHERE lower(p.site_name) = lower(b.site_name)) AS same_name FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_installations/mirta_installations.parquet') p JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_ranges/mirta_ranges.parquet') b ON ST_Within(p.geometry, b.geometry) HAVING pairs != 752 OR points != 724 OR same_name != 725;
+-->
 
-A query joining the two collections should use `site_name` (exact,
-case-insensitive match) or a point-in-polygon spatial join -- never
-`OBJECTID`, `MIRTALOCATIONSIDPK` or `SDSID`.
+Join on the name:
 
+```sql
+SELECT i.site_name, i.state, r.area_km2
+FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_installations/mirta_installations.parquet') i
+JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_ranges/mirta_ranges.parquet') r
+  ON lower(i.site_name) = lower(r.site_name)
+ORDER BY r.area_km2 DESC
+LIMIT 10;
+```
 
-## County and state join (TIGER spatial join)
+Join with a point-in-polygon test:
 
-`county_geoid` and `state_geoid` come from a point-in-polygon spatial
-join against US Census TIGER county geometry
-(`tools/lib/tiger_join.py`'s `spatial_join`), at this catalog's pinned
-TIGER vintage (2026), measured directly
-against this release: 737 of
-737 points matched a TIGER county
-(0 point(s) had no geometry to join,
-0 fell outside every county
-polygon,
-and 0 matched more than one polygon --
-this builder keeps the first match for those). `county_geoid` joins
-directly to [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) and to any other
-GEOID-keyed collection in this catalog pinned to the same vintage
-(`economy/qcew_county`, `economy/bea_regional_accounts`).
-`mirta_ranges` carries no equivalent column; see that collection's own
-AGENTS.md for why a polygon-to-county join needs a crosswalk, not a
-single column.
+```sql
+INSTALL spatial; LOAD spatial;
+SELECT i.site_name, r.site_name AS boundary_name, r.area_km2
+FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_installations/mirta_installations.parquet') i
+JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_ranges/mirta_ranges.parquet') r
+  ON ST_Within(i.geometry, r.geometry)
+ORDER BY i.site_name
+LIMIT 10;
+```
+
+## County and state columns
+
+`county_geoid` and `state_geoid` come from a point-in-polygon join to the
+[us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) county polygons of TIGER
+2026. The build measured 737 of
+737 points with a county, 0 with
+no geometry, 0 outside all county polygons
+and 0 in more than one polygon.
+`mirta:county_spatial_join` in [collection.json](collection.json) holds
+this report. `state_geoid` is the first two characters of `county_geoid`.
 
 ## Quirks a query will hit
 
-- **4 row(s)** carry `operational_status_code = 'excs'`,
-  which is not in the FeatureServer layer's own published coded-value
-  domain (`act`, `care`, `clsd`, `disp`, `envh`, `semi`, `tba`).
-  `operational_status` is NULL for these rows rather than a guessed
-  label.
-- `ISJOINTBASE`/`ISFIRRMASITE`/`ISCUI` mix casing in the raw source
-  ("No" and "no" for the same value); this builder lowercases all three
-  before converting to a nullable boolean (`tbd` becomes NULL, not
-  false). A query filtering on the *raw* FeatureServer export directly
-  (bypassing this catalog) needs a case-insensitive comparison; this
-  collection's own `is_joint_base`/`is_firrma_site`/`is_cui` columns do
-  not.
-- 2025 Army base renames may lag in the source: measured directly,
-  1 row(s) in this release carry `site_name = 'Fort Cavazos'`
-  and 0 carry `'Fort Hood'`. This collection reproduces whatever
-  name the source carries as of each build, without editorializing.
-- `component_code` is case-significant (`armyNationalGuard`, not
-  `armynationalguard`); do not lowercase it before comparing to the
-  values in the Quirks recipes below.
-- No installation in this release carries `component_code` `ussf`
-  (Space Force) or `uscg` (Coast Guard), though both codes exist in the
-  FeatureServer's own domain -- a measured absence in this release, not
-  a limitation of this catalog's schema.
+- `operational_status` is NULL on 4 rows. Their
+  `operational_status_code` is `excs`. The builder decodes the
+  code with the coded-value domain that FeatureServer layer 0
+  publishes for SITEOPERATIONALSTATUS, and the domain has no label
+  for that code. Layer 1 publishes no domain.
+<!-- claim-check: mirta-installations-status-null
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_installations/mirta_installations.parquet') WHERE operational_status IS NULL HAVING n != 4;
+-->
+- `component_code` is case-sensitive. Do not change its case before a
+  comparison. Values with an upper-case letter in this file:
+  `airNationalGuard`, `armyNationalGuard`.
+- The three flag columns are true, false or NULL. 0 rows
+  have a NULL flag in this file.
+- `site_name` holds the name that the source gives. Rows with the name
+  'Fort Cavazos': 1. Rows with the name 'Fort Hood':
+  0. The [dataset proposal](https://github.com/portolan-sdi/portolan-data/issues/99) says:
+  "The 2025 Army renames (e.g. Fort Cavazos back to Fort Hood) may lag in the source."
+- `feature_name` equals `site_name` on all 737 rows.
 
-## Recipes (all run against this release's output)
+## Recipes
 
-Installations by component, top 5:
+Installations by component:
 
 ```sql
 SELECT component, count(*) AS installations
@@ -104,7 +105,7 @@ FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/def
 GROUP BY component ORDER BY installations DESC LIMIT 5;
 ```
 
-Joint bases:
+Joint bases (11 rows):
 
 ```sql
 SELECT site_name, component, state
@@ -113,9 +114,7 @@ WHERE is_joint_base
 ORDER BY site_name;
 ```
 
-Result: 11 joint-base installation(s).
-
-Installations by state, top 5:
+Installations by state:
 
 ```sql
 SELECT state, count(*) AS installations
@@ -133,38 +132,15 @@ Result:
 | HI | 34 |
 | AL | 30 |
 
-Spatial join to the matching boundary (point-in-polygon, local files):
-
-```sql
-INSTALL spatial; LOAD spatial;
-SELECT i.site_name, r.area_km2
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_installations/mirta_installations.parquet') i
-JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_ranges/mirta_ranges.parquet') r
-  ON ST_Within(i.geometry, r.geometry)
-ORDER BY i.site_name
-LIMIT 10;
-```
-
 ## How this file was built
 
-`tools/build_mirta.py` queries both MIRTA FeatureServer layers directly
-(`https://services7.arcgis.com/n1YM8pTrFmm7L4hs/ArcGIS/rest/services/mirta/FeatureServer/0` for this collection), decodes `component_code`/
-`operational_status_code` against the layer's own published coded-value
-domains (never hand-transcribed), converts the three yes/no/tbd flag
-columns to nullable booleans, then runs `gpio sort hilbert --add-bbox
---geoparquet-version 1.1 --compression zstd`. Tiling:
+`tools/build_mirta.py` reads each row of FeatureServer layer 0
+(`https://services7.arcgis.com/n1YM8pTrFmm7L4hs/ArcGIS/rest/services/mirta/FeatureServer/0`). It decodes `component_code` and
+`operational_status_code` with the coded-value domains of that layer,
+converts the three yes/no/tbd flags to booleans, adds the county columns,
+and sorts the rows with `gpio sort hilbert`.
 
-```
-tylertoo tiles mirta_installations.parquet mirta_installations.pmtiles --layer-name installations --max-zoom auto:12 --name "MIRTA installations" --description "DoD installation point locations from MIRTA, by component, operational status and joint-base flag" --attribution "DoD DISDI MIRTA (public domain)" --no-density-drop --point-thinning 1 --include-property site_name --include-property component_code --include-property component --include-property operational_status_code --include-property operational_status --include-property is_joint_base --include-property is_firrma_site --include-property state
-```
+The builder drops these source columns. The number after each name is the count of rows, of 737, with a value other than NULL, blank text or "na": SE_ANNO_CAD_DATA 0, FEATUREDESCRIPTION 0, MEDIAID 0, MIRTALOCATIONSIDPK 0, SDSID 5.
 
-## Related collections
-
-- [`defense/mirta_ranges`](../mirta_ranges/AGENTS.md): the matching
-  boundary polygons, same release, no shared ID (see Keys above).
-- [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json): the planned target for a
-  future county spatial join.
-- [DMDC Defense Workforce
-  reports](https://dwp.dmdc.osd.mil/dwp/app/dod-data-reports/workforce-reports):
-  personnel by state, a companion table this collection does not join to
-  by any shared key.
+The PMTiles layer is `installations`. It has 9
+attributes: `component`, `component_code`, `county_geoid`, `is_firrma_site`, `is_joint_base`, `operational_status`, `operational_status_code`, `site_name`, `state`.
