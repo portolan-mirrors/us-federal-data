@@ -5,9 +5,9 @@
 The 150 largest US ports by total tonnage (**NTAD
 2024 edition**, tonnage as of **CY 2022**), ranked by USACE's
 [Waterborne Commerce Statistics
-Center](https://www.iwr.usace.army.mil/Missions/Navigation/Navigation-Data-Center/)
+Center](https://www.iwr.usace.army.mil/About/Technical-Centers/NDC-Navigation-and-Civil-Works-Decision-Support/)
 and distributed through BTS's [National Transportation Atlas Database
-(NTAD)](https://www.bts.gov/geospatial). USACE's own definition of
+(NTAD)](https://www.bts.gov/ntad). USACE's own definition of
 "principal": "the determination for the published Principal Ports is based
 upon the total tonnage for the port for the particular year, therefore the
 top 150 list can vary from year to year." Each port carries total,
@@ -139,7 +139,7 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 
 ## Source and license
 
-Producer: [United States Army Corps of Engineers (USACE)](https://www.iwr.usace.army.mil/Missions/Navigation/Navigation-Data-Center/).
+Producer: [United States Army Corps of Engineers (USACE)](https://www.iwr.usace.army.mil/About/Technical-Centers/NDC-Navigation-and-Civil-Works-Decision-Support/).
 Original source: [BTS National Transportation Atlas Database (NTAD): Principal Ports (USACE Waterborne Commerce Statistics Center)](https://doi.org/10.21949/1522248).
 - [Principal Ports 2013-Present (ROSA P archive, nine annual vintages: 2013-2016, 2018, 2019, 2022-2024)](https://doi.org/10.21949/1520847)
 - [NTAD Principal Ports live feature service (geo.dot.gov, layer 0, "principal_ports")](https://geo.dot.gov/server/rest/services/hosted/principal_ports_view/FeatureServer/0)

@@ -10,7 +10,7 @@ data.**
 
 A mirror of NCES IPEDS postsecondary institution locations and enrollment.
 
-- [`ipeds_institutions`](ipeds_institutions/AGENTS.md): built. Every US
+- [`ipeds_institutions`](ipeds_institutions/AGENTS.md): Every US
   postsecondary institution that takes federal student aid, as points,
   with sector, Carnegie classification, 12-month enrollment,
   completions and graduation rate, joined from five IPEDS survey-
@@ -18,8 +18,8 @@ A mirror of NCES IPEDS postsecondary institution locations and enrollment.
   for its join keys (`unitid`, `county_geoid`), quirks and tested
   queries — this file does not repeat them.
 
-## Status
+## Conventions
 
-One collection is published. See the [root AGENTS.md](../AGENTS.md) for
+See the [root AGENTS.md](../AGENTS.md) for
 the catalog's conventions: GEOID joins, the pinned TIGER vintage, the NULL
-suppression rule, and the phased order collections arrive in.
+suppression rule.

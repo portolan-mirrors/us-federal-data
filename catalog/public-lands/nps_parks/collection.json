@@ -529,10 +529,10 @@
     },
     {
       "rel": "related",
-      "href": "https://irmaservices.nps.gov/v3/rest/stats/visitation",
-      "type": "application/xml",
-      "title": "NPS IRMA Stats visitation API",
-      "description": "The live REST endpoint this collection's visits table is built from (`?startYear=YYYY&endYear=YYYY`, XML, no working per-unit filter — see AGENTS.md). Human-facing reports at https://irma.nps.gov/Stats/."
+      "href": "https://irmaservices.nps.gov/v3/rest/stats/help",
+      "type": "text/html",
+      "title": "NPS IRMA Stats REST service, operations list",
+      "description": "The help page of the live REST service this collection's visits table is built from. The build calls its `visitation` operation (`/v3/rest/stats/visitation?startYear=YYYY&endYear=YYYY`, XML, no working per-unit filter — see AGENTS.md); that path answers HTTP 500 without those parameters. Human-facing reports at https://irma.nps.gov/Stats/."
     }
   ],
   "table:primary_geometry": "geometry",

@@ -32,7 +32,7 @@
         "producer",
         "licensor"
       ],
-      "url": "https://www.iwr.usace.army.mil/Missions/Navigation/Navigation-Data-Center/"
+      "url": "https://www.iwr.usace.army.mil/About/Technical-Centers/NDC-Navigation-and-Civil-Works-Decision-Support/"
     },
     {
       "name": "Bureau of Transportation Statistics (BTS), National Transportation Atlas Database (NTAD)",
@@ -40,7 +40,7 @@
       "roles": [
         "licensor"
       ],
-      "url": "https://www.bts.gov/geospatial"
+      "url": "https://www.bts.gov/ntad"
     },
     {
       "name": "Portolan Mirrors",

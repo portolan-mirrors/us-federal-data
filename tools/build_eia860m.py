@@ -760,10 +760,10 @@ def _table_columns(table: pd.DataFrame, n_no_coords: int) -> list:
         "plant_name": "Plant name.",
         "plant_state": "Two-letter state or territory postal code "
             "(includes PR for Puerto Rico).",
-        "county": "County name as EIA reports it, not a FIPS code. A "
-            "spatial join to US Census TIGER counties is planned for a "
-            "later phase; do not string-match this column to a FIPS "
-            "table.",
+        "county": "County name as EIA reports it, not a FIPS code. "
+            "This collection carries no county GEOID; do not "
+            "string-match this column to a FIPS table. Use a spatial "
+            "join to US Census TIGER counties instead.",
         "balancing_authority_code": "EIA/NERC balancing authority code "
             "(for example MISO, PJM, ERCO). Not decoded in this table; "
             "see EIA's balancing authority reference at "
@@ -1023,9 +1023,9 @@ catalog.
 This is **preliminary** monthly data, explicitly not the verified annual
 record; EIA revises it without notice. Planned and canceled rows are
 proposals EIA tracks, not guarantees of what gets built. `county` is a
-name, not a FIPS code — do not string-match it to a Census county table;
-a spatial join to [us-census-tiger]({tiger_catalog_url()})
-counties is planned for a later phase of this catalog. Facilities under 1
+name, not a FIPS code — do not string-match it to a Census county table.
+This collection carries no county GEOID; join the points spatially to
+[us-census-tiger]({tiger_catalog_url()}) counties instead. Facilities under 1
 MW nameplate capacity are entirely out of scope, which understates small
 and distributed solar in particular.
 """.strip()
@@ -1070,7 +1070,7 @@ Data: `{data_url}`
 
 | Column | Use |
 |---|---|
-| `plant_id` | EIA plant code. Stable; joins to the annual Form EIA-860 and Form EIA-923 (both planned for a later phase of this catalog) on `plant_id`. |
+| `plant_id` | EIA plant code. Stable; joins to the annual Form EIA-860 and Form EIA-923 on `plant_id`. This catalog mirrors neither form; get both from EIA. |
 | `plant_id` + `generator_id` | Unique generator within this release. `generator_id` is text (for example `WT1`, `5.1`), not always numeric. |
 | `status` | `operating` / `planned` / `retired` / `canceled`. Derived by this catalog from which source sheet a row came from; not a source column. |
 
@@ -1093,7 +1093,8 @@ Data: `{data_url}`
 - `county` is a name EIA reports, never a FIPS code. Do not join it to a
   Census county table by string match; a spatial join against
   [us-census-tiger]({tiger_catalog_url()})
-  is planned, not built, in this phase.
+  counties is the correct join, and this collection does not ship one.
+  It carries no county GEOID column.
 - `nameplate_energy_capacity_mwh` and `dc_net_capacity_mw` are NULL for
   most rows because they do not apply (not a battery, not solar), not
   because a value was withheld. EIA-860M carries no disclosure-avoidance
@@ -1105,10 +1106,11 @@ Data: `{data_url}`
   which can only render points that have one.
 - Geometry is OGC:CRS84, so coordinates are degrees, not metres.
   `ST_Area` and `ST_Distance` return degrees, which no analysis wants.
-  Use `ST_Distance_Sphere` for metres, and note that it reads a point as
-  (latitude, longitude): wrap the column in `ST_FlipCoordinates` and
-  write the literal as `ST_Point(lat, lon)`, the way the recipe below
-  does.
+  Use `ST_Distance_Sphere` for metres. Run `SET geometry_always_xy = true;`
+  first, the way the recipe below does: DuckDB 2.0 refuses the function
+  until the axis order is explicit. With the setting on, a point is
+  (longitude, latitude), so the column needs no flip and the literal is
+  `ST_Point(lon, lat)`.
 - Puerto Rico rows live in the same `status` as their mainland
   counterpart (folded in from the workbook's `_PR` sheets at build time);
   filter on `plant_state = 'PR'` to isolate them, not a separate `status`
@@ -1167,12 +1169,13 @@ first so only nearby row groups are read):
 
 ```sql
 INSTALL spatial; LOAD spatial;
+SET geometry_always_xy = true;
 SELECT plant_name, technology, nameplate_capacity_mw,
-       round(ST_Distance_Sphere(ST_FlipCoordinates(geometry), ST_Point(39.74, -104.99)) / 1000, 1) AS km
+       round(ST_Distance_Sphere(geometry, ST_Point(-104.99, 39.74)) / 1000, 1) AS km
 FROM read_parquet('{data_url}')
 WHERE status = 'operating'
   AND bbox.xmin BETWEEN -106 AND -104 AND bbox.ymin BETWEEN 38.7 AND 40.7
-  AND ST_Distance_Sphere(ST_FlipCoordinates(geometry), ST_Point(39.74, -104.99)) < 50000
+  AND ST_Distance_Sphere(geometry, ST_Point(-104.99, 39.74)) < 50000
 ORDER BY km;
 ```
 

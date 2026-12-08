@@ -16,8 +16,8 @@
       },
       {
         "name": "faf5_zones_county_crosswalk.parquet",
-        "size": 48854,
-        "checksum": "12203571560595404736d778d24662817334a2f439580f23ae109602aec9c776c9f9"
+        "size": 49505,
+        "checksum": "12204a7bafa2bbfdc24968cfcba0b9f14f6163c82d242188d029a461a272dcb85402"
       },
       {
         "name": "faf5_zones_flows_joined.parquet",

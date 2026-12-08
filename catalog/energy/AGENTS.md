@@ -11,21 +11,20 @@ data.**
 Generator and mine datasets from the Energy Information Administration
 and the Mine Safety and Health Administration.
 
-- [`eia860m_generators`](eia860m_generators/AGENTS.md): built. US electric
+- [`eia860m_generators`](eia860m_generators/AGENTS.md): US electric
   generators at plants of 1 MW or greater combined capacity, from
   EIA-860M, all statuses (operating, planned, retired, canceled or
   postponed), as points. Read that collection's own
-  `AGENTS.md` for its join keys (`plant_id`, future EIA-860/EIA-923
-  joins), quirks and tested queries — this file does not repeat them.
-- [`msha_mines`](msha_mines/AGENTS.md): built. US mines from MSHA's open
+  `AGENTS.md` for its join keys (`plant_id`, which also keys EIA's own
+  Form EIA-860 and EIA-923), quirks and tested queries — this file does not repeat them.
+- [`msha_mines`](msha_mines/AGENTS.md): US mines from MSHA's open
   government data, all statuses, as points, with related employment,
   production and safety tables keyed on `mine_id`. Read that collection's
   own `AGENTS.md` for the coordinate plausibility screen, the
   no-coordinate rows, and tested queries.
 
-## Status
+## Conventions
 
-Both collections are built. See the [root
+See the [root
 AGENTS.md](../AGENTS.md) for the catalog's conventions: GEOID joins, the
-pinned TIGER vintage, the NULL suppression rule, and the phased order
-collections arrive in.
+pinned TIGER vintage and the NULL suppression rule.

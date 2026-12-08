@@ -102,9 +102,9 @@ catalog.
 This is **preliminary** monthly data, explicitly not the verified annual
 record; EIA revises it without notice. Planned and canceled rows are
 proposals EIA tracks, not guarantees of what gets built. `county` is a
-name, not a FIPS code — do not string-match it to a Census county table;
-a spatial join to [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json)
-counties is planned for a later phase of this catalog. Facilities under 1
+name, not a FIPS code — do not string-match it to a Census county table.
+This collection carries no county GEOID; join the points spatially to
+[us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) counties instead. Facilities under 1
 MW nameplate capacity are entirely out of scope, which understates small
 and distributed solar in particular.
 
@@ -128,7 +128,7 @@ Row count: 40,194 (`table:row_count` in
 | `plant_id` | int64 | EIA plant code. Stable key; joins to the annual Form EIA-860 and Form EIA-923 on plant_id. |
 | `plant_name` | string | Plant name. |
 | `plant_state` | string | Two-letter state or territory postal code (includes PR for Puerto Rico). |
-| `county` | string | County name as EIA reports it, not a FIPS code. A spatial join to US Census TIGER counties is planned for a later phase; do not string-match this column to a FIPS table. |
+| `county` | string | County name as EIA reports it, not a FIPS code. This collection carries no county GEOID; do not string-match this column to a FIPS table. Use a spatial join to US Census TIGER counties instead. |
 | `balancing_authority_code` | string | EIA/NERC balancing authority code (for example MISO, PJM, ERCO). Not decoded in this table; see EIA's balancing authority reference at https://www.eia.gov/electricity/data/eia860m/. |
 | `sector` | string | EIA sector classification (for example Electric Utility, IPP Non-CHP, Industrial CHP). |
 | `generator_id` | string | Generator identifier, unique within a plant_id. Not always numeric (for example 'WT1'); kept as text. |

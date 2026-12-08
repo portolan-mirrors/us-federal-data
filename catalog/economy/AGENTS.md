@@ -12,17 +12,16 @@ tested queries; this file stays about the sub-catalog as a whole.
 County- and area-level economic statistics from the Bureau of Labor
 Statistics and the Bureau of Economic Analysis.
 
-## Status
+## Collections
 
-- [`bea_regional_accounts`](bea_regional_accounts/AGENTS.md): built. BEA
+- [`bea_regional_accounts`](bea_regional_accounts/AGENTS.md): BEA
   county/state/region GDP and personal income, long-format, with
-  TIGER-joined county and state copies, PMTiles and six map styles. See
+  TIGER-joined county and state copies, PMTiles and map styles. See
   its own `AGENTS.md` for the GeoFIPS crosswalk and tested queries.
-- [`qcew_county`](qcew_county/AGENTS.md): built. BLS QCEW annual
+- [`qcew_county`](qcew_county/AGENTS.md): BLS QCEW annual
   averages for 2015-2025, Hive-partitioned by year, with TIGER-joined
-  county and state copies, PMTiles and five map styles. See its own
+  county and state copies, PMTiles and map styles. See its own
   `AGENTS.md` for the Connecticut boundary change and tested queries.
 
 See the [root AGENTS.md](../AGENTS.md) for the catalog's conventions:
-GEOID joins, the pinned TIGER vintage, the NULL suppression rule, and the
-phased order collections arrive in.
+GEOID joins, the pinned TIGER vintage, and the NULL suppression rule.

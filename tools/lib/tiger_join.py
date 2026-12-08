@@ -286,20 +286,25 @@ def _write_geoparquet(gdf, out: Path) -> str:
     geopandas' own `to_parquet(write_covering_bbox=True)` computes the
     same bbox covering column and valid GeoParquet 1.1 metadata using
     shapely bounds directly, with no such cap, so a joined copy at this
-    row count (thousands, not millions) uses it instead of gpio. Hilbert
-    reordering is skipped for the same reason this trades away nothing
-    meaningful at this scale: gpio's own `-v` output on this exact file
-    says so verbatim ("Hilbert sorting to GeoParquet v1.1 provides no
-    spatial filter pushdown benefit").
+    row count (thousands, not millions) uses it instead of gpio.
+
+    The rows are then reordered along a Hilbert curve with
+    ``lib.tiles.hilbert_resort`` (DuckDB ``ST_Hilbert``, which runs no
+    such stats pass). rashid's PTL-DAT-006 measures a joined copy in file
+    order, and a copy left in GEOID order fails it.
     """
+    from . import tiles as tiles_lib
+
     gdf.to_parquet(
         out, write_covering_bbox=True, schema_version="1.1.0",
         compression="zstd", compression_level=15,
     )
+    tiles_lib.hilbert_resort(out)
     return (
         f"{len(gdf)} rows written via geopandas.to_parquet "
-        "(write_covering_bbox=True, schema_version=1.1.0, zstd); no gpio "
-        "stats pass (see _write_geoparquet docstring)"
+        "(write_covering_bbox=True, schema_version=1.1.0, zstd), then "
+        "reordered along a Hilbert curve (lib.tiles.hilbert_resort); no "
+        "gpio stats pass (see _write_geoparquet docstring)"
     )
 
 

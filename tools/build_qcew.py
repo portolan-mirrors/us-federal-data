@@ -1519,7 +1519,8 @@ per year via DuckDB `COPY ... ORDER BY geoid, agglvl_code, own_code,
 industry_code`. The county and state joined copies go through
 `tools/lib/tiger_join.py`'s `join_geoid`, then write directly via
 geopandas `to_parquet(write_covering_bbox=True)` (not gpio: see
-`tiger_join._write_geoparquet`'s docstring for why). Tiling passes
+`tiger_join._write_geoparquet`'s docstring for why), then get their rows
+reordered along a Hilbert curve with DuckDB `ST_Hilbert`. Tiling passes
 `--no-collapse` to `tylertoo`, overriding this
 catalog's sparse-polygon default: counties fully tile the country at
 every zoom and should never collapse to points the way a scattered mine

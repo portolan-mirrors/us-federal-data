@@ -111,8 +111,9 @@ links:
     href: https://www.bts.gov/faf/county
     type: text/html
     title: >-
-      BTS's own FAF5 Experimental County-Level Estimates (an official
-      zone<->county product this builder could not fetch; see AGENTS.md)
+      BTS's own FAF5 Experimental County-Level Estimates (county-level
+      flow estimates, not the crosswalk; this builder could not fetch
+      it; see AGENTS.md)
 changes_note: >-
   Changes from the source: the 132 domestic zone polygons are queried
   as-is from BTS's live NTAD ArcGIS feature service (`FAF_Zone` renamed
@@ -122,13 +123,13 @@ changes_note: >-
   Wisconsin row is stripped). The 8 foreign zones (countries/continents
   FAF5 assigns import/export flows to or from) ship as a second,
   geometry-free reference asset: ORNL/FHWA publish no shape for them in
-  any FAF5 distribution this builder found. A `county_geoid` crosswalk is
-  derived spatially (largest-overlap join of this collection's own zone
-  polygons against TIGER/Line counties at the pinned vintage) because the
-  one official BTS county-level crosswalk product
-  (https://www.bts.gov/faf/county) returned HTTP 403 to every automated
-  fetch attempt in this build; see AGENTS.md for the exact method and
-  measured coverage, and the limitations section for what that means for
+  any FAF5 distribution this builder found. The `county_geoid` crosswalk
+  asset joins two official tables: the Census Bureau's county-to-CFS-area
+  list and ORNL's CFS-area-to-FAF5-zone key. Only Connecticut's planning
+  regions, which those tables predate, take a spatial largest-overlap
+  fallback against TIGER/Line counties at the pinned vintage. The
+  zone-to-county crosswalk section above gives the method and the
+  measured split between the two; the limitations section covers
   Puerto Rico, the US Virgin Islands and the other territories, which
   FAF5's domestic zone geometry does not cover at all. Columns marked
   *Derived.* are computed by this catalog; every other value is as BTS

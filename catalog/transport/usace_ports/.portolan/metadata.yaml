@@ -47,7 +47,7 @@ providers:
       Center (WCSC), ranking US ports by total tonnage and reporting
       domestic, foreign, import and export tons for the top 150.
     roles: [producer, licensor]
-    url: https://www.iwr.usace.army.mil/Missions/Navigation/Navigation-Data-Center/
+    url: https://www.iwr.usace.army.mil/About/Technical-Centers/NDC-Navigation-and-Civil-Works-Decision-Support/
   - name: Bureau of Transportation Statistics (BTS), National Transportation Atlas Database (NTAD)
     description: >-
       Distributes USACE's Principal Ports series as a hosted feature
@@ -56,7 +56,7 @@ providers:
       archive itself) through the National Transportation Library's ROSA
       P repository.
     roles: [licensor]
-    url: https://www.bts.gov/geospatial
+    url: https://www.bts.gov/ntad
 source_links:
   - key: source-rosap-archive
     rel: related

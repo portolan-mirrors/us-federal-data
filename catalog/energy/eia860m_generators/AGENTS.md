@@ -11,7 +11,7 @@ Data: `https://data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_
 
 | Column | Use |
 |---|---|
-| `plant_id` | EIA plant code. Stable; joins to the annual Form EIA-860 and Form EIA-923 (both planned for a later phase of this catalog) on `plant_id`. |
+| `plant_id` | EIA plant code. Stable; joins to the annual Form EIA-860 and Form EIA-923 on `plant_id`. This catalog mirrors neither form; get both from EIA. |
 | `plant_id` + `generator_id` | Unique generator within this release. `generator_id` is text (for example `WT1`, `5.1`), not always numeric. |
 | `status` | `operating` / `planned` / `retired` / `canceled`. Derived by this catalog from which source sheet a row came from; not a source column. |
 
@@ -34,7 +34,8 @@ Data: `https://data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_
 - `county` is a name EIA reports, never a FIPS code. Do not join it to a
   Census county table by string match; a spatial join against
   [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json)
-  is planned, not built, in this phase.
+  counties is the correct join, and this collection does not ship one.
+  It carries no county GEOID column.
 - `nameplate_energy_capacity_mwh` and `dc_net_capacity_mw` are NULL for
   most rows because they do not apply (not a battery, not solar), not
   because a value was withheld. EIA-860M carries no disclosure-avoidance
@@ -46,10 +47,11 @@ Data: `https://data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_
   which can only render points that have one.
 - Geometry is OGC:CRS84, so coordinates are degrees, not metres.
   `ST_Area` and `ST_Distance` return degrees, which no analysis wants.
-  Use `ST_Distance_Sphere` for metres, and note that it reads a point as
-  (latitude, longitude): wrap the column in `ST_FlipCoordinates` and
-  write the literal as `ST_Point(lat, lon)`, the way the recipe below
-  does.
+  Use `ST_Distance_Sphere` for metres. Run `SET geometry_always_xy = true;`
+  first, the way the recipe below does: DuckDB 2.0 refuses the function
+  until the axis order is explicit. With the setting on, a point is
+  (longitude, latitude), so the column needs no flip and the literal is
+  `ST_Point(lon, lat)`.
 - Puerto Rico rows live in the same `status` as their mainland
   counterpart (folded in from the workbook's `_PR` sheets at build time);
   filter on `plant_state = 'PR'` to isolate them, not a separate `status`
@@ -112,12 +114,13 @@ first so only nearby row groups are read):
 
 ```sql
 INSTALL spatial; LOAD spatial;
+SET geometry_always_xy = true;
 SELECT plant_name, technology, nameplate_capacity_mw,
-       round(ST_Distance_Sphere(ST_FlipCoordinates(geometry), ST_Point(39.74, -104.99)) / 1000, 1) AS km
+       round(ST_Distance_Sphere(geometry, ST_Point(-104.99, 39.74)) / 1000, 1) AS km
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/energy/eia860m_generators/eia860m_generators.parquet')
 WHERE status = 'operating'
   AND bbox.xmin BETWEEN -106 AND -104 AND bbox.ymin BETWEEN 38.7 AND 40.7
-  AND ST_Distance_Sphere(ST_FlipCoordinates(geometry), ST_Point(39.74, -104.99)) < 50000
+  AND ST_Distance_Sphere(geometry, ST_Point(-104.99, 39.74)) < 50000
 ORDER BY km;
 ```
 

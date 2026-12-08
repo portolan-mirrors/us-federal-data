@@ -21,12 +21,11 @@ assigned truck tonnage).
 `faf5_zones.faf_zone`, `faf5_flows.dms_orig`/`dms_dest`, and
 `faf5_network.FAFZONE` (renamed `faf_zone` in that collection's own
 output) are the same 3-digit domestic zone code. See
-`faf5_zones/AGENTS.md` for the derived county crosswalk this code joins
+`faf5_zones/AGENTS.md` for the county crosswalk this code joins
 through to county-level data elsewhere in this catalog, and
 `faf5_flows/AGENTS.md` for the `dms_orig`/`fr_orig` import/export quirk.
 
-## Status
+## Conventions
 
 See the [root AGENTS.md](../AGENTS.md) for the catalog's conventions:
-GEOID joins, the pinned TIGER vintage, the NULL suppression rule, and
-the phased order collections arrive in.
+GEOID joins, the pinned TIGER vintage, and the NULL suppression rule.

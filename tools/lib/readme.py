@@ -145,7 +145,7 @@ def partition_list_expr(base_url: str, year_start: int, year_end: int, filename:
     """
     return (
         f"read_parquet(list_transform(generate_series({year_start}, "
-        f"{year_end}), y -> '{base_url}' || '/year=' || y || "
+        f"{year_end}), lambda y: '{base_url}' || '/year=' || y || "
         f"'/{filename}'), hive_partitioning = true)"
     )
 
@@ -167,7 +167,7 @@ def partition_glob_query(
         "FROM read_parquet(\n"
         "  list_transform(\n"
         f"    generate_series({year_start}, {year_end}),\n"
-        f"    y -> '{base_url}' || '/year=' || y || '/{filename}'\n"
+        f"    lambda y: '{base_url}' || '/year=' || y || '/{filename}'\n"
         "  ),\n"
         "  hive_partitioning = true\n"
         ")\n"

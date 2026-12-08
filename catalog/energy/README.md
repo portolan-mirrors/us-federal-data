@@ -10,7 +10,7 @@ Mirrors two federal safety and generation datasets, grouped together because bot
 
 ## Collections
 
-Geometry and row count are measured from each built collection's own
+Geometry and row count are measured from each collection's own
 published data and `collection.json`, never hand-typed, via
 `lib.stac.catalog_table_row`:
 

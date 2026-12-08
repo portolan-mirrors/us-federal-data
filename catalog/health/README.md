@@ -22,7 +22,7 @@ published data and `collection.json`, never hand-typed:
 | [`places_zcta`](places_zcta/README.md) | none (point in a joined copy) | 32,520 | Forty modeled chronic-disease and health-outcome measures for every US ZIP Code Tabulation Area. | [Open](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/collection.json) |
 <!-- generated:collections-table:end -->
 
-All four collections are built and share the same 40 measure ids and
+All four collections share the same 40 measure ids and
 the same `2025 release` vintage. `places_tract` carries its own county's
 GEOID in `county_geoid`, so one join against `places_county` compares a
 neighborhood estimate against its county baseline; each collection's

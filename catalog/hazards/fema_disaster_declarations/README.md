@@ -123,8 +123,7 @@ comparison, as the next section shows.
 ## Declaration frequency joined to county income
 
 [`economy/bea_regional_accounts`](../../economy/bea_regional_accounts/README.md)
-(or, if that sub-catalog is not built yet when you read this,
-[`economy/qcew_county`](../../economy/qcew_county/README.md)) shares
+and [`economy/qcew_county`](../../economy/qcew_county/README.md) both share
 `county_geoid`/`geoid`. **Run this yourself** against the published
 URLs; it is not pre-computed here.
 

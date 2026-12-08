@@ -143,11 +143,12 @@ Mines within 50 km of a point (DuckDB spatial, filtering on `bbox` first):
 
 ```sql
 INSTALL spatial; LOAD spatial;
+SET geometry_always_xy = true;
 SELECT current_mine_name, commodity_group,
-       round(ST_Distance_Sphere(ST_FlipCoordinates(geometry), ST_Point(39.74, -104.99)) / 1000, 1) AS km
+       round(ST_Distance_Sphere(geometry, ST_Point(-104.99, 39.74)) / 1000, 1) AS km
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/energy/msha_mines/msha_mines.parquet')
 WHERE bbox.xmin BETWEEN -106 AND -104 AND bbox.ymin BETWEEN 38.7 AND 40.7
-  AND ST_Distance_Sphere(ST_FlipCoordinates(geometry), ST_Point(39.74, -104.99)) < 50000
+  AND ST_Distance_Sphere(geometry, ST_Point(-104.99, 39.74)) < 50000
 ORDER BY km;
 ```
 

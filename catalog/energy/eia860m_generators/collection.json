@@ -100,7 +100,7 @@
     {
       "name": "county",
       "type": "string",
-      "description": "County name as EIA reports it, not a FIPS code. A spatial join to US Census TIGER counties is planned for a later phase; do not string-match this column to a FIPS table."
+      "description": "County name as EIA reports it, not a FIPS code. This collection carries no county GEOID; do not string-match this column to a FIPS table. Use a spatial join to US Census TIGER counties instead."
     },
     {
       "name": "balancing_authority_code",

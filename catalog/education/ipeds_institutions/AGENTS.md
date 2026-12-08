@@ -171,11 +171,12 @@ Institutions within 50 km of a point (DuckDB spatial, filtering on
 
 ```sql
 INSTALL spatial; LOAD spatial;
+SET geometry_always_xy = true;
 SELECT institution_name, state,
-       round(ST_Distance_Sphere(ST_FlipCoordinates(geometry), ST_Point(42.3601, -71.0589)) / 1000, 1) AS km
+       round(ST_Distance_Sphere(geometry, ST_Point(-71.0589, 42.3601)) / 1000, 1) AS km
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/ipeds_institutions/ipeds_institutions.parquet')
 WHERE bbox.xmin BETWEEN -73 AND -69 AND bbox.ymin BETWEEN 41 AND 44
-  AND ST_Distance_Sphere(ST_FlipCoordinates(geometry), ST_Point(42.3601, -71.0589)) < 50000
+  AND ST_Distance_Sphere(geometry, ST_Point(-71.0589, 42.3601)) < 50000
 ORDER BY km;
 ```
 

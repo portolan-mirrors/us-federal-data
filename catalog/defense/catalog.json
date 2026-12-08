@@ -6,7 +6,7 @@
   ],
   "id": "us-federal-defense",
   "title": "Defense",
-  "description": "Mirrors the Department of Defense's [DISDI Military Installations, Ranges and Training Areas (MIRTA) dataset](https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html), the public point and boundary dataset for major US military sites. Two collections are built: `mirta_installations` (737 point locations) and `mirta_ranges` (825 boundary polygons), both by service component, operational status and joint-base flag. MIRTA documents itself as neither a complete list of DoD property nor a legal boundary record, a caveat each collection's own `AGENTS.md` repeats with the exact measured counts.",
+  "description": "Mirrors the Department of Defense's [DISDI Military Installations, Ranges and Training Areas (MIRTA) dataset](https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html), the public point and boundary dataset for major US military sites. The two collections are `mirta_installations` (point locations) and `mirta_ranges` (boundary polygons), both by service component, operational status and joint-base flag. MIRTA documents itself as neither a complete list of DoD property nor a legal boundary record, a caveat each collection's own `AGENTS.md` repeats with the exact measured counts.",
   "links": [
     {
       "rel": "root",

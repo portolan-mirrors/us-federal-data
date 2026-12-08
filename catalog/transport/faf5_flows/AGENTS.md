@@ -13,7 +13,7 @@ One year is one file:
 Every year in one query (HTTPS cannot glob, so build the list):
 
 ```sql
-SELECT year, count(*) FROM read_parquet(list_transform([2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2030, 2035, 2040, 2045, 2050], y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows' || '/year=' || y || '/faf5_flows.parquet'), hive_partitioning = true) GROUP BY year ORDER BY year;
+SELECT year, count(*) FROM read_parquet(list_transform([2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2030, 2035, 2040, 2045, 2050], lambda y: 'https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_flows' || '/year=' || y || '/faf5_flows.parquet'), hive_partitioning = true) GROUP BY year ORDER BY year;
 ```
 
 On object storage (`s3://`, `gs://`, `az://`), `partition:glob` expands

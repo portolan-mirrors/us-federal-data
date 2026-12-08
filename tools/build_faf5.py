@@ -1203,7 +1203,7 @@ def _faf5_partition_list_expr(base_url: str, years: list, filename: str) -> str:
     years_literal = "[" + ", ".join(str(y) for y in years) + "]"
     return (
         f"read_parquet(list_transform({years_literal}, "
-        f"y -> '{base_url}' || '/year=' || y || '/{filename}'), hive_partitioning = true)"
+        f"lambda y: '{base_url}' || '/year=' || y || '/{filename}'), hive_partitioning = true)"
     )
 
 
@@ -1220,7 +1220,7 @@ def _faf5_partition_glob_query(
         "FROM read_parquet(\n"
         "  list_transform(\n"
         f"    {years_literal},\n"
-        f"    y -> '{base_url}' || '/year=' || y || '/{filename}'\n"
+        f"    lambda y: '{base_url}' || '/year=' || y || '/{filename}'\n"
         "  ),\n"
         "  hive_partitioning = true\n"
         ")\n"

@@ -150,7 +150,7 @@ Producer: [National Park Service](https://www.nps.gov/).
 Original source: [NPS Land Resources Division boundaries and NPS Visitor Use Statistics](https://irma.nps.gov/Stats/).
 - [NPS Land Resources Division Boundary and Tract Data Service, boundary layer (ArcGIS FeatureServer)](https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/2)
 - [NPS Land Resources Division Boundary and Tract Data Service, tract (ownership) layer](https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/1)
-- [NPS IRMA Stats visitation API](https://irmaservices.nps.gov/v3/rest/stats/visitation)
+- [NPS IRMA Stats REST service, operations list](https://irmaservices.nps.gov/v3/rest/stats/help)
 
 License: [Public domain (US government work)](https://www.nps.gov/aboutus/disclaimer.htm). NPS's own disclaimer page states material the agency produces is "a work prepared by an officer or employee of the U.S. Government as part of that person's official duties" under 17 U.S.C. §§ 101, 105, and is "generally considered in the public domain." STAC has no SPDX identifier for a US-government-work dedication, so `license` is `other` with this link, the same choice this catalog's other federal sources make.
 

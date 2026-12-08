@@ -12,18 +12,18 @@ tested queries; this file stays about the sub-catalog as a whole.
 Small-area chronic disease and health-outcome estimates from the CDC
 PLACES project, 2025 release, at four geographies.
 
-## Status
+## Collections
 
-- [`places_county`](places_county/AGENTS.md): built. 3,143 rows. 40
+- [`places_county`](places_county/AGENTS.md): 40
   measures, crude and age-adjusted. Ships a persisted GeoParquet joined
-  to TIGER county geometry, PMTiles and five map styles.
-- [`places_tract`](places_tract/AGENTS.md): built. 83,522 rows. 40
+  to TIGER county geometry, PMTiles and map styles.
+- [`places_tract`](places_tract/AGENTS.md): 40
   measures, crude prevalence only. Carries `county_geoid` for joining to
   `places_county`.
-- [`places_place`](places_place/AGENTS.md): built. 29,923 rows. 40
+- [`places_place`](places_place/AGENTS.md): 40
   measures, crude and age-adjusted. The source's `isolation_*` columns
   are renamed to `loneliness_*` to match the other three collections.
-- [`places_zcta`](places_zcta/AGENTS.md): built. 32,520 rows. 40
+- [`places_zcta`](places_zcta/AGENTS.md): 40
   measures, crude prevalence only. No state or county column; the
   Kentucky/Pennsylvania gap is measured by ZIP-code range, an
   approximation flagged in its own `AGENTS.md`.
@@ -38,5 +38,4 @@ get their PMTiles and map styles from a TIGER polygon join done at
 build time, not published as a separate polygon asset.
 
 See the [root AGENTS.md](../AGENTS.md) for the catalog's conventions:
-GEOID joins, the pinned TIGER vintage, the NULL suppression rule, and the
-phased order collections arrive in.
+GEOID joins, the pinned TIGER vintage, and the NULL suppression rule.

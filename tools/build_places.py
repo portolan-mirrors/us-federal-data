@@ -1171,6 +1171,7 @@ def _build_one(collection_id: str, measures_meta: dict) -> None:
             points_path, write_covering_bbox=True, schema_version="1.1.0",
             compression="zstd", compression_level=15,
         )
+        tiles_lib.hilbert_resort(points_path)
         points_size_mb = points_path.stat().st_size / 1e6
         log(
             collection_id,

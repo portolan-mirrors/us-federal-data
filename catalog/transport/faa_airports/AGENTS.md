@@ -106,8 +106,9 @@ General Aviation all carry NULL, not a fifth code.
   majority of which are small general-aviation fields with no
   enplanement or cargo reporting requirement.
 - Geometry is OGC:CRS84 (degrees). Use `ST_Distance_Sphere` for metres,
-  and note it reads a point as (latitude, longitude): wrap the column in
-  `ST_FlipCoordinates`.
+  after `SET geometry_always_xy = true;` (DuckDB 2.0 refuses the function
+  until the axis order is explicit). With the setting on, a point is
+  (longitude, latitude).
 
 ## Recipes (all run against this release's output)
 
@@ -168,12 +169,13 @@ Airports within 50 km of a point (DuckDB spatial, filtering on `bbox` first):
 
 ```sql
 INSTALL spatial; LOAD spatial;
+SET geometry_always_xy = true;
 SELECT airport_name, state, enplanements,
-       round(ST_Distance_Sphere(ST_FlipCoordinates(geometry), ST_Point(39.74, -104.99)) / 1000, 1) AS km
+       round(ST_Distance_Sphere(geometry, ST_Point(-104.99, 39.74)) / 1000, 1) AS km
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports.parquet')
 WHERE geometry IS NOT NULL
   AND bbox.xmin BETWEEN -106 AND -104 AND bbox.ymin BETWEEN 38.7 AND 40.7
-  AND ST_Distance_Sphere(ST_FlipCoordinates(geometry), ST_Point(39.74, -104.99)) < 50000
+  AND ST_Distance_Sphere(geometry, ST_Point(-104.99, 39.74)) < 50000
 ORDER BY km;
 ```
 

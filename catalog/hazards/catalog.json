@@ -6,7 +6,7 @@
   ],
   "id": "us-federal-hazards",
   "title": "Hazards",
-  "description": "Mirrors FEMA's [OpenFEMA disaster declarations data](https://www.fema.gov/about/openfema/data-sets), the authoritative record of every federal disaster, emergency and fire-management declaration since 1953, with the counties and tribal areas each declaration covers. The built collection, `fema_disaster_declarations`, ships the declarations table plus a derived county-level rollup asset with TIGER geometry pre-joined. The all-counties placeholder FIPS `000` (which overloads both true statewide declarations and tribal/village areas), Connecticut's unresolvable legacy counties, and a handful of retired Alaska codes are documented, with measured counts, in the collection's own `AGENTS.md`.",
+  "description": "Mirrors FEMA's [OpenFEMA disaster declarations data](https://www.fema.gov/about/openfema/data-sets), the authoritative record of every federal disaster, emergency and fire-management declaration since 1953, with the counties and tribal areas each declaration covers. The collection, `fema_disaster_declarations`, ships the declarations table plus a derived county-level rollup asset with TIGER geometry pre-joined. The all-counties placeholder FIPS `000` (which overloads both true statewide declarations and tribal/village areas), Connecticut's unresolvable legacy counties, and a handful of retired Alaska codes are documented, with measured counts, in the collection's own `AGENTS.md`.",
   "links": [
     {
       "rel": "root",

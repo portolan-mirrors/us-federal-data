@@ -9,7 +9,7 @@ federal agencies, organized into eight themed sub-catalogs and keyed to
 Census GEOIDs so collections join to each other and to Census statistics.
 Every collection is converted to [GeoParquet](https://geoparquet.org/) and,
 where it has geometry worth a map, [PMTiles](https://docs.protomaps.com/pmtiles/),
-with documentation and at least five named map styles. See
+with documentation and named map styles. See
 [AGENTS.md](AGENTS.md) for how an automated client should read this
 catalog, including the join keys and the suppression convention below.
 
@@ -26,14 +26,12 @@ catalog, including the join keys and the suppression convention below.
 | [Transport](transport/README.md) | FAA, US Army Corps of Engineers, Bureau of Transportation Statistics / ORNL | `faa_airports`, `usace_ports`, `faf5_zones`, `faf5_flows`, `faf5_network` |
 | [Defense](defense/README.md) | Department of Defense (DISDI) | `mirta_installations`, `mirta_ranges` |
 
-All 18 collections are built. `energy/eia860m_generators` came first
-(Phase 1 of the build plan). `economy/qcew_county` and
-`economy/bea_regional_accounts` followed in Phase 2, which also added the
-shared TIGER GEOID join every later collection uses. Phase 3 added the
-remaining 15 collections across the other six themes. The build plan
-tracks status at [portolan-sdi/portolan-data#91](https://github.com/portolan-sdi/portolan-data/issues/91).
+Every collection named above is built and published. The collections
+table below is generated from the catalog tree, so it lists exactly what
+the catalog serves. The proposal that started this catalog is
+[portolan-sdi/portolan-data#91](https://github.com/portolan-sdi/portolan-data/issues/91).
 
-## Built collections
+## Collections
 
 Geometry and row count are measured from each collection's own
 published data and `collection.json`, never hand-typed:
@@ -82,7 +80,7 @@ boundaries. The agencies, in the order their sub-catalogs appear above:
 - [Bureau of Transportation Statistics](https://geodata.bts.gov/) and [Oak Ridge National Laboratory](https://faf.ornl.gov/faf5/) — Freight Analysis Framework 5
 - [Department of Defense, DISDI program](https://www.acq.osd.mil/eie/imr/rpid/disdi/index.html) — MIRTA
 
-None of these agencies endorses this mirror. Each collection, once built,
+None of these agencies endorses this mirror. Each collection
 carries a `rel:via` link to its own source page and states its license and
 attribution in its `collection.json` and README.
 
@@ -106,8 +104,10 @@ These apply once collections start landing; see
   suppression-eligible column is always a real measured zero.
 - **PMTiles everywhere there is geometry.** Every collection with geometry
   ships a PMTiles archive alongside its GeoParquet, built with
-  [tylertoo](https://github.com/geoparquet-io/tylertoo), and at least five
-  named MapLibre styles.
+  [tylertoo](https://github.com/geoparquet-io/tylertoo), and named
+  MapLibre styles. The count differs by collection: each `collection.json`
+  lists its styles as assets with the `style` role, and one of them also
+  carries the `default` role.
 - **County/state joined copies.** A GEOID-keyed collection (QCEW, BEA,
   PLACES county, the FEMA county rollup) also ships a county- or
   state-level GeoParquet with TIGER geometry pre-joined, so a reader who

@@ -20,7 +20,7 @@ published data and `collection.json`, never hand-typed:
 | [`qcew_county`](qcew_county/README.md) | none (multipolygon in a joined copy) | 1,281,324 | County establishments, employment and wages by NAICS sector and ownership, from BLS's quarterly census covering more than 95 percent of US jobs. | [Open](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/collection.json) |
 <!-- generated:collections-table:end -->
 
-Both collections are built. They share `geoid` and `year`, so one join
+The two collections share `geoid` and `year`, so one join
 gives GDP per covered job by county. Each README carries the recipe.
 
 See the [catalog AGENTS.md](../AGENTS.md) for the conventions collections

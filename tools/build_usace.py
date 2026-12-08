@@ -876,9 +876,9 @@ def _readme_body(vintage: str, data_year: int, stats: dict) -> str:
 The {stats['row_count']} largest US ports by total tonnage (**NTAD
 {vintage} edition**, tonnage as of **CY {data_year}**), ranked by USACE's
 [Waterborne Commerce Statistics
-Center](https://www.iwr.usace.army.mil/Missions/Navigation/Navigation-Data-Center/)
+Center](https://www.iwr.usace.army.mil/About/Technical-Centers/NDC-Navigation-and-Civil-Works-Decision-Support/)
 and distributed through BTS's [National Transportation Atlas Database
-(NTAD)](https://www.bts.gov/geospatial). USACE's own definition of
+(NTAD)](https://www.bts.gov/ntad). USACE's own definition of
 "principal": "the determination for the published Principal Ports is based
 upon the total tonnage for the port for the particular year, therefore the
 top 150 list can vary from year to year." Each port carries total,
@@ -1167,11 +1167,12 @@ so only nearby row groups are read):
 
 ```sql
 INSTALL spatial; LOAD spatial;
+SET geometry_always_xy = true;
 SELECT port_name, state, total_tons,
-       round(ST_Distance_Sphere(ST_FlipCoordinates(geometry), ST_Point(29.76, -95.37)) / 1000, 1) AS km
+       round(ST_Distance_Sphere(geometry, ST_Point(-95.37, 29.76)) / 1000, 1) AS km
 FROM read_parquet('{data_url}')
 WHERE bbox.xmin BETWEEN -97 AND -93 AND bbox.ymin BETWEEN 27.7 AND 31.7
-  AND ST_Distance_Sphere(ST_FlipCoordinates(geometry), ST_Point(29.76, -95.37)) < 50000
+  AND ST_Distance_Sphere(geometry, ST_Point(-95.37, 29.76)) < 50000
 ORDER BY km;
 ```
 

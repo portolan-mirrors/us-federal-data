@@ -17,13 +17,10 @@ PMTiles, organized into eight themed sub-catalogs: `economy/`, `energy/`
 `https://data.source.coop/portolan-mirrors/us-federal-data/catalog.json`
 (`catalog.publish.yaml`'s `public_base`).
 
-All 18 collections across the eight sub-catalogs are built. Three are
-published so far: `energy/eia860m_generators` (Phase 1 of the build
-plan), plus `economy/qcew_county` and `economy/bea_regional_accounts`
-(Phase 2). The 15 Phase 3 collections await publication. Each
-sub-catalog's own README lists its collections. Check a sub-catalog's
-`links` for `rel:child` entries before assuming a collection exists: a
-sub-catalog with none has an empty child list.
+Every collection the catalog tree links is published. Each
+sub-catalog's own README lists its collections in a table generated from
+that tree. Read a sub-catalog's `links` for `rel:child` entries to learn
+which collections exist; do not assume one from a name in prose.
 
 ## Where facts live
 
@@ -52,15 +49,13 @@ the plan's design and `tools/lib/tiger_join.py`:
 Every GEOID join in this catalog uses one pinned TIGER/Line vintage, read
 from `tiger_vintage` in `tools/sources.yaml` (this repository), not
 hand-typed per collection. `tools/lib/tiger_join.py` reads that value at
-build time. Phase 2 implemented the join, and
-`economy/qcew_county` and `economy/bea_regional_accounts` are the first
-two collections to use it. The same vintage
+build time. The same vintage
 is the one
 [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json)
 and
 [us-census-catalog](https://data.source.coop/portolan-mirrors/us-census-catalog/catalog.json)
 pin, so a join across all three catalogs never silently crosses a
-boundary-vintage line. A collection's own `AGENTS.md`, once it exists,
+boundary-vintage line. A collection's own `AGENTS.md`
 states which side of its join is unique and the unmatched-row count,
 measured against the published files.
 
@@ -100,7 +95,7 @@ SELECT year, count(*) AS rows
 FROM read_parquet(
   list_transform(
     generate_series(2015, 2025),
-    y -> 'https://.../collection/year=' || y || '/collection.parquet'
+    lambda y: 'https://.../collection/year=' || y || '/collection.parquet'
   ),
   hive_partitioning = true
 )
@@ -117,7 +112,7 @@ AGENTS.md for both forms in use.
 ## Quirks that produce silently wrong answers
 
 Each collection's own `AGENTS.md` carries its quirks (a non-WGS84
-projection, a renamed column, inconsistent casing) once it is built; this
+projection, a renamed column, inconsistent casing); this
 file stays about conventions that hold across the whole catalog. See
 [`energy/eia860m_generators`'s AGENTS.md](energy/eia860m_generators/AGENTS.md)
 for the first example: preliminary-data revisions, a status column whose

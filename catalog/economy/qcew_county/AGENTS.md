@@ -13,7 +13,7 @@ One year is one file:
 Every year in one query (HTTPS cannot glob, so build the list):
 
 ```sql
-SELECT year, count(*) FROM read_parquet(list_transform(generate_series(2015, 2025), y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county' || '/year=' || y || '/qcew_county.parquet'), hive_partitioning = true) GROUP BY year ORDER BY year;
+SELECT year, count(*) FROM read_parquet(list_transform(generate_series(2015, 2025), lambda y: 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county' || '/year=' || y || '/qcew_county.parquet'), hive_partitioning = true) GROUP BY year ORDER BY year;
 ```
 
 On object storage (`s3://`, `gs://`, `az://`), `partition:glob` expands
@@ -103,7 +103,7 @@ GROUP BY year ORDER BY year;
 Every partition, one query:
 
 ```sql
-SELECT year, count(*) FROM read_parquet(list_transform(generate_series(2015, 2025), y -> 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county' || '/year=' || y || '/qcew_county.parquet'), hive_partitioning = true) GROUP BY year ORDER BY year;
+SELECT year, count(*) FROM read_parquet(list_transform(generate_series(2015, 2025), lambda y: 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county' || '/year=' || y || '/qcew_county.parquet'), hive_partitioning = true) GROUP BY year ORDER BY year;
 ```
 
 County totals for one year:
@@ -164,7 +164,8 @@ per year via DuckDB `COPY ... ORDER BY geoid, agglvl_code, own_code,
 industry_code`. The county and state joined copies go through
 `tools/lib/tiger_join.py`'s `join_geoid`, then write directly via
 geopandas `to_parquet(write_covering_bbox=True)` (not gpio: see
-`tiger_join._write_geoparquet`'s docstring for why). Tiling passes
+`tiger_join._write_geoparquet`'s docstring for why), then get their rows
+reordered along a Hilbert curve with DuckDB `ST_Hilbert`. Tiling passes
 `--no-collapse` to `tylertoo`, overriding this
 catalog's sparse-polygon default: counties fully tile the country at
 every zoom and should never collapse to points the way a scattered mine

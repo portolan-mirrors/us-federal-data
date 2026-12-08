@@ -145,11 +145,12 @@ so only nearby row groups are read):
 
 ```sql
 INSTALL spatial; LOAD spatial;
+SET geometry_always_xy = true;
 SELECT port_name, state, total_tons,
-       round(ST_Distance_Sphere(ST_FlipCoordinates(geometry), ST_Point(29.76, -95.37)) / 1000, 1) AS km
+       round(ST_Distance_Sphere(geometry, ST_Point(-95.37, 29.76)) / 1000, 1) AS km
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/usace_ports.parquet')
 WHERE bbox.xmin BETWEEN -97 AND -93 AND bbox.ymin BETWEEN 27.7 AND 31.7
-  AND ST_Distance_Sphere(ST_FlipCoordinates(geometry), ST_Point(29.76, -95.37)) < 50000
+  AND ST_Distance_Sphere(geometry, ST_Point(-95.37, 29.76)) < 50000
 ORDER BY km;
 ```
 

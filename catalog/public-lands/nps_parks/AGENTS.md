@@ -287,9 +287,9 @@ uses each TIGER county's spatial index to shortlist candidate counties
 per unit before computing an exact geodesic intersection area, rather
 than a full unit x county overlay. Both polygon GeoParquet files are
 written with `geopandas.to_parquet(write_covering_bbox=True,
-schema_version="1.1.0")` directly (no `gpio sort hilbert`: at a few
-hundred rows there is no spatial-filter pushdown benefit, the same
-reasoning `tools/lib/tiger_join.py`'s own joined-copy writer documents).
+schema_version="1.1.0")` directly, then reordered along a Hilbert
+curve with DuckDB `ST_Hilbert` (`tools/lib/tiles.py`'s `hilbert_resort`,
+the same step `tools/lib/tiger_join.py`'s joined-copy writer runs).
 Tiling the joined copy (the exact command this build ran, including the
 tiling-only `area_km2_log10` property and its staged input file -- not
 the published `nps_parks_latest.parquet`, which does not carry that

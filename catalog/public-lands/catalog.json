@@ -6,7 +6,7 @@
   ],
   "id": "us-federal-public-lands",
   "title": "Public lands",
-  "description": "Mirrors National Park Service data served through [NPS IRMA, the Integrated Resource Management Applications data store](https://irma.nps.gov/DataStore/): park unit boundaries from the NPS Land Resources Division's boundary and tract data service, paired with monthly recreation-visit counts from NPS Visitor Use Statistics (IRMA Stats). The one built collection, `nps_parks`, pairs 437 polygon boundaries with a visits table asset and a joined copy carrying each unit's latest-year visits. NPS boundaries are administrative, not a record of land ownership, a caveat the collection's own `AGENTS.md` repeats, quoting NPS's own service description.",
+  "description": "Mirrors National Park Service data served through [NPS IRMA, the Integrated Resource Management Applications data store](https://irma.nps.gov/DataStore/): park unit boundaries from the NPS Land Resources Division's boundary and tract data service, paired with monthly recreation-visit counts from NPS Visitor Use Statistics (IRMA Stats). The one collection, `nps_parks`, pairs polygon boundaries with a visits table asset and a joined copy carrying each unit's latest-year visits. NPS boundaries are administrative, not a record of land ownership, a caveat the collection's own `AGENTS.md` repeats, quoting NPS's own service description.",
   "links": [
     {
       "rel": "root",

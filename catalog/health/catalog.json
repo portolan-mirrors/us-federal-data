@@ -6,7 +6,7 @@
   ],
   "id": "us-federal-health",
   "title": "Health",
-  "description": "Mirrors the Centers for Disease Control and Prevention's [PLACES project](https://www.cdc.gov/places/index.html), the 2025 release, which models 40 chronic-disease, risk-behavior and health-outcome measures down to small areas using Behavioral Risk Factor Surveillance System data and census estimates. PLACES ships the same 40 measures at four geographies, so this sub-catalog carries four built collections: `places_county`, `places_tract`, `places_place` and `places_zcta`, each joined to US Census TIGER/Line boundaries on its own GEOID.",
+  "description": "Mirrors the Centers for Disease Control and Prevention's [PLACES project](https://www.cdc.gov/places/index.html), the 2025 release, which models 40 chronic-disease, risk-behavior and health-outcome measures down to small areas using Behavioral Risk Factor Surveillance System data and census estimates. PLACES ships the same 40 measures at four geographies, so this sub-catalog carries four collections: `places_county`, `places_tract`, `places_place` and `places_zcta`, each joined to US Census TIGER/Line boundaries on its own GEOID.",
   "links": [
     {
       "rel": "root",
