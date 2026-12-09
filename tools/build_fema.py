@@ -1780,11 +1780,8 @@ GROUP BY 1 ORDER BY 1;"""
     ak_codes = ", ".join(f"`{c}`" for c in facts["ak_codes"])
     no_tiger = ", ".join(f"`{s}`" for s in facts["states_no_tiger"])
     crs_checks = "\n".join([
-        readme_lib.claim_check(
-            "fema-rollup-declared-crs",
-            f"SELECT DISTINCT ST_CRS(geometry) AS crs FROM "
-            f"read_parquet('{ROLLUP_URL}') WHERE ST_CRS(geometry) != "
-            f"'{facts['crs_code']}';",
+        readme_lib.crs_claim_check(
+            "fema-rollup-declared-crs", [ROLLUP_URL], facts["crs_code"],
         ),
         readme_lib.claim_check(
             "fema-setcrs-keeps-coordinates",

@@ -92,7 +92,7 @@ extent measured from the data is
 SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/energy/msha_mines/msha_mines.parquet') WHERE geometry IS NULL HAVING n != 46109;
 -->
 <!-- claim-check: msha-no-impossible-coordinate
-SELECT mine_id, ST_X(geometry) AS lon, ST_Y(geometry) AS lat FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/energy/msha_mines/msha_mines.parquet') WHERE geometry IS NOT NULL AND (ST_X(geometry) < -180 OR ST_X(geometry) > 180 OR ST_Y(geometry) < -90 OR ST_Y(geometry) > 90) LIMIT 10;
+SELECT mine_id, bbox.xmin AS lon, bbox.ymin AS lat FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/energy/msha_mines/msha_mines.parquet') WHERE geometry IS NOT NULL AND (bbox.xmin < -180 OR bbox.xmax > 180 OR bbox.ymin < -90 OR bbox.ymax > 90) LIMIT 10;
 -->
 
 ## Quick Start

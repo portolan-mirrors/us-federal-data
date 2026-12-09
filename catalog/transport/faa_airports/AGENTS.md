@@ -151,7 +151,7 @@ SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirror
   [previous years page](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger/previous_years). This release does not read
   them.
 <!-- claim-check: faa-by-year-hub-not-primary
-SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports_by_year.parquet') WHERE hub_class IS NOT NULL AND service_level IS DISTINCT FROM 'P' HAVING n != 1;
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports_by_year.parquet') WHERE hub_class IS NOT NULL AND (service_level IS NULL OR service_level != 'P') HAVING n != 1;
 -->
 
 ## Quirks

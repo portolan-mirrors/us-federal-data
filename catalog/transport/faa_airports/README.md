@@ -36,7 +36,7 @@ table stores NULL where the workbook has no hub class.
 0 row(s) have a hub class and a service level
 that is not P.
 <!-- claim-check: faa-hub-class-only-for-primary
-SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports.parquet') WHERE hub_class IS NOT NULL AND service_level IS DISTINCT FROM 'P' HAVING n != 0;
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faa_airports/faa_airports.parquet') WHERE hub_class IS NOT NULL AND (service_level IS NULL OR service_level != 'P') HAVING n != 0;
 -->
 
 **1** row(s) have a NULL `enplanements`, because

@@ -1632,12 +1632,9 @@ def _write_agents_md(
         f"{data_glob} WHERE (own_code = '0') != (agglvl_code = '70') OR "
         "(agglvl_code = '70' AND industry_code != '10') LIMIT 10;",
     )
-    crs_check = readme_lib.claim_check(
+    crs_check = readme_lib.crs_claim_check(
         "qcew-joined-copies-declared-crs",
-        f"SELECT * FROM (SELECT DISTINCT ST_CRS(geometry) AS crs FROM "
-        f"read_parquet('{county_url}') UNION SELECT DISTINCT "
-        f"ST_CRS(geometry) FROM read_parquet('{state_url}')) WHERE crs != "
-        f"'{facts['crs_code']}';",
+        [county_url, state_url], facts["crs_code"],
     )
     crs_check += "\n" + readme_lib.claim_check(
         "qcew-setcrs-keeps-coordinates",

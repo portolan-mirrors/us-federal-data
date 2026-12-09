@@ -1764,12 +1764,9 @@ ORDER BY gdp_per_capita DESC LIMIT 5;"""
         f"geoid IN (SELECT tiger_geoid FROM read_parquet('{CROSSWALK_URL}')) "
         "LIMIT 10;",
     )
-    crs_check = readme_lib.claim_check(
+    crs_check = readme_lib.crs_claim_check(
         "bea-joined-copies-declared-crs",
-        f"SELECT * FROM (SELECT DISTINCT ST_CRS(geometry) AS crs FROM "
-        f"read_parquet('{COUNTY_URL}') UNION SELECT DISTINCT "
-        f"ST_CRS(geometry) FROM read_parquet('{STATE_URL}')) WHERE crs != "
-        f"'{geo['crs_code']}';",
+        [COUNTY_URL, STATE_URL], geo["crs_code"],
     )
     crs_check += "\n" + readme_lib.claim_check(
         "bea-setcrs-keeps-coordinates",

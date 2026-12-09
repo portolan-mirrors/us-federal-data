@@ -51,7 +51,7 @@ starts with one of those state codes.
 <!-- claim-check: bea-county-geoid-count
 SELECT count(DISTINCT geoid) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet') WHERE geo_level = 'county' HAVING n != 3149;
 -->
-<!-- claim-check: bea-county-codes-with-geometry
+<!-- claim-check: bea-county-codes-having-geometry
 SELECT count(DISTINCT geoid) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts.parquet') WHERE geo_level = 'county' AND geoid IN (SELECT geoid FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/bea_regional_accounts/bea_regional_accounts_county.parquet') WHERE geometry IS NOT NULL) HAVING n != 3091;
 -->
 <!-- claim-check: bea-no-territory-county-codes

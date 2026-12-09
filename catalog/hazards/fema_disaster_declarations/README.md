@@ -93,7 +93,7 @@ LIMIT 5;
 Result: Los Angeles County (`06037`) 65, Washoe County (`32031`) 48, Chelan County (`53007`) 46, Riverside County (`06065`) 45, Oklahoma County (`40109`) 43.
 
 **Connecticut shows a false zero on the map.** The rollup has 9 Connecticut rows with geometry (`09110` to `09190`). Each has `declarations_since_2000 = 0`, and the default style draws a value below 5 in its lowest class. That 0 is false. FEMA's Connecticut county rows use other codes (`09001` to `09015`): 8 rollup rows with no geometry and a `declarations_since_2000` of 20 to 27. The latest of FEMA's Connecticut county rows has the declaration date 2024-10-24. For a Connecticut count, read the rows with no geometry.
-<!-- claim-check: fema-connecticut-rows-with-geometry-are-zero
+<!-- claim-check: fema-connecticut-rows-having-geometry-are-zero
 SELECT county_geoid, declarations_since_2000 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/hazards/fema_disaster_declarations/fema_disaster_declarations_county_rollup.parquet') WHERE county_geoid LIKE '09%' AND (geometry IS NULL) = (declarations_since_2000 = 0) LIMIT 10;
 -->
 

@@ -59,8 +59,8 @@ Rows per level in 2025:
 
   | State | Codes | Code range | First year | Last year | In county copy |
   |---|---:|---|---|---|---:|
-  | Alaska | 1 | `02270` | 2015 | 2015 | 0 |
   | Alaska | 1 | `02261` | 2015 | 2019 | 0 |
+  | Alaska | 1 | `02270` | 2015 | 2015 | 0 |
   | Alaska | 2 | `02063` to `02066` | 2020 | 2025 | 2 |
   | Connecticut | 8 | `09001` to `09015` | 2015 | 2023 | 0 |
   | Connecticut | 9 | `09110` to `09190` | 2024 | 2025 | 9 |
@@ -124,7 +124,7 @@ WHERE ST_Contains(ST_SetCRS(geometry, 'OGC:CRS84'),
                   ST_SetCRS(ST_Point(-118.24, 34.05), 'OGC:CRS84'));
 ```
 <!-- claim-check: qcew-joined-copies-declared-crs
-SELECT * FROM (SELECT DISTINCT ST_CRS(geometry) AS crs FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/qcew_county_county_joined.parquet') UNION SELECT DISTINCT ST_CRS(geometry) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/qcew_county_state_joined.parquet')) WHERE crs != 'EPSG:4269';
+SELECT 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/qcew_county_county_joined.parquet' AS file WHERE NOT EXISTS (SELECT 1 FROM parquet_kv_metadata('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/qcew_county_county_joined.parquet') WHERE decode(key) = 'geo' AND json_extract_string(decode(value), '$.columns.geometry.crs.id.authority') || ':' || json_extract_string(decode(value), '$.columns.geometry.crs.id.code') = 'EPSG:4269') UNION ALL SELECT 'https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/qcew_county_state_joined.parquet' AS file WHERE NOT EXISTS (SELECT 1 FROM parquet_kv_metadata('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/qcew_county_state_joined.parquet') WHERE decode(key) = 'geo' AND json_extract_string(decode(value), '$.columns.geometry.crs.id.authority') || ':' || json_extract_string(decode(value), '$.columns.geometry.crs.id.code') = 'EPSG:4269');
 -->
 <!-- claim-check: qcew-setcrs-keeps-coordinates
 SELECT geoid FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/qcew_county_county_joined.parquet') WHERE ST_AsWKB(geometry) != ST_AsWKB(ST_SetCRS(geometry, 'OGC:CRS84')) LIMIT 10;

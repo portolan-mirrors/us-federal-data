@@ -988,7 +988,7 @@ def _measure(con, year: int) -> dict:
     )
     s["hub_not_primary"] = one(
         "SELECT count(*) FROM t "
-        "WHERE hub_class IS NOT NULL AND service_level IS DISTINCT FROM 'P'"
+        "WHERE hub_class IS NOT NULL AND (service_level IS NULL OR service_level != 'P')"
     )
     s["bbox"] = con.execute(
         "SELECT min(ST_X(geometry)), min(ST_Y(geometry)), "
@@ -1033,7 +1033,7 @@ def _measure(con, year: int) -> dict:
     )
     s["by_year_hub_not_primary"] = rows(
         "SELECT locid, year, service_level, hub_class FROM y "
-        "WHERE hub_class IS NOT NULL AND service_level IS DISTINCT FROM 'P' "
+        "WHERE hub_class IS NOT NULL AND (service_level IS NULL OR service_level != 'P') "
         "ORDER BY 2, 1"
     )
     years = [r[0] for r in s["year_rows"]]
@@ -1519,7 +1519,7 @@ def _readme_body(stats: dict) -> str:
     hub_check = readme_lib.claim_check(
         "faa-hub-class-only-for-primary",
         f"SELECT count(*) AS n FROM read_parquet('{data_url}') WHERE "
-        "hub_class IS NOT NULL AND service_level IS DISTINCT FROM 'P' "
+        "hub_class IS NOT NULL AND (service_level IS NULL OR service_level != 'P') "
         f"HAVING n != {stats['hub_not_primary']};",
     )
     no_coords_check = readme_lib.claim_check(
@@ -1753,7 +1753,7 @@ def _write_agents_md(stats: dict, coll: dict) -> None:
     hub_exception_check = readme_lib.claim_check(
         "faa-by-year-hub-not-primary",
         f"SELECT count(*) AS n FROM read_parquet('{by_year_url}') WHERE "
-        "hub_class IS NOT NULL AND service_level IS DISTINCT FROM 'P' "
+        "hub_class IS NOT NULL AND (service_level IS NULL OR service_level != 'P') "
         f"HAVING n != {len(hub_rows)};",
     )
     mismatch_text = (

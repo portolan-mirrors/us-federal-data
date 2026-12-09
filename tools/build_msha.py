@@ -1333,10 +1333,10 @@ extent measured from the data is
 )}
 {readme_lib.claim_check(
     "msha-no-impossible-coordinate",
-    "SELECT mine_id, ST_X(geometry) AS lon, ST_Y(geometry) AS lat FROM "
+    "SELECT mine_id, bbox.xmin AS lon, bbox.ymin AS lat FROM "
     f"read_parquet('{DATA_URL}') WHERE geometry IS NOT NULL AND "
-    "(ST_X(geometry) < -180 OR ST_X(geometry) > 180 OR ST_Y(geometry) < -90 "
-    "OR ST_Y(geometry) > 90) LIMIT 10;",
+    "(bbox.xmin < -180 OR bbox.xmax > 180 OR bbox.ymin < -90 "
+    "OR bbox.ymax > 90) LIMIT 10;",
 )}
 
 ## Quick Start

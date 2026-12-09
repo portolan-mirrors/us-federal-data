@@ -39,12 +39,12 @@ SELECT n FROM (SELECT count(DISTINCT state_abbr) AS n FROM read_parquet('https:/
 -->
 
 **Measures with no estimate.** 7,816 of the 29,923 rows have no estimate for one or more measures.
-<!-- claim-check: places-rows-with-a-null
+<!-- claim-check: places-rows-having-a-null
 SELECT n FROM (SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_place/places_place.parquet') WHERE COLUMNS('_crudeprev$') IS NOT NULL) WHERE n != 22107;
 -->
 
 By state: in KY and PA, 35 of the 40 measures have no estimate on any row; in CO, FL, OR, SD, TN, TX, VT, WA and WY, 7 of the 40 measures have no estimate on any row. In each other state, each measure has an estimate on one or more rows.
-<!-- claim-check: places-measures-with-no-estimate-by-state
+<!-- claim-check: places-measures-having-no-estimate-by-state
 SELECT state_abbr, k FROM (
   SELECT state_abbr, count(*) FILTER (WHERE est = 0) AS k
   FROM (SELECT state_abbr, col, count(v) AS est

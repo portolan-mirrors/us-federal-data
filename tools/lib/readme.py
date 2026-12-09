@@ -105,7 +105,38 @@ def claim_check(label: str, sql: str) -> str:
     by hand, so a later ``--docs-only`` rerun keeps the check. Extracted
     and run, in both local and live mode, by ``tests/test_claims.py``.
     """
-    return f"<!-- claim-check: {label}\n{sql.strip()}\n-->"
+    return f"<!-- claim-check: {_safe_label(label)}\n{sql.strip()}\n-->"
+
+
+def _safe_label(label: str) -> str:
+    """`label` without a bare SQL keyword.
+
+    The catalog grader reads a check from the first SELECT or WITH word in
+    the comment. A label such as ``rows-with-geometry`` starts the query
+    at the label. This function replaces those two words.
+    """
+    label = re.sub(r"\bwith\b", "having", label, flags=re.IGNORECASE)
+    return re.sub(r"\bselect\b", "pick", label, flags=re.IGNORECASE)
+
+
+def crs_claim_check(label: str, urls: list, crs_code: str) -> str:
+    """A claim-check that each GeoParquet file in `urls` declares `crs_code`.
+
+    The query reads the ``geo`` key of the Parquet footer. It needs no
+    extension, and its result does not depend on the DuckDB version.
+    `crs_code` has the form ``EPSG:4269``.
+    """
+    parts = []
+    for url in urls:
+        parts.append(
+            f"SELECT '{url}' AS file WHERE NOT EXISTS (SELECT 1 FROM "
+            f"parquet_kv_metadata('{url}') WHERE decode(key) = 'geo' AND "
+            "json_extract_string(decode(value), "
+            "'$.columns.geometry.crs.id.authority') || ':' || "
+            "json_extract_string(decode(value), "
+            f"'$.columns.geometry.crs.id.code') = '{crs_code}')"
+        )
+    return claim_check(label, " UNION ALL ".join(parts) + ";")
 
 
 def schema_table(columns: list, families: list | None = None) -> str:

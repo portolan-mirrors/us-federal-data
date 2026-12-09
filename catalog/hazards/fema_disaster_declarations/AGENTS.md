@@ -168,7 +168,7 @@ WHERE ST_Contains(ST_SetCRS(geometry, 'OGC:CRS84'),
                   ST_SetCRS(ST_Point(-118.24, 34.05), 'OGC:CRS84'));
 ```
 <!-- claim-check: fema-rollup-declared-crs
-SELECT DISTINCT ST_CRS(geometry) AS crs FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/hazards/fema_disaster_declarations/fema_disaster_declarations_county_rollup.parquet') WHERE ST_CRS(geometry) != 'EPSG:4269';
+SELECT 'https://data.source.coop/portolan-mirrors/us-federal-data/hazards/fema_disaster_declarations/fema_disaster_declarations_county_rollup.parquet' AS file WHERE NOT EXISTS (SELECT 1 FROM parquet_kv_metadata('https://data.source.coop/portolan-mirrors/us-federal-data/hazards/fema_disaster_declarations/fema_disaster_declarations_county_rollup.parquet') WHERE decode(key) = 'geo' AND json_extract_string(decode(value), '$.columns.geometry.crs.id.authority') || ':' || json_extract_string(decode(value), '$.columns.geometry.crs.id.code') = 'EPSG:4269');
 -->
 <!-- claim-check: fema-setcrs-keeps-coordinates
 SELECT county_geoid FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/hazards/fema_disaster_declarations/fema_disaster_declarations_county_rollup.parquet') WHERE ST_AsWKB(geometry) != ST_AsWKB(ST_SetCRS(geometry, 'OGC:CRS84')) LIMIT 10;

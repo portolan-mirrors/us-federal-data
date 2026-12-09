@@ -36,7 +36,7 @@ The [Health README](../README.md#limits-shared-by-all-four-collections) has the 
 **Coverage.** This table has no state column. 1,271 of the 33,791 TIGER/Line 2026 `zcta` features have no row. [AGENTS.md](AGENTS.md#measured-tiger-join) has the detail.
 
 **Measures with no estimate.** 8,383 of the 32,520 rows have no estimate for one or more measures.
-<!-- claim-check: places-rows-with-a-null
+<!-- claim-check: places-rows-having-a-null
 SELECT n FROM (SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta.parquet') WHERE COLUMNS('_crudeprev$') IS NOT NULL) WHERE n != 24137;
 -->
 

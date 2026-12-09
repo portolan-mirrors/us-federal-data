@@ -18,7 +18,7 @@ have a tonnage value for at least one of the model years 2017, 2022 and 2050. Th
 <!-- claim-check: faf5-network-row-count
 SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/faf5_network.parquet') HAVING n != 487394;
 -->
-<!-- claim-check: faf5-network-with-tonnage-count
+<!-- claim-check: faf5-network-having-tonnage-count
 SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/faf5_network.parquet') WHERE tot_tons_2017 IS NOT NULL OR tot_tons_2022 IS NOT NULL OR tot_tons_2050 IS NOT NULL HAVING n != 316070;
 -->
 
