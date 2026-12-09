@@ -2,8 +2,18 @@
 
 `https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/faf5_network.parquet`
 
-GeoParquet 1.1 in OGC:CRS84, 487,394 links, one row for each
-link.
+GeoParquet 1.1 in OGC:CRS84, one row for each link. The coordinates are
+longitude and latitude in degrees. For a length or a distance in metres,
+run `SET geometry_always_xy = true;` and then use a spheroid function
+such as `ST_Length_Spheroid`, or project the geometry first. DuckDB 2.0
+stops with an error if the setting is absent.
+<!-- claim-check: faf5-network-crs84-degrees
+SELECT 'crs key' WHERE NOT EXISTS (
+  SELECT 1 FROM parquet_kv_metadata('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/faf5_network.parquet')
+  WHERE decode(key) = 'geo' AND json_extract(decode(value), '$.columns.geometry.crs') IS NULL)
+UNION ALL
+SELECT 'bbox outside degrees' FROM (SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/faf5_network.parquet') WHERE bbox.xmin < -180 OR bbox.xmax > 180 OR bbox.ymin < -90 OR bbox.ymax > 90) WHERE n != 0;
+-->
 
 ## Keys
 
@@ -45,6 +55,27 @@ Topology Direction" and the "BA Topology Direction".
 - `road_name` can be NULL.
 - The file has no column for 2030 and no commodity detail. The README
   section "Limitations" gives the scope.
+- `class_description` is free text. On 782 links it is not the text that the BTS data dictionary gives for `class_code`, in 23 pairs of code and text. The largest are 'Turn Lane' for code 18 (302 links), 'Non-Freeway Interstate (Alaska)' for code 13 (200 links) and 'Ferry' for code 41 (191 links). Code 16 has 11 texts, for example 'Frontage/Servise Road'. The file has 31 texts for 16 codes. Group and filter on `class_code`, and read the name from the README Schema table.
+<!-- claim-check: faf5-network-class-description-text
+SELECT 'totals' FROM (
+  SELECT count(*) FILTER (WHERE coalesce(t.class_description, '') != coalesce(d.name, '')) AS differs,
+         count(DISTINCT (t.class_code, t.class_description)) FILTER (WHERE coalesce(t.class_description, '') != coalesce(d.name, '')) AS pairs,
+         count(DISTINCT t.class_description) AS texts,
+         count(DISTINCT t.class_code) AS codes,
+         count(DISTINCT t.class_description) FILTER (WHERE t.class_code = 16) AS most
+  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/faf5_network.parquet') t
+  LEFT JOIN (VALUES (11, 'Interstate Highway'), (12, 'Other Controlled Access Highway'), (13, 'Non-Controlled Access Interstate (Alaska only)'), (14, 'Arterial or Major Collector'), (15, 'Local Road'), (16, 'Frontage/Service Road'), (17, 'Traffic Circle'), (18, 'Turn Lane/Crossover'), (19, 'Facility Access/Circulator Road'), (21, 'System Ramp'), (22, 'Ramp'), (23, 'Collector/Distributor Lane'), (33, 'Express Lane'), (36, 'Administrative/Service Road'), (41, 'Ferry Route'), (50, 'Centroid Connector')) AS d(code, name) ON d.code = t.class_code
+  WHERE t.class_code IS NOT NULL)
+WHERE differs != 782 OR pairs != 23 OR texts != 31 OR codes != 16 OR most != 11
+UNION ALL
+SELECT 'example' FROM (
+  SELECT doc.n AS documented, count(t.class_code) AS measured
+  FROM (VALUES (18, 'Turn Lane', 302), (13, 'Non-Freeway Interstate (Alaska)', 200), (41, 'Ferry', 191), (16, 'Frontage/Servise Road', -1)) AS doc(code, name, n)
+  LEFT JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/faf5_network.parquet') t
+    ON t.class_code = doc.code AND t.class_description = doc.name
+  GROUP BY doc.code, doc.name, doc.n)
+WHERE measured = 0 OR (documented != -1 AND documented != measured);
+-->
 
 ## Recipes
 
@@ -68,25 +99,26 @@ Result:
 | 633911 | NULL | TX | 82,258 |
 | 633880 | CLINTON DR | TX | 81,012 |
 
-Links with no tonnage value in any year, by class:
+Links with no tonnage value in any year, by class code. `mode` gives the
+most frequent `class_description` of each code:
 
 ```sql
 INSTALL spatial; LOAD spatial;
-SELECT class_description, count(*) AS links
+SELECT class_code, mode(class_description) AS usual_description, count(*) AS links
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/faf5_network/faf5_network.parquet')
 WHERE tot_tons_2017 IS NULL AND tot_tons_2022 IS NULL AND tot_tons_2050 IS NULL
-GROUP BY 1 ORDER BY links DESC, 1 LIMIT 5;
+GROUP BY class_code ORDER BY links DESC, class_code LIMIT 5;
 ```
 
 Result:
 
-| class_description | links |
-|---|---:|
-| Ramp | 76,230 |
-| Arterial or Major Collector | 72,905 |
-| Frontage/Service Road | 6,367 |
-| Other Controlled Access Highway | 5,611 |
-| System Ramp | 4,333 |
+| class_code | usual_description | links |
+|---|---|---:|
+| 22 | Ramp | 76,230 |
+| 14 | Arterial or Major Collector | 72,898 |
+| 16 | Frontage/Service Road | 6,402 |
+| 12 | Other Controlled Access Highway | 5,611 |
+| 21 | System Ramp | 4,333 |
 
 Largest growth from 2017 to 2050, thousand tons:
 

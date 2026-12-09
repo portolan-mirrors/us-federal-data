@@ -14,7 +14,7 @@ suppression columns and how to read a partitioned collection.
 ## Sub-catalogs
 
 Producers are the `providers` that each collection's `collection.json`
-names. Each source link is a `via` link from the same file.
+names. Each source link is a `via` or `related` link from the same file.
 
 | Sub-catalog | Producers | Source |
 |---|---|---|

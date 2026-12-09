@@ -174,9 +174,8 @@ SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirror
   funds)." ([source](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger))
 - `county_name` is the NTAD name. `county_geoid` comes from a
   point-in-polygon join to TIGER/Line 2026
-  counties. Of 1,677 points,
-  2 are in no county polygon
-  (`4Z7`, `AWK`).
+  counties. 2 point(s) are in no county
+  polygon (`4Z7`, `AWK`).
 - 0 airport(s) have no NTAD record and a
   NULL geometry (none).
 - Geometry is OGC:CRS84 in degrees. For a distance in metres, run

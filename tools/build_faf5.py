@@ -2744,6 +2744,58 @@ NETWORK_CODED = {
 ZONE_JOIN_SECTION = 'README section "Join to the zones"'
 
 
+def _class_text_facts(con) -> dict:
+    """Compare `class_description` with the dictionary text of `class_code`.
+
+    `con` has the view `n` on the file. A pair differs when the text of a
+    row is not the text that the BTS data dictionary gives for its code.
+    """
+    table = load_network_dictionary()[NETWORK_CODED["class_code"]]["codes"]
+    pairs = con.execute(
+        "SELECT class_code, class_description, count(*) FROM n "
+        "WHERE class_code IS NOT NULL GROUP BY 1, 2 ORDER BY 3 DESC, 1, 2"
+    ).fetchall()
+    differs = [
+        (code, text, n) for code, text, n in pairs
+        if (text or "") != (table.get(_code(code)) or "")
+    ]
+    texts_of: dict = {}
+    for code, text, _ in pairs:
+        texts_of.setdefault(code, []).append(text)
+    most_code = max(texts_of, key=lambda code: (len(texts_of[code]), -code))
+    return {
+        "table": table,
+        "n_differs": sum(n for _, _, n in differs),
+        "n_pairs_differ": len(differs),
+        "examples": differs[:3],
+        "n_codes": len(texts_of),
+        "n_texts": len({text for _, text, _ in pairs if text is not None}),
+        "most_code": most_code,
+        "most_code_texts": len(texts_of[most_code]),
+        "most_code_example": next(
+            (text for code, text, _ in differs if code == most_code), None
+        ),
+    }
+
+
+def _network_crs_facts(con) -> dict:
+    """Read the CRS state of the geometry column and the bbox range.
+
+    A GeoParquet file with no `crs` key for a column is in OGC:CRS84.
+    """
+    path = (NETWORK_DIR / "faf5_network.parquet").as_posix()
+    no_crs_key = con.execute(
+        f"SELECT count(*) FROM parquet_kv_metadata('{path}') WHERE "
+        "decode(key) = 'geo' AND json_extract(decode(value), "
+        "'$.columns.geometry.crs') IS NULL"
+    ).fetchone()[0] == 1
+    n_outside = con.execute(
+        "SELECT count(*) FROM n WHERE bbox.xmin < -180 OR bbox.xmax > 180 "
+        "OR bbox.ymin < -90 OR bbox.ymax > 90"
+    ).fetchone()[0]
+    return {"no_crs_key": no_crs_key, "n_outside_degrees": n_outside}
+
+
 def _measure_network(con) -> dict:
     """Measure the published faf5_network file. The docs show these
     values. `con` has the view `n` on the file."""
@@ -2819,6 +2871,8 @@ def _measure_network(con) -> dict:
         "n_county_null": n_county_null, "per_column": per_column,
         "n_sum_differs": n_sum_differs, "codes": codes, "growth": growth,
         "no_year": no_year, "bbox": list(bbox),
+        "class_text": _class_text_facts(con),
+        "crs": _network_crs_facts(con),
     }
 
 
@@ -2882,7 +2936,11 @@ def _network_columns(m: dict, nd: dict) -> list:
         "road_name": quote("Road_Name"),
         "sign_route": quote("Sign_Rte"),
         "class_code": coded("class_code"),
-        "class_description": quote("Class_Description"),
+        "class_description": quote("Class_Description") + (
+            " Free text. It does not always equal the dictionary text of "
+            "class_code: group on class_code. The agent guide has the counts."
+            if m["class_text"]["n_differs"] else ""
+        ),
         "state": quote("STATE"),
         "state_fips": quote("STFIPS"),
         "county_name": quote("County_Name"),
@@ -3182,14 +3240,17 @@ def _write_network_agents_md(m: dict, con) -> None:
     )
     no_tonnage_sql = (
         "INSTALL spatial; LOAD spatial;\n"
-        "SELECT class_description, count(*) AS links\n"
+        "SELECT class_code, mode(class_description) AS usual_description, count(*) AS links\n"
         f"FROM read_parquet('{data_url}')\n"
         f"WHERE {m['no_year']}\n"
-        "GROUP BY 1 ORDER BY links DESC, 1 LIMIT 5;"
+        "GROUP BY class_code ORDER BY links DESC, class_code LIMIT 5;"
     )
     no_tonnage_table = _md_table(
-        ["class_description", "links"],
-        [(_null_text(c), f"{n:,}") for c, n in _doc_sql_rows(con, no_tonnage_sql)], "lr",
+        ["class_code", "usual_description", "links"],
+        [
+            (_null_text(None if c is None else _code(c)), _null_text(d), f"{n:,}")
+            for c, d, n in _doc_sql_rows(con, no_tonnage_sql)
+        ], "llr",
     )
     growth_sql = (
         "INSTALL spatial; LOAD spatial;\n"
@@ -3221,12 +3282,85 @@ def _write_network_agents_md(m: dict, con) -> None:
     )
     coded = ", ".join(f"`{c}`" for c in NETWORK_CODED)
 
+    crs = m["crs"]
+    if not crs["no_crs_key"] or crs["n_outside_degrees"]:
+        raise ValueError(
+            "faf5_network: the file has a crs key or a bbox outside the "
+            "degree range; read the CRS again and correct the AGENTS.md intro"
+        )
+    crs_check = readme_lib.claim_check(
+        "faf5-network-crs84-degrees",
+        "SELECT 'crs key' WHERE NOT EXISTS (\n"
+        f"  SELECT 1 FROM parquet_kv_metadata('{data_url}')\n"
+        "  WHERE decode(key) = 'geo' AND json_extract(decode(value), "
+        "'$.columns.geometry.crs') IS NULL)\n"
+        "UNION ALL\n"
+        f"SELECT 'bbox outside degrees' FROM (SELECT count(*) AS n FROM read_parquet('{data_url}') "
+        "WHERE bbox.xmin < -180 OR bbox.xmax > 180 OR bbox.ymin < -90 "
+        "OR bbox.ymax > 90) WHERE n != 0;",
+    )
+
+    ct = m["class_text"]
+    class_quirk = class_check = ""
+    if ct["n_differs"]:
+        def sql_text(value: str) -> str:
+            return "'" + value.replace("'", "''") + "'"
+
+        def shown(code, text, n) -> str:
+            return f"'{text}' for code {_code(code)} ({_count(n, 'link')})"
+
+        class_quirk = (
+            "\n- `class_description` is free text. On "
+            f"{_count(ct['n_differs'], 'link')} it is not the text that the "
+            "BTS data dictionary gives for `class_code`, in "
+            f"{ct['n_pairs_differ']} pairs of code and text. The largest "
+            f"are {_join_words([shown(*e) for e in ct['examples']])}. "
+            f"Code {_code(ct['most_code'])} has {ct['most_code_texts']} "
+            f"texts, for example '{ct['most_code_example']}'. The file has "
+            f"{ct['n_texts']} texts for {ct['n_codes']} codes. Group and "
+            "filter on `class_code`, and read the name from the README "
+            "Schema table."
+        )
+        dictionary = ", ".join(
+            f"({code}, {sql_text(text)})" for code, text in ct["table"].items()
+        )
+        examples = ", ".join(
+            f"({_code(code)}, {sql_text(text)}, {n})" for code, text, n in ct["examples"]
+        )
+        class_check = "\n" + readme_lib.claim_check(
+            "faf5-network-class-description-text",
+            "SELECT 'totals' FROM (\n"
+            "  SELECT count(*) FILTER (WHERE coalesce(t.class_description, '') != coalesce(d.name, '')) AS differs,\n"
+            "         count(DISTINCT (t.class_code, t.class_description)) FILTER (WHERE coalesce(t.class_description, '') != coalesce(d.name, '')) AS pairs,\n"
+            "         count(DISTINCT t.class_description) AS texts,\n"
+            "         count(DISTINCT t.class_code) AS codes,\n"
+            f"         count(DISTINCT t.class_description) FILTER (WHERE t.class_code = {_code(ct['most_code'])}) AS most\n"
+            f"  FROM read_parquet('{data_url}') t\n"
+            f"  LEFT JOIN (VALUES {dictionary}) AS d(code, name) ON d.code = t.class_code\n"
+            "  WHERE t.class_code IS NOT NULL)\n"
+            f"WHERE differs != {ct['n_differs']} OR pairs != {ct['n_pairs_differ']} "
+            f"OR texts != {ct['n_texts']} OR codes != {ct['n_codes']} "
+            f"OR most != {ct['most_code_texts']}\n"
+            "UNION ALL\n"
+            "SELECT 'example' FROM (\n"
+            "  SELECT doc.n AS documented, count(t.class_code) AS measured\n"
+            f"  FROM (VALUES {examples}, ({_code(ct['most_code'])}, {sql_text(ct['most_code_example'])}, -1)) AS doc(code, name, n)\n"
+            f"  LEFT JOIN read_parquet('{data_url}') t\n"
+            "    ON t.class_code = doc.code AND t.class_description = doc.name\n"
+            "  GROUP BY doc.code, doc.name, doc.n)\n"
+            "WHERE measured = 0 OR (documented != -1 AND documented != measured);",
+        )
+
     text = f"""# Agent guide: FAF5 network
 
 `{data_url}`
 
-GeoParquet 1.1 in OGC:CRS84, {m['row_count']:,} links, one row for each
-link.
+GeoParquet 1.1 in OGC:CRS84, one row for each link. The coordinates are
+longitude and latitude in degrees. For a length or a distance in metres,
+run `SET geometry_always_xy = true;` and then use a spheroid function
+such as `ST_Length_Spheroid`, or project the geometry first. DuckDB 2.0
+stops with an error if the setting is absent.
+{crs_check}
 
 ## Keys
 
@@ -3263,7 +3397,7 @@ Topology Direction" and the "BA Topology Direction".
   `class_code != 50` to leave them out.
 - `road_name` can be NULL.
 - The file has no column for 2030 and no commodity detail. The README
-  section "Limitations" gives the scope.
+  section "Limitations" gives the scope.{class_quirk}{class_check}
 
 ## Recipes
 
@@ -3277,7 +3411,8 @@ Result:
 
 {heavy_table}
 
-Links with no tonnage value in any year, by class:
+Links with no tonnage value in any year, by class code. `mode` gives the
+most frequent `class_description` of each code:
 
 ```sql
 {no_tonnage_sql}

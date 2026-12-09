@@ -7,7 +7,8 @@ Coal and metal/non-metal mines from the Mines data set on the
 of the US Mine Safety and Health Administration
 ([MSHA](https://www.msha.gov/)). That page states: "The Mine dataset lists
 all Coal and Metal/Non-Metal mines under MSHA's jurisdiction since
-1/1/1970." This release holds **92,144 mines** as points with
+1/1/1970." This copy, read from MSHA on 2026-12-04, holds
+**92,144 mines** as points with
 status, commodity, operator, type (Surface, Underground, Facility)
 and coordinates where MSHA reports a usable one. Two related tables join
 on `mine_id`: `employment_production` and `safety`. Read the

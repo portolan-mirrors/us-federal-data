@@ -17,13 +17,36 @@ SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirror
 INSTALL httpfs; LOAD httpfs;
 SELECT geoid, total_population, diabetes_crudeprev
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta.parquet')
-ORDER BY diabetes_crudeprev DESC NULLS LAST
+ORDER BY diabetes_crudeprev DESC NULLS LAST, geoid
 LIMIT 10;
 ```
 
+Result:
+
+| geoid | total_population | diabetes_crudeprev |
+|---|---|---|
+| 39193 | 510 | 40.7 |
+| 90073 | 936 | 36.9 |
+| 90822 | 54 | 35.5 |
+| 45428 | 303 | 35.3 |
+| 36723 | 220 | 34.3 |
+| 29046 | 71 | 32.2 |
+| 75886 | 2,959 | 31.7 |
+| 53295 | 114 | 31.5 |
+| 38740 | 393 | 31.3 |
+| 44510 | 2,034 | 31.0 |
+<!-- claim-check: places-quick-start-result
+SELECT geoid, diabetes_crudeprev FROM (
+SELECT geoid, total_population, diabetes_crudeprev
+FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta.parquet')
+ORDER BY diabetes_crudeprev DESC NULLS LAST, geoid
+LIMIT 10)
+WHERE (geoid, diabetes_crudeprev) NOT IN (VALUES ('39193', 40.7), ('90073', 36.9), ('90822', 35.5), ('45428', 35.3), ('36723', 34.3), ('29046', 32.2), ('75886', 31.7), ('53295', 31.5), ('38740', 31.3), ('44510', 31.0));
+-->
+
 ## Points copy, PMTiles and styles
 
-The `points` asset, `places_zcta_points.parquet`, is a GeoParquet file with one point per row and these columns: `geoid`, `total_population`, `diabetes_crudeprev`, `mhlth_crudeprev`, `access2_crudeprev`, `foodinsecu_crudeprev`, `ci_width`. The PMTiles polygons come from a TIGER/Line 2026 `zcta` join that the build makes for the tiles and does not publish as a file. The five map styles draw those polygons.
+The `points` asset, `places_zcta_points.parquet`, is a GeoParquet file with one point per row and these columns: `geoid`, `total_population`, `diabetes_crudeprev`, `mhlth_crudeprev`, `access2_crudeprev`, `foodinsecu_crudeprev`, `ci_width`. `table:columns` of the `points` asset in [collection.json](collection.json) describes each column. The PMTiles polygons come from a TIGER/Line 2026 `zcta` join that the build makes for the tiles and does not publish as a file. The five map styles draw those polygons.
 
 ## Suggested uses
 
@@ -31,7 +54,7 @@ The `points` asset, `places_zcta_points.parquet`, is a GeoParquet file with one 
 
 ## Limitations
 
-The [Health README](../README.md#limits-shared-by-all-four-collections) has the limits that the four PLACES tables share. These are the limits of this table.
+The [Health README](../README.md#limits-shared-by-all-four-collections) has the limits that the four PLACES tables share.
 
 **Coverage.** This table has no state column. 1,271 of the 33,791 TIGER/Line 2026 `zcta` features have no row. [AGENTS.md](AGENTS.md#measured-tiger-join) has the detail.
 
@@ -40,9 +63,9 @@ The [Health README](../README.md#limits-shared-by-all-four-collections) has the 
 SELECT n FROM (SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta.parquet') WHERE COLUMNS('_crudeprev$') IS NOT NULL) WHERE n != 24137;
 -->
 
-A NULL is no estimate: never `COALESCE` a measure column to 0. [AGENTS.md](AGENTS.md#measured-gaps) has the table by measure and an approximation of the states by ZCTA code range.
+[AGENTS.md](AGENTS.md#measured-gaps) has the table by measure and an approximation of the states by ZCTA code range. Read the [NULL rule](../AGENTS.md#null-values) before you fill or count a missing value.
 
-**Prevalence variant.** This table has no `_adjprev` and no `_adj95ci` column, and its maps use crude prevalence. The maps of `health/places_county` and `health/places_place` use age-adjusted prevalence. See [Prevalence variants](../README.md#limits-shared-by-all-four-collections).
+**Prevalence variant.** This table has no `_adjprev` and no `_adj95ci` column, and its maps use crude prevalence. [Prevalence variants](../README.md#limits-shared-by-all-four-collections) gives the variant of each collection.
 
 ## Files
 
@@ -60,10 +83,10 @@ Row count: 32,520 (`table:row_count` in
 | Column | Type | Description |
 |---|---|---|
 | `geoid` | string | 5-digit ZIP Code Tabulation Area code. Joins to US Census TIGER/Line geometry at this collection's own geography. |
-| `total_population` | float64 | Total population, as CDC publishes it with this release. CDC's column description: "Total population of Census 2020". |
-| `total_population_18plus` | float64 | Population aged 18 and over, as CDC publishes it with this release. CDC's column description: "Total population 18 and plus of Census 2020". Not the denominator of every measure: the definitions of `access2`, `bpmed`, `colon_screen`, `highchol`, `mammouse`, `teethlost` name a narrower group. |
-| `<measure>_crudeprev` | float64 | Crude prevalence, in percent, one column for each [measure id](../AGENTS.md#measure-ids). 40 columns. |
-| `<measure>_crude95ci` | string | Confidence interval of the crude prevalence, as `(low, high)` text. 40 columns. |
+| `total_population` | int64 | Total population, as CDC publishes it with this release. CDC's column description: "Total population of Census 2020". |
+| `total_population_18plus` | int64 | Population aged 18 and over, as CDC publishes it with this release. CDC's column description: "Total population 18 and plus of Census 2020". Not the denominator of every measure: see the [measure ids](../AGENTS.md#measure-ids). |
+| `<measure>_crudeprev` | float64 | See [column suffixes](../AGENTS.md#column-suffixes). 40 columns. |
+| `<measure>_crude95ci` | string | See [column suffixes](../AGENTS.md#column-suffixes). 40 columns. |
 | `point_lon` | float64 | Derived. Longitude in degrees, parsed from the source geolocation field. CDC's column description: "Latitude, Longitude of ZCTA centroid (Format: Point(Longitude Latitude))". A plain number, not a geometry column. |
 | `point_lat` | float64 | Derived. Latitude in degrees, parsed from the same field as point_lon. |
 

@@ -8,9 +8,9 @@ tagline: >-
   service component, operational status and joint-base flag.
 suggested_uses:
   - >-
-    The [dataset proposal](https://github.com/portolan-sdi/portolan-data/issues/99) names the
-    users of MIRTA: "Planners, land-use and environmental researchers,
-    local governments near bases, and journalists use it."
+    Compare the land area of sites by service component. The
+    [AGENTS.md](AGENTS.md) gives a query that sums `area_km2` by
+    `component`.
 license: other
 license_title: Public domain (US government work)
 license_url: https://www.usa.gov/publicdomain/label/1.0/

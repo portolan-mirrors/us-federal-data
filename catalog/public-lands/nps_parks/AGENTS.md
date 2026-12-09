@@ -87,7 +87,7 @@ Acadia National Park (`ACAD`), as an example:
   (NULL, not 0, in every visits-derived joined-copy column;
   most frequent `unit_type` values: National Monuments (11 polygons), National Historic Sites (5 polygons)).
 - **`status`** is `Official` for 421 polygons and
-  `Legacy` for 16 (437 total). The
+  `Legacy` for 16. The
   source service's own field metadata gives no definition of the
   distinction; do not assume "Legacy" means "retired" or "inaccurate"
   beyond what the field name itself suggests.
@@ -102,8 +102,7 @@ Acadia National Park (`ACAD`), as an example:
 - **`region`** holds NPS region codes with no decode in the service or
   in this catalog: AKR (23), IMR (87), MWR (65), NCR (37), NER (88), PWR (64), SER (73).
 - **`metadata_url`** points at `landsnet.nps.gov` on each
-  row. That host did not resolve in a DNS lookup on 2026-12-08. Kept as
-  published.
+  row. A DNS lookup on 2026-12-09 found no address for that host. Kept as published.
 - **Visit-counting methods differ between units.** NPS's own [visitor
   statistics FAQ](https://www.nps.gov/subjects/socialscience/statistics-faq.htm)
   states: "The NPS employs a wide-variety of technologies for counting
@@ -117,11 +116,9 @@ Acadia National Park (`ACAD`), as an example:
 - **The live IRMA Stats service filters by unit with `unitCodes`.** Its
   [help page](https://irmaservices.nps.gov/v3/rest/stats/help) documents
   `visitation?unitCodes={UNITCODES}&startMonth={STARTMONTH}&startYear={STARTYEAR}&endMonth={ENDMONTH}&endYear={ENDYEAR}`.
-  Tested on 2026-12-08: `unitCodes=YELL&startYear=2025&endYear=2025`
-  returned the rows of that unit only, the singular `unitCode=YELL` had
-  no effect, and a call with no year parameter returned HTTP 500. This
-  collection's visits table holds all units, so a query here needs no
-  call to the service.
+  Tested on 2026-12-09: `unitCodes=YELL&startYear=2025&endYear=2025` returned rows for 1 unit(s). With the singular `unitCode=YELL`, the call returned rows for 400 unit(s), and a call with no unit parameter returned rows for 400 unit(s). `unitCodes=YELL` with no year parameter returned HTTP 500.
+  This collection's visits table holds all units, so a query here needs
+  no call to the service.
 - **This build applies no suppression rule.** A 0 in the visits table is
   the value the service reports. A NULL in `visits_latest_year` means
   that the unit has no row for 2025. A NULL in

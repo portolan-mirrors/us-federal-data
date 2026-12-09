@@ -46,6 +46,14 @@ Facts that this builder relies on, each with its source:
   writes the result into `usace:archive_editions`. AGENTS.md prints it.
   The form of the `PORT` code and the port names change between
   editions, so this builder does not make a by-year table.
+- `state` and `county_geoid`. `_measure` compares `state` with the USPS
+  code of the first two characters of `county_geoid` (`STATE_FIPS_USPS`).
+  AGENTS.md lists the ports where the two are different.
+- Live source. `live_source_check` reads the summary of the NTAD catalog
+  entry and the totals of the BTS feature service, and compares them with
+  this collection. `--live-source-facts-only` writes the result and the
+  time of the check into `usace:live_source_check`. The documentation
+  prints it. This builder does not publish the data of the live service.
 
 `probe()` reads the Last-Modified header of the archive. The probe type
 in tools/sources.yaml is "manual".
@@ -56,6 +64,7 @@ import json
 import re
 import zipfile
 from pathlib import Path
+from urllib.parse import quote as url_quote
 from urllib.request import Request, urlopen
 
 import pandas as pd
@@ -130,6 +139,28 @@ COLUMN_ORDER = [
 # names the ones that the data holds.
 NON_CONTIGUOUS = ["AK", "HI", "PR", "VI", "GU", "AS", "MP"]
 USPS_TOKEN_PATTERN = re.compile(r"\b[A-Z]{2}\b")
+# State code (the first two characters of a county GEOID) to USPS code.
+# The pairs are the `STATEFP` and `STUSPS` columns of the TIGER/Line state
+# file that `lib.tiger_join` reads.
+STATE_FIPS_USPS = {
+    "01": "AL", "02": "AK", "04": "AZ", "05": "AR", "06": "CA", "08": "CO",
+    "09": "CT", "10": "DE", "11": "DC", "12": "FL", "13": "GA", "15": "HI",
+    "16": "ID", "17": "IL", "18": "IN", "19": "IA", "20": "KS", "21": "KY",
+    "22": "LA", "23": "ME", "24": "MD", "25": "MA", "26": "MI", "27": "MN",
+    "28": "MS", "29": "MO", "30": "MT", "31": "NE", "32": "NV", "33": "NH",
+    "34": "NJ", "35": "NM", "36": "NY", "37": "NC", "38": "ND", "39": "OH",
+    "40": "OK", "41": "OR", "42": "PA", "44": "RI", "45": "SC", "46": "SD",
+    "47": "TN", "48": "TX", "49": "UT", "50": "VT", "51": "VA", "53": "WA",
+    "54": "WV", "55": "WI", "56": "WY", "60": "AS", "66": "GU", "69": "MP",
+    "72": "PR", "78": "VI",
+}
+# The key of the live feature service in the `source_links` of
+# `.portolan/metadata.yaml`.
+LIVE_SERVICE_KEY = "source-live-service"
+# The page that NTAD_CATALOG_PAGE redirects to: an ArcGIS Hub dataset page.
+HUB_PAGE_PATTERN = re.compile(r"^https://([^/]+)/datasets/([^/?#]+)")
+# The summary of the NTAD catalog entry names the tonnage year in this form.
+LIVE_YEAR_PATTERN = re.compile(r"for CY\s*(\d{4})")
 
 
 # --- Fetching -------------------------------------------------------------
@@ -383,6 +414,106 @@ def stamp_archive_facts() -> None:
     docs()
 
 
+def _resolved_url(url: str) -> str:
+    """The URL after the redirects of `url`."""
+    req = Request(url, headers={"User-Agent": USER_AGENT})
+    with urlopen(req, timeout=120) as resp:  # noqa: S310 - fixed https URL
+        return resp.geturl()
+
+
+def _live_service_url() -> str:
+    """The feature service that `.portolan/metadata.yaml` links to."""
+    meta = meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID)
+    return next(
+        link["href"] for link in meta["source_links"]
+        if link["key"] == LIVE_SERVICE_KEY
+    )
+
+
+def live_source_check(data_path: Path) -> dict:
+    """Compare the live source with the GeoParquet file at `data_path`.
+
+    Reads two things from the network. The first is the summary of the
+    NTAD catalog entry (NTAD_CATALOG_PAGE), which names a tonnage year.
+    The second is the `port` and `total` fields of the feature service
+    that `.portolan/metadata.yaml` links to. The result holds the time of
+    the check. It does not hold the rows of the service.
+    """
+    import duckdb
+
+    page = _resolved_url(NTAD_CATALOG_PAGE)
+    hub = HUB_PAGE_PATTERN.match(page)
+    if not hub:
+        raise ValueError(f"{NTAD_CATALOG_PAGE} resolved to {page}, not a dataset page")
+    host, slug = hub.groups()
+    found = json.loads(_fetch(
+        f"https://{host}/api/v3/datasets?filter%5Bslug%5D={url_quote(slug, safe='')}"
+    ))["data"]
+    if len(found) != 1:
+        raise ValueError(f"{len(found)} catalog entries have the slug {slug}")
+    summary = " ".join(found[0]["attributes"]["snippet"].split())
+    year = LIVE_YEAR_PATTERN.search(summary)
+    if not year:
+        raise ValueError(f"no tonnage year in the catalog summary: {summary!r}")
+
+    service = _live_service_url()
+    reply = json.loads(_fetch(
+        f"{service}/query?where=1%3D1&outFields=port,portname,total"
+        "&returnGeometry=false&f=json"
+    ))
+    if "features" not in reply or reply.get("exceededTransferLimit"):
+        raise ValueError(f"{service} did not return all rows in one reply")
+    live = {
+        str(f["attributes"]["port"]).strip(): f["attributes"]
+        for f in reply["features"]
+    }
+    con = duckdb.connect()
+    here = con.execute(
+        "SELECT port_code, port_name, total_tons FROM read_parquet(?) "
+        "ORDER BY total_tons DESC, port_code", [str(data_path)],
+    ).fetchall()
+    con.close()
+    shared = [(code, name, tons) for code, name, tons in here if code in live]
+    largest = None
+    if here and here[0][0] in live:
+        code, name, tons = here[0]
+        largest = {
+            "port_code": code,
+            "port_name": name,
+            "total_tons": int(tons),
+            "service_total": int(live[code]["total"]),
+        }
+    return {
+        "checked": now_iso(),
+        "catalog_page": page,
+        "catalog_summary": summary,
+        "catalog_year_text": year.group(0),
+        "catalog_year": year.group(1),
+        "service": service,
+        "service_rows": len(reply["features"]),
+        "shared_port_codes": len(shared),
+        "total_differs": sum(
+            1 for code, _name, tons in shared if live[code]["total"] != tons
+        ),
+        "largest_port": largest,
+    }
+
+
+def stamp_live_source_facts() -> None:
+    """Measure the live source and write the result into collection.json.
+    Then write the documentation again. No data rebuild.
+
+    Run: python3 tools/build_usace.py --live-source-facts-only
+    """
+    path = COLL_DIR / "collection.json"
+    check = live_source_check(COLL_DIR / f"{COLLECTION_ID}.parquet")
+    coll = json.loads(path.read_text())
+    coll["usace:live_source_check"] = check
+    path.write_text(json.dumps(coll, indent=2, ensure_ascii=False) + "\n")
+    log(COLLECTION_ID, f"usace:live_source_check written: {check}")
+    docs()
+
+
 def derive_state(port_name: str) -> str | None:
     if port_name in STATE_SPECIAL_CASE:
         return STATE_SPECIAL_CASE[port_name]
@@ -432,6 +563,7 @@ def docs() -> None:
     eao_year = coll.get("usace:data_year_entity_attribute")
     editions = coll.get("usace:archive_editions")
     trade_check = coll.get("usace:import_export_check")
+    live_check = coll.get("usace:live_source_check")
     data_path = COLL_DIR / f"{COLLECTION_ID}.parquet"
 
     con = _connect(data_path)
@@ -442,9 +574,13 @@ def docs() -> None:
     _sync_collection_json(vintage, data_year, stats)
     readme_lib.write_readme(
         SUB_CATALOG, COLLECTION_ID,
-        _readme_body(vintage, data_year, stats, editions, trade_check),
+        _readme_body(
+            vintage, data_year, stats, editions, trade_check, live_check,
+        ),
     )
-    _write_agents_md(vintage, data_year, eao_year, stats, editions, trade_check)
+    _write_agents_md(
+        vintage, data_year, eao_year, stats, editions, trade_check, live_check,
+    )
     log(COLLECTION_ID,
         "README.md, AGENTS.md and collection.json documentation fields "
         "written (docs-only; no network, no rebuild)")
@@ -521,6 +657,15 @@ def _measure(con) -> dict:
         ).fetchall()
         if len({c for c in USPS_TOKEN_PATTERN.findall(name) if c in USPS_CODES}) > 1
     ]
+    # The ports where `state` is not the state of `county_geoid`.
+    state_mismatch = [
+        (name, state, geoid, STATE_FIPS_USPS.get(geoid[:2]))
+        for name, state, geoid in con.execute(
+            "SELECT port_name, state, county_geoid FROM t WHERE state IS NOT "
+            "NULL AND county_geoid IS NOT NULL ORDER BY port_name"
+        ).fetchall()
+        if STATE_FIPS_USPS.get(geoid[:2]) != state
+    ]
     share = con.execute(
         "SELECT net_export_share FROM t WHERE net_export_share IS NOT NULL"
     ).df()["net_export_share"]
@@ -559,6 +704,7 @@ def _measure(con) -> dict:
         "states": states,
         "type_states": type_states,
         "multi_state": multi_state,
+        "state_mismatch": state_mismatch,
         "total_tons_edges": total_tons_edges,
         "total_tons_breaks": tonnage_breaks,
         "export_share_edges": export_edges,
@@ -677,6 +823,13 @@ def build() -> None:
         COLL_DIR / "thumbnail.png", sized_points=True,
     )
 
+    try:
+        live_check = live_source_check(data_path)
+    except Exception as exc:  # noqa: BLE001 - the live source is not the data source
+        log(COLLECTION_ID, f"live source check failed: {exc}")
+        live_check = None
+    log(COLLECTION_ID, f"live source check: {live_check}")
+
     extra_fields = {
         "usace:ntad_edition": str(vintage_year),
         "usace:data_year": str(data_year),
@@ -686,6 +839,7 @@ def build() -> None:
         ),
         "usace:archive_editions": editions,
         "usace:import_export_check": trade_check,
+        "usace:live_source_check": live_check,
         "usace:extracted": now_iso(),
     }
     stac_lib.write_collection(
@@ -717,11 +871,14 @@ def build() -> None:
 
     readme_lib.write_readme(
         SUB_CATALOG, COLLECTION_ID,
-        _readme_body(str(vintage_year), data_year, stats, editions, trade_check),
+        _readme_body(
+            str(vintage_year), data_year, stats, editions, trade_check,
+            live_check,
+        ),
     )
     _write_agents_md(
         str(vintage_year), data_year, data_year_facts["eao_year"], stats,
-        editions, trade_check,
+        editions, trade_check, live_check,
     )
 
     touched = stac_lib.regenerate_links()
@@ -903,7 +1060,9 @@ def _table_columns(stats: dict) -> list:
             "(\"Lake\"). This catalog writes `great_lakes` for L.",
         "state": "Derived. The first two-letter USPS code in `port_name`. "
             "This edition has no state column. NULL where the name has no "
-            f"code ({stats['no_state']} row(s)).",
+            f"code ({stats['no_state']} row(s)). Not the state of "
+            f"`county_geoid` in {len(stats['state_mismatch'])} row(s) (see "
+            "AGENTS.md).",
         "rank": "Source `RANK` column (\"Numerical rank denoting the top "
             f"150 ports in total tonnage\").{rank_note}",
         "total_tons": "Source `TOTAL` column (\"Commodity tonnage total.\"), "
@@ -1089,9 +1248,50 @@ def _trade_check_sentence(check: dict | None) -> str:
     )
 
 
+def _live_source_text(check: dict | None, data_year) -> str:
+    """The measured comparison with the live source, and a claim check on
+    the value of this collection that it prints. Empty when collection.json
+    has no `usace:live_source_check` value."""
+    if not check:
+        return ""
+    day = check["checked"][:10]
+    newer = int(check["catalog_year"]) > int(data_year)
+    text = (
+        "The live source now publishes a newer year than this collection. "
+        if newer else ""
+    )
+    text += (
+        f"On {day}, the summary of the [NTAD catalog entry]"
+        f"({check['catalog_page']}) held the text "
+        f"\"{check['catalog_year_text']}\". This collection holds "
+        f"{data_year} tonnage. On the same date, "
+        f"{check['shared_port_codes']} port codes were in the "
+        f"[BTS feature service]({check['service']}) and in this collection, "
+        f"and the total tonnage was different for {check['total_differs']} "
+        "of them."
+    )
+    largest = check.get("largest_port")
+    largest_check = ""
+    if largest:
+        text += (
+            f" For `{largest['port_name']}`, the service gave "
+            f"{largest['service_total']:,} short tons and this collection "
+            f"gives {largest['total_tons']:,}."
+        )
+        largest_check = "\n" + readme_lib.claim_check(
+            "usace-largest-port-total",
+            f"SELECT count(*) AS n FROM read_parquet('{DATA_URL}') WHERE "
+            f"port_code = '{largest['port_code']}' AND total_tons = "
+            f"{largest['total_tons']} HAVING n != 1;",
+        )
+    if newer:
+        text += " This collection does not hold the newer data."
+    return text + largest_check
+
+
 def _readme_body(
     vintage, data_year, stats: dict, editions: list | None,
-    trade_check: dict | None,
+    trade_check: dict | None, live_check: dict | None = None,
 ) -> str:
     n = stats["row_count"]
     top_rows = "\n".join(
@@ -1179,6 +1379,8 @@ have domestic tonnage only.
 
 ## Limitations
 
+{_live_source_text(live_check, data_year)}
+
 This collection holds one edition: NTAD {vintage}, with {data_year}
 tonnage.{other_text} The source gives one point for each port. Do not use
 the point as the location of a dock or a terminal.
@@ -1188,7 +1390,7 @@ the point as the location of a dock or a terminal.
 `county_geoid` comes
 from a point-in-polygon join to
 [us-census-tiger]({TIGER_CATALOG_URL}) counties.
-{stats['no_county']} of {n} port(s) have a NULL `county_geoid`.
+{stats['no_county']} port(s) have a NULL `county_geoid`.
 {county_check}
 """.strip()
 
@@ -1230,9 +1432,38 @@ so this collection does not join them into one table by year.
 """
 
 
+def _state_county_quirk(stats: dict) -> tuple[str, str]:
+    """(quirk, claim check) on the ports where `state` is not the state
+    of `county_geoid`. The check is on the count."""
+    rows = stats["state_mismatch"]
+    pairs = ", ".join(
+        f"('{fips}', '{usps}')" for fips, usps in STATE_FIPS_USPS.items()
+    )
+    check = readme_lib.claim_check(
+        "usace-state-county-mismatch-count",
+        f"SELECT count(*) AS n FROM read_parquet('{DATA_URL}') AS p LEFT JOIN "
+        f"(VALUES {pairs}) AS f(fips, usps) ON f.fips = left(p.county_geoid, 2) "
+        "WHERE p.state IS NOT NULL AND p.county_geoid IS NOT NULL AND p.state "
+        f"IS DISTINCT FROM f.usps HAVING n != {len(rows)};",
+    )
+    listed = "; ".join(
+        f"`{name}` (`state` {state}, `county_geoid` {geoid} in "
+        f"{county_state or 'no known state'})"
+        for name, state, geoid, county_state in rows
+    )
+    text = (
+        f"- For {len(rows)} port(s), `state` is not the state of "
+        "`county_geoid`"
+        + (f": {listed}. " if rows else ". ")
+        + "`state` comes from the port name. `county_geoid` and `state_geoid` "
+        "come from the point."
+    )
+    return text, check
+
+
 def _write_agents_md(
     vintage, data_year, eao_year, stats: dict, editions: list | None,
-    trade_check: dict | None,
+    trade_check: dict | None, live_check: dict | None = None,
 ) -> None:
     n = stats["row_count"]
     top_rows = "\n".join(
@@ -1264,6 +1495,11 @@ def _write_agents_md(
     zero_by_type = ", ".join(
         f"{c} {t}" for t, c in stats["no_foreign_by_type"] if c
     )
+    identity_rows = (
+        "all rows" if stats["identity_fail"] == 0
+        else f"all rows but {stats['identity_fail']}"
+    )
+    state_county_quirk, state_county_check = _state_county_quirk(stats)
     trade_sentence = _trade_check_sentence(trade_check)
     trade_quirk = f"- {trade_sentence}\n" if trade_sentence else ""
     unique = lambda count: "Unique in this edition." if count == n else "Not unique."  # noqa: E731
@@ -1284,8 +1520,10 @@ def _write_agents_md(
     text = f"""# Agent guide: USACE Principal Ports
 
 GeoParquet 1.1 with WKB points in OGC:CRS84 (longitude, latitude) and a
-`bbox` covering column. One row for each port of the NTAD {vintage}
-edition. Tonnage is in short tons.
+`bbox` covering column. One row for each of the {n} ports of the NTAD
+{vintage} edition. Tonnage is in short tons.
+
+{_live_source_text(live_check, data_year)}
 
 Data: `{DATA_URL}`
 
@@ -1324,18 +1562,18 @@ the [ROSA P archive]({ARCHIVE_DOI}).
 - `state` is derived. This edition has no state column. The builder takes
   the first two-letter USPS code in `port_name`. {stats['no_state']}
   port(s) have a NULL `state`.{multi_text}
+{state_county_quirk}
 - `port_type` is `great_lakes` where the source `TYPE` is L.{lake_text}
 {trade_quirk}- {stats['no_foreign']} port(s) have `foreign_tons` = 0 ({zero_by_type}).
   Their `net_export_share` is NULL.
 - `total_tons` = `domestic_tons` + `foreign_tons` and `foreign_tons` =
-  `import_tons` + `export_tons` in {n - stats['identity_fail']} of {n}
-  rows.
+  `import_tons` + `export_tons` in {identity_rows}.
 - `county_geoid` comes from a point-in-polygon join to TIGER/Line
-  counties. {stats['no_county']} of {n} port(s) have a NULL
-  `county_geoid`.
+  counties. {stats['no_county']} port(s) have a NULL `county_geoid`.
 - Geometry is OGC:CRS84 in degrees. For a distance in metres, run
   `SET geometry_always_xy = true;` and then use `ST_Distance_Sphere`.
 {identity_check}
+{state_county_check}
 {_editions_section(editions, vintage)}
 ## Recipes
 
@@ -1416,5 +1654,7 @@ if __name__ == "__main__":
         styles_only()
     elif "--archive-facts-only" in sys.argv:
         stamp_archive_facts()
+    elif "--live-source-facts-only" in sys.argv:
+        stamp_live_source_facts()
     else:
         build()

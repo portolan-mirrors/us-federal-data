@@ -81,11 +81,11 @@ schema_families:
   - suffix: _crudeprev
     stem: measure
     description: >-
-      Crude prevalence, in percent, one column for each [measure id](../AGENTS.md#measure-ids).
+      See [column suffixes](../AGENTS.md#column-suffixes).
   - suffix: _crude95ci
     stem: measure
     description: >-
-      Confidence interval of the crude prevalence, as `(low, high)` text.
+      See [column suffixes](../AGENTS.md#column-suffixes).
 changes_note: >-
   Changes from the source: the id fields are renamed (zcta5 to geoid,
   totalpopulation to total_population, totalpop18plus to

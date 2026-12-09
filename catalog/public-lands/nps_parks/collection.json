@@ -119,7 +119,7 @@
     {
       "name": "metadata_url",
       "type": "string",
-      "description": "The source service's own METADATA field, a URL for each polygon. The host is landsnet.nps.gov on each row. That host did not resolve in a DNS lookup on 2026-12-08. Kept as published."
+      "description": "The source service's own METADATA field, a URL for each polygon. The host is landsnet.nps.gov on each row. A DNS lookup on 2026-12-09 found no address for that host. Kept as published."
     },
     {
       "name": "irma_reference",
@@ -235,7 +235,7 @@
       "href": "./thumbnail.png",
       "type": "image/png",
       "title": "Thumbnail rendered from the default style",
-      "description": "Continental US preview rendered from the default Unit type style.",
+      "description": "Preview rendered from the default Unit type style. The image shows the 50 states and the Caribbean. It leaves out the three units in American Samoa, Guam and the Northern Mariana Islands.",
       "roles": [
         "thumbnail"
       ],
@@ -561,5 +561,22 @@
       "NACA",
       "TUPE"
     ]
+  },
+  "nps:live_checks": {
+    "checked": "2026-12-09T01:14:21Z",
+    "metadata_url_hosts": [
+      {
+        "host": "landsnet.nps.gov",
+        "resolves": false
+      }
+    ],
+    "irma_stats": {
+      "unit_code": "YELL",
+      "year": 2025,
+      "units_with_unit_codes_parameter": 1,
+      "units_with_unit_code_parameter": 400,
+      "units_with_no_unit_parameter": 400,
+      "status_with_no_year_parameter": 500
+    }
   }
 }

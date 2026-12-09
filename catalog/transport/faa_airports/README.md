@@ -8,10 +8,7 @@ and all-cargo landed-weight statistics, from the FAA
 locations come from the BTS [NTAD Aviation Facilities](https://geodata.bts.gov/datasets/usdot::aviation-facilities)
 layer, joined on the FAA Location Identifier. The table holds
 **1,677 airports**. **155** have
-all-cargo statistics. FAA states that the database behind these workbooks
-"supports the FAA's airport categories for use in apportionment formula
-calculations under the Airport Improvement Program (AIP) and Infrastructure
-Investment and Jobs Act programs." Read [AGENTS.md](AGENTS.md) for the
+all-cargo statistics. Read [AGENTS.md](AGENTS.md) for the
 `locid` join key, the code lists, the source of each year and tested
 queries.
 

@@ -90,13 +90,13 @@
     },
     {
       "name": "total_population",
-      "type": "float64",
+      "type": "int64",
       "description": "Total population, as CDC publishes it with this release. CDC's column description: \"Total population of census 2023 estimates\"."
     },
     {
       "name": "total_population_18plus",
-      "type": "float64",
-      "description": "Population aged 18 and over, as CDC publishes it with this release. CDC's column description: \"Total population 18 and plus of census 2023 estimates\". Not the denominator of every measure: the definitions of `access2`, `bpmed`, `colon_screen`, `highchol`, `mammouse`, `teethlost` name a narrower group."
+      "type": "int64",
+      "description": "Population aged 18 and over, as CDC publishes it with this release. CDC's column description: \"Total population 18 and plus of census 2023 estimates\". Not the denominator of every measure: see the [measure ids](../AGENTS.md#measure-ids)."
     },
     {
       "name": "access2_crudeprev",
@@ -1014,7 +1014,69 @@
       "file:checksum": "122087950caeb814f7764ebba3b233df814dd6abada9fa18a30c7f743927822800c9",
       "description": "The headline measures (diabetes, frequent mental distress, lack of health insurance at ages 18-64, food insecurity) and the width of the diabetes confidence interval, one row per matched county, with TIGER county polygons. The PMTiles and the five styles are built from this file.",
       "table:primary_geometry": "geometry",
-      "table:row_count": 3143
+      "table:row_count": 3143,
+      "table:columns": [
+        {
+          "name": "geoid",
+          "type": "string",
+          "description": "The geoid of places_county.parquet. The file has one row for each row of places_county.parquet."
+        },
+        {
+          "name": "county_name",
+          "type": "string",
+          "description": "Equal to county_name of the same geoid in places_county.parquet."
+        },
+        {
+          "name": "state_abbr",
+          "type": "string",
+          "description": "Equal to state_abbr of the same geoid in places_county.parquet."
+        },
+        {
+          "name": "total_population",
+          "type": "int64",
+          "description": "Equal to total_population of the same geoid in places_county.parquet."
+        },
+        {
+          "name": "diabetes_adjprev",
+          "type": "float64",
+          "description": "Equal to diabetes_adjprev of the same geoid in places_county.parquet."
+        },
+        {
+          "name": "mhlth_adjprev",
+          "type": "float64",
+          "description": "Equal to mhlth_adjprev of the same geoid in places_county.parquet."
+        },
+        {
+          "name": "access2_adjprev",
+          "type": "float64",
+          "description": "Equal to access2_adjprev of the same geoid in places_county.parquet."
+        },
+        {
+          "name": "foodinsecu_adjprev",
+          "type": "float64",
+          "description": "Equal to foodinsecu_adjprev of the same geoid in places_county.parquet."
+        },
+        {
+          "name": "ci_width",
+          "type": "float64",
+          "description": "Derived. The upper bound minus the lower bound of diabetes_adj95ci in places_county.parquet. NULL where that column is NULL."
+        },
+        {
+          "name": "NAMELSAD",
+          "type": "string",
+          "description": "Copied from the NAMELSAD column of the TIGER/Line 2026 county file. The Census Bureau's TIGER/Line Shapefiles 2026 Technical Documentation (https://www2.census.gov/geo/pdfs/maps-data/data/tiger/tgrshp2026/TGRSHP2026_TechDoc.pdf, Appendix I-2) describes the field: \"Name and the translated LSAD code for the county\"."
+        },
+        {
+          "name": "geometry",
+          "type": "geometry",
+          "description": "Derived. TIGER/Line 2026 county polygon geometry, joined on geoid. The file declares CRS EPSG:4269 (NAD83)."
+        },
+        {
+          "name": "bbox",
+          "type": "struct",
+          "description": "Derived. GeoParquet 1.1 bounding-box covering column."
+        }
+      ]
     }
   },
   "links": [

@@ -53,13 +53,52 @@ SELECT lo, hi FROM (SELECT min(lo) AS lo, max(hi) AS hi FROM (
 )) WHERE lo != 0.2 OR hi != 98.2;
 -->
 
+## Confidence intervals
+
 A confidence-interval column is text. Parse it with a regular expression,
-not a cast. Each collection guide has a tested recipe.
+not a cast. Each value in the four tables has the `(low, high)` form.
+<!-- claim-check: places-interval-text-form
+SELECT geoid FROM (SELECT geoid, concat_ws('|', *COLUMNS('95ci$')) AS ci FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county.parquet'))
+  WHERE regexp_full_match(ci, '(\(\s*[0-9.]+,\s*[0-9.]+\)\|?)*') = false
+UNION ALL
+SELECT geoid FROM (SELECT geoid, concat_ws('|', *COLUMNS('95ci$')) AS ci FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_tract/places_tract.parquet'))
+  WHERE regexp_full_match(ci, '(\(\s*[0-9.]+,\s*[0-9.]+\)\|?)*') = false
+UNION ALL
+SELECT geoid FROM (SELECT geoid, concat_ws('|', *COLUMNS('95ci$')) AS ci FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_place/places_place.parquet'))
+  WHERE regexp_full_match(ci, '(\(\s*[0-9.]+,\s*[0-9.]+\)\|?)*') = false
+UNION ALL
+SELECT geoid FROM (SELECT geoid, concat_ws('|', *COLUMNS('95ci$')) AS ci FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta.parquet'))
+  WHERE regexp_full_match(ci, '(\(\s*[0-9.]+,\s*[0-9.]+\)\|?)*') = false;
+-->
+
+This query reads the width of the diabetes interval in `places_county`:
+
+```sql
+SELECT geoid, diabetes_crudeprev,
+       CAST(regexp_extract(diabetes_crude95ci, '\(\s*([\-0-9.]+)', 1) AS DOUBLE) AS ci_low,
+       CAST(regexp_extract(diabetes_crude95ci, ',\s*([\-0-9.]+)\s*\)', 1) AS DOUBLE) AS ci_high
+FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county.parquet')
+WHERE diabetes_crude95ci IS NOT NULL
+ORDER BY ci_high - ci_low DESC
+LIMIT 10;
+```
+
+## NULL values
 
 A NULL is no estimate. The source has a blank cell there, and no
 suppression code. Never `COALESCE` a measure column to 0. Each collection
 guide has a "Measured gaps" table of the measures and states with no
-estimate.
+estimate. For CDC's account of the gaps, see CDC's
+[current release notes](https://www.cdc.gov/places/current-release-notes/index.html) and
+[health-related social needs definitions](https://www.cdc.gov/places/measure-definitions/health-related-social-needs.html).
+
+## Coordinates
+
+Join the tables on `geoid`: a key join needs no CRS. `point_lon`,
+`point_lat` and the geometry of each GeoParquet asset are in degrees, so
+a distance or an area that you compute from them directly is in degrees,
+not meters. Project the geometry first. Each collection guide has the
+measured CRS of its asset.
 
 ## Measure ids
 
@@ -67,6 +106,9 @@ estimate.
 description of `<measure>_crudeprev` in the
 [county dataset record](https://data.cdc.gov/api/views/i46a-9kgh.json), read at build
 time. The category comes from CDC's measure-definition pages: [Health Outcomes](https://www.cdc.gov/places/measure-definitions/health-outcomes.html), [Prevention](https://www.cdc.gov/places/measure-definitions/prevention.html), [Health Risk Behaviors](https://www.cdc.gov/places/measure-definitions/health-risk-behaviors.html), [Disability](https://www.cdc.gov/places/measure-definitions/disability.html), [Health Status](https://www.cdc.gov/places/measure-definitions/health-status.html), [Health-Related Social Needs](https://www.cdc.gov/places/measure-definitions/health-related-social-needs.html).
+
+The definitions of `access2`, `bpmed`, `colon_screen`, `highchol`, `mammouse` and `teethlost` name a group narrower than all adults, so
+`total_population_18plus` is not the denominator of those measures.
 
 | measure_id | Category | CDC column description |
 |---|---|---|

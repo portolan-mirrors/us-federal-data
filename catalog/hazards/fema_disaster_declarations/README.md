@@ -7,7 +7,7 @@ FEMA's [OpenFEMA Disaster Declarations Summaries v2](https://www.fema.gov/openfe
 disaster numbers**, declaration dates **1953-05-02**
 to **2026-12-01**. FEMA's dataset page says:
 "This dataset lists all official FEMA Disaster Declarations, beginning with the first disaster declaration in 1953 and features all three disaster declaration types: major disaster, emergency, and fire management assistance." The collection adds a derived county rollup with
-geometry and a crosswalk for retired Alaska codes. Read
+geometry and a crosswalk for retired Alaska and Connecticut codes. Read
 [AGENTS.md](AGENTS.md) before a count or a join. It covers the `000`
 county code, the duplicate county rows, the codes with no TIGER county
 and the CRS of the rollup.

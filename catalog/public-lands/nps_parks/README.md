@@ -52,8 +52,6 @@ table and the county crosswalk, many-to-one from this grain.
 SELECT unit_code FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/public-lands/nps_parks/nps_parks.parquet') WHERE unit_code IN ('JOFK', 'KLSE', 'MAMC', 'NAVC', 'NCPC', 'NCPE', 'OKCI', 'PRPA') LIMIT 10;
 -->
 
-No polygon's bounding box spans the antimeridian in this release.
-
 ## Quick Start
 
 ```sql
@@ -126,7 +124,7 @@ Row count: 437 (`table:row_count` in
 | `region` | string | NPS region code as the service publishes it: AKR (23), IMR (87), MWR (65), NCR (37), NER (88), PWR (64), SER (73). The service gives no decode and this catalog adds none. |
 | `status` | string | NPS Land Resources Division's own Status field: 'Official' on 421 rows and 'Legacy' on 16 of 437 in this release. The service's own field metadata gives no definition of the distinction; see AGENTS.md. |
 | `date_edit` | string | Derived. Date this polygon was last edited in the source service (DATE_EDIT, an epoch-millisecond field there), as an ISO date. |
-| `metadata_url` | string | The source service's own METADATA field, a URL for each polygon. The host is landsnet.nps.gov on each row. That host did not resolve in a DNS lookup on 2026-12-08. Kept as published. |
+| `metadata_url` | string | The source service's own METADATA field, a URL for each polygon. The host is landsnet.nps.gov on each row. A DNS lookup on 2026-12-09 found no address for that host. Kept as published. |
 | `irma_reference` | string | The source service's own IRMAReference field, an IRMA DataStore URL. 1 distinct value(s) in this release. |
 | `area_km2` | float64 | Derived. Geodesic area in square kilometers (pyproj, WGS84 ellipsoid), computed from this row's own geometry. It is not an NPS-supplied acreage figure and not a planar approximation. |
 | `area_acres` | float64 | Derived. area_km2 * 247.10538. |

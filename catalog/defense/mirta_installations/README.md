@@ -107,8 +107,7 @@ catalog that have a county GEOID.
 
 ## Suggested uses
 
-- The [dataset proposal](https://github.com/portolan-sdi/portolan-data/issues/99) names the users of MIRTA: "Planners, land-use and environmental researchers, local governments near bases, and journalists use it."
-- The [same proposal](https://github.com/portolan-sdi/portolan-data/issues/99) names a companion source for personnel: "The Defense Manpower Data Center publishes personnel by state, which could be a companion table."
+- The [dataset proposal](https://github.com/portolan-sdi/portolan-data/issues/99) for this collection names a companion source for personnel: "The Defense Manpower Data Center publishes personnel by state, which could be a companion table."
 
 Other uses: a map of sites by service component or joint-base flag, and a
 join of `county_geoid` to county data.

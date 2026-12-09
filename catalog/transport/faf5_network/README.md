@@ -121,7 +121,7 @@ Row count: 487,394 (`table:row_count` in
 | `road_name` | string | NTAD `Road_Name`. BTS data dictionary: "Common local road name or sign route number". |
 | `sign_route` | string | NTAD `Sign_Rte`. BTS data dictionary: "Sign route number and classification". |
 | `class_code` | double | NTAD `Class`. BTS data dictionary: "Two-digit code for type of road feature (useful for selecting subsets of road features based on function or operational characteristics)". Codes: 11 = Interstate Highway, 12 = Other Controlled Access Highway, 13 = Non-Controlled Access Interstate (Alaska only), 14 = Arterial or Major Collector, 15 = Local Road, 16 = Frontage/Service Road, 17 = Traffic Circle, 18 = Turn Lane/Crossover, 19 = Facility Access/Circulator Road, 21 = System Ramp, 22 = Ramp, 23 = Collector/Distributor Lane, 33 = Express Lane, 36 = Administrative/Service Road, 41 = Ferry Route, 50 = Centroid Connector. NULL on 4 rows. |
-| `class_description` | string | NTAD `Class_Description`. BTS data dictionary: "Type of road feature description". |
+| `class_description` | string | NTAD `Class_Description`. BTS data dictionary: "Type of road feature description". Free text. It does not always equal the dictionary text of class_code: group on class_code. The agent guide has the counts. |
 | `state` | string | NTAD `STATE`. BTS data dictionary: "2-character postal abbreviation of state or province where road segment is located". |
 | `state_fips` | string | NTAD `STFIPS`. BTS data dictionary: "2-digit FIPS code of state where road segment is located (US roads only)". |
 | `county_name` | string | NTAD `County_Name`. BTS data dictionary: "Name of county where road segment is located (US roads only)". |

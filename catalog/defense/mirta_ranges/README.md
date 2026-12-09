@@ -95,7 +95,7 @@ ORDER BY total_km2 DESC;
 
 ## Suggested uses
 
-- The [dataset proposal](https://github.com/portolan-sdi/portolan-data/issues/99) names the users of MIRTA: "Planners, land-use and environmental researchers, local governments near bases, and journalists use it."
+- Compare the land area of sites by service component. The [AGENTS.md](AGENTS.md) gives a query that sums `area_km2` by `component`.
 
 Other uses: a map of site footprints by component or by area, and an
 overlay of the boundaries on county, land-use or environmental layers.

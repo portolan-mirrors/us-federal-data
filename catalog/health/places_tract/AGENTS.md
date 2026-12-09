@@ -2,7 +2,12 @@
 
 One row per census tract. The main table has no geometry column. The
 [Health agent guide](../AGENTS.md) holds what the four PLACES tables
-share: the measure ids, the column suffixes and how the tables are built.
+share: the [measure ids](../AGENTS.md#measure-ids), the
+[column suffixes](../AGENTS.md#column-suffixes), the
+[confidence-interval recipe](../AGENTS.md#confidence-intervals), the
+[NULL rule](../AGENTS.md#null-values), the
+[coordinate caution](../AGENTS.md#coordinates) and how the
+tables are built.
 
 Data: `https://data.source.coop/portolan-mirrors/us-federal-data/health/places_tract/places_tract.parquet`
 
@@ -32,24 +37,27 @@ SELECT 'crs' WHERE NOT EXISTS (
   WHERE decode(key) = 'geo' AND json_extract_string(decode(value), '$.columns.geometry.crs.id.code') = '4326');
 -->
 
+The `points` asset has one row for each row of the main table. Its point is (`point_lon`, `point_lat`) of the same `geoid`. `county_name`, `state_abbr`, `total_population`, `diabetes_crudeprev`, `mhlth_crudeprev`, `access2_crudeprev` and `foodinsecu_crudeprev` hold the values of the main table, and `ci_width` is the upper bound minus the lower bound of `diabetes_crude95ci`.
+<!-- claim-check: places-asset-equals-table
+SELECT 'row count' FROM (SELECT (SELECT count(*) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_tract/places_tract_points.parquet')) AS a, (SELECT count(*) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_tract/places_tract.parquet')) AS t) WHERE a != t
+UNION ALL
+SELECT geoid FROM (
+  SELECT geoid, county_name, state_abbr, total_population, diabetes_crudeprev, mhlth_crudeprev, access2_crudeprev, foodinsecu_crudeprev, CAST(CAST(regexp_extract(diabetes_crude95ci, ',\s*([\-0-9.]+)\s*\)', 1) AS DOUBLE) - CAST(regexp_extract(diabetes_crude95ci, '\(\s*([\-0-9.]+)', 1) AS DOUBLE) AS DECIMAL(9, 2)), point_lon, point_lat, point_lon, point_lat
+  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_tract/places_tract.parquet')
+  EXCEPT
+  SELECT geoid, county_name, state_abbr, total_population, diabetes_crudeprev, mhlth_crudeprev, access2_crudeprev, foodinsecu_crudeprev, CAST(ci_width AS DECIMAL(9, 2)), bbox.xmin, bbox.ymin, bbox.xmax, bbox.ymax
+  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_tract/places_tract_points.parquet'))
+LIMIT 10;
+-->
+
 `point_lon` and `point_lat` in the main table are plain numbers in degrees, on every row. The file declares no CRS for them. CDC describes the source field as "Latitude, Longitude of tract centroid (Format: Point(Longitude Latitude))" ([dataset record](https://data.cdc.gov/api/views/yjkw-uj5s.json)).
 <!-- claim-check: places-point-degrees
 SELECT geoid FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_tract/places_tract.parquet') WHERE point_lon IS NULL OR point_lat IS NULL OR point_lon NOT BETWEEN -180 AND 180 OR point_lat NOT BETWEEN -90 AND 90 LIMIT 10;
 -->
 
-Each point of the `points` asset is (`point_lon`, `point_lat`) of the same `geoid`, and each row of the main table has one point.
-<!-- claim-check: places-points-equal-table
-SELECT geoid FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_tract/places_tract.parquet') t
-FULL JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_tract/places_tract_points.parquet') p USING (geoid)
-WHERE t.point_lon IS DISTINCT FROM ST_X(p.geometry)
-   OR t.point_lat IS DISTINCT FROM ST_Y(p.geometry) LIMIT 10;
--->
-
-Join the tables on `geoid`: a key join needs no CRS. All these coordinates are degrees, so a distance or an area that you compute from them directly is in degrees, not meters. Project the geometry first.
-
 ## Measured gaps
 
-A NULL is no estimate. Never `COALESCE` a measure column to 0. All columns of one measure are NULL on the same rows. Counts are for the `_crudeprev` column.
+All columns of one measure are NULL on the same rows. Counts are for the `_crudeprev` column.
 
 | Measures | Whole states with no estimate | NULL rows |
 |---|---|---:|
@@ -91,8 +99,6 @@ UNION ALL
 
 Each measure with a whole-state gap has data year 2023 in its CDC definition. Each other measure has data year 2022 (see the [decode table](../AGENTS.md#measure-ids)).
 
-For CDC's account of the gaps, see CDC's [current release notes](https://www.cdc.gov/places/current-release-notes/index.html) and [health-related social needs definitions](https://www.cdc.gov/places/measure-definitions/health-related-social-needs.html).
-
 ## Measured TIGER join
 
 Each row matches a TIGER/Line 2026 `tract` GEOID.
@@ -119,18 +125,6 @@ Top 10 census tracts by crude diabetes prevalence:
 SELECT geoid, county_name, state_abbr, diabetes_crudeprev
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_tract/places_tract.parquet')
 ORDER BY diabetes_crudeprev DESC NULLS LAST
-LIMIT 10;
-```
-
-Width of the diabetes confidence interval, parsed from the `(low, high)` text:
-
-```sql
-SELECT geoid, diabetes_crudeprev,
-       CAST(regexp_extract(diabetes_crude95ci, '\(\s*([\-0-9.]+)', 1) AS DOUBLE) AS ci_low,
-       CAST(regexp_extract(diabetes_crude95ci, ',\s*([\-0-9.]+)\s*\)', 1) AS DOUBLE) AS ci_high
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_tract/places_tract.parquet')
-WHERE diabetes_crude95ci IS NOT NULL
-ORDER BY ci_high - ci_low DESC
 LIMIT 10;
 ```
 

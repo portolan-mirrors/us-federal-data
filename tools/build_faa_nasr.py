@@ -1534,10 +1534,7 @@ and all-cargo landed-weight statistics, from the FAA
 locations come from the BTS [NTAD Aviation Facilities]({NTAD_PAGE_URL})
 layer, joined on the FAA Location Identifier. The table holds
 **{stats['row_count']:,} airports**. **{stats['n_cargo']:,}** have
-all-cargo statistics. FAA states that the database behind these workbooks
-"supports the FAA's airport categories for use in apportionment formula
-calculations under the Airport Improvement Program (AIP) and Infrastructure
-Investment and Jobs Act programs." Read [AGENTS.md](AGENTS.md) for the
+all-cargo statistics. Read [AGENTS.md](AGENTS.md) for the
 `locid` join key, the code lists, the source of each year and tested
 queries.
 
@@ -1888,9 +1885,8 @@ value. Filter with `{empty_example} <> ''`, not with `IS NOT NULL`.
   funds)." ([source]({PAGE_URL}))
 - `county_name` is the NTAD name. `county_geoid` comes from a
   point-in-polygon join to TIGER/Line {county_report['tiger_vintage']}
-  counties. Of {county_report['points']:,} points,
-  {county_unmatched['count']:,} are in no county polygon
-  ({_locid_list(county_unmatched['examples'])}).
+  counties. {county_unmatched['count']:,} point(s) are in no county
+  polygon ({_locid_list(county_unmatched['examples'])}).
 - {len(stats['no_coords_locids']):,} airport(s) have no NTAD record and a
   NULL geometry ({_locid_list(stats['no_coords_locids'])}).
 - Geometry is OGC:CRS84 in degrees. For a distance in metres, run

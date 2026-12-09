@@ -15,15 +15,38 @@ SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirror
 
 ```sql
 INSTALL httpfs; LOAD httpfs;
-SELECT geoid, total_population, diabetes_crudeprev
+SELECT geoid, place_name, state_abbr, total_population, diabetes_crudeprev
 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_place/places_place.parquet')
-ORDER BY diabetes_crudeprev DESC NULLS LAST
+ORDER BY diabetes_crudeprev DESC NULLS LAST, geoid
 LIMIT 10;
 ```
 
+Result:
+
+| geoid | place_name | state_abbr | total_population | diabetes_crudeprev |
+|---|---|---|---|---|
+| 0130808 | Gordonville | AL | 245 | 35.1 |
+| 0108680 | Boykin | AL | 208 | 33.7 |
+| 0157912 | Panola | AL | 71 | 32.3 |
+| 0177616 | Union | AL | 180 | 32.2 |
+| 2820380 | Duncan | MS | 276 | 32.1 |
+| 1340812 | Ideal | GA | 407 | 31.7 |
+| 3533122 | Homer C Jones | NM | 113 | 31.7 |
+| 4843474 | Loma Vista | TX | 117 | 31.6 |
+| 3943722 | Lincoln Heights | OH | 3,144 | 31.1 |
+| 0501457 | Anthonyville | AR | 135 | 30.9 |
+<!-- claim-check: places-quick-start-result
+SELECT geoid, diabetes_crudeprev FROM (
+SELECT geoid, place_name, state_abbr, total_population, diabetes_crudeprev
+FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_place/places_place.parquet')
+ORDER BY diabetes_crudeprev DESC NULLS LAST, geoid
+LIMIT 10)
+WHERE (geoid, diabetes_crudeprev) NOT IN (VALUES ('0130808', 35.1), ('0108680', 33.7), ('0157912', 32.3), ('0177616', 32.2), ('2820380', 32.1), ('1340812', 31.7), ('3533122', 31.7), ('4843474', 31.6), ('3943722', 31.1), ('0501457', 30.9));
+-->
+
 ## Points copy, PMTiles and styles
 
-The `points` asset, `places_place_points.parquet`, is a GeoParquet file with one point per row and these columns: `geoid`, `place_name`, `state_abbr`, `total_population`, `diabetes_adjprev`, `mhlth_adjprev`, `access2_adjprev`, `foodinsecu_adjprev`, `ci_width`. The PMTiles polygons come from a TIGER/Line 2026 `place` join that the build makes for the tiles and does not publish as a file. The five map styles draw those polygons.
+The `points` asset, `places_place_points.parquet`, is a GeoParquet file with one point per row and these columns: `geoid`, `place_name`, `state_abbr`, `total_population`, `diabetes_adjprev`, `mhlth_adjprev`, `access2_adjprev`, `foodinsecu_adjprev`, `ci_width`. `table:columns` of the `points` asset in [collection.json](collection.json) describes each column. The PMTiles polygons come from a TIGER/Line 2026 `place` join that the build makes for the tiles and does not publish as a file. The five map styles draw those polygons.
 
 ## Suggested uses
 
@@ -31,33 +54,27 @@ The `points` asset, `places_place_points.parquet`, is a GeoParquet file with one
 
 ## Limitations
 
-The [Health README](../README.md#limits-shared-by-all-four-collections) has the limits that the four PLACES tables share. These are the limits of this table.
+The [Health README](../README.md#limits-shared-by-all-four-collections) has the limits that the four PLACES tables share.
 
-**Coverage.** The table has rows for 51 `state_abbr` values. 2,766 of the 32,642 TIGER/Line 2026 `place` features have no row, 2,195 of them under a state FIPS prefix that has rows in this table. 47 rows match no TIGER feature and have no polygon on the map. [AGENTS.md](AGENTS.md#measured-tiger-join) has the detail.
-<!-- claim-check: places-state-count
-SELECT n FROM (SELECT count(DISTINCT state_abbr) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_place/places_place.parquet')) WHERE n != 51;
--->
+**Coverage.** 2,766 of the 32,642 TIGER/Line 2026 `place` features have no row, 2,195 of them under a state FIPS prefix that has rows in this table. 47 rows match no TIGER feature and have no polygon on the map. [AGENTS.md](AGENTS.md#measured-tiger-join) has the detail.
 
 **Measures with no estimate.** 7,816 of the 29,923 rows have no estimate for one or more measures.
 <!-- claim-check: places-rows-having-a-null
 SELECT n FROM (SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_place/places_place.parquet') WHERE COLUMNS('_crudeprev$') IS NOT NULL) WHERE n != 22107;
 -->
 
-By state: in KY and PA, 35 of the 40 measures have no estimate on any row; in CO, FL, OR, SD, TN, TX, VT, WA and WY, 7 of the 40 measures have no estimate on any row. In each other state, each measure has an estimate on one or more rows.
+By state: KY and PA have no estimate for 35 of the 40 measures; CO, FL, OR, SD, TN, TX, VT, WA and WY have no estimate for 7 of the 40 measures. Each other state has an estimate for each measure.
 <!-- claim-check: places-measures-having-no-estimate-by-state
 SELECT state_abbr, k FROM (
-  SELECT state_abbr, count(*) FILTER (WHERE est = 0) AS k
-  FROM (SELECT state_abbr, col, count(v) AS est
-        FROM (FROM (SELECT state_abbr, COLUMNS('_crudeprev$') FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_place/places_place.parquet'))
-        UNPIVOT INCLUDE NULLS (v FOR col IN (COLUMNS('_crudeprev$'))))
-        GROUP BY state_abbr, col)
-  GROUP BY state_abbr)
+  SELECT state_abbr, len(list_filter([*COLUMNS('_crudeprev$')], lambda est: est = 0)) AS k
+  FROM (SELECT state_abbr, count(COLUMNS('_crudeprev$'))
+        FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_place/places_place.parquet') GROUP BY state_abbr))
 WHERE k != CASE WHEN state_abbr IN ('KY', 'PA') THEN 35 WHEN state_abbr IN ('CO', 'FL', 'OR', 'SD', 'TN', 'TX', 'VT', 'WA', 'WY') THEN 7 ELSE 0 END;
 -->
 
-A NULL is no estimate: never `COALESCE` a measure column to 0. [AGENTS.md](AGENTS.md#measured-gaps) has the table by measure.
+[AGENTS.md](AGENTS.md#measured-gaps) has the table by measure. Read the [NULL rule](../AGENTS.md#null-values) before you fill or count a missing value.
 
-**Prevalence variant.** The map styles and the GeoParquet copy of this collection use age-adjusted prevalence (`_adjprev`). The maps of `health/places_tract` and `health/places_zcta` use crude prevalence. See [Prevalence variants](../README.md#limits-shared-by-all-four-collections).
+**Prevalence variant.** The map styles and the GeoParquet copy of this collection use age-adjusted prevalence (`_adjprev`). [Prevalence variants](../README.md#limits-shared-by-all-four-collections) gives the variant of each collection.
 
 ## Files
 
@@ -78,12 +95,12 @@ Row count: 29,923 (`table:row_count` in
 | `state_abbr` | string | State abbreviation, as CDC reports it. |
 | `state_name` | string | State name, as CDC reports it. |
 | `place_name` | string | Place name. Derived: renamed from the source field locationname. The source field placename is dropped (see AGENTS.md, Source handling). |
-| `total_population` | float64 | Total population, as CDC publishes it with this release. CDC's column description: "Total Population". |
-| `total_population_18plus` | float64 | Population aged 18 and over, as CDC publishes it with this release. CDC's column description: "Total population 18 and plus". Not the denominator of every measure: the definitions of `access2`, `bpmed`, `colon_screen`, `highchol`, `mammouse`, `teethlost` name a narrower group. |
-| `<measure>_crudeprev` | float64 | Crude prevalence, in percent, one column for each [measure id](../AGENTS.md#measure-ids). 40 columns. |
-| `<measure>_crude95ci` | string | Confidence interval of the crude prevalence, as `(low, high)` text. 40 columns. |
-| `<measure>_adjprev` | float64 | Age-adjusted prevalence, in percent. 40 columns. |
-| `<measure>_adj95ci` | string | Confidence interval of the age-adjusted prevalence, as `(low, high)` text. 40 columns. |
+| `total_population` | int64 | Total population, as CDC publishes it with this release. CDC's column description: "Total Population". |
+| `total_population_18plus` | int64 | Population aged 18 and over, as CDC publishes it with this release. CDC's column description: "Total population 18 and plus". Not the denominator of every measure: see the [measure ids](../AGENTS.md#measure-ids). |
+| `<measure>_crudeprev` | float64 | See [column suffixes](../AGENTS.md#column-suffixes). 40 columns. |
+| `<measure>_crude95ci` | string | See [column suffixes](../AGENTS.md#column-suffixes). 40 columns. |
+| `<measure>_adjprev` | float64 | See [column suffixes](../AGENTS.md#column-suffixes). 40 columns. |
+| `<measure>_adj95ci` | string | See [column suffixes](../AGENTS.md#column-suffixes). 40 columns. |
 | `point_lon` | float64 | Derived. Longitude in degrees, parsed from the source geolocation field. CDC's column description: "Latitude, Longitude of place centroid (Format: Point(Longitude Latitude))". A plain number, not a geometry column. |
 | `point_lat` | float64 | Derived. Latitude in degrees, parsed from the same field as point_lon. |
 

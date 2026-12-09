@@ -1,7 +1,8 @@
 # Agent guide: FEMA disaster declarations
 
 FEMA's OpenFEMA Disaster Declarations Summaries v2 table, a derived
-county rollup with geometry and a crosswalk for retired Alaska codes.
+county rollup with geometry and a crosswalk for retired Alaska and
+Connecticut codes.
 Row counts and the date range are in [collection.json](collection.json).
 
 | File | URL |
@@ -42,7 +43,8 @@ SELECT area_scope, place_code, count(*) FROM read_parquet('https://data.source.c
 ## Duplicate county rows
 
 113 groups of (`disaster_number`, county code)
-have more than one row, each with another `designated_area`. They add
+have more than one row. The rows of a group differ in `designated_area`
+or `place_code`. They add
 823 rows. The states with the most added rows:
 `ME` 16 groups and 580 rows, `SD` 24 groups and 132 rows, `AK` 32 groups and 57 rows. Count `DISTINCT disaster_number` per county. Do not count
 rows:

@@ -94,7 +94,7 @@
     {
       "name": "state",
       "type": "string",
-      "description": "Derived. The first two-letter USPS code in `port_name`. This edition has no state column. NULL where the name has no code (0 row(s))."
+      "description": "Derived. The first two-letter USPS code in `port_name`. This edition has no state column. NULL where the name has no code (0 row(s)). Not the state of `county_geoid` in 3 row(s) (see AGENTS.md)."
     },
     {
       "name": "rank",
@@ -320,7 +320,7 @@
       "href": "https://geo.dot.gov/server/rest/services/hosted/principal_ports_view/FeatureServer/0",
       "type": "application/json",
       "title": "NTAD Principal Ports feature service (geo.dot.gov)",
-      "description": "The BTS feature service for Principal Ports. This collection does not read it. The data of this collection comes from the ROSA P archive."
+      "description": "The BTS feature service for Principal Ports. The data of this collection comes from the ROSA P archive, not from this service. The builder reads the totals of the service and compares them with this collection."
     },
     {
       "rel": "related",
@@ -420,5 +420,22 @@
     "shared_names": 127,
     "comparable": 94,
     "opposite_sign": 86
+  },
+  "usace:live_source_check": {
+    "checked": "2026-12-09T01:13:14Z",
+    "catalog_page": "https://geodata.bts.gov/datasets/usdot::principal-ports/about",
+    "catalog_summary": "The principal port file contains USACE port codes, geographic location, names, and commodity tonnage summaries (total tons, domestic, foreign, imports and exports) for principal USACE ports for CY 2023.",
+    "catalog_year_text": "for CY 2023",
+    "catalog_year": "2023",
+    "service": "https://geo.dot.gov/server/rest/services/hosted/principal_ports_view/FeatureServer/0",
+    "service_rows": 150,
+    "shared_port_codes": 144,
+    "total_differs": 144,
+    "largest_port": {
+      "port_code": "2031",
+      "port_name": "Houston Port Authority, TX",
+      "total_tons": 293833530,
+      "service_total": 309531236
+    }
   }
 }

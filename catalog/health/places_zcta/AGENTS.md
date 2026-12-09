@@ -2,7 +2,12 @@
 
 One row per ZIP Code Tabulation Area (ZCTA). The main table has no geometry column. The
 [Health agent guide](../AGENTS.md) holds what the four PLACES tables
-share: the measure ids, the column suffixes and how the tables are built.
+share: the [measure ids](../AGENTS.md#measure-ids), the
+[column suffixes](../AGENTS.md#column-suffixes), the
+[confidence-interval recipe](../AGENTS.md#confidence-intervals), the
+[NULL rule](../AGENTS.md#null-values), the
+[coordinate caution](../AGENTS.md#coordinates) and how the
+tables are built.
 
 Data: `https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta.parquet`
 
@@ -27,24 +32,27 @@ SELECT 'crs' WHERE NOT EXISTS (
   WHERE decode(key) = 'geo' AND json_extract_string(decode(value), '$.columns.geometry.crs.id.code') = '4326');
 -->
 
+The `points` asset has one row for each row of the main table. Its point is (`point_lon`, `point_lat`) of the same `geoid`. `total_population`, `diabetes_crudeprev`, `mhlth_crudeprev`, `access2_crudeprev` and `foodinsecu_crudeprev` hold the values of the main table, and `ci_width` is the upper bound minus the lower bound of `diabetes_crude95ci`.
+<!-- claim-check: places-asset-equals-table
+SELECT 'row count' FROM (SELECT (SELECT count(*) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta_points.parquet')) AS a, (SELECT count(*) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta.parquet')) AS t) WHERE a != t
+UNION ALL
+SELECT geoid FROM (
+  SELECT geoid, total_population, diabetes_crudeprev, mhlth_crudeprev, access2_crudeprev, foodinsecu_crudeprev, CAST(CAST(regexp_extract(diabetes_crude95ci, ',\s*([\-0-9.]+)\s*\)', 1) AS DOUBLE) - CAST(regexp_extract(diabetes_crude95ci, '\(\s*([\-0-9.]+)', 1) AS DOUBLE) AS DECIMAL(9, 2)), point_lon, point_lat, point_lon, point_lat
+  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta.parquet')
+  EXCEPT
+  SELECT geoid, total_population, diabetes_crudeprev, mhlth_crudeprev, access2_crudeprev, foodinsecu_crudeprev, CAST(ci_width AS DECIMAL(9, 2)), bbox.xmin, bbox.ymin, bbox.xmax, bbox.ymax
+  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta_points.parquet'))
+LIMIT 10;
+-->
+
 `point_lon` and `point_lat` in the main table are plain numbers in degrees, on every row. The file declares no CRS for them. CDC describes the source field as "Latitude, Longitude of ZCTA centroid (Format: Point(Longitude Latitude))" ([dataset record](https://data.cdc.gov/api/views/kee5-23sr.json)).
 <!-- claim-check: places-point-degrees
 SELECT geoid FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta.parquet') WHERE point_lon IS NULL OR point_lat IS NULL OR point_lon NOT BETWEEN -180 AND 180 OR point_lat NOT BETWEEN -90 AND 90 LIMIT 10;
 -->
 
-Each point of the `points` asset is (`point_lon`, `point_lat`) of the same `geoid`, and each row of the main table has one point.
-<!-- claim-check: places-points-equal-table
-SELECT geoid FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta.parquet') t
-FULL JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta_points.parquet') p USING (geoid)
-WHERE t.point_lon IS DISTINCT FROM ST_X(p.geometry)
-   OR t.point_lat IS DISTINCT FROM ST_Y(p.geometry) LIMIT 10;
--->
-
-Join the tables on `geoid`: a key join needs no CRS. All these coordinates are degrees, so a distance or an area that you compute from them directly is in degrees, not meters. Project the geometry first.
-
 ## Measured gaps
 
-A NULL is no estimate. Never `COALESCE` a measure column to 0. All columns of one measure are NULL on the same rows. Counts are for the `_crudeprev` column.
+All columns of one measure are NULL on the same rows. Counts are for the `_crudeprev` column.
 
 | Measures | NULL rows |
 |---|---:|
@@ -86,8 +94,6 @@ UNION ALL
 SELECT 'counts' FROM (SELECT count(*) AS n, count(access2_crudeprev) AS est FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta.parquet') WHERE CAST(substr(geoid, 1, 3) AS INTEGER) BETWEEN 150 AND 196 OR CAST(substr(geoid, 1, 3) AS INTEGER) BETWEEN 400 AND 427) WHERE n != 2540 OR est != 3;
 -->
 
-For CDC's account of the gaps, see CDC's [current release notes](https://www.cdc.gov/places/current-release-notes/index.html) and [health-related social needs definitions](https://www.cdc.gov/places/measure-definitions/health-related-social-needs.html).
-
 ## Measured TIGER join
 
 Each row matches a TIGER/Line 2026 `zcta` GEOID.
@@ -114,18 +120,6 @@ ORDER BY diabetes_crudeprev DESC NULLS LAST
 LIMIT 10;
 ```
 
-Width of the diabetes confidence interval, parsed from the `(low, high)` text:
-
-```sql
-SELECT geoid, diabetes_crudeprev,
-       CAST(regexp_extract(diabetes_crude95ci, '\(\s*([\-0-9.]+)', 1) AS DOUBLE) AS ci_low,
-       CAST(regexp_extract(diabetes_crude95ci, ',\s*([\-0-9.]+)\s*\)', 1) AS DOUBLE) AS ci_high
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta.parquet')
-WHERE diabetes_crude95ci IS NOT NULL
-ORDER BY ci_high - ci_low DESC
-LIMIT 10;
-```
-
 NULL rows of one measure (here `diabetes`) by 3-digit ZCTA prefix:
 
 ```sql
@@ -134,6 +128,22 @@ FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/hea
 WHERE diabetes_crudeprev IS NULL
 GROUP BY prefix
 ORDER BY prefix;
+```
+
+Institutions of [`education/ipeds_institutions`](../../education/ipeds_institutions/AGENTS.md) with the crude diabetes prevalence of the ZCTA whose code is the first 5 characters of the institution's `zip`. Each `zip` value is 5 digits or ZIP+4 text, and 5,761 of the 6,072 institutions match a row here. The join compares codes. This catalog did not check that each institution is inside the ZCTA polygon. The Census Bureau's [TIGER/Line Shapefiles 2026 Technical Documentation](https://www2.census.gov/geo/pdfs/maps-data/data/tiger/tgrshp2026/TGRSHP2026_TechDoc.pdf) (section 4.23) states: "The Census Bureau identifies ZCTAs using a 5-character code that represents the most frequently occurring USPS ZIP Code within that ZCTA." It also states: "ZIP Codes that cover primarily nonresidential or post office box addresses may not have a corresponding ZCTA".
+<!-- claim-check: places-zcta-ipeds-join
+SELECT n, matched FROM (SELECT count(*) AS n, count(z.geoid) AS matched FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/ipeds_institutions/ipeds_institutions.parquet') i LEFT JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta.parquet') z ON z.geoid = substr(i.zip, 1, 5)) WHERE n != 6072 OR matched != 5761
+UNION ALL
+SELECT count(*), 0 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/ipeds_institutions/ipeds_institutions.parquet') WHERE NOT regexp_matches(zip, '^[0-9]{5}(-[0-9]{4})?$') HAVING count(*) > 0;
+-->
+
+```sql
+SELECT i.institution_name, i.state, z.geoid AS zcta, z.diabetes_crudeprev
+FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/ipeds_institutions/ipeds_institutions.parquet') i
+JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_zcta/places_zcta.parquet') z
+  ON z.geoid = substr(i.zip, 1, 5)
+ORDER BY z.diabetes_crudeprev DESC NULLS LAST, i.unitid
+LIMIT 10;
 ```
 
 ## Related collections

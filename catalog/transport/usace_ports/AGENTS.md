@@ -1,8 +1,13 @@
 # Agent guide: USACE Principal Ports
 
 GeoParquet 1.1 with WKB points in OGC:CRS84 (longitude, latitude) and a
-`bbox` covering column. One row for each port of the NTAD 2024
-edition. Tonnage is in short tons.
+`bbox` covering column. One row for each of the 150 ports of the NTAD
+2024 edition. Tonnage is in short tons.
+
+The live source now publishes a newer year than this collection. On 2026-12-09, the summary of the [NTAD catalog entry](https://geodata.bts.gov/datasets/usdot::principal-ports/about) held the text "for CY 2023". This collection holds 2022 tonnage. On the same date, 144 port codes were in the [BTS feature service](https://geo.dot.gov/server/rest/services/hosted/principal_ports_view/FeatureServer/0) and in this collection, and the total tonnage was different for 144 of them. For `Houston Port Authority, TX`, the service gave 309,531,236 short tons and this collection gives 293,833,530. This collection does not hold the newer data.
+<!-- claim-check: usace-largest-port-total
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/usace_ports.parquet') WHERE port_code = '2031' AND total_tons = 293833530 HAVING n != 1;
+-->
 
 Data: `https://data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/usace_ports.parquet`
 
@@ -43,20 +48,22 @@ the [ROSA P archive](https://doi.org/10.21949/1520847).
 - `state` is derived. This edition has no state column. The builder takes
   the first two-letter USPS code in `port_name`. 0
   port(s) have a NULL `state`. 3 port name(s) hold more than one code, and `state` has the first: `Duluth-Superior, MN and WI` -> `MN`; `Mid-America Port, IA, IL and MO` -> `IA`; `New York, NY & NJ` -> `NY`.
+- For 3 port(s), `state` is not the state of `county_geoid`: `Mid-America Port, IA, IL and MO` (`state` IA, `county_geoid` 17149 in IL); `Port of Vicksburg, MS` (`state` MS, `county_geoid` 22065 in LA); `Portsmouth, NH` (`state` NH, `county_geoid` 23031 in ME). `state` comes from the port name. `county_geoid` and `state_geoid` come from the point.
 - `port_type` is `great_lakes` where the source `TYPE` is L. The `great_lakes` ports of this edition are in these states: IL, IN, MI, MN, OH, WI.
 - 94 port names are in the 2024 edition and in the 2023 edition with `EXPORTS` not equal to `IMPORTS` in each. For 86 of them, the larger of the two columns is not the same column in the two editions. This catalog publishes the two columns as the 2024 edition has them. Compare with a second source before you use `import_tons`, `export_tons` or `net_export_share` for the direction of trade.
 - 47 port(s) have `foreign_tons` = 0 (38 inland, 8 coastal, 1 great_lakes).
   Their `net_export_share` is NULL.
 - `total_tons` = `domestic_tons` + `foreign_tons` and `foreign_tons` =
-  `import_tons` + `export_tons` in 150 of 150
-  rows.
+  `import_tons` + `export_tons` in all rows.
 - `county_geoid` comes from a point-in-polygon join to TIGER/Line
-  counties. 0 of 150 port(s) have a NULL
-  `county_geoid`.
+  counties. 0 port(s) have a NULL `county_geoid`.
 - Geometry is OGC:CRS84 in degrees. For a distance in metres, run
   `SET geometry_always_xy = true;` and then use `ST_Distance_Sphere`.
 <!-- claim-check: usace-tonnage-identities
 SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/usace_ports.parquet') WHERE total_tons != domestic_tons + foreign_tons OR foreign_tons != import_tons + export_tons HAVING n != 0;
+-->
+<!-- claim-check: usace-state-county-mismatch-count
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/usace_ports.parquet') AS p LEFT JOIN (VALUES ('01', 'AL'), ('02', 'AK'), ('04', 'AZ'), ('05', 'AR'), ('06', 'CA'), ('08', 'CO'), ('09', 'CT'), ('10', 'DE'), ('11', 'DC'), ('12', 'FL'), ('13', 'GA'), ('15', 'HI'), ('16', 'ID'), ('17', 'IL'), ('18', 'IN'), ('19', 'IA'), ('20', 'KS'), ('21', 'KY'), ('22', 'LA'), ('23', 'ME'), ('24', 'MD'), ('25', 'MA'), ('26', 'MI'), ('27', 'MN'), ('28', 'MS'), ('29', 'MO'), ('30', 'MT'), ('31', 'NE'), ('32', 'NV'), ('33', 'NH'), ('34', 'NJ'), ('35', 'NM'), ('36', 'NY'), ('37', 'NC'), ('38', 'ND'), ('39', 'OH'), ('40', 'OK'), ('41', 'OR'), ('42', 'PA'), ('44', 'RI'), ('45', 'SC'), ('46', 'SD'), ('47', 'TN'), ('48', 'TX'), ('49', 'UT'), ('50', 'VT'), ('51', 'VA'), ('53', 'WA'), ('54', 'WV'), ('55', 'WI'), ('56', 'WY'), ('60', 'AS'), ('66', 'GU'), ('69', 'MP'), ('72', 'PR'), ('78', 'VI')) AS f(fips, usps) ON f.fips = left(p.county_geoid, 2) WHERE p.state IS NOT NULL AND p.county_geoid IS NOT NULL AND p.state IS DISTINCT FROM f.usps HAVING n != 3;
 -->
 
 ## Editions in the archive

@@ -91,19 +91,19 @@ schema_families:
   - suffix: _crudeprev
     stem: measure
     description: >-
-      Crude prevalence, in percent, one column for each [measure id](../AGENTS.md#measure-ids).
+      See [column suffixes](../AGENTS.md#column-suffixes).
   - suffix: _crude95ci
     stem: measure
     description: >-
-      Confidence interval of the crude prevalence, as `(low, high)` text.
+      See [column suffixes](../AGENTS.md#column-suffixes).
   - suffix: _adjprev
     stem: measure
     description: >-
-      Age-adjusted prevalence, in percent.
+      See [column suffixes](../AGENTS.md#column-suffixes).
   - suffix: _adj95ci
     stem: measure
     description: >-
-      Confidence interval of the age-adjusted prevalence, as `(low, high)` text.
+      See [column suffixes](../AGENTS.md#column-suffixes).
 changes_note: >-
   Changes from the source: the id fields are renamed (countyfips to geoid,
   stateabbr to state_abbr, statedesc to state_name, countyname to

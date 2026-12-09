@@ -2,7 +2,12 @@
 
 One row per county or county equivalent. The main table has no geometry column. The
 [Health agent guide](../AGENTS.md) holds what the four PLACES tables
-share: the measure ids, the column suffixes and how the tables are built.
+share: the [measure ids](../AGENTS.md#measure-ids), the
+[column suffixes](../AGENTS.md#column-suffixes), the
+[confidence-interval recipe](../AGENTS.md#confidence-intervals), the
+[NULL rule](../AGENTS.md#null-values), the
+[coordinate caution](../AGENTS.md#coordinates) and how the
+tables are built.
 
 Data: `https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county.parquet`
 
@@ -29,16 +34,29 @@ SELECT 'crs' WHERE NOT EXISTS (
   WHERE decode(key) = 'geo' AND json_extract_string(decode(value), '$.columns.geometry.crs.id.code') = '4269');
 -->
 
+The `joined` asset has one row for each row of the main table. `county_name`, `state_abbr`, `total_population`, `diabetes_adjprev`, `mhlth_adjprev`, `access2_adjprev` and `foodinsecu_adjprev` hold the values of the main table, and `ci_width` is the upper bound minus the lower bound of `diabetes_adj95ci`. `NAMELSAD` is copied from the TIGER/Line 2026 `county` file.
+<!-- claim-check: places-asset-equals-table
+SELECT 'row count' FROM (SELECT (SELECT count(*) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county_joined.parquet')) AS a, (SELECT count(*) FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county.parquet')) AS t) WHERE a != t
+UNION ALL
+SELECT geoid FROM (
+  SELECT geoid, county_name, state_abbr, total_population, diabetes_adjprev, mhlth_adjprev, access2_adjprev, foodinsecu_adjprev, CAST(CAST(regexp_extract(diabetes_adj95ci, ',\s*([\-0-9.]+)\s*\)', 1) AS DOUBLE) - CAST(regexp_extract(diabetes_adj95ci, '\(\s*([\-0-9.]+)', 1) AS DOUBLE) AS DECIMAL(9, 2))
+  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county.parquet')
+  EXCEPT
+  SELECT geoid, county_name, state_abbr, total_population, diabetes_adjprev, mhlth_adjprev, access2_adjprev, foodinsecu_adjprev, CAST(ci_width AS DECIMAL(9, 2))
+  FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county_joined.parquet'))
+LIMIT 10;
+-->
+
 `point_lon` and `point_lat` in the main table are plain numbers in degrees, on every row. The file declares no CRS for them. CDC describes the source field as "Latitude, Longitude of county centroid (Format: Point(Longitude Latitude))" ([dataset record](https://data.cdc.gov/api/views/i46a-9kgh.json)).
 <!-- claim-check: places-point-degrees
 SELECT geoid FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county.parquet') WHERE point_lon IS NULL OR point_lat IS NULL OR point_lon NOT BETWEEN -180 AND 180 OR point_lat NOT BETWEEN -90 AND 90 LIMIT 10;
 -->
 
-Join the tables on `geoid`: a key join needs no CRS. All these coordinates are degrees, so a distance or an area that you compute from them directly is in degrees, not meters. Project the geometry first. EPSG:4269 is not EPSG:4326: transform one side before a spatial overlay with WGS 84 data.
+EPSG:4269 is not EPSG:4326: transform one side before a spatial overlay with WGS 84 data.
 
 ## Measured gaps
 
-A NULL is no estimate. Never `COALESCE` a measure column to 0. All columns of one measure are NULL on the same rows. Counts are for the `_crudeprev` column.
+All columns of one measure are NULL on the same rows. Counts are for the `_crudeprev` column.
 
 | Measures | Whole states with no estimate | NULL rows |
 |---|---|---:|
@@ -74,8 +92,6 @@ UNION ALL
 
 Each measure with a whole-state gap has data year 2023 in its CDC definition. Each other measure has data year 2022 (see the [decode table](../AGENTS.md#measure-ids)).
 
-For CDC's account of the gaps, see CDC's [current release notes](https://www.cdc.gov/places/current-release-notes/index.html) and [health-related social needs definitions](https://www.cdc.gov/places/measure-definitions/health-related-social-needs.html).
-
 ## Measured TIGER join
 
 Each row matches a TIGER/Line 2026 `county` GEOID.
@@ -105,18 +121,6 @@ ORDER BY diabetes_adjprev DESC NULLS LAST
 LIMIT 10;
 ```
 
-Width of the diabetes confidence interval, parsed from the `(low, high)` text:
-
-```sql
-SELECT geoid, diabetes_crudeprev,
-       CAST(regexp_extract(diabetes_crude95ci, '\(\s*([\-0-9.]+)', 1) AS DOUBLE) AS ci_low,
-       CAST(regexp_extract(diabetes_crude95ci, ',\s*([\-0-9.]+)\s*\)', 1) AS DOUBLE) AS ci_high
-FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county.parquet')
-WHERE diabetes_crude95ci IS NOT NULL
-ORDER BY ci_high - ci_low DESC
-LIMIT 10;
-```
-
 States with no estimate for one measure (here `foodinsecu`), with their row counts:
 
 ```sql
@@ -135,6 +139,24 @@ FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/hea
 WHERE mhlth_crudeprev IS NOT NULL
 GROUP BY state_abbr
 ORDER BY mean_mhlth_crudeprev DESC
+LIMIT 10;
+```
+
+Age-adjusted diabetes prevalence beside the 2025 average weekly wage of the same county, from [`economy/qcew_county`](../../economy/qcew_county/AGENTS.md), joined on `geoid`. 3,142 of the 3,143 rows here match a 2025 county total row (`agglvl_code = '70'`) there, and no row matches two. `15005` (Kalawao) matches none.
+<!-- claim-check: places-county-qcew-join
+SELECT 'matched' FROM (SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county.parquet') p JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=2025/qcew_county.parquet') q ON q.geoid = p.geoid AND q.agglvl_code = '70') WHERE n != 3142
+UNION ALL
+SELECT 'two total rows' FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=2025/qcew_county.parquet') WHERE agglvl_code = '70' GROUP BY geoid HAVING count(*) > 1
+UNION ALL
+SELECT p.geoid FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county.parquet') p ANTI JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=2025/qcew_county.parquet') q ON q.geoid = p.geoid AND q.agglvl_code = '70' WHERE p.geoid NOT IN ('15005');
+-->
+
+```sql
+SELECT p.geoid, p.county_name, p.state_abbr, p.diabetes_adjprev, q.avg_weekly_wage
+FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/health/places_county/places_county.parquet') p
+JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/economy/qcew_county/year=2025/qcew_county.parquet') q
+  ON q.geoid = p.geoid AND q.agglvl_code = '70'
+ORDER BY q.avg_weekly_wage DESC NULLS LAST, p.geoid
 LIMIT 10;
 ```
 

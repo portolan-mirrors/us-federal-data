@@ -73,6 +73,11 @@ have domestic tonnage only.
 
 ## Limitations
 
+The live source now publishes a newer year than this collection. On 2026-12-09, the summary of the [NTAD catalog entry](https://geodata.bts.gov/datasets/usdot::principal-ports/about) held the text "for CY 2023". This collection holds 2022 tonnage. On the same date, 144 port codes were in the [BTS feature service](https://geo.dot.gov/server/rest/services/hosted/principal_ports_view/FeatureServer/0) and in this collection, and the total tonnage was different for 144 of them. For `Houston Port Authority, TX`, the service gave 309,531,236 short tons and this collection gives 293,833,530. This collection does not hold the newer data.
+<!-- claim-check: usace-largest-port-total
+SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/usace_ports.parquet') WHERE port_code = '2031' AND total_tons = 293833530 HAVING n != 1;
+-->
+
 This collection holds one edition: NTAD 2024, with 2022
 tonnage. The archive holds 8 more edition(s). Port codes and port names do not match across the editions. AGENTS.md shows the measured overlap. The source gives one point for each port. Do not use
 the point as the location of a dock or a terminal.
@@ -82,7 +87,7 @@ the point as the location of a dock or a terminal.
 `county_geoid` comes
 from a point-in-polygon join to
 [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) counties.
-0 of 150 port(s) have a NULL `county_geoid`.
+0 port(s) have a NULL `county_geoid`.
 <!-- claim-check: usace-no-county-count
 SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/transport/usace_ports/usace_ports.parquet') WHERE county_geoid IS NULL HAVING n != 0;
 -->
@@ -104,7 +109,7 @@ Row count: 150 (`table:row_count` in
 | `port_code` | string | Source `PORT` column ("USACE assigned port code identifier"), stored as text. All values in this edition have digits only. The form of the code is not the same in all editions of the archive (see AGENTS.md). |
 | `port_name` | string | Source `PORT_NAME` column. The data dictionary states "Port name as deemed by legistlation or by municipality." (spelling as in the source). |
 | `port_type` | string | Derived. `coastal`, `inland` or `great_lakes`, from the source `TYPE` codes C ("Coastal"), I ("Inland") and L ("Lake"). This catalog writes `great_lakes` for L. |
-| `state` | string | Derived. The first two-letter USPS code in `port_name`. This edition has no state column. NULL where the name has no code (0 row(s)). |
+| `state` | string | Derived. The first two-letter USPS code in `port_name`. This edition has no state column. NULL where the name has no code (0 row(s)). Not the state of `county_geoid` in 3 row(s) (see AGENTS.md). |
 | `rank` | int64 | Source `RANK` column ("Numerical rank denoting the top 150 ports in total tonnage"). Values 1 to 150, each one time. |
 | `total_tons` | int64 | Source `TOTAL` column ("Commodity tonnage total."), in short tons. Equal to domestic_tons + foreign_tons in all rows of this edition. |
 | `foreign_tons` | int64 | Source `FOREIGN_` column ("Commodity tonnage foreign"), in short tons. Equal to import_tons + export_tons in all rows of this edition. |

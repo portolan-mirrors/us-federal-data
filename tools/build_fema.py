@@ -1073,6 +1073,13 @@ def docs() -> None:
     body = _readme_body(stats, facts)
     readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
     _write_agents_md(stats, rollup_stats, crosswalk_df, facts)
+    # The description text has the same generator as the README intro.
+    description = _description(stats, facts)
+    if coll.get("description") != description:
+        coll["description"] = description
+        (COLL_DIR / "collection.json").write_text(
+            json.dumps(coll, indent=2, ensure_ascii=False) + "\n"
+        )
     log(COLLECTION_ID, "README.md/AGENTS.md regenerated (docs-only; no network, no rebuild)")
 
 
@@ -1543,7 +1550,7 @@ def _description(stats: dict, facts: dict) -> str:
         f"({facts['rollup_rows']:,} rows, {facts['n_geom']:,} with "
         f"[us-census-tiger]({tiger_catalog_url()}) county geometry) that "
         f"counts declarations with and without the Biological incident "
-        f"type, and a crosswalk for retired Alaska codes. Read "
+        f"type, and a crosswalk for retired Alaska and Connecticut codes. Read "
         f"[AGENTS.md](AGENTS.md) for the `000` county code, the duplicate "
         f"county rows, the codes with no TIGER county, the false zero on "
         f"Connecticut and the CRS of the rollup."
@@ -1601,7 +1608,7 @@ FEMA's [OpenFEMA Disaster Declarations Summaries v2]({DATASET_PAGE}):
 disaster numbers**, declaration dates **{stats['date_min'].isoformat()}**
 to **{stats['date_max'].isoformat()}**. FEMA's dataset page says:
 "{QUOTE_DATASET}" The collection adds a derived county rollup with
-geometry and a crosswalk for retired Alaska codes. Read
+geometry and a crosswalk for retired Alaska and Connecticut codes. Read
 [AGENTS.md](AGENTS.md) before a count or a join. It covers the `000`
 county code, the duplicate county rows, the codes with no TIGER county
 and the CRS of the rollup.
@@ -1793,7 +1800,8 @@ GROUP BY 1 ORDER BY 1;"""
     text = f"""# Agent guide: FEMA disaster declarations
 
 FEMA's OpenFEMA Disaster Declarations Summaries v2 table, a derived
-county rollup with geometry and a crosswalk for retired Alaska codes.
+county rollup with geometry and a crosswalk for retired Alaska and
+Connecticut codes.
 Row counts and the date range are in [collection.json](collection.json).
 
 | File | URL |
@@ -1835,7 +1843,8 @@ as: "{FEMA_FIELDS['tribal_request']}" Use `area_scope = 'tribal'`.
 ## Duplicate county rows
 
 {stats['ne_group_count']:,} groups of (`disaster_number`, county code)
-have more than one row, each with another `designated_area`. They add
+have more than one row. The rows of a group differ in `designated_area`
+or `place_code`. They add
 {stats['ne_extra_rows']:,} rows. The states with the most added rows:
 {dup_text}. Count `DISTINCT disaster_number` per county. Do not count
 rows:

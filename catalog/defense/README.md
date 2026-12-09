@@ -23,9 +23,9 @@ generates this table from each collection's data and `collection.json`.
 
 `mirta_installations` carries a `county_geoid` from a spatial join to US
 Census TIGER counties. `mirta_ranges` does not, and its AGENTS.md explains
-why. The collections share no ID column. Each collection's AGENTS.md
-gives the measured `site_name` match and point-in-polygon match, and the
-`mirta_installations` guide carries the spatial-join query.
+why. The collections share no ID column. The `mirta_installations`
+AGENTS.md gives the measured `site_name` match and point-in-polygon
+match, and carries the spatial-join query.
 
 See this sub-catalog's [AGENTS.md](AGENTS.md) for its agent guide, and
 the [catalog AGENTS.md](../AGENTS.md) for catalog-wide conventions.

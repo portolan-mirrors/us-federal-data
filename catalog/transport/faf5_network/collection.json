@@ -110,7 +110,7 @@
     {
       "name": "class_description",
       "type": "string",
-      "description": "NTAD `Class_Description`. BTS data dictionary: \"Type of road feature description\"."
+      "description": "NTAD `Class_Description`. BTS data dictionary: \"Type of road feature description\". Free text. It does not always equal the dictionary text of class_code: group on class_code. The agent guide has the counts."
     },
     {
       "name": "state",

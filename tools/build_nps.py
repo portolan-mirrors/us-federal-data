@@ -58,12 +58,14 @@ discipline (attested/cited/derived):
   page documents `visitation?unitCodes={UNITCODES}&startMonth={STARTMONTH}
   &startYear={STARTYEAR}&endMonth={ENDMONTH}&endYear={ENDYEAR}` and
   `total/{year}`.
-- **Derived** (measured 2026-12-08). `unitCodes=YELL` with `startYear` and
-  `endYear` returns the rows of that unit only. The service ignores a
-  parameter that the help page does not document, for example the singular
-  `unitCode`. A call with no year parameter returns HTTP 500. The response
-  is XML. This builder gets all units in one call and sums the monthly
-  rows for an annual figure.
+- **Derived** (`live_checks` measures it and writes the result, with the
+  time of the check, into `nps:live_checks`). The count of units in the
+  reply for `unitCodes=YELL`, for the singular `unitCode=YELL` and for no
+  unit parameter, and the HTTP status of a call with no year parameter.
+  The same function does a DNS lookup for each host of `metadata_url`.
+  Run it alone with `--live-checks-only`. The response is XML. This
+  builder gets all units in one call and sums the monthly rows for an
+  annual figure.
 - **Derived** (measured 2026-12-04, binary search over `startYear`/
   `endYear`): the earliest year with any data is 1979 (every year
   1904-1978 queried returns an empty `<ArrayOfVisitationData/>`); the
@@ -93,8 +95,10 @@ from __future__ import annotations
 
 import json
 import re
+import socket
 from datetime import date, datetime, timezone
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
 
@@ -123,6 +127,8 @@ BOUNDARY_LAYER = 2  # nps_boundary
 TRACT_LAYER = 1  # nps_tracts (linked, not mirrored)
 VISITATION_URL = "https://irmaservices.nps.gov/v3/rest/stats/visitation"
 EARLIEST_VISITATION_YEAR = 1979  # measured: 1904-1978 all return empty
+# The unit code that `live_checks` sends to the IRMA Stats service.
+LIVE_CHECK_UNIT = "YELL"
 
 USER_AGENT = (
     "portolan-mirrors-us-federal-data "
@@ -244,6 +250,61 @@ def fetch_visitation(start_year: int, end_year: int) -> pd.DataFrame:
     log("nps_parks", f"fetched {len(df)} monthly visitation row(s), "
         f"{start_year}-{end_year}")
     return df
+
+
+def _host_resolves(host: str) -> bool:
+    """True if a DNS lookup finds an address for `host`."""
+    try:
+        socket.getaddrinfo(host, 443)
+    except socket.gaierror:
+        return False
+    return True
+
+
+def _visitation_reply(query: str) -> tuple[int, int]:
+    """(HTTP status, count of distinct unit codes) for one call to the
+    visitation endpoint with `query` as its query string."""
+    req = Request(f"{VISITATION_URL}?{query}", headers={"User-Agent": USER_AGENT})
+    try:
+        with urlopen(req, timeout=180) as resp:  # noqa: S310 - fixed https NPS URL
+            status, raw = resp.status, resp.read()
+    except HTTPError as exc:
+        return exc.code, 0
+    units = {
+        el.text for el in ET.fromstring(raw).iter()
+        if el.tag.rsplit("}", 1)[-1] == "UnitCode"
+    }
+    return status, len(units)
+
+
+def live_checks(hosts: list, year: int) -> dict:
+    """The network facts that the documentation states, with the time of
+    the check.
+
+    One DNS lookup for each host of `metadata_url`. Four calls to the
+    IRMA Stats visitation endpoint for `year`: with the documented
+    `unitCodes` parameter, with the singular `unitCode`, with no unit
+    parameter, and with `unitCodes` and no year.
+    """
+    years = f"startYear={year}&endYear={year}"
+    unit = LIVE_CHECK_UNIT
+    return {
+        "checked": now_iso(),
+        "metadata_url_hosts": [
+            {"host": host, "resolves": _host_resolves(host)} for host in hosts
+        ],
+        "irma_stats": {
+            "unit_code": unit,
+            "year": year,
+            "units_with_unit_codes_parameter":
+                _visitation_reply(f"unitCodes={unit}&{years}")[1],
+            "units_with_unit_code_parameter":
+                _visitation_reply(f"unitCode={unit}&{years}")[1],
+            "units_with_no_unit_parameter": _visitation_reply(years)[1],
+            "status_with_no_year_parameter":
+                _visitation_reply(f"unitCodes={unit}")[0],
+        },
+    }
 
 
 def latest_complete_year() -> int:
@@ -742,6 +803,42 @@ def _style_asset_docs(stats: dict) -> list:
 
 
 # --- table:columns -------------------------------------------------------
+def _metadata_dns_sentence(stats: dict) -> str:
+    """The DNS result for the hosts of `metadata_url`, from
+    `nps:live_checks`. Empty when collection.json has no such value."""
+    checks = stats.get("live_checks")
+    if not checks:
+        return ""
+    day = checks["checked"][:10]
+    hosts = checks["metadata_url_hosts"]
+    dead = [h["host"] for h in hosts if not h["resolves"]]
+    if not dead:
+        return f" A DNS lookup on {day} found an address for each host."
+    named = "that host" if len(hosts) == 1 else ", ".join(dead)
+    return f" A DNS lookup on {day} found no address for {named}."
+
+
+def _irma_test_sentence(stats: dict) -> str:
+    """The measured replies of the IRMA Stats service, from
+    `nps:live_checks`. Empty when collection.json has no such value."""
+    checks = stats.get("live_checks")
+    if not checks:
+        return ""
+    test = checks["irma_stats"]
+    unit, year = test["unit_code"], test["year"]
+    return (
+        f"\n  Tested on {checks['checked'][:10]}: "
+        f"`unitCodes={unit}&startYear={year}&endYear={year}` returned rows "
+        f"for {test['units_with_unit_codes_parameter']} unit(s). With the "
+        f"singular `unitCode={unit}`, the call returned rows for "
+        f"{test['units_with_unit_code_parameter']} unit(s), and a call with "
+        "no unit parameter returned rows for "
+        f"{test['units_with_no_unit_parameter']} unit(s). `unitCodes={unit}` "
+        "with no year parameter returned HTTP "
+        f"{test['status_with_no_year_parameter']}."
+    )
+
+
 def _boundary_columns(stats: dict) -> list:
     descr = {
         "objectid": "ArcGIS feature id for this row in the source "
@@ -786,9 +883,8 @@ def _boundary_columns(stats: dict) -> list:
             "there), as an ISO date.",
         "metadata_url": "The source service's own METADATA field, a "
             "URL for each polygon. The host is "
-            f"{stats['metadata_hosts_phrase']} on each row. That host did "
-            "not resolve in a DNS lookup on 2026-12-08. Kept as "
-            "published.",
+            f"{stats['metadata_hosts_phrase']} on each row."
+            f"{_metadata_dns_sentence(stats)} Kept as published.",
         "irma_reference": "The source service's own IRMAReference field, "
             f"an IRMA DataStore URL. {stats['n_irma_reference_values']} "
             "distinct value(s) in this release.",
@@ -987,6 +1083,7 @@ def _doc_stats(con, antimeridian_units: list) -> dict:
         "state_other": state_other,
         "state_other_phrase": ", ".join(f"'{v}'" for v, _n in state_other),
         "region_phrase": ", ".join(f"{v} ({n})" for v, n in regions),
+        "metadata_hosts": hosts,
         "metadata_hosts_phrase": ", ".join(hosts),
         "n_irma_reference_values": one(
             "SELECT count(DISTINCT irma_reference) FROM boundary"
@@ -1088,7 +1185,6 @@ def _readme_body(stats: dict) -> str:
         )
         if no_boundary_codes else ""
     )
-    anti_note = stats["antimeridian_phrase"]
     crosswalk_url = (
         f"{stac_lib.coll_url(SUB_CATALOG, COLLECTION_ID)}"
         "/nps_parks_county_crosswalk.parquet"
@@ -1145,8 +1241,6 @@ table and the county crosswalk, many-to-one from this grain.
   Kept in the boundary table; NULL in every visits-derived column of the
   joined copy.
 {no_boundary_check}
-
-{anti_note}
 
 ## Quick Start
 
@@ -1348,7 +1442,7 @@ Acadia National Park (`ACAD`), as an example:
   (NULL, not 0, in every visits-derived joined-copy column;
   {_no_visits_breakdown_phrase(stats)}).
 - **`status`** is `Official` for {stats['n_official']:,} polygons and
-  `Legacy` for {stats['n_legacy']} ({stats['n_features']:,} total). The
+  `Legacy` for {stats['n_legacy']}. The
   source service's own field metadata gives no definition of the
   distinction; do not assume "Legacy" means "retired" or "inaccurate"
   beyond what the field name itself suggests.
@@ -1363,8 +1457,7 @@ Acadia National Park (`ACAD`), as an example:
 - **`region`** holds NPS region codes with no decode in the service or
   in this catalog: {stats['region_phrase']}.
 - **`metadata_url`** points at `{stats['metadata_hosts_phrase']}` on each
-  row. That host did not resolve in a DNS lookup on 2026-12-08. Kept as
-  published.
+  row.{_metadata_dns_sentence(stats)} Kept as published.
 - **Visit-counting methods differ between units.** NPS's own [visitor
   statistics FAQ](https://www.nps.gov/subjects/socialscience/statistics-faq.htm)
   states: "The NPS employs a wide-variety of technologies for counting
@@ -1377,12 +1470,9 @@ Acadia National Park (`ACAD`), as an example:
   counts across units is rough.
 - **The live IRMA Stats service filters by unit with `unitCodes`.** Its
   [help page](https://irmaservices.nps.gov/v3/rest/stats/help) documents
-  `visitation?unitCodes={{UNITCODES}}&startMonth={{STARTMONTH}}&startYear={{STARTYEAR}}&endMonth={{ENDMONTH}}&endYear={{ENDYEAR}}`.
-  Tested on 2026-12-08: `unitCodes=YELL&startYear=2025&endYear=2025`
-  returned the rows of that unit only, the singular `unitCode=YELL` had
-  no effect, and a call with no year parameter returned HTTP 500. This
-  collection's visits table holds all units, so a query here needs no
-  call to the service.
+  `visitation?unitCodes={{UNITCODES}}&startMonth={{STARTMONTH}}&startYear={{STARTYEAR}}&endMonth={{ENDMONTH}}&endYear={{ENDYEAR}}`.{_irma_test_sentence(stats)}
+  This collection's visits table holds all units, so a query here needs
+  no call to the service.
 - **This build applies no suppression rule.** A 0 in the visits table is
   the value the service reports. A NULL in `visits_latest_year` means
   that the unit has no row for {stats['latest_year']}. A NULL in
@@ -1693,6 +1783,8 @@ def build() -> None:
     con.execute(f"CREATE VIEW joined AS SELECT * FROM read_parquet('{paths['joined']}')")
     con.execute(f"CREATE VIEW crosswalk AS SELECT * FROM read_parquet('{paths['crosswalk']}')")
     stats.update(_doc_stats(con, antimeridian_units))
+    stats["live_checks"] = live_checks(stats["metadata_hosts"], latest_year)
+    log(COLLECTION_ID, f"live checks: {stats['live_checks']}")
     real_bbox = con.execute(
         "SELECT min(bbox.xmin), min(bbox.ymin), max(bbox.xmax), max(bbox.ymax) FROM boundary"
     ).fetchone()
@@ -1836,10 +1928,7 @@ def build() -> None:
         ),
         styles=_style_asset_docs(stats),
         extra_assets=extra_assets,
-        thumbnail_description=(
-            "Continental US preview rendered from the default Unit type "
-            "style."
-        ),
+        thumbnail_description=THUMBNAIL_DESCRIPTION,
         extra_fields={
             "nps:boundary_fetched": now_iso(),
             "nps:visitation_through_year": latest_year,
@@ -1850,6 +1939,7 @@ def build() -> None:
             "nps:county_crosswalk_min_overlap_km2": MIN_CROSSWALK_OVERLAP_KM2,
             "nps:county_crosswalk_dropped_slivers": int(crosswalk_dropped),
             "nps:tiling_command": tile_stats["command"],
+            "nps:live_checks": stats["live_checks"],
             "nps:peak_month_null": {
                 "total": stats["n_peak_null"],
                 "never_reported": stats["n_peak_null_never"],
@@ -1872,17 +1962,65 @@ def build() -> None:
         "county crosswalk + PMTiles + 5 styles + docs.")
 
 
+# The thumbnail source drops the units of three states. Keep this text
+# and the filter in `build()` the same.
+THUMBNAIL_DESCRIPTION = (
+    "Preview rendered from the default Unit type style. The image shows "
+    "the 50 states and the Caribbean. It leaves out the three units in "
+    "American Samoa, Guam and the Northern Mariana Islands."
+)
+
+
+def _sync_collection_json(stats: dict) -> None:
+    """Write the description and the `table:columns` lists of
+    collection.json again. All other fields stay as they are."""
+    path = COLL_DIR / "collection.json"
+    before = path.read_text()
+    coll = json.loads(before)
+    coll["description"] = _description(stats)
+    coll["assets"]["thumbnail"]["description"] = THUMBNAIL_DESCRIPTION
+    coll["table:columns"] = _boundary_columns(stats)
+    assets = coll["assets"]
+    assets["visits"]["table:columns"] = _visits_columns()
+    assets["latest-visits"]["table:columns"] = _joined_columns(stats)
+    assets["crosswalk"]["table:columns"] = _crosswalk_columns(stats)
+    after = json.dumps(coll, indent=2, ensure_ascii=False) + "\n"
+    if after != before:
+        path.write_text(after)
+
+
+def stamp_live_checks() -> None:
+    """Run `live_checks` and write the result into collection.json. Then
+    write the documentation again. No data rebuild.
+
+    Run: python3 tools/build_nps.py --live-checks-only
+    """
+    stats, con = _published_stats()
+    con.close()
+    checks = live_checks(stats["metadata_hosts"], stats["latest_year"])
+    path = COLL_DIR / "collection.json"
+    coll = json.loads(path.read_text())
+    coll["nps:live_checks"] = checks
+    path.write_text(json.dumps(coll, indent=2, ensure_ascii=False) + "\n")
+    log(COLLECTION_ID, f"nps:live_checks written: {checks}")
+    docs()
+
+
 def docs() -> None:
-    """Regenerate README.md/AGENTS.md with no network call and no rebuild.
+    """Regenerate README.md, AGENTS.md and the documentation fields of
+    collection.json with no network call and no rebuild.
 
     Run: python3 tools/build_nps.py --docs-only
     """
     stats, con = _published_stats()
+    _sync_collection_json(stats)
     body = _readme_body(stats)
     readme_lib.write_readme(SUB_CATALOG, COLLECTION_ID, body)
     _write_agents_md(stats, con)
     con.close()
-    log(COLLECTION_ID, "README.md/AGENTS.md regenerated (docs-only; no network, no rebuild)")
+    log(COLLECTION_ID,
+        "README.md, AGENTS.md and collection.json documentation fields "
+        "written (docs-only; no network, no rebuild)")
 
 
 def _published_stats() -> tuple[dict, object]:
@@ -1978,6 +2116,7 @@ def _published_stats() -> tuple[dict, object]:
         "n_peak_null_stopped": peak_null["stopped_reporting"],
         "n_peak_null_never": peak_null["never_reported"],
         "peak_null_stopped_units": peak_null["stopped_reporting_units"],
+        "live_checks": coll.get("nps:live_checks"),
     }
 
     stats.update(_doc_stats(con, antimeridian_units))
@@ -1989,5 +2128,7 @@ if __name__ == "__main__":
 
     if "--docs-only" in sys.argv:
         docs()
+    elif "--live-checks-only" in sys.argv:
+        stamp_live_checks()
     else:
         build()

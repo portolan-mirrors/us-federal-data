@@ -74,8 +74,10 @@ source_links:
     type: application/json
     title: NTAD Principal Ports feature service (geo.dot.gov)
     description: >-
-      The BTS feature service for Principal Ports. This collection does not
-      read it. The data of this collection comes from the ROSA P archive.
+      The BTS feature service for Principal Ports. The data of this
+      collection comes from the ROSA P archive, not from this service. The
+      builder reads the totals of the service and compares them with this
+      collection.
 links:
   - rel: related
     href: https://github.com/portolan-sdi/portolan-data/issues/62
