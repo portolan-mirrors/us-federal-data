@@ -1,26 +1,37 @@
 #!/usr/bin/env python3
 """Phase CLI for the scheduled refresh pipeline (refresh.yml).
 
-Four phases, run as separate jobs in refresh.yml: probe (cheap, every
-scheduled source, daily cron) -> build (only sources that are due) ->
-publish (one job, catalog-write concurrency group) -> git-commit (separate
-job, no cloud credentials).
+Four jobs in refresh.yml: probe (cheap, every scheduled source, daily
+cron) -> build (only sources that are due) -> publish (one job,
+catalog-write concurrency group) -> git-commit (separate job, no cloud
+credentials).
 
-No dataset builder exists yet; the first one lands in Phase 1 of the build
-plan, energy/eia860m_generators. Until a source has a
-``tools/build_<id>.py`` module exposing ``probe()`` and ``build()``, every
-phase for that source is a guarded no-op: this script checks for the module
-before doing anything else, so the workflow it drives is syntactically
-complete today and starts doing something the day a builder exists, with no
-workflow edit required.
+Each job runs on a fresh runner, so a build's output reaches the later jobs
+only as an artifact. Two more phases carry it across:
+
+- ``pack`` (end of each build job) writes every file under ``catalog/`` the
+  build changed or created, gitignored data included, to
+  ``staging/refresh/built-<source>.tar``.
+- ``merge`` (start of the publish job) extracts every ``built-*.tar``,
+  regenerates the files several builds share (child links, collections
+  tables), and writes the committable metadata to
+  ``staging/refresh/metadata.tar`` for the git-commit job.
+
+A source with no ``tools/build_<id>.py`` module (``probe()`` and
+``build()``) is a guarded no-op in every phase.
 
 Run:
     python3 tools/refresh.py --phase probe   --source eia860m
     python3 tools/refresh.py --phase build   --source eia860m
+    python3 tools/refresh.py --phase pack    --source eia860m
+    python3 tools/refresh.py --phase merge
     python3 tools/refresh.py --phase publish
     python3 tools/refresh.py --phase git-commit
     python3 tools/refresh.py --list-scheduled        # JSON array, for the
                                                        # refresh.yml matrix
+
+Every builder imports pandas at module level, so every phase that loads a
+builder (probe, build) needs ``tools/requirements-refresh.txt``.
 """
 from __future__ import annotations
 
@@ -29,11 +40,16 @@ import importlib.util
 import json
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 from types import ModuleType
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "tools" / "sources.yaml"
+# Where pack writes and merge reads. Under staging/, so it is gitignored and
+# never published.
+HANDOFF = ROOT / "staging" / "refresh"
+METADATA_TAR = HANDOFF / "metadata.tar"
 
 
 def load_sources() -> dict:
@@ -109,11 +125,107 @@ def build(source_id: str) -> int:
     return 0
 
 
+def changed_catalog_files(include_ignored: bool) -> list[str]:
+    """Files under ``catalog/`` that differ from the checked-out commit.
+
+    Returns repository-relative POSIX paths: tracked files whose content
+    changed, plus new files. `include_ignored` also counts new gitignored
+    files (GeoParquet, PMTiles, ``versions/`` snapshots), which publish
+    needs and git must never see.
+    """
+    modified = subprocess.run(
+        ["git", "diff", "--name-only", "-z", "--", "catalog"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout
+    others_cmd = ["git", "ls-files", "-z", "--others"]
+    if not include_ignored:
+        others_cmd.append("--exclude-standard")
+    others = subprocess.run(
+        [*others_cmd, "--", "catalog"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout
+    paths = {p for p in (modified + others).split("\0") if p}
+    return sorted(p for p in paths if (ROOT / p).is_file())
+
+
+def _write_tar(dest: Path, paths: list[str]) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(dest, "w") as tar:
+        for rel in paths:
+            tar.add(ROOT / rel, arcname=rel, recursive=False)
+
+
+def _extract_tar(src: Path) -> int:
+    """Extract `src` over the checkout. Refuses any member outside catalog/."""
+    with tarfile.open(src) as tar:
+        members = tar.getmembers()
+        for member in members:
+            if not member.name.startswith("catalog/") or not member.isfile():
+                raise SystemExit(f"{src.name}: refusing member {member.name!r}")
+        tar.extractall(ROOT, members=members, filter="data")
+    return len(members)
+
+
+def pack(source_id: str) -> int:
+    """Write what this build changed under catalog/ to built-<source>.tar.
+
+    Writes nothing when the build changed nothing (not due, or no builder),
+    so the workflow uploads no artifact for that source.
+    """
+    paths = changed_catalog_files(include_ignored=True)
+    if not paths:
+        print(f"[{source_id}] catalog/ unchanged; nothing to pack")
+        return 0
+    dest = HANDOFF / f"built-{source_id}.tar"
+    _write_tar(dest, paths)
+    print(f"[{source_id}] packed {len(paths)} file(s) into "
+          f"{dest.relative_to(ROOT)}")
+    for rel in paths:
+        print(f"  {rel}")
+    return 0
+
+
+def merge_phase() -> int:
+    """Combine every build's output into this checkout's catalog/.
+
+    Each build regenerated the shared files (catalog.json child links, the
+    collections tables in catalog/README.md and the sub-catalog READMEs)
+    against a tree that held only its own rebuild. Extracting the tars one
+    after another leaves whichever came last, so this regenerates those
+    files once more over the combined tree. No builder rolls a rebuilt
+    collection's ``updated`` up into its parent catalogs, so this does
+    that too (``tests/test_catalog_links.py`` fails otherwise). It then
+    writes the files git should commit (everything changed, minus
+    gitignored data) to metadata.tar for the git-commit job.
+    """
+    tars = sorted(HANDOFF.glob("built-*.tar"))
+    if not tars:
+        print("merge: no source built anything; nothing to merge")
+        return 0
+    for src in tars:
+        print(f"merge: {src.name}: {_extract_tar(src)} file(s)")
+
+    from lib import stac as stac_lib
+
+    stac_lib.regenerate_links()
+    stac_lib.rollup_updated()
+    stac_lib.regenerate_catalog_docs()
+
+    committable = changed_catalog_files(include_ignored=False)
+    _write_tar(METADATA_TAR, committable)
+    print(f"merge: {len(committable)} committable file(s) in "
+          f"{METADATA_TAR.relative_to(ROOT)}")
+    for rel in committable:
+        print(f"  {rel}")
+    return 0
+
+
 def publish_phase() -> int:
     """Publish staged metadata and data, the same way a human would.
 
-    Delegates to tools/publish.py rather than reimplementing it. A no-op
-    today: with no builder, nothing changed, so it has nothing to upload.
+    Delegates to tools/publish.py rather than reimplementing it. Run after
+    ``merge``, so catalog/ holds every rebuilt data file next to its
+    metadata. publish.py uploads only what differs from the bucket.
     """
     subprocess.run(
         [sys.executable, str(ROOT / "tools" / "publish.py"), "--confirm"],
@@ -126,9 +238,13 @@ def git_commit_phase() -> int:
     """Commit any change `build` staged under catalog/, if there is one.
 
     refresh.yml's git-commit job calls this with no cloud credentials, by
-    design (contents:write only): it touches git and nothing else. With no
-    builder yet there is nothing to check or commit, so it exits cleanly.
+    design (contents:write only): it touches git and nothing else. It runs
+    on a fresh checkout, so it first extracts the metadata.tar that
+    ``merge`` wrote in the publish job, when there is one.
     """
+    if METADATA_TAR.is_file():
+        print(f"git-commit: {METADATA_TAR.relative_to(ROOT)}: "
+              f"{_extract_tar(METADATA_TAR)} file(s)")
     status = subprocess.run(
         ["git", "status", "--porcelain", "--", "catalog"],
         cwd=ROOT, capture_output=True, text=True, check=True,
@@ -148,7 +264,8 @@ def git_commit_phase() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--phase", choices=["probe", "build", "publish", "git-commit"],
+        "--phase",
+        choices=["probe", "build", "pack", "merge", "publish", "git-commit"],
     )
     parser.add_argument("--source", help="source id from tools/sources.yaml")
     parser.add_argument(
@@ -163,13 +280,17 @@ def main() -> int:
 
     if not args.phase:
         parser.error("--phase is required unless --list-scheduled is given")
-    if args.phase in ("probe", "build") and not args.source:
+    if args.phase in ("probe", "build", "pack") and not args.source:
         parser.error(f"--phase {args.phase} requires --source")
 
     if args.phase == "probe":
         return probe(args.source)
     if args.phase == "build":
         return build(args.source)
+    if args.phase == "pack":
+        return pack(args.source)
+    if args.phase == "merge":
+        return merge_phase()
     if args.phase == "publish":
         return publish_phase()
     return git_commit_phase()
