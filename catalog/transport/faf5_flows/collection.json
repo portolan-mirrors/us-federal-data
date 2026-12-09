@@ -216,8 +216,8 @@
         "style",
         "default"
       ],
-      "file:size": 1388,
-      "file:checksum": "12202d59a3b8f766aeb82dbf716da3f0e5c02f3ee7df2a74e9b5ac8f1fdc4d554285"
+      "file:size": 1320,
+      "file:checksum": "1220a126fc1681828416ad098e31ab172a5975cd398bcb60746986d501c28da28d02"
     },
     "style-pipeline-crude": {
       "href": "./styles/pipeline-crude.json",

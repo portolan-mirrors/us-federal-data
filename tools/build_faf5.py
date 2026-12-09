@@ -1578,7 +1578,7 @@ def build_flow_lines(con, decode: dict, zones_gdf, year: int, *, limit: int | No
     return gdf
 
 
-def _flows_style_docs(top_flows_pmtiles: str, pipeline_pmtiles: str) -> dict:
+def _flows_style_docs(top_flows_pmtiles: str, pipeline_pmtiles: str, mode_codes) -> dict:
     source_id, layer = "top_flows", "top_flows"
     attribution = "FAF5 (BTS/FHWA/ORNL), public domain"
     portolan_collection = f"{SUB_CATALOG}/{FLOWS_ID}"
@@ -1587,7 +1587,12 @@ def _flows_style_docs(top_flows_pmtiles: str, pipeline_pmtiles: str) -> dict:
     top_flows = styles_lib.style_doc(
         top_flows_pmtiles, "Top flows by mode", [
             line_layer(layer, source_id, layer,
-                       color=styles_lib.match("dominant_mode", MODE_COLORS, fallback="#9aa0a6"),
+                       # The legend lists only the modes in the tiled file.
+                       color=styles_lib.match(
+                           "dominant_mode",
+                           [(c, col) for c, col in MODE_COLORS if c in set(mode_codes)],
+                           fallback="#9aa0a6",
+                       ),
                        width=width),
         ], attribution, source_id=source_id, portolan_collection=portolan_collection,
     )
@@ -1978,7 +1983,11 @@ def build_flows(con, decode: dict, zones_gdf, release: str) -> dict:
     )
     log(FLOWS_ID, f"tylertoo (pipeline-crude): {tile_stats2}")
 
-    style_docs = _flows_style_docs(top_pmtiles.name, pipe_pmtiles.name)
+    top_modes = pd.read_parquet(top_flows_parquet, columns=["dominant_mode"])
+    style_docs = _flows_style_docs(
+        top_pmtiles.name, pipe_pmtiles.name,
+        sorted(int(m) for m in top_modes["dominant_mode"].dropna().unique()),
+    )
     styles_lib.write_style_files(FLOWS_DIR, style_docs)
 
     import shutil
