@@ -1,0 +1,105 @@
+# Authored facts for education/school_districts. Do not type a measured
+# number here. tools/build_edge_sdb.py measures the data and writes the
+# numbers to collection.json, README.md and AGENTS.md.
+source_name: EDGE boundaries for school districts, with CCD district characteristics
+source_page: https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries
+tagline: >-
+  Public school district boundaries from NCES EDGE, with the Common Core
+  of Data directory, enrollment and staff columns joined on the agency id.
+suggested_uses:
+  - >-
+    The [EDGE page for district boundaries](https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries)
+    says: "The Census Bureau collects school district boundaries for NCES
+    to support spatial analytic needs and to develop a broad collection
+    of district-level demographic estimates." Use the polygons to find
+    the district that serves an address, then read the enrollment columns
+    on the same row.
+  - >-
+    The [page of CCD data files](https://nces.ed.gov/ccd/files.asp)
+    publishes the district directory and membership files for every school
+    year. A reader who needs an earlier year can take this schema and read
+    the matching CCD file.
+license: other
+license_title: Public domain (US government work)
+license_url: https://www.law.cornell.edu/uscode/text/17/105
+license_note: >-
+  [Section 105 of title 17 of the US Code](https://www.law.cornell.edu/uscode/text/17/105)
+  says: "Copyright protection under this title is not available for any
+  work of the United States Government". NCES is part of the US
+  Department of Education.
+attribution: U.S. Department of Education, National Center for Education Statistics, EDGE school district boundaries and Common Core of Data (CCD)
+citation: >-
+  U.S. Department of Education, National Center for Education Statistics,
+  Education Demographic and Geographic Estimates (EDGE), Composite School
+  District Boundaries, and Common Core of Data (CCD), 2024-25.
+  https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries
+providers:
+  - name: National Center for Education Statistics
+    description: >-
+      The producer of the EDGE boundary files and of the Common Core of
+      Data. The boundaries page says: "School district boundaries are
+      updated annually along with district names, agency codes, and grade
+      ranges based on information provided by state education officials."
+      The CCD program collects the directory, membership and staff
+      figures that this collection joins onto each boundary.
+    roles: [producer, licensor]
+    url: https://nces.ed.gov/programs/edge/
+source_assets:
+  - key: source-boundaries
+    href: https://nces.ed.gov/programs/edge/data/EDGE_SCHOOLDISTRICT_TL25_SY2425.zip
+    type: application/zip
+    title: EDGE composite boundary file for school districts, 2024-25
+    roles: [source]
+    local_path: staging/edge_sdb/EDGE_SCHOOLDISTRICT_TL25_SY2425.zip
+    description: >-
+      The national composite boundary file, one shapefile holding every
+      district of every type. The geometry, the LEA code columns, the
+      grade range and the area figures come from it.
+source_links:
+  - rel: related
+    href: https://nces.maps.arcgis.com/home/item.html?id=87e37a1b882a4c6999c2892d1ce6c465
+    type: text/html
+    title: School District Characteristics - Current (ArcGIS item page)
+    description: >-
+      The item page of the characteristics layer. The Common Core of Data
+      directory, enrollment and staff columns of this collection come
+      from the feature service behind it.
+  - rel: related
+    href: https://services1.arcgis.com/Ua5sjt3LWTPigjyD/arcgis/rest/services/School_District_Characteristics_Current/FeatureServer
+    type: application/json
+    title: School_District_Characteristics_Current feature service
+    description: >-
+      The hosted feature service. The builder reads every attribute row
+      from it with returnGeometry set to false, because the polygons
+      arrive with the boundary file.
+links:
+  - rel: related
+    href: https://nces.ed.gov/ccd/files.asp
+    type: text/html
+    title: CCD data files (NCES)
+  - rel: related
+    href: https://www.census.gov/programs-surveys/sdrp.html
+    type: text/html
+    title: School District Review Program (US Census Bureau)
+  - rel: related
+    href: https://parquetry.geomermaids.com/census/catalog/catalog.json
+    type: application/json
+    title: US Census TIGER/Line boundaries
+  - rel: related
+    href: https://www.census.gov/programs-surveys/saipe/data/datasets.html
+    type: text/html
+    title: SAIPE school district poverty estimates (US Census Bureau)
+changes_note: >-
+  Changes from the source: the two sources are joined on the agency id,
+  which the boundary file calls GEOID and the characteristics service
+  calls LEAID. The column names are in snake_case. The geometry is
+  reprojected from the boundary file's own NAD83 to OGC:CRS84.
+  `district_type` is derived from the LEA code column with a value,
+  because the MTFCC codes in this file do not follow the meaning the
+  Census TIGER documentation gives them. `land_area_km2` and
+  `students_per_km2` are computed from the published area and membership.
+  A letter code for a missing value in a text column becomes NULL. The
+  columns the boundary file adds for drawing software, and the service's
+  own shape area and shape length, are not kept. Apart from the columns
+  marked *Derived.* in the schema, which this catalog computes, every
+  value appears as NCES published it.

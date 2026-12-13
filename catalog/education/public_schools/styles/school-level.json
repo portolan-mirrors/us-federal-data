@@ -1,0 +1,114 @@
+{
+  "version": 8,
+  "name": "School level",
+  "metadata": {
+    "portolan:collection": "education/public_schools",
+    "description": "Circles colored by `school_level` and sized by `enrollment_total`."
+  },
+  "sources": {
+    "schools": {
+      "type": "vector",
+      "url": "pmtiles://../public_schools.pmtiles",
+      "attribution": "NCES Common Core of Data (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "schools",
+      "type": "circle",
+      "source": "schools",
+      "source-layer": "schools",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "school_level"
+          ],
+          "Elementary",
+          "#0f766e",
+          "Middle",
+          "#14b8a6",
+          "High",
+          "#f59e0b",
+          "Secondary",
+          "#b45309",
+          "Prekindergarten",
+          "#99f6e4",
+          "Other",
+          "#64748b",
+          "Ungraded",
+          "#475569",
+          "Adult Education",
+          "#1e293b",
+          "#94a3b8"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "coalesce",
+            [
+              "get",
+              "enrollment_total"
+            ],
+            0
+          ],
+          0,
+          1.2,
+          100,
+          2,
+          500,
+          3.5,
+          1500,
+          6,
+          4000,
+          10
+        ],
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "school_level"
+          ],
+          "Elementary",
+          "rgba(255,255,255,0.85)",
+          "Middle",
+          "rgba(20,20,20,0.6)",
+          "High",
+          "rgba(20,20,20,0.6)",
+          "Secondary",
+          "rgba(255,255,255,0.85)",
+          "Prekindergarten",
+          "rgba(20,20,20,0.6)",
+          "Other",
+          "rgba(255,255,255,0.85)",
+          "Ungraded",
+          "rgba(255,255,255,0.85)",
+          "Adult Education",
+          "rgba(255,255,255,0.85)",
+          "rgba(20,20,20,0.6)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}

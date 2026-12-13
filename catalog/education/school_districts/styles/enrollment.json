@@ -1,0 +1,108 @@
+{
+  "version": 8,
+  "name": "Enrollment",
+  "metadata": {
+    "portolan:collection": "education/school_districts",
+    "description": "Districts colored by `enrollment_total` on a sequential ramp with measured quantile breaks."
+  },
+  "sources": {
+    "districts": {
+      "type": "vector",
+      "url": "pmtiles://../school_districts.pmtiles",
+      "attribution": "NCES EDGE and Common Core of Data (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "enrollment",
+      "type": "fill",
+      "source": "districts",
+      "source-layer": "school_districts",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "enrollment_total"
+          ],
+          "#dbeafe",
+          290.0,
+          "#93c5fd",
+          735.0,
+          "#3b82f6",
+          1538.0,
+          "#1d4ed8",
+          3564.0,
+          "#1e3a8a"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      }
+    },
+    {
+      "id": "enrollment-point",
+      "type": "circle",
+      "source": "districts",
+      "source-layer": "school_districts",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "enrollment_total"
+          ],
+          "#dbeafe",
+          290.0,
+          "#93c5fd",
+          735.0,
+          "#3b82f6",
+          1538.0,
+          "#1d4ed8",
+          3564.0,
+          "#1e3a8a"
+        ],
+        "circle-radius": 3,
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "enrollment_total"
+          ],
+          "rgba(20,20,20,0.6)",
+          290.0,
+          "rgba(20,20,20,0.6)",
+          735.0,
+          "rgba(20,20,20,0.6)",
+          1538.0,
+          "rgba(255,255,255,0.85)",
+          3564.0,
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Point"
+      ]
+    }
+  ]
+}

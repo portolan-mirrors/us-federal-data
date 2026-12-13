@@ -62,6 +62,16 @@ sources:
     sub_catalog: energy
     collections: [msha_mines]
 
+  ccd_schools:
+    tier: scheduled
+    cadence: annual
+    min_days: 90
+    probe: last-modified
+    versioned: false
+    upstream_url: https://nces.ed.gov/programs/edge/Geographic/SchoolLocations
+    sub_catalog: education
+    collections: [public_schools]
+
   faa_nasr:
     tier: scheduled
     cadence: every_28d
@@ -92,6 +102,26 @@ sources:
     upstream_url: https://www.cdc.gov/places/index.html
     sub_catalog: health
     collections: [places_county, places_tract, places_place, places_zcta]
+
+  edge_sdb:
+    tier: manual
+    cadence: annual
+    min_days: 300
+    probe: manual
+    versioned: false
+    upstream_url: https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries
+    sub_catalog: education
+    collections: [school_districts]
+
+  pss:
+    tier: manual
+    cadence: biennial
+    min_days: 600
+    probe: manual
+    versioned: false
+    upstream_url: https://nces.ed.gov/surveys/pss/
+    sub_catalog: education
+    collections: [private_schools]
 
   ipeds:
     tier: manual

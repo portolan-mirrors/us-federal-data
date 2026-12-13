@@ -1,0 +1,645 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/table/v1.2.0/schema.json",
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json"
+  ],
+  "id": "education/public_schools",
+  "title": "Public schools",
+  "description": "Public elementary and secondary schools from the NCES Common Core of Data, school year 2024-2025: 101,110 rows, one for each school in the current CCD collection, as points with directory, grade span, school level, locale, enrollment, staff and lunch-eligibility columns. 99,245 rows have a student membership value and 80,413 a free or reduced-price lunch count. `is_charter` is true on 8,234 rows. The [AGENTS.md](AGENTS.md) guide lists the keys, the codes for a missing value and tested queries. Source: Common Core of Data (CCD) Public School Characteristics (https://nces.ed.gov/programs/edge/Geographic/SchoolLocations). License: Public domain (US government work).",
+  "license": "other",
+  "keywords": [
+    "education",
+    "schools",
+    "K-12",
+    "public schools",
+    "Common Core of Data",
+    "CCD",
+    "NCES",
+    "enrollment",
+    "grade span",
+    "charter schools"
+  ],
+  "providers": [
+    {
+      "name": "National Center for Education Statistics",
+      "description": "The producer of the Common Core of Data and of the EDGE point locations. The source item says: \"The CCD program annually collects administrative and fiscal data about all public schools, school districts, and state education agencies in the United States.\" It also says: \"The data are supplied by state education agency officials and include basic directory and contact information for schools and school districts, as well as characteristics about student demographics, number of teachers, school grade span, and various other administrative conditions.\" On the licence it says: \"All information contained in this file is in the public domain.\" (https://nces.maps.arcgis.com/home/item.html?id=5cd68dad64f641f6b847367493e92657)",
+      "roles": [
+        "producer",
+        "licensor"
+      ],
+      "url": "https://nces.ed.gov/ccd/"
+    },
+    {
+      "name": "Portolan Mirrors",
+      "description": "Republishes open federal statistical and geospatial data as cloud-native GeoParquet and PMTiles with documentation, map styles and GEOID joins to US Census TIGER/Line boundaries. Converts formats, builds geometry where a source ships coordinates or codes, and renames columns to snake_case; derived columns are marked 'Derived.' in their descriptions. Replaces a source's suppression codes with NULL plus a reason column; it never substitutes a zero for a withheld value.",
+      "roles": [
+        "processor",
+        "host"
+      ],
+      "url": "https://github.com/portolan-mirrors/us-federal-data"
+    }
+  ],
+  "attribution": "U.S. Department of Education, National Center for Education Statistics, Common Core of Data (CCD)",
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -174.198594,
+          -14.348924,
+          145.78443,
+          71.300337
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2024-08-01T00:00:00Z",
+          "2025-07-31T00:00:00Z"
+        ]
+      ]
+    }
+  },
+  "updated": "2026-12-13T20:50:57Z",
+  "table:row_count": 101110,
+  "table:columns": [
+    {
+      "name": "ncessch",
+      "type": "string",
+      "description": "NCES school id (NCESSCH), 12 characters. The file has 101,110 distinct values in 101,110 rows."
+    },
+    {
+      "name": "leaid",
+      "type": "string",
+      "description": "NCES agency id (LEAID), 7 characters. It is the first 7 characters of `ncessch` and the join key to a school district. The file has 18,495 distinct values."
+    },
+    {
+      "name": "st_leaid",
+      "type": "string",
+      "description": "State agency id (ST_LEAID). NULL where the source is blank."
+    },
+    {
+      "name": "school_name",
+      "type": "string",
+      "description": "School name (SCH_NAME)."
+    },
+    {
+      "name": "agency_name",
+      "type": "string",
+      "description": "Education agency name (LEA_NAME)."
+    },
+    {
+      "name": "survey_year",
+      "type": "string",
+      "description": "School year of the collection (SURVYEAR), `2024-2025` on every row."
+    },
+    {
+      "name": "street",
+      "type": "string",
+      "description": "Street address (LSTREET1). NULL where the source is blank."
+    },
+    {
+      "name": "street_2",
+      "type": "string",
+      "description": "Second address line (LSTREET2). It has a value on 652 rows."
+    },
+    {
+      "name": "city",
+      "type": "string",
+      "description": "City (LCITY)."
+    },
+    {
+      "name": "state",
+      "type": "string",
+      "description": "State or territory abbreviation (LSTATE). The column has 56 values."
+    },
+    {
+      "name": "zip",
+      "type": "string",
+      "description": "ZIP code (LZIP)."
+    },
+    {
+      "name": "phone",
+      "type": "string",
+      "description": "Phone number (PHONE)."
+    },
+    {
+      "name": "school_level",
+      "type": "string",
+      "description": "School level (SCHOOL_LEVEL), such as `Elementary`. The source writes `Not Reported` and `Not Applicable` as labels rather than as NULL."
+    },
+    {
+      "name": "school_type",
+      "type": "string",
+      "description": "School type (SCHOOL_TYPE_TEXT), such as `Regular School`."
+    },
+    {
+      "name": "status_code",
+      "type": "int32",
+      "description": "School status code (STATUS)."
+    },
+    {
+      "name": "status",
+      "type": "string",
+      "description": "School status label (SY_STATUS_TEXT), such as `Open`. It is the label of `status_code`."
+    },
+    {
+      "name": "virtual_status",
+      "type": "string",
+      "description": "Virtual school status (VIRTUAL). NULL where the source writes a letter code for a missing value."
+    },
+    {
+      "name": "is_charter",
+      "type": "bool",
+      "description": "Derived. True where CHARTER_TEXT is 'Yes', false where it is 'No', NULL for the letter codes. True on 8,234 rows."
+    },
+    {
+      "name": "grade_lowest_code",
+      "type": "string",
+      "description": "Lowest grade offered (GSLO), as the source code. NULL for the letter codes for a missing value."
+    },
+    {
+      "name": "grade_highest_code",
+      "type": "string",
+      "description": "Highest grade offered (GSHI), as the source code."
+    },
+    {
+      "name": "grade_lowest",
+      "type": "string",
+      "description": "Derived. `grade_lowest_code` as text, such as `Prekindergarten`."
+    },
+    {
+      "name": "grade_highest",
+      "type": "string",
+      "description": "Derived. `grade_highest_code` as text."
+    },
+    {
+      "name": "grade_span",
+      "type": "string",
+      "description": "Derived. `grade_lowest_code` and `grade_highest_code` joined with a hyphen, such as `PK-05`. The file has 112 distinct spans. NULL where either code is NULL."
+    },
+    {
+      "name": "locale_code",
+      "type": "int32",
+      "description": "Derived. The leading digits of ULOCALE, which give the urban-centric locale code."
+    },
+    {
+      "name": "locale",
+      "type": "string",
+      "description": "Derived. The text after the hyphen in ULOCALE, such as `Suburb: Large`."
+    },
+    {
+      "name": "county_name_ccd",
+      "type": "string",
+      "description": "County name (NMCNTY)."
+    },
+    {
+      "name": "county_fips_ccd",
+      "type": "string",
+      "description": "County FIPS code (CNTY), 5 characters."
+    },
+    {
+      "name": "county_geoid",
+      "type": "string",
+      "description": "Derived. County GEOID from a point-in-polygon join to the US Census TIGER county polygons of TIGER 2026. NULL for a point outside all county polygons. NULL on 0 rows."
+    },
+    {
+      "name": "state_geoid",
+      "type": "string",
+      "description": "Derived. The first two characters of `county_geoid` (state FIPS). NULL where `county_geoid` is NULL."
+    },
+    {
+      "name": "enrollment_total",
+      "type": "int32",
+      "description": "Student membership (MEMBER), which the source labels 'Total Student (Excludes AE)'. NULL for a code of `enrollment_missing_reason`. It has a value on 99,245 rows."
+    },
+    {
+      "name": "students_total",
+      "type": "int32",
+      "description": "Total students (TOTAL), which the source labels 'Total Students (Includes AE)'."
+    },
+    {
+      "name": "enrollment_male",
+      "type": "int32",
+      "description": "Total male enrollment (TOTMENROL)."
+    },
+    {
+      "name": "enrollment_female",
+      "type": "int32",
+      "description": "Total female enrollment (TOTFENROL)."
+    },
+    {
+      "name": "enrollment_missing_reason",
+      "type": "string",
+      "description": "Derived. The reason the source gives for a value that is not a count, read from the same source column as `enrollment_total`. NULL where `enrollment_total` gives a count. The remaining enrollment columns use their own codes, and AGENTS.md gives the measured NULL count of each."
+    },
+    {
+      "name": "enrollment_pk",
+      "type": "int32",
+      "description": "Students reported in this grade (PK in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_kg",
+      "type": "int32",
+      "description": "Students reported in this grade (KG in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_g01",
+      "type": "int32",
+      "description": "Students reported in this grade (G01 in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_g02",
+      "type": "int32",
+      "description": "Students reported in this grade (G02 in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_g03",
+      "type": "int32",
+      "description": "Students reported in this grade (G03 in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_g04",
+      "type": "int32",
+      "description": "Students reported in this grade (G04 in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_g05",
+      "type": "int32",
+      "description": "Students reported in this grade (G05 in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_g06",
+      "type": "int32",
+      "description": "Students reported in this grade (G06 in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_g07",
+      "type": "int32",
+      "description": "Students reported in this grade (G07 in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_g08",
+      "type": "int32",
+      "description": "Students reported in this grade (G08 in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_g09",
+      "type": "int32",
+      "description": "Students reported in this grade (G09 in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_g10",
+      "type": "int32",
+      "description": "Students reported in this grade (G10 in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_g11",
+      "type": "int32",
+      "description": "Students reported in this grade (G11 in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_g12",
+      "type": "int32",
+      "description": "Students reported in this grade (G12 in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_g13",
+      "type": "int32",
+      "description": "Students reported in this grade (G13 in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_ungraded",
+      "type": "int32",
+      "description": "Students reported in this grade (UNGRADED in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_adult_education",
+      "type": "int32",
+      "description": "Students reported in this grade (ADULT_EDUCATION in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer."
+    },
+    {
+      "name": "enrollment_american_indian_alaska_native",
+      "type": "int32",
+      "description": "Students in this race or ethnicity group, all students. NULL for a code for a missing value."
+    },
+    {
+      "name": "enrollment_asian",
+      "type": "int32",
+      "description": "Students in this race or ethnicity group, all students. NULL for a code for a missing value."
+    },
+    {
+      "name": "enrollment_black",
+      "type": "int32",
+      "description": "Students in this race or ethnicity group, all students. NULL for a code for a missing value."
+    },
+    {
+      "name": "enrollment_hispanic",
+      "type": "int32",
+      "description": "Students in this race or ethnicity group, all students. NULL for a code for a missing value."
+    },
+    {
+      "name": "enrollment_pacific_islander",
+      "type": "int32",
+      "description": "Students in this race or ethnicity group, all students. NULL for a code for a missing value."
+    },
+    {
+      "name": "enrollment_two_or_more_races",
+      "type": "int32",
+      "description": "Students in this race or ethnicity group, all students. NULL for a code for a missing value."
+    },
+    {
+      "name": "enrollment_white",
+      "type": "int32",
+      "description": "Students in this race or ethnicity group, all students. NULL for a code for a missing value."
+    },
+    {
+      "name": "teachers_fte",
+      "type": "double",
+      "description": "Teachers in full-time equivalents (FTE). NULL for a code for a missing value."
+    },
+    {
+      "name": "student_teacher_ratio",
+      "type": "double",
+      "description": "Student/teacher ratio (STUTERATIO) as published. It is not recomputed here. See AGENTS.md for its measured range."
+    },
+    {
+      "name": "frl_eligible",
+      "type": "int32",
+      "description": "Students eligible for free or reduced-price lunch (TOTFRL). NULL for a code of `frl_missing_reason`."
+    },
+    {
+      "name": "free_lunch_eligible",
+      "type": "int32",
+      "description": "Students eligible for free lunch (FRELCH)."
+    },
+    {
+      "name": "reduced_price_lunch_eligible",
+      "type": "int32",
+      "description": "Students eligible for reduced-price lunch (REDLCH)."
+    },
+    {
+      "name": "direct_certification",
+      "type": "int32",
+      "description": "Students in the direct certification total (DIRECTCERT)."
+    },
+    {
+      "name": "frl_missing_reason",
+      "type": "string",
+      "description": "Derived. The reason the source gives for a value that is not a count, for `frl_eligible`. NULL where `frl_eligible` gives a count."
+    },
+    {
+      "name": "frl_share_pct",
+      "type": "double",
+      "description": "Derived. 100 * `frl_eligible` / `enrollment_total`, rounded to 1 decimal. NULL where either column is NULL or `enrollment_total` is 0. It has a value on 80,354 rows."
+    },
+    {
+      "name": "geometry",
+      "type": "geometry",
+      "description": "Derived. Point (WKB, OGC:CRS84) from LONCOD and LATCOD. NULL on 0 of 101,110 rows."
+    },
+    {
+      "name": "bbox",
+      "type": "struct",
+      "description": "Derived. GeoParquet 1.1 bounding-box covering column (xmin, ymin, xmax, ymax). For a point it repeats the coordinates."
+    }
+  ],
+  "assets": {
+    "data": {
+      "href": "./public_schools.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "Public schools, GeoParquet (points)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 9758682,
+      "file:checksum": "122099b795ab0e35c7ede6c86cdf7c9d4cd80f895dbe88894deebed96f4c4bceb330",
+      "description": "One row for each public school in the 2024-2025 CCD collection, with grade span, enrollment, staff and lunch eligibility columns and a point geometry in OGC:CRS84. See AGENTS.md for tested queries.",
+      "table:primary_geometry": "geometry",
+      "table:row_count": 101110
+    },
+    "pmtiles": {
+      "href": "./public_schools.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "Public schools, PMTiles (layer: schools)",
+      "description": "Vector tiles of the same points. The layer `schools` has 18 attributes: agency_name, city, county_geoid, enrollment_total, frl_share_pct, grade_span, is_charter, leaid, locale, ncessch, school_level, school_name, school_type, state, state_geoid, status, student_teacher_ratio, teachers_fte.",
+      "roles": [
+        "visual"
+      ],
+      "file:size": 39903230,
+      "file:checksum": "1220b1195d7f3cd1301d2c20f15c8dfb7caa9ebb48a775a72ad8e020470409231ad5",
+      "pmtiles:layers": [
+        "schools"
+      ]
+    },
+    "style-school-level": {
+      "href": "./styles/school-level.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "School level",
+      "description": "Circles colored by `school_level` and sized by `enrollment_total`.",
+      "roles": [
+        "style",
+        "default"
+      ],
+      "file:size": 2349,
+      "file:checksum": "1220a760270480d02a829bcb0b370007f733f4b3e97fe99ad019acf0bc9a2e5c7dc5"
+    },
+    "style-enrollment": {
+      "href": "./styles/enrollment.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Enrollment",
+      "description": "Circles in one color, sized by `enrollment_total`.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 970,
+      "file:checksum": "1220349a88e7fa2628b1052ac0413d1c8ba08372d48c290b6fb25b8035c065d5427c"
+    },
+    "style-charter-schools": {
+      "href": "./styles/charter-schools.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Charter schools",
+      "description": "Only the schools where `is_charter` is true, sized by `enrollment_total`.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 1748,
+      "file:checksum": "1220bd57674c467b78f669ac8490be8aa79df332a8af75492892b9f8280fbe39ffad"
+    },
+    "style-lunch-eligibility": {
+      "href": "./styles/lunch-eligibility.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Free or reduced-price lunch share",
+      "description": "Circles colored by `frl_share_pct` on a sequential ramp with measured quantile breaks. A grey layer shows the schools where the share is NULL.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 2363,
+      "file:checksum": "1220a5e11ac9add081b92646dabacb7fef4d5c6a8a28fa34ff69ff54cdee672d39f3"
+    },
+    "style-locale": {
+      "href": "./styles/locale.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Locale",
+      "description": "Circles colored by `locale`, the urban-centric locale class, from city to remote rural.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 2842,
+      "file:checksum": "122087178be7544c57ab5d9117c481189a61b275c75d5123a0826e4c83b0e382a15c"
+    },
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "title": "Thumbnail rendered from the default style",
+      "description": "Preview rendered from the default School level style, one dot for each school, colored by `school_level`.",
+      "roles": [
+        "thumbnail"
+      ],
+      "file:size": 306437,
+      "file:checksum": "12201fa28344189267ef399ec1e63732ce156528bb657ea353991a433102a6cd6cb9"
+    },
+    "source-csv": {
+      "href": "https://hub.arcgis.com/api/download/v1/items/5cd68dad64f641f6b847367493e92657/csv?redirect=true&layers=1",
+      "type": "text/csv",
+      "title": "Public School Characteristics, current collection, as CSV",
+      "roles": [
+        "source"
+      ],
+      "description": "The layer as CSV, from the ArcGIS Hub download API. The layer id in the query string is read from the feature service root at build time. Every column of this collection comes from this file.",
+      "file:size": 44817072,
+      "file:checksum": "1220d9538c86cbcdd27d98af08a0443cfdeb94286c73cf9e3d2f0cf3b3a6fe8a311c"
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../catalog.json",
+      "type": "application/json",
+      "title": "US Federal Data"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Collection README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Collection agent guide"
+    },
+    {
+      "rel": "via",
+      "href": "https://nces.ed.gov/programs/edge/Geographic/SchoolLocations",
+      "type": "text/html",
+      "title": "Common Core of Data (CCD) Public School Characteristics (original source)"
+    },
+    {
+      "rel": "license",
+      "href": "https://www.law.cornell.edu/uscode/text/17/105",
+      "type": "text/html",
+      "title": "Public domain (US government work)"
+    },
+    {
+      "rel": "alternate",
+      "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/education/public_schools/collection.json",
+      "type": "text/html",
+      "title": "Open in data browser"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "type": "text/html",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "type": "text/html",
+      "title": "Issue tracker"
+    },
+    {
+      "rel": "about",
+      "href": "https://source.coop/portolan-mirrors/us-federal-data",
+      "type": "text/html",
+      "title": "View on Source Cooperative"
+    },
+    {
+      "rel": "related",
+      "href": "https://nces.maps.arcgis.com/home/item.html?id=5cd68dad64f641f6b847367493e92657",
+      "type": "text/html",
+      "title": "Public School Characteristics - Current (ArcGIS item page)",
+      "description": "The item page of the source layer. Its description gives the table of codes for a value that is not a count, and the list of earlier school years NCES keeps as separate items."
+    },
+    {
+      "rel": "related",
+      "href": "https://services1.arcgis.com/Ua5sjt3LWTPigjyD/arcgis/rest/services/School_Characteristics_Current/FeatureServer",
+      "type": "application/json",
+      "title": "School_Characteristics_Current feature service",
+      "description": "The hosted feature service behind the item. The builder reads the layer id and the feature count from it, and checks the feature count against the row count of the downloaded CSV."
+    },
+    {
+      "rel": "related",
+      "href": "https://nces.ed.gov/ccd/files.asp",
+      "type": "text/html",
+      "title": "CCD data files (NCES)"
+    },
+    {
+      "rel": "related",
+      "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
+      "type": "application/json",
+      "title": "US Census TIGER/Line boundaries (the county polygons for county_geoid)"
+    },
+    {
+      "rel": "related",
+      "href": "https://nces.ed.gov/ccd/schoolsearch/",
+      "type": "text/html",
+      "title": "Search for Public Schools (NCES)"
+    },
+    {
+      "rel": "pmtiles",
+      "href": "./public_schools.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "Public schools, PMTiles (layer: schools)",
+      "pmtiles:layers": [
+        "schools"
+      ]
+    }
+  ],
+  "table:primary_geometry": "geometry",
+  "ccd:survey_year": "2024-2025",
+  "ccd:item_id": "5cd68dad64f641f6b847367493e92657",
+  "ccd:item_modified": 1783619286000,
+  "ccd:layer_id": 1,
+  "ccd:service_feature_count": 101110,
+  "ccd:county_spatial_join": {
+    "tiger_vintage": 2026,
+    "level": "county",
+    "points": 101110,
+    "no_geometry": 0,
+    "matched": 101110,
+    "unmatched": {
+      "count": 0,
+      "examples": []
+    },
+    "multi_match": 0
+  },
+  "ccd:extracted": "2026-12-13T20:50:57Z",
+  "ccd:county_fips_vs_geoid": {
+    "agree": 101110,
+    "disagree": 0,
+    "ccd_only": 0,
+    "spatial_only": 0
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "version": 8,
+  "name": "Charter schools",
+  "metadata": {
+    "portolan:collection": "education/public_schools",
+    "description": "Only the schools where `is_charter` is true, sized by `enrollment_total`."
+  },
+  "sources": {
+    "schools": {
+      "type": "vector",
+      "url": "pmtiles://../public_schools.pmtiles",
+      "attribution": "NCES Common Core of Data (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "charter",
+      "type": "circle",
+      "source": "schools",
+      "source-layer": "schools",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "is_charter"
+          ],
+          true,
+          "#f59e0b",
+          "transparent"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "coalesce",
+            [
+              "get",
+              "enrollment_total"
+            ],
+            0
+          ],
+          0,
+          1.2,
+          100,
+          2,
+          500,
+          3.5,
+          1500,
+          6,
+          4000,
+          10
+        ],
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "is_charter"
+          ],
+          true,
+          "rgba(20,20,20,0.6)",
+          "rgba(20,20,20,0.55)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "==",
+        [
+          "get",
+          "is_charter"
+        ],
+        true
+      ]
+    }
+  ]
+}

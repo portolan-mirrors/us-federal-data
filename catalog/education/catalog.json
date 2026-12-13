@@ -6,7 +6,7 @@
   ],
   "id": "us-federal-education",
   "title": "Education",
-  "description": "Mirrors the National Center for Education Statistics' [Integrated Postsecondary Education Data System (IPEDS)](https://nces.ed.gov/ipeds/use-the-data). `ipeds_institutions` holds one point for each institution in the IPEDS directory file. It includes institutions that do not participate in Title IV federal student aid, which `title_iv_participant` marks as false. Each row carries location, sector, Carnegie classification, 12-month enrollment, completions and a graduation rate, joined on `UNITID` from the IPEDS files that the collection's README names. It also carries county and state GEOIDs from a spatial join.",
+  "description": "Mirrors four National Center for Education Statistics products, from prekindergarten through postsecondary. `public_schools` holds one point for each public elementary and secondary school in the current [Common Core of Data](https://nces.ed.gov/ccd/files.asp) collection, with a grade span, a school level, a locale class and enrollment. `private_schools` holds one point for each school in the [Private School Universe Survey](https://nces.ed.gov/surveys/pss/) public-use file, with an affiliation, a typology and a sampling weight. `school_districts` holds the [EDGE composite boundary](https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries) of each public school district, with the Common Core of Data directory and membership columns on the same row. `ipeds_institutions` holds one point for each institution in the [IPEDS](https://nces.ed.gov/ipeds/use-the-data) directory file. It includes institutions that do not participate in Title IV federal student aid, which `title_iv_participant` marks as false. Each row carries location, sector, Carnegie classification, 12-month enrollment, completions and a graduation rate, joined on `UNITID` from the IPEDS files that the collection's README names. A public school joins its district on `leaid`, and the three point collections carry county and state GEOIDs from a spatial join.",
   "links": [
     {
       "rel": "root",
@@ -65,7 +65,25 @@
       "href": "./ipeds_institutions/collection.json",
       "type": "application/json",
       "title": "IPEDS institutions"
+    },
+    {
+      "rel": "child",
+      "href": "./private_schools/collection.json",
+      "type": "application/json",
+      "title": "Private schools"
+    },
+    {
+      "rel": "child",
+      "href": "./public_schools/collection.json",
+      "type": "application/json",
+      "title": "Public schools"
+    },
+    {
+      "rel": "child",
+      "href": "./school_districts/collection.json",
+      "type": "application/json",
+      "title": "School districts"
     }
   ],
-  "updated": "2026-12-04T19:37:44Z"
+  "updated": "2026-12-13T21:16:51Z"
 }
