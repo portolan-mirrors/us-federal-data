@@ -368,7 +368,7 @@ def probe() -> bool:
 # --- Column docs --------------------------------------------------------------
 def _value_list(s: dict, column: str) -> str:
     return ", ".join(
-        f"'{label}' ({code})" for code, label, _ in s["value_lists"][column]
+        f"`{label}` ({code})" for code, label, _ in s["value_lists"][column]
     )
 
 
@@ -377,7 +377,7 @@ def _table_columns(s: dict) -> list:
     labels = s["labels"]
 
     def source(name: str) -> str:
-        return f"{labels.get(name, name)} ({name})."
+        return f"`{labels.get(name, name)}` ({name})."
 
     descriptions = {
         "ppin": "Permanent identification number of the school (PPIN), 8 "
@@ -391,7 +391,7 @@ def _table_columns(s: dict) -> list:
         "phone": source("PPHONE"),
         "location_address": "Street address of the school building "
             f"(PL_ADD). It has a value on {s['n_location']:,} rows, where "
-            "the source holds one that differs from the mailing address.",
+            "the source gives one that differs from the mailing address.",
         "location_city": source("PL_CIT"),
         "location_state": source("PL_STABB"),
         "location_zip": source("PL_ZIP"),
@@ -1057,7 +1057,7 @@ def _readme_body(s: dict, stamps: dict) -> str:
         for label, n, e in s["level_counts"]
     )
     top_rows = "\n".join(
-        f"| {name} | {city}, {state} | {n:,} |"
+        f"| `{name}` | {city}, {state} | {n:,} |"
         for name, city, state, n in s["top_enroll"]
     )
     bbox = s["bbox"]
@@ -1065,14 +1065,14 @@ def _readme_body(s: dict, stamps: dict) -> str:
 Private schools from the NCES
 [Private School Universe Survey]({PROGRAM_PAGE}), school year
 {SCHOOL_YEAR}: **{total:,} rows**, one for each school in the public-use
-file, as points. Each row carries an affiliation, a nine-category
-typology, a level of instruction, the lowest and highest grade, enrollment
-by grade and by race, staff counts and the school's own sampling weight.
+file, as points. A row gives an affiliation, a nine-category typology,
+a level of instruction, the lowest and highest grade, enrollment by
+grade and by race, staff counts and the school's own sampling weight.
 {row_count_check}
 
-## What a row is
+## One row for each school
 
-One row for each school, keyed on `ppin`. Rows and students in
+Every row is one school, keyed on `ppin`. Rows and students in
 kindergarten through grade 12 and ungraded, by `affiliation`:
 
 | `affiliation` | Rows | Students |
@@ -1088,18 +1088,17 @@ By `level`:
 
 ## Coverage
 
-- The file holds {s['n_ppin']:,} distinct `ppin` values and reports
+- The file has {s['n_ppin']:,} distinct `ppin` values and reports
   {s['students_sum']:,} students in kindergarten through grade 12 and
   ungraded.
-- The measured extent is
-  [{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (longitude,
-  latitude).
+- The measured extent in longitude and latitude order is
+  `[{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}]`.
 - `county_geoid` is NULL on {s['n_null_county']:,} rows.
   [AGENTS.md](AGENTS.md#county-columns) compares it with
   `county_fips_pss`.
 - `diocese` has a value on {s['n_diocese']:,} rows, the Catholic schools.
 
-## Quick Start
+## Quick start
 
 The largest private schools by enrollment:
 
@@ -1146,8 +1145,8 @@ measure of private-school capacity next to district enrollment from
 - A national total needs `final_weight`. The survey samples the area
   frame, so one row there stands for more than one school. See
   [AGENTS.md](AGENTS.md#the-two-frames-and-the-weight).
-- `students_k12_ug` does not count prekindergarten and `students_total`
-  does. The two differ on {s['n_total_differs']:,} rows.
+- `students_k12_ug` leaves out prekindergarten and `students_total`
+  counts it. They differ on {s['n_total_differs']:,} rows.
 - The survey runs every two years, so the next collection is two school
   years after this one.
 """.strip()
@@ -1184,12 +1183,12 @@ def _county_section(s: dict, stamps: dict) -> str:
 
 ### The source's own combined county code is reversed
 
-The public-use file carries PCNTY24, which the SAS program labels "ANSI
+The public-use file gives PCNTY24, which the SAS program labels "ANSI
 County Code + State Code". It writes the county code first and the state
 code second, so `07301` is Jefferson County, Alabama, and the string is
 not a county GEOID. This mirror keeps it as `county_code_pss_source` and
 derives `county_fips_pss` from PSTANSI followed by PCNTY, the order a
-GEOID uses. The two are the same five characters in the other order on
+GEOID uses. Both are the same five characters in the other order on
 every row:
 {reversed_check}
 
@@ -1256,7 +1255,7 @@ def _agents_md(s: dict, stamps: dict, tile_fields: list) -> str:
         f"SELECT ppin, affiliation FROM read_parquet('{data_url}') WHERE "
         "diocese IS NOT NULL AND affiliation_code != 1 LIMIT 10;",
     )
-    text = f"""# Agent guide: {TITLE}
+    text = f"""# Agent guide: private schools
 
 One row for each school in the public-use file of the NCES Private School
 Universe Survey for school year {SCHOOL_YEAR}. The file is GeoParquet 1.1
@@ -1280,7 +1279,7 @@ through `county_geoid` or through geometry.
 
 ## Source and vintage
 
-Two downloads of the same collection:
+Source files for this collection:
 
 | File | What it gives |
 |---|---|
@@ -1296,20 +1295,20 @@ is typed by hand. The build ran on {stamps['pss:extracted'][:10]}.
 The temporal extent in collection.json is {start} to {end}, school year
 {SCHOOL_YEAR}. The survey runs every two years.
 
-## The two frames and the weight
+## Frames and the weight
 
-PSS covers a list frame and an area frame. The area frame is a sample, so
-a row there stands for more than one school and `final_weight` is above
-one:
+PSS covers a list frame and an area frame. The area frame is a sample. A
+row there stands for more than one school, and `final_weight` rises
+above one:
 
 | `frame_code` | `frame` | Rows | Sum of `final_weight` |
 |---|---|---:|---:|
 {frame_rows}
 {weight_check}
 
-A count of rows is a count of responding schools, not a national total.
-For a national estimate, sum `final_weight` rather than counting rows,
-and weight any per-school measure by it.
+A count of rows gives the responding schools. For a national estimate,
+sum `final_weight` in place of a row count, and weight any per-school
+measure by it.
 
 ## Typology, affiliation and orientation
 
@@ -1319,7 +1318,7 @@ and weight any per-school measure by it.
 |---|---|---:|
 {typology_rows}
 
-The eight most common values of `orientation`:
+Most common values of `orientation`:
 
 | `orientation` | Rows |
 |---|---:|
@@ -1329,12 +1328,12 @@ The eight most common values of `orientation`:
 {s['n_diocese']:,} rows:
 {diocese_check}
 
-## Level recodes the source carries
+## Level recodes in the source
 
-The source ships four three-category level recodes. This mirror keeps
+The source includes four three-category level recodes. This mirror keeps
 `LEVEL` as `level_code` and `GRADE2` as `level_4cat_code`, which adds the
-class 'K-Terminal'. The three it does not keep agree with `level_code` on
-these counts:
+class `K-Terminal`. The recodes this mirror leaves out agree with
+`level_code` on these counts:
 
 | Source column | Rows that agree | Rows that differ |
 |---|---:|---:|
@@ -1342,17 +1341,17 @@ these counts:
 
 Read the [codebook]({CODEBOOK_URL}) for how each recode treats a
 transitional grade. `pss:alternative_level_agreement` in
-[collection.json](collection.json) holds these counts.
+[collection.json](collection.json) stores these counts.
 
 ## Quirks a query will hit
 
 - `students_k12_ug` (NUMSTUDS) counts kindergarten through grade 12 and
   ungraded. `students_total` (P305) counts prekindergarten as well. The
-  two differ on {s['n_total_differs']:,} of {total:,} rows, and
+  counts differ on {s['n_total_differs']:,} of {total:,} rows.
   `students_total` minus `enrollment_prekindergarten` equals
   `students_k12_ug` on every row:
 {pk_check}
-- Some labels in the source format table carry the survey-item formula
+- Some labels in the source format table include the survey-item formula
   that defines the class. `affiliation` reads
   `{s['affiliation_counts'][0][0]}`, and each `community_type` label
   names the locale codes it groups. This mirror writes the label as the
@@ -1364,11 +1363,11 @@ transitional grade. `pss:alternative_level_agreement` in
   `teachers_headcount` is a headcount. They are not the same number.
 - `student_teacher_ratio` is published, not recomputed. Its measured
   range is {s['ratio_range'][0]:,.1f} to {s['ratio_range'][1]:,.1f}.
-- The public-use file carries an imputation flag column for each survey
+- The public-use file has an imputation flag column for each survey
   item, named with the prefix `F_`. This mirror keeps the values and not
   the flags. Read the public-use file itself when you need them.
 - `location_address` has a value on {s['n_location']:,} rows only. The
-  mailing address columns carry a value on every row.
+  mailing address columns are populated on all {total:,} rows.
 - The geometry is in degrees. Use `ST_Distance_Sphere` for a distance in
   metres.
 
@@ -1430,15 +1429,15 @@ ORDER BY students_k12_ug DESC, school_name
 LIMIT 10;
 ```
 
-## How this file was built
+## Build steps
 
-`tools/build_pss.py` downloads the two public-use zips, parses the SAS
-formats program into a code-to-label table and the SAS data-set program
-into variable labels and format assignments, checks that each decoded
-column still uses the format this builder names, decodes the coded
-columns, makes the point from LONGITUDE24 and LATITUDE24, joins the point
-to the TIGER county polygons, and sorts the rows with
-`gpio sort hilbert`.
+`tools/build_pss.py` downloads both public-use zips. It parses the SAS
+formats program into a code-to-label table, and the SAS data-set program
+into variable labels and format assignments. A check then confirms that
+each decoded column still uses the format this builder names. The coded
+columns decode against that table. The point comes from LONGITUDE24 and
+LATITUDE24. A point-in-polygon join against the TIGER county polygons
+adds `county_geoid`. `gpio sort hilbert` then orders the rows.
 
 The PMTiles layer is `private_schools`. It has {len(tile_fields)}
 attributes: {", ".join(f"`{f}`" for f in tile_fields)}.

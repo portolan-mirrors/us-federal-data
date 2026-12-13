@@ -272,8 +272,8 @@ def load_schools(csv_path: Path) -> pd.DataFrame:
     span = grade_lo.fillna("") + "-" + grade_hi.fillna("")
     out["grade_span"] = span.where(grade_lo.notna() & grade_hi.notna()).astype("string")
 
-    # ULOCALE arrives as one string, "21-Suburb: Large". The two digits
-    # are the urban-centric locale code.
+    # ULOCALE arrives as one string, "21-Suburb: Large". Its leading
+    # digits are the urban-centric locale code.
     locale = clean_text(df["ULOCALE"])
     parts = locale.str.split("-", n=1)
     out["locale_code"] = pd.to_numeric(
@@ -356,16 +356,16 @@ def _table_columns(s: dict) -> list:
             f"{s['n_states']} values.",
         "zip": "ZIP code (LZIP).",
         "phone": "Phone number (PHONE).",
-        "school_level": "School level (SCHOOL_LEVEL), for example "
-            "'Elementary'. The source writes 'Not Reported' and 'Not "
-            "Applicable' as labels, not as NULL.",
-        "school_type": "School type (SCHOOL_TYPE_TEXT), for example "
-            "'Regular School'.",
+        "school_level": "School level (SCHOOL_LEVEL), such as "
+            "`Elementary`. The source writes `Not Reported` and `Not "
+            "Applicable` as labels rather than as NULL.",
+        "school_type": "School type (SCHOOL_TYPE_TEXT), such as "
+            "`Regular School`.",
         "status_code": "School status code (STATUS).",
-        "status": "School status label (SY_STATUS_TEXT), for example "
-            "'Open'. It is the label of `status_code`.",
+        "status": "School status label (SY_STATUS_TEXT), such as "
+            "`Open`. It is the label of `status_code`.",
         "virtual_status": "Virtual school status (VIRTUAL). NULL where the "
-            "source holds a letter code for a missing value.",
+            "source writes a letter code for a missing value.",
         "is_charter": "Derived. True where CHARTER_TEXT is 'Yes', false "
             f"where it is 'No', NULL for the letter codes. True on "
             f"{s['n_charter']:,} rows.",
@@ -373,17 +373,17 @@ def _table_columns(s: dict) -> list:
             "code. NULL for the letter codes for a missing value.",
         "grade_highest_code": "Highest grade offered (GSHI), as the source "
             "code.",
-        "grade_lowest": "Derived. `grade_lowest_code` as text, for example "
-            "'Prekindergarten'.",
+        "grade_lowest": "Derived. `grade_lowest_code` as text, such as "
+            "`Prekindergarten`.",
         "grade_highest": "Derived. `grade_highest_code` as text.",
         "grade_span": "Derived. `grade_lowest_code` and "
-            "`grade_highest_code` joined with a hyphen, for example "
+            "`grade_highest_code` joined with a hyphen, such as "
             f"`PK-05`. The file has {s['n_grade_spans']:,} distinct spans. "
             "NULL where either code is NULL.",
-        "locale_code": "Derived. The two digits at the start of ULOCALE, "
+        "locale_code": "Derived. The leading digits of ULOCALE, which give "
             "the urban-centric locale code.",
-        "locale": "Derived. The text after the hyphen in ULOCALE, for "
-            "example 'Suburb: Large'.",
+        "locale": "Derived. The text after the hyphen in ULOCALE, such as "
+            "`Suburb: Large`.",
         "county_name_ccd": "County name (NMCNTY).",
         "county_fips_ccd": "County FIPS code (CNTY), 5 characters.",
         "county_geoid": "Derived. County GEOID from a point-in-polygon join "
@@ -403,8 +403,8 @@ def _table_columns(s: dict) -> list:
         "enrollment_missing_reason": "Derived. The reason the source gives "
             "for a value that is not a count, read from the same source "
             "column as `enrollment_total`. NULL where `enrollment_total` "
-            "holds a count. Each other enrollment column carries its own "
-            "code, and AGENTS.md gives the measured NULL count of each.",
+            "gives a count. The remaining enrollment columns use their own "
+            "codes, and AGENTS.md gives the measured NULL count of each.",
         "teachers_fte": "Teachers in full-time equivalents (FTE). NULL for "
             "a code for a missing value.",
         "student_teacher_ratio": "Student/teacher ratio (STUTERATIO) as "
@@ -419,7 +419,7 @@ def _table_columns(s: dict) -> list:
             "(DIRECTCERT).",
         "frl_missing_reason": "Derived. The reason the source gives for a "
             "value that is not a count, for `frl_eligible`. NULL where "
-            "`frl_eligible` holds a count.",
+            "`frl_eligible` gives a count.",
         "frl_share_pct": "Derived. 100 * `frl_eligible` / "
             "`enrollment_total`, rounded to 1 decimal. NULL where either "
             f"column is NULL or `enrollment_total` is 0. It has a value on "
@@ -1068,7 +1068,7 @@ def _readme_body(s: dict, stamps: dict) -> str:
         f"| `{label}` | {n:,} | {_count(e)} |" for label, n, e in s["level_counts"]
     )
     top_rows = "\n".join(
-        f"| {name} | {city}, {state} | {n:,} |"
+        f"| `{name}` | {city}, {state} | {n:,} |"
         for name, city, state, n in s["top_enroll"]
     )
     bbox = s["bbox"]
@@ -1077,14 +1077,14 @@ Public elementary and secondary schools from the NCES
 [Common Core of Data]({CCD_FILES_PAGE}) collection for school year
 {SURVEY_YEAR}:
 **{total:,} rows**, one for each school in the current CCD collection, as
-points. The source item says: "{ITEM_POINT_QUOTE}" Each row carries
+points. The source item says: "{ITEM_POINT_QUOTE}" Every row has
 directory columns, a grade span, a school level, a locale class,
 enrollment by grade and by race, staff counts and lunch eligibility.
 {row_count_check}
 
-## What a row is
+## One row for each school
 
-One row for each school, keyed on `ncessch`. Rows and student membership
+Every row is one school, keyed on `ncessch`. Rows and student membership
 by `school_level`:
 
 | `school_level` | Rows | Students |
@@ -1099,15 +1099,14 @@ by `school_level`:
 
 - {s['n_enrollment']:,} rows have an `enrollment_total`, {s['n_frl']:,} a
   `frl_eligible` and {s['n_frl_share']:,} a `frl_share_pct`.
-- The measured extent is
-  [{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (longitude,
-  latitude). It covers the states, the District of Columbia and the
+- The measured extent in longitude and latitude order is
+  `[{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}]`. It covers the states, the District of Columbia and the
   territories the CCD collects.
 - `county_geoid` is NULL on {s['n_null_county']:,} rows.
   [AGENTS.md](AGENTS.md#county-columns) compares it with
   `county_fips_ccd`.
 
-## Quick Start
+## Quick start
 
 The largest schools by student membership:
 
@@ -1142,10 +1141,13 @@ metropolitan area.
 
 {meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID))}
 
-Other uses: a map of schools by `school_level` or `locale`, a count of
-charter schools for each state, and a join to
-[`ipeds_institutions`](../ipeds_institutions/README.md) on `county_geoid`
-to compare school and college coverage in one county.
+Other uses:
+
+- A map of schools by `school_level` or by `locale`.
+- A count of charter schools for each state.
+- A join to [`ipeds_institutions`](../ipeds_institutions/README.md) on
+  `county_geoid`, which puts school and college coverage in one county
+  side by side.
 
 ## Limitations
 
@@ -1204,7 +1206,7 @@ def _county_section(s: dict, stamps: dict) -> str:
 `county_fips_ccd` is CNTY of the source layer. `county_geoid` is from a
 point-in-polygon join of the school point to the
 [us-census-tiger]({_tiger_catalog_url()}) county polygons of TIGER
-{join['tiger_vintage']}. The two columns differ on
+{join['tiger_vintage']}. They differ on
 {diff['disagree']:,} of the {both:,} rows that have both.
 
 | | Rows |
@@ -1263,7 +1265,7 @@ def _agents_md(s: dict, stamps: dict, tile_fields: list) -> str:
     stl_rows = "\n".join(
         f"| `{label}` | {n:,} | {_count(e)} |" for label, n, e in s["stl_counts"]
     )
-    text = f"""# Agent guide: {TITLE}
+    text = f"""# Agent guide: public schools
 
 One row for each public school in the NCES Common Core of Data
 collection for school year {SURVEY_YEAR}. The file is GeoParquet 1.1 with
@@ -1304,8 +1306,8 @@ of the same collection.
 
 The download comes from the ArcGIS Hub download API with the layer id in
 the query string. The service publishes one layer, and its id is
-`{stamps['ccd:layer_id']}`. A request with `layers=0` answers 404, so the
-builder reads the id from the service root rather than assuming it.
+`{stamps['ccd:layer_id']}`. A request with `layers=0` answers 404. The
+builder reads the id from the service root rather than an assumption.
 
 ## Codes for a value that is not a count
 
@@ -1316,8 +1318,7 @@ The item description gives three codes for a value that is not a count:
 {chr(10).join(f"| {code} | {text} |" for code, text in sorted(MISSING_CODES.items(), reverse=True))}
 
 This mirror writes NULL in place of each one, in every count column. A
-NULL is not a zero. Two reason columns say why one headline value is
-NULL.
+NULL is not a zero. Reason columns say why one headline value is NULL.
 
 `enrollment_missing_reason` reads the same source column as
 `enrollment_total`, so it explains that column and no other:
@@ -1327,15 +1328,15 @@ NULL.
 {reason_rows}
 {reason_check}
 
-Each other enrollment column carries its own code. The NULL counts are
-close to the one above and are not identical, so do not read
+The remaining enrollment columns use their own codes. Their NULL counts
+come close to the one above without matching it. Do not read
 `enrollment_missing_reason` as the reason for a NULL in one of these:
 
 | Column | NULL rows |
 |---|---:|
 {group_rows}
 
-`frl_missing_reason` carries the reason for `frl_eligible`:
+`frl_missing_reason` gives the reason for `frl_eligible`:
 
 | `frl_missing_reason` | Rows |
 |---|---:|
@@ -1343,14 +1344,14 @@ close to the one above and are not identical, so do not read
 
 The per-grade columns ({_grade_column_rows()}) and the staff columns
 hold NULL for the same codes and have no reason column. For a per-grade
-column the code -2 means the school does not offer that grade, so a NULL
-there is common and is not a data gap.
+column the code `-2` means the school does not offer that grade. A NULL
+there is common, and it marks an absent grade rather than a data gap.
 
-A text column holds the letter `M` for a missing value and `N` for one
+A text column uses the letter `M` for a missing value and `N` for one
 that is not applicable. This mirror writes NULL for both in
 `st_leaid`, `virtual_status`, `grade_lowest_code` and
-`grade_highest_code`. `school_level` keeps its own labels 'Not Reported'
-and 'Not Applicable', because the source writes them as words there.
+`grade_highest_code`. `school_level` keeps the labels `Not Reported`
+and `Not Applicable`, because the source writes them as words there.
 
 ## Status and locale
 
@@ -1372,10 +1373,10 @@ and 'Not Applicable', because the source writes them as words there.
 - `students_total` includes adult education and `enrollment_total` does
   not. The source labels them 'Total Students (Includes AE)' and 'Total
   Student (Excludes AE)'.
-- The source CSV also carries `X` and `Y`, the same point in Web
+- The source CSV also has `X` and `Y`, the same point in Web
   Mercator metres. The builder reads LONCOD and LATCOD, the degree pair,
-  and keeps neither projected column.
-- The layer carries a male and a female count for each race and
+  and drops both projected columns.
+- The layer gives a male and a female count for each race and
   ethnicity group as well as the total. This mirror keeps the totals.
 - The geometry is in degrees. Use `ST_Distance_Sphere` for a distance in
   metres.
@@ -1436,14 +1437,15 @@ ORDER BY frl_share_pct DESC, school_name
 LIMIT 10;
 ```
 
-## How this file was built
+## Build steps
 
 `tools/build_ccd_schools.py` reads the layer id from the feature service
-root, downloads the layer as CSV through the ArcGIS Hub download API,
-replaces each code for a value that is not a count with NULL, writes the
-two reason columns, splits ULOCALE into a code and a label, makes the
-point from LONCOD and LATCOD, joins the point to the TIGER county
-polygons, and sorts the rows with `gpio sort hilbert`.
+root. It then downloads the layer as CSV through the ArcGIS Hub download
+API. Each code for a value that is not a count becomes NULL, and the
+reason columns record why. ULOCALE splits into a code and a label. The
+point comes from LONCOD and LATCOD. A point-in-polygon join against the
+TIGER county polygons adds `county_geoid`. `gpio sort hilbert` then
+orders the rows.
 
 The PMTiles layer is `schools`. It has {len(tile_fields)} attributes:
 {", ".join(f"`{f}`" for f in tile_fields)}.

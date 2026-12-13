@@ -75,57 +75,57 @@
     {
       "name": "school_name",
       "type": "string",
-      "description": "School Name (PINST)."
+      "description": "`School Name` (PINST)."
     },
     {
       "name": "mailing_address",
       "type": "string",
-      "description": "Mailing Address (PADDRS)."
+      "description": "`Mailing Address` (PADDRS)."
     },
     {
       "name": "mailing_city",
       "type": "string",
-      "description": "Mailing City (PCITY)."
+      "description": "`Mailing City` (PCITY)."
     },
     {
       "name": "mailing_state",
       "type": "string",
-      "description": "Mailing State Postal Code (PSTABB)."
+      "description": "`Mailing State Postal Code` (PSTABB)."
     },
     {
       "name": "mailing_zip",
       "type": "string",
-      "description": "Mailing Zip Code (PZIP)."
+      "description": "`Mailing Zip Code` (PZIP)."
     },
     {
       "name": "phone",
       "type": "string",
-      "description": "School phone number (PPHONE)."
+      "description": "`School phone number` (PPHONE)."
     },
     {
       "name": "location_address",
       "type": "string",
-      "description": "Street address of the school building (PL_ADD). It has a value on 3,054 rows, where the source holds one that differs from the mailing address."
+      "description": "Street address of the school building (PL_ADD). It has a value on 3,054 rows, where the source gives one that differs from the mailing address."
     },
     {
       "name": "location_city",
       "type": "string",
-      "description": "Location City (PL_CIT)."
+      "description": "`Location City` (PL_CIT)."
     },
     {
       "name": "location_state",
       "type": "string",
-      "description": "Location State Postal Code (PL_STABB)."
+      "description": "`Location State Postal Code` (PL_STABB)."
     },
     {
       "name": "location_zip",
       "type": "string",
-      "description": "Location Zip Code (PL_ZIP)."
+      "description": "`Location Zip Code` (PL_ZIP)."
     },
     {
       "name": "state_fips",
       "type": "string",
-      "description": "ANSI State Code (physical location of school) (PSTANSI)."
+      "description": "`ANSI State Code (physical location of school)` (PSTANSI)."
     },
     {
       "name": "county_fips_pss",
@@ -140,147 +140,147 @@
     {
       "name": "county_name_pss",
       "type": "string",
-      "description": "County Name (PCNTNM)."
+      "description": "`County Name` (PCNTNM)."
     },
     {
       "name": "congressional_district",
       "type": "string",
-      "description": "118th Congressional District (STCD24)."
+      "description": "`118th Congressional District` (STCD24)."
     },
     {
       "name": "state_leg_lower",
       "type": "string",
-      "description": "State Legislative District - Lower (SLDLST24)."
+      "description": "`State Legislative District - Lower` (SLDLST24)."
     },
     {
       "name": "state_leg_upper",
       "type": "string",
-      "description": "State Legislative District - Upper (SLDUST24)."
+      "description": "`State Legislative District - Upper` (SLDUST24)."
     },
     {
       "name": "region_code",
       "type": "int32",
-      "description": "Census Region (REGION)."
+      "description": "`Census Region` (REGION)."
     },
     {
       "name": "region",
       "type": "string",
-      "description": "Derived. `region_code` decoded with the SAS format table of the source. Values: 'Northeast' (1), 'Midwest' (2), 'South' (3), 'West' (4)."
+      "description": "Derived. `region_code` decoded with the SAS format table of the source. Values: `Northeast` (1), `Midwest` (2), `South` (3), `West` (4)."
     },
     {
       "name": "locale_code",
       "type": "int32",
-      "description": "Urban-centric Locale Code (ULOCALE24)."
+      "description": "`Urban-centric Locale Code` (ULOCALE24)."
     },
     {
       "name": "locale",
       "type": "string",
-      "description": "Derived. `locale_code` decoded with the SAS format table of the source. Values: 'City, Large' (11), 'City, Midsize' (12), 'City, Small' (13), 'Suburb, Large' (21), 'Suburb, Midsize' (22), 'Suburb, Small' (23), 'Town, Fringe' (31), 'Town, Distant' (32), 'Town, Remote' (33), 'Rural, Fringe' (41), 'Rural, Distant' (42), 'Rural, Remote' (43)."
+      "description": "Derived. `locale_code` decoded with the SAS format table of the source. Values: `City, Large` (11), `City, Midsize` (12), `City, Small` (13), `Suburb, Large` (21), `Suburb, Midsize` (22), `Suburb, Small` (23), `Town, Fringe` (31), `Town, Distant` (32), `Town, Remote` (33), `Rural, Fringe` (41), `Rural, Distant` (42), `Rural, Remote` (43)."
     },
     {
       "name": "community_type_code",
       "type": "int32",
-      "description": "Urban-centric Community Type (UCOMMTYP)."
+      "description": "`Urban-centric Community Type` (UCOMMTYP)."
     },
     {
       "name": "community_type",
       "type": "string",
-      "description": "Derived. `community_type_code` decoded with the SAS format table of the source. Values: 'City   (ULOCALE22 = 11, 12, 13)' (1), 'Suburb  (ULOCALE22= 21, 22, 23)' (2), 'Town  (ULOCALE22= 31, 32, 33)' (3), 'Rural  (ULOCALE22 = 41, 42, 43)' (4)."
+      "description": "Derived. `community_type_code` decoded with the SAS format table of the source. Values: `City   (ULOCALE22 = 11, 12, 13)` (1), `Suburb  (ULOCALE22= 21, 22, 23)` (2), `Town  (ULOCALE22= 31, 32, 33)` (3), `Rural  (ULOCALE22 = 41, 42, 43)` (4)."
     },
     {
       "name": "grade_lowest_code",
       "type": "int32",
-      "description": "2023-24 Lowest Grade Level Recode (LOGR2024)."
+      "description": "`2023-24 Lowest Grade Level Recode` (LOGR2024)."
     },
     {
       "name": "grade_lowest",
       "type": "string",
-      "description": "Derived. `grade_lowest_code` decoded with the SAS format table of the source. Values: 'All Ungraded' (1), 'Lowest grade in school is prekindergarten' (2), 'Lowest grade in school is kindergarten' (3), 'Lowest grade in school is transitional kindergarten' (4), 'Lowest grade in school is transitional first grade' (5), 'Lowest grade in school is 1st grade' (6), 'Lowest grade in school is 2nd grade' (7), 'Lowest grade in school is 3rd grade' (8), 'Lowest grade in school is 4th grade' (9), 'Lowest grade in school is 5th grade' (10), 'Lowest grade in school is 6th grade' (11), 'Lowest grade in school is 7th grade' (12), 'Lowest grade in school is 8th grade' (13), 'Lowest grade in school is 9th grade' (14), 'Lowest grade in school is 10th grade' (15), 'Lowest grade in school is 11th grade' (16), 'Lowest grade in school is 12th grade' (17)."
+      "description": "Derived. `grade_lowest_code` decoded with the SAS format table of the source. Values: `All Ungraded` (1), `Lowest grade in school is prekindergarten` (2), `Lowest grade in school is kindergarten` (3), `Lowest grade in school is transitional kindergarten` (4), `Lowest grade in school is transitional first grade` (5), `Lowest grade in school is 1st grade` (6), `Lowest grade in school is 2nd grade` (7), `Lowest grade in school is 3rd grade` (8), `Lowest grade in school is 4th grade` (9), `Lowest grade in school is 5th grade` (10), `Lowest grade in school is 6th grade` (11), `Lowest grade in school is 7th grade` (12), `Lowest grade in school is 8th grade` (13), `Lowest grade in school is 9th grade` (14), `Lowest grade in school is 10th grade` (15), `Lowest grade in school is 11th grade` (16), `Lowest grade in school is 12th grade` (17)."
     },
     {
       "name": "grade_highest_code",
       "type": "int32",
-      "description": "2023-24 Highest Grade Level Recode (HIGR2024)."
+      "description": "`2023-24 Highest Grade Level Recode` (HIGR2024)."
     },
     {
       "name": "grade_highest",
       "type": "string",
-      "description": "Derived. `grade_highest_code` decoded with the SAS format table of the source. Values: 'All Ungraded' (1), 'Highest grade in school is prekindergarten' (2), 'Highest grade in school is kindergarten' (3), 'Highest grade in school is transitional kindergarten' (4), 'Highest grade in school is transitional first grade' (5), 'Highest grade in school is 1st grade' (6), 'Highest grade in school is 2nd grade' (7), 'Highest grade in school is 3rd grade' (8), 'Highest grade in school is 4th grade' (9), 'Highest grade in school is 5th grade' (10), 'Highest grade in school is 6th grade' (11), 'Highest grade in school is 7th grade' (12), 'Highest grade in school is 8th grade' (13), 'Highest grade in school is 9th grade' (14), 'Highest grade in school is 10th grade' (15), 'Highest grade in school is 11th grade' (16), 'Highest grade in school is 12th grade' (17)."
+      "description": "Derived. `grade_highest_code` decoded with the SAS format table of the source. Values: `All Ungraded` (1), `Highest grade in school is prekindergarten` (2), `Highest grade in school is kindergarten` (3), `Highest grade in school is transitional kindergarten` (4), `Highest grade in school is transitional first grade` (5), `Highest grade in school is 1st grade` (6), `Highest grade in school is 2nd grade` (7), `Highest grade in school is 3rd grade` (8), `Highest grade in school is 4th grade` (9), `Highest grade in school is 5th grade` (10), `Highest grade in school is 6th grade` (11), `Highest grade in school is 7th grade` (12), `Highest grade in school is 8th grade` (13), `Highest grade in school is 9th grade` (14), `Highest grade in school is 10th grade` (15), `Highest grade in school is 11th grade` (16), `Highest grade in school is 12th grade` (17)."
     },
     {
       "name": "level_code",
       "type": "int32",
-      "description": "Level of Instruction (Three Categories) (LEVEL)."
+      "description": "`Level of Instruction (Three Categories)` (LEVEL)."
     },
     {
       "name": "level",
       "type": "string",
-      "description": "Derived. `level_code` decoded with the SAS format table of the source. Values: 'Elementary' (1), 'Secondary' (2), 'Combined elementary and secondary' (3)."
+      "description": "Derived. `level_code` decoded with the SAS format table of the source. Values: `Elementary` (1), `Secondary` (2), `Combined elementary and secondary` (3)."
     },
     {
       "name": "level_4cat_code",
       "type": "int32",
-      "description": "Level of Instruction (Four Categories) (GRADE2)."
+      "description": "`Level of Instruction (Four Categories)` (GRADE2)."
     },
     {
       "name": "level_4cat",
       "type": "string",
-      "description": "Derived. `level_4cat_code` decoded with the SAS format table of the source. Values: 'K-Terminal' (0), 'Elementary/Middle' (1), 'Secondary/High' (2), 'Combined/Other' (3)."
+      "description": "Derived. `level_4cat_code` decoded with the SAS format table of the source. Values: `K-Terminal` (0), `Elementary/Middle` (1), `Secondary/High` (2), `Combined/Other` (3)."
     },
     {
       "name": "size_class_code",
       "type": "int32",
-      "description": "Size of School (K-12, UG) (SIZE)."
+      "description": "`Size of School (K-12, UG)` (SIZE)."
     },
     {
       "name": "size_class",
       "type": "string",
-      "description": "Derived. `size_class_code` decoded with the SAS format table of the source. Values: 'Less than 50 students' (1), '50-149 students' (2), '150-299 students' (3), '300-499 students' (4), '500-749 students' (5), '750 students or more' (6)."
+      "description": "Derived. `size_class_code` decoded with the SAS format table of the source. Values: `Less than 50 students` (1), `50-149 students` (2), `150-299 students` (3), `300-499 students` (4), `500-749 students` (5), `750 students or more` (6)."
     },
     {
       "name": "affiliation_code",
       "type": "int32",
-      "description": "Affiliation (RELIG)."
+      "description": "`Affiliation` (RELIG)."
     },
     {
       "name": "affiliation",
       "type": "string",
-      "description": "Derived. `affiliation_code` decoded with the SAS format table of the source. Values: 'Catholic  (P430=1 and P440=1)' (1), 'Other religious  (P430=1 and P440 ne 1)' (2), 'Nonsectarian  (P430=2)' (3)."
+      "description": "Derived. `affiliation_code` decoded with the SAS format table of the source. Values: `Catholic  (P430=1 and P440=1)` (1), `Other religious  (P430=1 and P440 ne 1)` (2), `Nonsectarian  (P430=2)` (3)."
     },
     {
       "name": "orientation_code",
       "type": "int32",
-      "description": "School Orientation (ORIENT)."
+      "description": "`School Orientation` (ORIENT)."
     },
     {
       "name": "orientation",
       "type": "string",
-      "description": "Derived. `orientation_code` decoded with the SAS format table of the source. Values: 'Roman Catholic' (1), 'African Methodist Episcopal' (2), 'Amish' (3), 'Assembly of God' (4), 'Baptist' (5), 'Brethren' (6), 'Calvinist' (7), 'Christian (no specific denomination)' (8), 'Church of Christ' (9), 'Church of God' (10), 'Church of God in Christ' (11), 'Church of the Nazarene' (12), 'Disciples of Christ' (13), 'Episcopal' (14), 'Friends' (15), 'Greek Orthodox' (16), 'Islamic' (17), 'Jewish' (18), 'Latter Day Saints' (19), 'Lutheran Church - Missouri Synod' (20), 'Evangelical Lutheran Church in America' (21), 'Wisconsin Evangelical Lutheran Synod' (22), 'Other Lutheran' (23), 'Mennonite' (24), 'Methodist' (25), 'Pentecostal' (26), 'Presbyterian' (27), 'Seventh-Day Adventist' (28), 'Other' (29), 'Nonsectarian' (30)."
+      "description": "Derived. `orientation_code` decoded with the SAS format table of the source. Values: `Roman Catholic` (1), `African Methodist Episcopal` (2), `Amish` (3), `Assembly of God` (4), `Baptist` (5), `Brethren` (6), `Calvinist` (7), `Christian (no specific denomination)` (8), `Church of Christ` (9), `Church of God` (10), `Church of God in Christ` (11), `Church of the Nazarene` (12), `Disciples of Christ` (13), `Episcopal` (14), `Friends` (15), `Greek Orthodox` (16), `Islamic` (17), `Jewish` (18), `Latter Day Saints` (19), `Lutheran Church - Missouri Synod` (20), `Evangelical Lutheran Church in America` (21), `Wisconsin Evangelical Lutheran Synod` (22), `Other Lutheran` (23), `Mennonite` (24), `Methodist` (25), `Pentecostal` (26), `Presbyterian` (27), `Seventh-Day Adventist` (28), `Other` (29), `Nonsectarian` (30)."
     },
     {
       "name": "typology_code",
       "type": "int32",
-      "description": "School Typology (TYPOLOGY)."
+      "description": "`School Typology` (TYPOLOGY)."
     },
     {
       "name": "typology",
       "type": "string",
-      "description": "Derived. `typology_code` decoded with the SAS format table of the source. Values: 'Catholic, parochial' (1), 'Catholic, diocesan' (2), 'Catholic, private' (3), 'Other religious, conservative Christian' (4), 'Other relig., affiliated w/ established denomination' (5), 'Other relig., not affiliated w/ any denomination' (6), 'Nonsectarian, regular school' (7), 'Nonsectarian, special program' (8), 'Nonsectarian, special education' (9)."
+      "description": "Derived. `typology_code` decoded with the SAS format table of the source. Values: `Catholic, parochial` (1), `Catholic, diocesan` (2), `Catholic, private` (3), `Other religious, conservative Christian` (4), `Other relig., affiliated w/ established denomination` (5), `Other relig., not affiliated w/ any denomination` (6), `Nonsectarian, regular school` (7), `Nonsectarian, special program` (8), `Nonsectarian, special education` (9)."
     },
     {
       "name": "interview_method_code",
       "type": "int32",
-      "description": "Method of Interview (CSOURCE)."
+      "description": "`Method of Interview` (CSOURCE)."
     },
     {
       "name": "interview_method",
       "type": "string",
-      "description": "Derived. `interview_method_code` decoded with the SAS format table of the source. Values: 'Mail' (1), 'Internet' (2), 'Regional Office follow-up' (3), 'CATI (computer-assisted telephone interview)' (4)."
+      "description": "Derived. `interview_method_code` decoded with the SAS format table of the source. Values: `Mail` (1), `Internet` (2), `Regional Office follow-up` (3), `CATI (computer-assisted telephone interview)` (4)."
     },
     {
       "name": "frame_code",
       "type": "string",
-      "description": "Universe frame to which  school belongs (FRAME)."
+      "description": "`Universe frame to which  school belongs` (FRAME)."
     },
     {
       "name": "frame",
@@ -290,7 +290,7 @@
     {
       "name": "diocese_code",
       "type": "string",
-      "description": "Diocese or archdiocese for Catholic schools (DIOCESE)."
+      "description": "`Diocese or archdiocese for Catholic schools` (DIOCESE)."
     },
     {
       "name": "diocese",
@@ -320,132 +320,132 @@
     {
       "name": "students_male",
       "type": "int32",
-      "description": "Number of Male Students (K-12, UG) (MALES)."
+      "description": "`Number of Male Students (K-12, UG)` (MALES)."
     },
     {
       "name": "students_kindergarten",
       "type": "int32",
-      "description": "Total Number of Kindergarten Students (S_KG)."
+      "description": "`Total Number of Kindergarten Students` (S_KG)."
     },
     {
       "name": "enrollment_ungraded",
       "type": "int32",
-      "description": "4A Ungraded Enrollment (P140)."
+      "description": "`4A Ungraded Enrollment` (P140)."
     },
     {
       "name": "enrollment_prekindergarten",
       "type": "int32",
-      "description": "4B Nursery/Prekindergarten Enrollment (P150)."
+      "description": "`4B Nursery/Prekindergarten Enrollment` (P150)."
     },
     {
       "name": "enrollment_kindergarten",
       "type": "int32",
-      "description": "4C Kindergarten Enrollment (P160)."
+      "description": "`4C Kindergarten Enrollment` (P160)."
     },
     {
       "name": "enrollment_transitional_kindergarten",
       "type": "int32",
-      "description": "4D Transitional Kindergarten Enrollment (P170)."
+      "description": "`4D Transitional Kindergarten Enrollment` (P170)."
     },
     {
       "name": "enrollment_transitional_first",
       "type": "int32",
-      "description": "4E Transitional First Grade Enrollment (P180)."
+      "description": "`4E Transitional First Grade Enrollment` (P180)."
     },
     {
       "name": "enrollment_g01",
       "type": "int32",
-      "description": "4F First Grade Enrollment (P190)."
+      "description": "`4F First Grade Enrollment` (P190)."
     },
     {
       "name": "enrollment_g02",
       "type": "int32",
-      "description": "4G Second Grade Enrollment (P200)."
+      "description": "`4G Second Grade Enrollment` (P200)."
     },
     {
       "name": "enrollment_g03",
       "type": "int32",
-      "description": "4H Third Grade Enrollment (P210)."
+      "description": "`4H Third Grade Enrollment` (P210)."
     },
     {
       "name": "enrollment_g04",
       "type": "int32",
-      "description": "4I Fourth Grade Enrollment (P220)."
+      "description": "`4I Fourth Grade Enrollment` (P220)."
     },
     {
       "name": "enrollment_g05",
       "type": "int32",
-      "description": "4J Fifth Grade Enrollment (P230)."
+      "description": "`4J Fifth Grade Enrollment` (P230)."
     },
     {
       "name": "enrollment_g06",
       "type": "int32",
-      "description": "4K Sixth Grade Enrollment (P240)."
+      "description": "`4K Sixth Grade Enrollment` (P240)."
     },
     {
       "name": "enrollment_g07",
       "type": "int32",
-      "description": "4L Seventh Grade Enrollment (P250)."
+      "description": "`4L Seventh Grade Enrollment` (P250)."
     },
     {
       "name": "enrollment_g08",
       "type": "int32",
-      "description": "4M Eighth Grade Enrollment (P260)."
+      "description": "`4M Eighth Grade Enrollment` (P260)."
     },
     {
       "name": "enrollment_g09",
       "type": "int32",
-      "description": "4N Ninth Grade Enrollment (P270)."
+      "description": "`4N Ninth Grade Enrollment` (P270)."
     },
     {
       "name": "enrollment_g10",
       "type": "int32",
-      "description": "4O Tenth Grade Enrollment (P280)."
+      "description": "`4O Tenth Grade Enrollment` (P280)."
     },
     {
       "name": "enrollment_g11",
       "type": "int32",
-      "description": "4P Eleventh Grade Enrollment (P290)."
+      "description": "`4P Eleventh Grade Enrollment` (P290)."
     },
     {
       "name": "enrollment_g12",
       "type": "int32",
-      "description": "4Q Twelfth Grade Enrollment (P300)."
+      "description": "`4Q Twelfth Grade Enrollment` (P300)."
     },
     {
       "name": "students_hispanic",
       "type": "int32",
-      "description": "6A Hispanic or Latino Students (P320)."
+      "description": "`6A Hispanic or Latino Students` (P320)."
     },
     {
       "name": "students_white",
       "type": "int32",
-      "description": "6B White Students (P330)."
+      "description": "`6B White Students` (P330)."
     },
     {
       "name": "students_black",
       "type": "int32",
-      "description": "6C Black Students (P325)."
+      "description": "`6C Black Students` (P325)."
     },
     {
       "name": "students_asian",
       "type": "int32",
-      "description": "6D Asian Students (P316)."
+      "description": "`6D Asian Students` (P316)."
     },
     {
       "name": "students_pacific_islander",
       "type": "int32",
-      "description": "6E Native Hawaiian/Pacific Islander Students (P318)."
+      "description": "`6E Native Hawaiian/Pacific Islander Students` (P318)."
     },
     {
       "name": "students_american_indian_alaska_native",
       "type": "int32",
-      "description": "6F American Indian/Alaska Native Students (P310)."
+      "description": "`6F American Indian/Alaska Native Students` (P310)."
     },
     {
       "name": "students_two_or_more_races",
       "type": "int32",
-      "description": "6G Students of Two or More Races (P332)."
+      "description": "`6G Students of Two or More Races` (P332)."
     },
     {
       "name": "teachers_fte",
@@ -465,7 +465,7 @@
     {
       "name": "school_day_hours",
       "type": "double",
-      "description": "Length of School Day in Hours (TOTHRS)."
+      "description": "`Length of School Day in Hours` (TOTHRS)."
     },
     {
       "name": "final_weight",

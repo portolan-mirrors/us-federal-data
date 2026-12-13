@@ -399,7 +399,7 @@ def _table_columns(s: dict) -> list:
         "grade_highest_sdb": "Highest grade of the district on the boundary "
             "file (HIGRADE).",
         "grade_lowest_ccd": "Lowest grade the CCD directory reports (GSLO). "
-            "NULL where the source holds a letter code for a missing value.",
+            "NULL where the source writes a letter code for a missing value.",
         "grade_highest_ccd": "Highest grade the CCD directory reports "
             "(GSHI).",
         "mtfcc": "MTFCC feature class code as the boundary file writes it. "
@@ -436,19 +436,18 @@ def _table_columns(s: dict) -> list:
         "zip": "Agency ZIP code (LZIP).",
         "phone": "Agency phone number (PHONE).",
         "agency_type_code": "Agency type code (LEA_TYPE).",
-        "agency_type": "Agency type label (LEA_TYPE_TEXT), for example "
-            "'Regular local school district that is NOT a component of a "
-            "supervisory union'.",
-        "status": "Agency status label (SY_STATUS_TEXT), for example "
-            "'Open'.",
+        "agency_type": "Agency type label (LEA_TYPE_TEXT), such as "
+            "`Regular local school district that is NOT a component of a "
+            "supervisory union`.",
+        "status": "Agency status label (SY_STATUS_TEXT), such as `Open`.",
         "locale_code": "Derived. The digits at the start of LOCALE_TEXT, "
             "the urban-centric locale code.",
-        "locale": "Derived. The text after the hyphen in LOCALE_TEXT, for "
-            "example 'Rural: Distant'.",
+        "locale": "Derived. The text after the hyphen in LOCALE_TEXT, such as "
+            "`Rural: Distant`.",
         "county_name_ccd": "County name the CCD directory reports (CONAME).",
         "county_fips_ccd": "County FIPS code the CCD directory reports "
-            "(COID), 5 characters. It names the county of the agency "
-            "office, not every county the polygon covers.",
+            "(COID), 5 characters. It gives the county of the agency "
+            "office. A polygon can reach into other counties too.",
         "schools_operational": "Operational schools in the district (SCH).",
         "enrollment_total": "Student membership (MEMBER), which the source "
             "labels 'Total Students (Excludes AE)'. It has a value on "
@@ -949,8 +948,8 @@ def _collection_text(s: dict, stamps: dict, tile_fields: list) -> dict:
         "columns": _table_columns(s),
         "data_title": f"{TITLE}, GeoParquet (polygons)",
         "data_description": (
-            "One row for each district of the EDGE composite school "
-            f"district boundary file for school year {SCHOOL_YEAR}, with "
+            "One row for each district of the EDGE composite boundary file "
+            f"for school districts, school year {SCHOOL_YEAR}, with "
             "the Common Core of Data directory and membership columns "
             "joined on the agency id, and polygon geometry in OGC:CRS84. "
             "See AGENTS.md for tested queries."
@@ -999,11 +998,11 @@ def _collection_text(s: dict, stamps: dict, tile_fields: list) -> dict:
 
 def _description(s: dict) -> str:
     body = (
-        "Public school district boundaries from the NCES EDGE composite "
-        f"school district boundary file for school year {SCHOOL_YEAR}: "
+        "Boundaries of the US public school districts, from the EDGE "
+        f"composite boundary file for school year {SCHOOL_YEAR}: "
         f"{s['n_total']:,} rows, one for each district, as polygons. The "
         "Common Core of Data directory and membership columns are joined "
-        f"on the agency id, so {s['n_enrollment']:,} rows carry a student "
+        f"on the agency id, so {s['n_enrollment']:,} rows have a student "
         "membership, a count of operational schools, teachers in "
         "full-time equivalents and a locale class. The districts with a "
         f"membership report {s['enrollment_sum']:,} students in "
@@ -1058,25 +1057,25 @@ def _readme_body(s: dict, stamps: dict) -> str:
         for label, n, e in s["type_counts"]
     )
     top_rows = "\n".join(
-        f"| {name} | {state} | {n:,} | {_count(sch)} |"
+        f"| `{name}` | {state} | {n:,} | {_count(sch)} |"
         for name, state, n, sch in s["top_enroll"]
     )
     stl_top_rows = "\n".join(
-        f"| {name} | {county} | {n:,} |" for name, county, n in s["stl_top"]
+        f"| `{name}` | {county} | {n:,} |" for name, county, n in s["stl_top"]
     )
     bbox = s["bbox"]
     return f"""
-Public school district boundaries from the NCES
-[EDGE composite school district boundary file]({SDB_PAGE}) for school
+Boundaries of the US public school districts, from the NCES
+[EDGE composite boundary file]({SDB_PAGE}) for school
 year {SCHOOL_YEAR}: **{total:,} rows**, one for each district, as
-polygons. The Common Core of Data directory and membership columns are
-joined on the seven-character agency id, so a single query answers both
-"where is this district" and "how many students does it report".
+polygons. The Common Core of Data directory and membership columns sit
+on the same row, joined on the seven-character agency id. One query then
+reports where a district lies and how many students it enrolls.
 {row_count_check}
 
-## What a row is
+## One row for each district
 
-One row for each district of the boundary file, keyed on `leaid`. Rows
+Every row is one district of the boundary file, keyed on `leaid`. Rows
 and student membership by `district_type`:
 
 | `district_type` | Rows | Students |
@@ -1084,26 +1083,25 @@ and student membership by `district_type`:
 {type_rows}
 {type_check}
 
-`district_type` comes from the LEA code column that holds a value, not
-from `mtfcc`. [AGENTS.md](AGENTS.md#district-type-and-mtfcc) gives the
+`district_type` comes from the LEA code column with a value, never from
+`mtfcc`. [AGENTS.md](AGENTS.md#district-type-and-mtfcc) gives the
 measured cross-tab and the reason.
 
 ## Coverage
 
 - {join['matched']:,} of the {join['boundary_rows']:,} boundary features
   matched a characteristics row. {join['boundary_without_attributes']:,}
-  did not, and those rows carry NULL in every Common Core of Data column.
+  did not, and those rows have NULL in every Common Core of Data column.
   {join['attributes_without_boundary']:,} characteristics rows had no
   boundary feature and are not in this file.
-- {s['n_enrollment']:,} rows carry an `enrollment_total`. Those rows
-  report {s['enrollment_sum']:,} students in {s['schools_sum']:,}
+- {s['n_enrollment']:,} rows have an `enrollment_total`. They report
+  {s['enrollment_sum']:,} students in {s['schools_sum']:,}
   operational schools.
-- The measured extent is
-  [{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}] (longitude,
-  latitude).
+- The measured extent in longitude and latitude order is
+  `[{bbox[0]:.4f}, {bbox[1]:.4f}, {bbox[2]:.4f}, {bbox[3]:.4f}]`.
 - The file covers {s['n_states']} state-level FIPS codes.
 
-## Quick Start
+## Quick start
 
 The largest districts by student membership:
 
@@ -1146,17 +1144,19 @@ of that metropolitan area.
 
 {meta_lib.render_suggested_uses(meta_lib.load_metadata(SUB_CATALOG, COLLECTION_ID))}
 
-Other uses: a point-in-polygon lookup of the district that covers an
-address, a map of `students_per_km2` to separate a dense urban district
-from a large rural one, and a join to
-[`public_schools`](../public_schools/README.md) on `leaid` to list every
-school of one district.
+Other uses:
+
+- A point-in-polygon lookup of the district that covers an address.
+- A map of `students_per_km2`, which separates a dense urban district
+  from a large rural one.
+- A join to [`public_schools`](../public_schools/README.md) on `leaid`,
+  which lists every school of one district.
 
 ## Limitations
 
-- A district polygon can cross a county line, so `county_fips_ccd` names
-  the county of the agency office rather than every county the polygon
-  covers. Use a spatial join for the second question.
+- A district polygon can cross a county line. `county_fips_ccd` gives
+  the county of the agency office alone. Use a spatial join to list the
+  counties under one polygon.
 - The boundary file and the attributes both describe school year
   {SCHOOL_YEAR}. The boundary geography is TIGER/Line
   {stamps['edge:boundary_geo_year']}, one vintage behind the
@@ -1220,11 +1220,11 @@ def _agents_md(s: dict, stamps: dict, tile_fields: list) -> str:
     crs_check = readme_lib.crs_claim_check(
         "edge-geoparquet-crs", [data_url], "OGC:CRS84",
     )
-    text = f"""# Agent guide: {TITLE}
+    text = f"""# Agent guide: school districts
 
-One row for each district of the NCES EDGE composite school district
-boundary file for school year {SCHOOL_YEAR}, with the Common Core of
-Data directory and membership columns joined on the agency id. The file
+One row for each district of the NCES EDGE composite boundary file for
+school year {SCHOOL_YEAR}, with the Common Core of Data directory and
+membership columns joined on the agency id. The file
 is GeoParquet 1.1 with WKB polygons and multipolygons in OGC:CRS84, a
 `bbox` covering column and zstd compression.
 
@@ -1242,14 +1242,14 @@ Data: `{data_url}`
 `leaid` is unique in this file:
 {leaid_check}
 
-`education/public_schools` carries the same id in its own `leaid`
-column, so a school joins to its district with
+`education/public_schools` uses the same id in its own `leaid`
+column. A school joins to its district with
 `schools.leaid = districts.leaid`. There is no shared key with
 `education/private_schools`, which keys on `ppin`.
 
 ## Source and vintage
 
-Two sources, both for school year {SCHOOL_YEAR}:
+Source files for this collection, both for school year {SCHOOL_YEAR}:
 
 | Source | What it gives |
 |---|---|
@@ -1271,7 +1271,7 @@ The temporal extent in collection.json is {start} to {end}, school year
 {SCHOOL_YEAR}. The build ran on {stamps['edge:extracted'][:10]}.
 
 NCES publishes a boundary zip for a school year months before the
-characteristics service carries that year's Common Core of Data columns.
+characteristics service gains that year's Common Core of Data columns.
 On {PAGES_READ}, `{NEXT_SDB_NAME}.zip` was published for the next school
 year while the service still reported `{SCHOOL_YEAR}`. This collection
 takes the newest year both sources agree on, and `probe()` in
@@ -1288,7 +1288,7 @@ takes the newest year both sources agree on, and `probe()` in
 | Characteristics rows with no boundary feature | {join['attributes_without_boundary']:,} |
 {join_check}
 
-A boundary feature with no match carries NULL in `survey_year` and in
+A boundary feature with no match has NULL in `survey_year` and in
 every other Common Core of Data column. A characteristics row with no
 boundary feature is not in this file; `edge:attribute_join` in
 [collection.json](collection.json) lists examples of those agency ids.
@@ -1296,15 +1296,15 @@ boundary feature is not in this file; `edge:attribute_join` in
 ## District type and MTFCC
 
 The boundary file writes an `MTFCC` feature class code on every row, and
-the codes in this file do not carry the meaning the Census TIGER
-documentation gives them: `G5400` sits on the elementary districts here
-rather than the unified ones. The builder therefore derives
-`district_type` from which of `unsdlea`, `elsdlea`, `scsdlea` and
-`sdadmlea` holds a value, and never from `mtfcc`:
+the codes in this file do not follow the meaning the Census TIGER
+documentation gives them. `G5400` sits on the elementary districts here
+rather than the unified ones. The builder derives `district_type` from
+whichever of `unsdlea`, `elsdlea`, `scsdlea` and `sdadmlea` has a value,
+and never from `mtfcc`:
 {type_source_check}
 
 The measured cross-tab, which `edge:mtfcc_by_district_type` in
-[collection.json](collection.json) also holds:
+[collection.json](collection.json) also stores:
 
 | `mtfcc` | `district_type` | Rows |
 |---|---|---:|
@@ -1312,7 +1312,7 @@ The measured cross-tab, which `edge:mtfcc_by_district_type` in
 {mtfcc_check}
 
 `district_type` is NULL on {s['n_no_type']:,} rows, where no LEA code
-column or more than one holds a value.
+column or more than one has a value.
 
 ## Agency type, status and functional status
 
@@ -1338,7 +1338,7 @@ column or more than one holds a value.
 - The grade columns come from both sources. `grade_lowest_sdb` and
   `grade_highest_sdb` are LOGRADE and HIGRADE of the boundary file;
   `grade_lowest_ccd` and `grade_highest_ccd` are GSLO and GSHI of the
-  directory. The two pairs agree on {s['grade_agree']:,} of the
+  directory. Both pairs agree on {s['grade_agree']:,} of the
   {s['grade_both']:,} rows where the directory pair has a value.
 - `district_name` is the boundary file's NAME and `agency_name` is the
   directory's LEA_NAME. They are not always the same string.
@@ -1347,14 +1347,14 @@ column or more than one holds a value.
   `office_latitude` and `office_longitude` are the agency office. They
   are different points.
 - `county_fips_ccd` is the county of the agency office. A district
-  polygon can cross a county line, so this column does not list every
-  county the district covers.
+  polygon can cross a county line. This column lists that one county
+  alone.
 - An administrative district polygon can overlap another district's
-  polygon, because the two describe different things. Filter on
+  polygon, because each one describes something different. Filter on
   `district_type` before you treat the layer as a partition of the
   country.
-- The geometry is in degrees. Use `ST_Area` on a projected copy, or the
-  published `land_area_m2`, rather than the degree area.
+- The geometry is in degrees. For an area figure, use `ST_Area` on a
+  projected copy or read the published `land_area_m2`.
 
 ## Recipes
 
@@ -1426,16 +1426,16 @@ ORDER BY students_per_km2 DESC
 LIMIT 10;
 ```
 
-## How this file was built
+## Build steps
 
-`tools/build_edge_sdb.py` downloads the EDGE composite boundary zip,
-reads its shapefile and reprojects it to OGC:CRS84, reads every
-attribute row of the characteristics service with `returnGeometry=false`
-and the service's own page size, left-joins the attributes onto the
-boundary features on the agency id, derives `district_type` and
-`students_per_km2`, writes GeoParquet 1.1 with a `bbox` covering column
-through `geopandas.to_parquet`, and reorders the rows along a Hilbert
-curve with `lib.tiles.hilbert_resort`.
+`tools/build_edge_sdb.py` downloads the EDGE composite boundary zip and
+reads its shapefile into OGC:CRS84. It reads every attribute row of the
+characteristics service with `returnGeometry=false` and the service's
+own page size. A left join on the agency id puts those attributes onto
+the boundary features. `district_type` and `students_per_km2` follow
+from the joined columns. `geopandas.to_parquet` writes GeoParquet 1.1
+with a `bbox` covering column, and `lib.tiles.hilbert_resort` reorders
+the rows along a Hilbert curve.
 
 The PMTiles layer is `school_districts`. It has {len(tile_fields)}
 attributes: {", ".join(f"`{f}`" for f in tile_fields)}.

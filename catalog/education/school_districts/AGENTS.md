@@ -1,8 +1,8 @@
-# Agent guide: School districts
+# Agent guide: school districts
 
-One row for each district of the NCES EDGE composite school district
-boundary file for school year 2024-2025, with the Common Core of
-Data directory and membership columns joined on the agency id. The file
+One row for each district of the NCES EDGE composite boundary file for
+school year 2024-2025, with the Common Core of Data directory and
+membership columns joined on the agency id. The file
 is GeoParquet 1.1 with WKB polygons and multipolygons in OGC:CRS84, a
 `bbox` covering column and zstd compression.
 
@@ -22,14 +22,14 @@ Data: `https://data.source.coop/portolan-mirrors/us-federal-data/education/schoo
 SELECT leaid, count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/school_districts/school_districts.parquet') GROUP BY leaid HAVING n > 1 LIMIT 10;
 -->
 
-`education/public_schools` carries the same id in its own `leaid`
-column, so a school joins to its district with
+`education/public_schools` uses the same id in its own `leaid`
+column. A school joins to its district with
 `schools.leaid = districts.leaid`. There is no shared key with
 `education/private_schools`, which keys on `ppin`.
 
 ## Source and vintage
 
-Two sources, both for school year 2024-2025:
+Source files for this collection, both for school year 2024-2025:
 
 | Source | What it gives |
 |---|---|
@@ -53,7 +53,7 @@ The temporal extent in collection.json is 2024-08-01 to 2025-07-31, school year
 2024-2025. The build ran on 2026-12-13.
 
 NCES publishes a boundary zip for a school year months before the
-characteristics service carries that year's Common Core of Data columns.
+characteristics service gains that year's Common Core of Data columns.
 On 2026-12-13, `EDGE_SCHOOLDISTRICT_TL26_SY2526.zip` was published for the next school
 year while the service still reported `2024-2025`. This collection
 takes the newest year both sources agree on, and `probe()` in
@@ -72,7 +72,7 @@ takes the newest year both sources agree on, and `probe()` in
 SELECT count(*) FILTER (WHERE survey_year IS NULL) AS unmatched FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/school_districts/school_districts.parquet') HAVING unmatched != 145;
 -->
 
-A boundary feature with no match carries NULL in `survey_year` and in
+A boundary feature with no match has NULL in `survey_year` and in
 every other Common Core of Data column. A characteristics row with no
 boundary feature is not in this file; `edge:attribute_join` in
 [collection.json](collection.json) lists examples of those agency ids.
@@ -80,17 +80,17 @@ boundary feature is not in this file; `edge:attribute_join` in
 ## District type and MTFCC
 
 The boundary file writes an `MTFCC` feature class code on every row, and
-the codes in this file do not carry the meaning the Census TIGER
-documentation gives them: `G5400` sits on the elementary districts here
-rather than the unified ones. The builder therefore derives
-`district_type` from which of `unsdlea`, `elsdlea`, `scsdlea` and
-`sdadmlea` holds a value, and never from `mtfcc`:
+the codes in this file do not follow the meaning the Census TIGER
+documentation gives them. `G5400` sits on the elementary districts here
+rather than the unified ones. The builder derives `district_type` from
+whichever of `unsdlea`, `elsdlea`, `scsdlea` and `sdadmlea` has a value,
+and never from `mtfcc`:
 <!-- claim-check: edge-district-type-from-lea-codes
 SELECT leaid, district_type FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/school_districts/school_districts.parquet') WHERE district_type = 'Unified' AND unsdlea IS NULL LIMIT 10;
 -->
 
 The measured cross-tab, which `edge:mtfcc_by_district_type` in
-[collection.json](collection.json) also holds:
+[collection.json](collection.json) also stores:
 
 | `mtfcc` | `district_type` | Rows |
 |---|---|---:|
@@ -103,7 +103,7 @@ SELECT mtfcc, district_type, count(*) AS n FROM read_parquet('https://data.sourc
 -->
 
 `district_type` is NULL on 0 rows, where no LEA code
-column or more than one holds a value.
+column or more than one has a value.
 
 ## Agency type, status and functional status
 
@@ -139,7 +139,7 @@ column or more than one holds a value.
 - The grade columns come from both sources. `grade_lowest_sdb` and
   `grade_highest_sdb` are LOGRADE and HIGRADE of the boundary file;
   `grade_lowest_ccd` and `grade_highest_ccd` are GSLO and GSHI of the
-  directory. The two pairs agree on 10,083 of the
+  directory. Both pairs agree on 10,083 of the
   13,114 rows where the directory pair has a value.
 - `district_name` is the boundary file's NAME and `agency_name` is the
   directory's LEA_NAME. They are not always the same string.
@@ -148,14 +148,14 @@ column or more than one holds a value.
   `office_latitude` and `office_longitude` are the agency office. They
   are different points.
 - `county_fips_ccd` is the county of the agency office. A district
-  polygon can cross a county line, so this column does not list every
-  county the district covers.
+  polygon can cross a county line. This column lists that one county
+  alone.
 - An administrative district polygon can overlap another district's
-  polygon, because the two describe different things. Filter on
+  polygon, because each one describes something different. Filter on
   `district_type` before you treat the layer as a partition of the
   country.
-- The geometry is in degrees. Use `ST_Area` on a projected copy, or the
-  published `land_area_m2`, rather than the degree area.
+- The geometry is in degrees. For an area figure, use `ST_Area` on a
+  projected copy or read the published `land_area_m2`.
 
 ## Recipes
 
@@ -229,16 +229,16 @@ ORDER BY students_per_km2 DESC
 LIMIT 10;
 ```
 
-## How this file was built
+## Build steps
 
-`tools/build_edge_sdb.py` downloads the EDGE composite boundary zip,
-reads its shapefile and reprojects it to OGC:CRS84, reads every
-attribute row of the characteristics service with `returnGeometry=false`
-and the service's own page size, left-joins the attributes onto the
-boundary features on the agency id, derives `district_type` and
-`students_per_km2`, writes GeoParquet 1.1 with a `bbox` covering column
-through `geopandas.to_parquet`, and reorders the rows along a Hilbert
-curve with `lib.tiles.hilbert_resort`.
+`tools/build_edge_sdb.py` downloads the EDGE composite boundary zip and
+reads its shapefile into OGC:CRS84. It reads every attribute row of the
+characteristics service with `returnGeometry=false` and the service's
+own page size. A left join on the agency id puts those attributes onto
+the boundary features. `district_type` and `students_per_km2` follow
+from the joined columns. `geopandas.to_parquet` writes GeoParquet 1.1
+with a `bbox` covering column, and `lib.tiles.hilbert_resort` reorders
+the rows along a Hilbert curve.
 
 The PMTiles layer is `school_districts`. It has 20
 attributes: `agency_name`, `agency_type`, `city`, `county_fips_ccd`, `district_name`, `district_type`, `enrollment_total`, `grade_highest_ccd`, `grade_lowest_ccd`, `land_area_km2`, `leaid`, `locale`, `locale_code`, `schools_operational`, `state`, `state_fips`, `status`, `student_teacher_ratio`, `students_per_km2`, `teachers_fte`.

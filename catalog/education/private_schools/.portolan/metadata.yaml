@@ -16,12 +16,12 @@ suggested_uses:
     frame for NCES surveys of private schools." Use `final_weight` for the
     first purpose and the school rows for the second.
   - >-
-    The same page gives the NCES definition of a private school: "a
-    private school is not supported primarily by public funds, provides
+    The same page defines a private school as one that is "not supported
+    primarily by public funds". It adds that such a school "provides
     classroom instruction for one or more of grades K–12 or comparable
-    ungraded levels, and has one or more teachers." Read it before you
-    compare this collection with a state registry that counts home-school
-    support organizations.
+    ungraded levels, and has one or more teachers." Read both clauses
+    before you compare this collection with a state registry that counts
+    home-school support organizations.
 license: other
 license_title: Public domain (US government work)
 license_url: https://www.law.cornell.edu/uscode/text/17/105
@@ -94,7 +94,7 @@ links:
 changes_note: >-
   Changes from the source: the column names are in snake_case. Each coded
   column keeps its source code in a `_code` column and gains a text
-  column decoded from the SAS format table that ships with the file. The
+  column decoded from the SAS format table that comes with the file. The
   point geometry comes from LONGITUDE24 and LATITUDE24, and those two
   columns are not kept. `county_fips_pss` is built from PSTANSI followed
   by PCNTY, the order a county GEOID uses; the source's own combined code
@@ -104,6 +104,7 @@ changes_note: >-
   AGENTS.md states how far the others agree. The replicate weights
   REPW1 through REPW88, the per-item imputation flag columns with the
   prefix `F_`, the raw survey-item columns behind each recode and the
-  NCES-computed race percentage columns are not kept; the counts those
-  percentages come from are. Columns marked *Derived.* in the schema are
-  computed by this catalog. Each other value is as published by NCES.
+  NCES-computed race percentage columns are not kept, and the counts
+  behind those percentages are. Apart from the columns marked *Derived.*
+  in the schema, which this catalog computes, every value appears as
+  NCES published it.

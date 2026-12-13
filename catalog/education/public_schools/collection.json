@@ -130,12 +130,12 @@
     {
       "name": "school_level",
       "type": "string",
-      "description": "School level (SCHOOL_LEVEL), for example 'Elementary'. The source writes 'Not Reported' and 'Not Applicable' as labels, not as NULL."
+      "description": "School level (SCHOOL_LEVEL), such as `Elementary`. The source writes `Not Reported` and `Not Applicable` as labels rather than as NULL."
     },
     {
       "name": "school_type",
       "type": "string",
-      "description": "School type (SCHOOL_TYPE_TEXT), for example 'Regular School'."
+      "description": "School type (SCHOOL_TYPE_TEXT), such as `Regular School`."
     },
     {
       "name": "status_code",
@@ -145,12 +145,12 @@
     {
       "name": "status",
       "type": "string",
-      "description": "School status label (SY_STATUS_TEXT), for example 'Open'. It is the label of `status_code`."
+      "description": "School status label (SY_STATUS_TEXT), such as `Open`. It is the label of `status_code`."
     },
     {
       "name": "virtual_status",
       "type": "string",
-      "description": "Virtual school status (VIRTUAL). NULL where the source holds a letter code for a missing value."
+      "description": "Virtual school status (VIRTUAL). NULL where the source writes a letter code for a missing value."
     },
     {
       "name": "is_charter",
@@ -170,7 +170,7 @@
     {
       "name": "grade_lowest",
       "type": "string",
-      "description": "Derived. `grade_lowest_code` as text, for example 'Prekindergarten'."
+      "description": "Derived. `grade_lowest_code` as text, such as `Prekindergarten`."
     },
     {
       "name": "grade_highest",
@@ -180,17 +180,17 @@
     {
       "name": "grade_span",
       "type": "string",
-      "description": "Derived. `grade_lowest_code` and `grade_highest_code` joined with a hyphen, for example `PK-05`. The file has 112 distinct spans. NULL where either code is NULL."
+      "description": "Derived. `grade_lowest_code` and `grade_highest_code` joined with a hyphen, such as `PK-05`. The file has 112 distinct spans. NULL where either code is NULL."
     },
     {
       "name": "locale_code",
       "type": "int32",
-      "description": "Derived. The two digits at the start of ULOCALE, the urban-centric locale code."
+      "description": "Derived. The leading digits of ULOCALE, which give the urban-centric locale code."
     },
     {
       "name": "locale",
       "type": "string",
-      "description": "Derived. The text after the hyphen in ULOCALE, for example 'Suburb: Large'."
+      "description": "Derived. The text after the hyphen in ULOCALE, such as `Suburb: Large`."
     },
     {
       "name": "county_name_ccd",
@@ -235,7 +235,7 @@
     {
       "name": "enrollment_missing_reason",
       "type": "string",
-      "description": "Derived. The reason the source gives for a value that is not a count, read from the same source column as `enrollment_total`. NULL where `enrollment_total` holds a count. Each other enrollment column carries its own code, and AGENTS.md gives the measured NULL count of each."
+      "description": "Derived. The reason the source gives for a value that is not a count, read from the same source column as `enrollment_total`. NULL where `enrollment_total` gives a count. The remaining enrollment columns use their own codes, and AGENTS.md gives the measured NULL count of each."
     },
     {
       "name": "enrollment_pk",
@@ -390,7 +390,7 @@
     {
       "name": "frl_missing_reason",
       "type": "string",
-      "description": "Derived. The reason the source gives for a value that is not a count, for `frl_eligible`. NULL where `frl_eligible` holds a count."
+      "description": "Derived. The reason the source gives for a value that is not a count, for `frl_eligible`. NULL where `frl_eligible` gives a count."
     },
     {
       "name": "frl_share_pct",
@@ -580,7 +580,7 @@
       "href": "https://nces.maps.arcgis.com/home/item.html?id=5cd68dad64f641f6b847367493e92657",
       "type": "text/html",
       "title": "Public School Characteristics - Current (ArcGIS item page)",
-      "description": "The item page of the source layer. Its description holds the table of codes for a value that is not a count, and the list of earlier school years NCES keeps as separate items."
+      "description": "The item page of the source layer. Its description gives the table of codes for a value that is not a count, and the list of earlier school years NCES keeps as separate items."
     },
     {
       "rel": "related",

@@ -16,12 +16,12 @@ suggested_uses:
     enrollment, staffing, and program participation for schools, local
     education agencies (LEAs), and state education agencies (SEAs)." Use
     the points to measure how far a neighbourhood sits from its nearest
-    school of a given level.
+    school at one level.
   - >-
-    The [CCD data files page](https://nces.ed.gov/ccd/files.asp) publishes
-    the same collection as flat files for every school year, so a reader
-    who needs an earlier year can take this schema and read the matching
-    CCD file.
+    The [page of CCD data files](https://nces.ed.gov/ccd/files.asp)
+    publishes the same collection as flat files for every school year. A
+    reader who needs an earlier year can take this schema and read the
+    matching CCD file.
 license: other
 license_title: Public domain (US government work)
 license_url: https://www.law.cornell.edu/uscode/text/17/105
@@ -69,7 +69,7 @@ source_links:
     type: text/html
     title: Public School Characteristics - Current (ArcGIS item page)
     description: >-
-      The item page of the source layer. Its description holds the table
+      The item page of the source layer. Its description gives the table
       of codes for a value that is not a count, and the list of earlier
       school years NCES keeps as separate items.
   - rel: related
@@ -96,13 +96,13 @@ links:
 changes_note: >-
   Changes from the source: the column names are in snake_case. Each code
   for a value that is not a count becomes NULL, and two derived columns,
-  `enrollment_missing_reason` and `frl_missing_reason`, carry the reason
-  the source gives. The letter codes `M` and `N` in a text column become
+  `enrollment_missing_reason` and `frl_missing_reason`, record the
+  reason the source gives. The letter codes `M` and `N` in a text column become
   NULL. ULOCALE becomes `locale_code` and `locale`. GSLO and GSHI keep
   their codes and gain a text label and a `grade_span` column. CHARTER_TEXT
   becomes the boolean `is_charter`. The point geometry comes from LONCOD
   and LATCOD, and the projected `X` and `Y` columns are not kept. The
-  layer carries a male and a female count for each race and ethnicity
-  group as well as the total, and this mirror keeps the totals. Columns
-  marked *Derived.* in the schema are computed by this catalog. Each
-  other value is as published by NCES.
+  layer gives a male and a female count for each race and ethnicity
+  group as well as the total, and this mirror keeps the totals. Apart
+  from the columns marked *Derived.* in the schema, which this catalog
+  computes, every value appears as NCES published it.

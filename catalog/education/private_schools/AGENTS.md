@@ -1,4 +1,4 @@
-# Agent guide: Private schools
+# Agent guide: private schools
 
 One row for each school in the public-use file of the NCES Private School
 Universe Survey for school year 2023-24. The file is GeoParquet 1.1
@@ -22,7 +22,7 @@ through `county_geoid` or through geometry.
 
 ## Source and vintage
 
-Two downloads of the same collection:
+Source files for this collection:
 
 | File | What it gives |
 |---|---|
@@ -38,11 +38,11 @@ is typed by hand. The build ran on 2026-12-13.
 The temporal extent in collection.json is 2023-08-01 to 2024-07-31, school year
 2023-24. The survey runs every two years.
 
-## The two frames and the weight
+## Frames and the weight
 
-PSS covers a list frame and an area frame. The area frame is a sample, so
-a row there stands for more than one school and `final_weight` is above
-one:
+PSS covers a list frame and an area frame. The area frame is a sample. A
+row there stands for more than one school, and `final_weight` rises
+above one:
 
 | `frame_code` | `frame` | Rows | Sum of `final_weight` |
 |---|---|---:|---:|
@@ -52,9 +52,9 @@ one:
 SELECT frame_code, count(*) AS n, round(sum(final_weight), 1) AS w FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/private_schools/private_schools.parquet') GROUP BY frame_code HAVING (frame_code, n, w) NOT IN (('LIST', 22324, 28911.0), ('AREA', 186, 1642.4));
 -->
 
-A count of rows is a count of responding schools, not a national total.
-For a national estimate, sum `final_weight` rather than counting rows,
-and weight any per-school measure by it.
+A count of rows gives the responding schools. For a national estimate,
+sum `final_weight` in place of a row count, and weight any per-school
+measure by it.
 
 ## Typology, affiliation and orientation
 
@@ -72,7 +72,7 @@ and weight any per-school measure by it.
 | 8 | `Nonsectarian, special program` | 2,896 |
 | 9 | `Nonsectarian, special education` | 1,425 |
 
-The eight most common values of `orientation`:
+Most common values of `orientation`:
 
 | `orientation` | Rows |
 |---|---:|
@@ -91,12 +91,12 @@ The eight most common values of `orientation`:
 SELECT ppin, affiliation FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/private_schools/private_schools.parquet') WHERE diocese IS NOT NULL AND affiliation_code != 1 LIMIT 10;
 -->
 
-## Level recodes the source carries
+## Level recodes in the source
 
-The source ships four three-category level recodes. This mirror keeps
+The source includes four three-category level recodes. This mirror keeps
 `LEVEL` as `level_code` and `GRADE2` as `level_4cat_code`, which adds the
-class 'K-Terminal'. The three it does not keep agree with `level_code` on
-these counts:
+class `K-Terminal`. The recodes this mirror leaves out agree with
+`level_code` on these counts:
 
 | Source column | Rows that agree | Rows that differ |
 |---|---:|---:|
@@ -106,19 +106,19 @@ these counts:
 
 Read the [codebook](https://nces.ed.gov/surveys/pss/pdf/codebook2023_24.pdf) for how each recode treats a
 transitional grade. `pss:alternative_level_agreement` in
-[collection.json](collection.json) holds these counts.
+[collection.json](collection.json) stores these counts.
 
 ## Quirks a query will hit
 
 - `students_k12_ug` (NUMSTUDS) counts kindergarten through grade 12 and
   ungraded. `students_total` (P305) counts prekindergarten as well. The
-  two differ on 12,683 of 22,510 rows, and
+  counts differ on 12,683 of 22,510 rows.
   `students_total` minus `enrollment_prekindergarten` equals
   `students_k12_ug` on every row:
 <!-- claim-check: pss-prekindergarten-identity
 SELECT ppin, students_total, enrollment_prekindergarten, students_k12_ug FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/private_schools/private_schools.parquet') WHERE students_total - enrollment_prekindergarten != students_k12_ug LIMIT 10;
 -->
-- Some labels in the source format table carry the survey-item formula
+- Some labels in the source format table include the survey-item formula
   that defines the class. `affiliation` reads
   `Other religious  (P430=1 and P440 ne 1)`, and each `community_type` label
   names the locale codes it groups. This mirror writes the label as the
@@ -130,11 +130,11 @@ SELECT ppin, students_total, enrollment_prekindergarten, students_k12_ug FROM re
   `teachers_headcount` is a headcount. They are not the same number.
 - `student_teacher_ratio` is published, not recomputed. Its measured
   range is 0.0 to 1,656.0.
-- The public-use file carries an imputation flag column for each survey
+- The public-use file has an imputation flag column for each survey
   item, named with the prefix `F_`. This mirror keeps the values and not
   the flags. Read the public-use file itself when you need them.
 - `location_address` has a value on 3,054 rows only. The
-  mailing address columns carry a value on every row.
+  mailing address columns are populated on all 22,510 rows.
 - The geometry is in degrees. Use `ST_Distance_Sphere` for a distance in
   metres.
 
@@ -142,12 +142,12 @@ SELECT ppin, students_total, enrollment_prekindergarten, students_k12_ug FROM re
 
 ### The source's own combined county code is reversed
 
-The public-use file carries PCNTY24, which the SAS program labels "ANSI
+The public-use file gives PCNTY24, which the SAS program labels "ANSI
 County Code + State Code". It writes the county code first and the state
 code second, so `07301` is Jefferson County, Alabama, and the string is
 not a county GEOID. This mirror keeps it as `county_code_pss_source` and
 derives `county_fips_pss` from PSTANSI followed by PCNTY, the order a
-GEOID uses. The two are the same five characters in the other order on
+GEOID uses. Both are the same five characters in the other order on
 every row:
 <!-- claim-check: pss-county-code-order
 SELECT ppin, county_fips_pss, county_code_pss_source FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/private_schools/private_schools.parquet') WHERE county_code_pss_source != substr(county_fips_pss, 3, 3) || substr(county_fips_pss, 1, 2) LIMIT 10;
@@ -232,15 +232,15 @@ ORDER BY students_k12_ug DESC, school_name
 LIMIT 10;
 ```
 
-## How this file was built
+## Build steps
 
-`tools/build_pss.py` downloads the two public-use zips, parses the SAS
-formats program into a code-to-label table and the SAS data-set program
-into variable labels and format assignments, checks that each decoded
-column still uses the format this builder names, decodes the coded
-columns, makes the point from LONGITUDE24 and LATITUDE24, joins the point
-to the TIGER county polygons, and sorts the rows with
-`gpio sort hilbert`.
+`tools/build_pss.py` downloads both public-use zips. It parses the SAS
+formats program into a code-to-label table, and the SAS data-set program
+into variable labels and format assignments. A check then confirms that
+each decoded column still uses the format this builder names. The coded
+columns decode against that table. The point comes from LONGITUDE24 and
+LATITUDE24. A point-in-polygon join against the TIGER county polygons
+adds `county_geoid`. `gpio sort hilbert` then orders the rows.
 
 The PMTiles layer is `private_schools`. It has 18
 attributes: `affiliation`, `affiliation_code`, `county_geoid`, `level`, `level_code`, `locale`, `mailing_city`, `mailing_state`, `orientation`, `ppin`, `school_name`, `size_class`, `state_geoid`, `student_teacher_ratio`, `students_k12_ug`, `teachers_fte`, `typology`, `typology_code`.

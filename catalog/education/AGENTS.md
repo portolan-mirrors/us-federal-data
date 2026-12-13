@@ -10,16 +10,16 @@ a whole.
 
 ## Collections
 
-- [`public_schools`](public_schools/AGENTS.md): one point for each public
-  elementary and secondary school in the current Common Core of Data
-  collection, with a grade span, a school level, a locale class,
-  enrollment by grade and by race, staff counts and lunch eligibility.
-  Keys: `ncessch`, `leaid`, `county_geoid`.
-- [`private_schools`](private_schools/AGENTS.md): one point for each
-  school in the Private School Universe Survey public-use file, with an
-  affiliation, a nine-category typology, a level of instruction,
+- [`public_schools`](public_schools/AGENTS.md). One point for each
+  public elementary and secondary school in the current Common Core of
+  Data collection. Columns give a grade span, a school level, a locale
+  class, enrollment by grade and by race, staff counts and lunch
+  eligibility. Keys: `ncessch`, `leaid`, `county_geoid`.
+- [`private_schools`](private_schools/AGENTS.md). One point for each
+  school in the Private School Universe Survey public-use file. Columns
+  give an affiliation, a nine-category typology, a level of instruction,
   enrollment and a sampling weight. Keys: `ppin`, `county_geoid`.
-- [`school_districts`](school_districts/AGENTS.md): one polygon for each
+- [`school_districts`](school_districts/AGENTS.md). One polygon for each
   public school district in the EDGE composite boundary file, with the
   Common Core of Data directory and membership columns joined on the
   agency id. Keys: `leaid`, `state_fips`, `county_fips_ccd`.
@@ -44,19 +44,18 @@ geometry.
 
 `county_geoid` is in `public_schools`, `private_schools` and
 `ipeds_institutions`, each from a point-in-polygon join to the same
-pinned TIGER/Line vintage. `school_districts` has no `county_geoid`: a
-district polygon can cross a county line, so it carries
-`county_fips_ccd`, the county of the agency office, and a spatial join
-answers the rest.
+pinned TIGER/Line vintage. `school_districts` has no `county_geoid`,
+because a district polygon can cross a county line. Its
+`county_fips_ccd` gives the county of the agency office alone. To list
+the counties under one polygon, run a spatial join.
 
 ## Vintages differ between these collections
 
-Each collection states its own school year. They are not the same year:
-`public_schools` and `school_districts` cover one school year, the
-Private School Universe Survey runs every two years, and IPEDS joins
-files of several collection years. Read each collection's
-`collection.json` for its temporal extent before you compare a count
-across two of them.
+Each collection states its own school year, and the years differ.
+`public_schools` and `school_districts` cover one school year. The
+Private School Universe Survey runs every two years. IPEDS joins files
+of several collection years. Read each collection's `collection.json`
+for its temporal extent before you compare a count across two of them.
 
 See the [root AGENTS.md](../AGENTS.md) for the catalog's conventions: join
 keys, the TIGER vintage, reason columns for NULL values and partitioned

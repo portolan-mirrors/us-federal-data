@@ -9,7 +9,7 @@
   ],
   "id": "education/school_districts",
   "title": "School districts",
-  "description": "Public school district boundaries from the NCES EDGE composite school district boundary file for school year 2024-2025: 13,368 rows, one for each district, as polygons. The Common Core of Data directory and membership columns are joined on the agency id, so 13,223 rows carry a student membership, a count of operational schools, teachers in full-time equivalents and a locale class. The districts with a membership report 45,374,513 students in 89,709 operational schools. The [AGENTS.md](AGENTS.md) guide lists the keys, the district-type derivation and tested queries. Source: EDGE composite school district boundaries and CCD district characteristics (https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries). License: Public domain (US government work).",
+  "description": "Boundaries of the US public school districts, from the EDGE composite boundary file for school year 2024-2025: 13,368 rows, one for each district, as polygons. The Common Core of Data directory and membership columns are joined on the agency id, so 13,223 rows have a student membership, a count of operational schools, teachers in full-time equivalents and a locale class. The districts with a membership report 45,374,513 students in 89,709 operational schools. The [AGENTS.md](AGENTS.md) guide lists the keys, the district-type derivation and tested queries. Source: EDGE boundaries for school districts, with CCD district characteristics (https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries). License: Public domain (US government work).",
   "license": "other",
   "keywords": [
     "education",
@@ -120,7 +120,7 @@
     {
       "name": "grade_lowest_ccd",
       "type": "string",
-      "description": "Lowest grade the CCD directory reports (GSLO). NULL where the source holds a letter code for a missing value."
+      "description": "Lowest grade the CCD directory reports (GSLO). NULL where the source writes a letter code for a missing value."
     },
     {
       "name": "grade_highest_ccd",
@@ -235,12 +235,12 @@
     {
       "name": "agency_type",
       "type": "string",
-      "description": "Agency type label (LEA_TYPE_TEXT), for example 'Regular local school district that is NOT a component of a supervisory union'."
+      "description": "Agency type label (LEA_TYPE_TEXT), such as `Regular local school district that is NOT a component of a supervisory union`."
     },
     {
       "name": "status",
       "type": "string",
-      "description": "Agency status label (SY_STATUS_TEXT), for example 'Open'."
+      "description": "Agency status label (SY_STATUS_TEXT), such as `Open`."
     },
     {
       "name": "locale_code",
@@ -250,7 +250,7 @@
     {
       "name": "locale",
       "type": "string",
-      "description": "Derived. The text after the hyphen in LOCALE_TEXT, for example 'Rural: Distant'."
+      "description": "Derived. The text after the hyphen in LOCALE_TEXT, such as `Rural: Distant`."
     },
     {
       "name": "county_name_ccd",
@@ -260,7 +260,7 @@
     {
       "name": "county_fips_ccd",
       "type": "string",
-      "description": "County FIPS code the CCD directory reports (COID), 5 characters. It names the county of the agency office, not every county the polygon covers."
+      "description": "County FIPS code the CCD directory reports (COID), 5 characters. It gives the county of the agency office. A polygon can reach into other counties too."
     },
     {
       "name": "schools_operational",
@@ -318,7 +318,7 @@
       ],
       "file:size": 149444381,
       "file:checksum": "12201ff0c601146c74029a8440d8a7ad0f8b51c499d6cd225bdcc5ab447697f463a1",
-      "description": "One row for each district of the EDGE composite school district boundary file for school year 2024-2025, with the Common Core of Data directory and membership columns joined on the agency id, and polygon geometry in OGC:CRS84. See AGENTS.md for tested queries.",
+      "description": "One row for each district of the EDGE composite boundary file for school districts, school year 2024-2025, with the Common Core of Data directory and membership columns joined on the agency id, and polygon geometry in OGC:CRS84. See AGENTS.md for tested queries.",
       "table:primary_geometry": "geometry",
       "table:row_count": 13368
     },
@@ -406,7 +406,7 @@
     "source-boundaries": {
       "href": "https://nces.ed.gov/programs/edge/data/EDGE_SCHOOLDISTRICT_TL25_SY2425.zip",
       "type": "application/zip",
-      "title": "EDGE composite school district boundaries, school year 2024-25",
+      "title": "EDGE composite boundary file for school districts, 2024-25",
       "roles": [
         "source"
       ],
@@ -443,7 +443,7 @@
       "rel": "via",
       "href": "https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries",
       "type": "text/html",
-      "title": "EDGE composite school district boundaries and CCD district characteristics (original source)"
+      "title": "EDGE boundaries for school districts, with CCD district characteristics (original source)"
     },
     {
       "rel": "license",
@@ -487,7 +487,7 @@
       "href": "https://services1.arcgis.com/Ua5sjt3LWTPigjyD/arcgis/rest/services/School_District_Characteristics_Current/FeatureServer",
       "type": "application/json",
       "title": "School_District_Characteristics_Current feature service",
-      "description": "The hosted feature service. The builder reads every attribute row from it with returnGeometry set to false, because it already holds the polygons from the boundary file."
+      "description": "The hosted feature service. The builder reads every attribute row from it with returnGeometry set to false, because the polygons arrive with the boundary file."
     },
     {
       "rel": "related",

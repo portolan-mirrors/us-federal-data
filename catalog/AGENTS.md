@@ -54,8 +54,8 @@ its measured unmatched rows.
   `education/school_districts`. It is the NCES agency id of a school
   district, and it joins a school to the district polygon that covers
   it. `education/school_districts` has no `county_geoid`, because a
-  district polygon can cross a county line; it carries
-  `county_fips_ccd`, the county of the agency office.
+  district polygon can cross a county line. Its `county_fips_ccd` gives
+  the county of the agency office alone.
 - `county_geoid` is also in a crosswalk asset of `public-lands/nps_parks`
   and of `transport/faf5_zones`, not in their main tables.
 - `cbsa_geoid` is in `education/ipeds_institutions` only. It is the
@@ -80,8 +80,8 @@ join across catalogs.
 
 ## Suppression: NULL and reason columns
 
-Three collections carry a column that says why a value is NULL. The
-name differs between them:
+A column that says why a value is NULL appears in three collections.
+The name differs between them:
 
 - `economy/bea_regional_accounts` has `value_suppressed_reason` for its
   `value` column. `tools/build_bea.py` calls `suppress_to_null` in
@@ -91,10 +91,10 @@ name differs between them:
   `tools/build_qcew.py` writes them from the BLS disclosure flags.
 - `education/public_schools` has `enrollment_missing_reason` for
   `enrollment_total` and `frl_missing_reason` for `frl_eligible`. Each
-  holds the sentence the source gives for a value that is not a count.
-  Its own `AGENTS.md` lists the three codes and warns that every other
-  count column of that collection holds NULL for the same codes without
-  a reason column.
+  one records the sentence the source gives in place of a count. Its
+  own `AGENTS.md` lists the three codes. The same codes turn the other
+  count columns of that collection NULL, and those columns have no
+  reason column of their own.
 
 In the two economy collections, a literal `0` also occurs in the value columns of rows that have
 no reason set. This query measures that for BEA, and returns a NULL

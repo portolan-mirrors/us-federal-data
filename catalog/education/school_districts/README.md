@@ -2,19 +2,19 @@
 
 [Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/education/school_districts/collection.json) · [Source repository](https://github.com/portolan-mirrors/us-federal-data) · [Report a problem](https://github.com/portolan-mirrors/us-federal-data/issues) · [Hosting repository](https://source.coop/portolan-mirrors/us-federal-data)
 
-Public school district boundaries from the NCES
-[EDGE composite school district boundary file](https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries) for school
+Boundaries of the US public school districts, from the NCES
+[EDGE composite boundary file](https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries) for school
 year 2024-2025: **13,368 rows**, one for each district, as
-polygons. The Common Core of Data directory and membership columns are
-joined on the seven-character agency id, so a single query answers both
-"where is this district" and "how many students does it report".
+polygons. The Common Core of Data directory and membership columns sit
+on the same row, joined on the seven-character agency id. One query then
+reports where a district lies and how many students it enrolls.
 <!-- claim-check: edge-row-count
 SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/school_districts/school_districts.parquet') HAVING n != 13368;
 -->
 
-## What a row is
+## One row for each district
 
-One row for each district of the boundary file, keyed on `leaid`. Rows
+Every row is one district of the boundary file, keyed on `leaid`. Rows
 and student membership by `district_type`:
 
 | `district_type` | Rows | Students |
@@ -27,26 +27,25 @@ and student membership by `district_type`:
 SELECT district_type, count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/school_districts/school_districts.parquet') WHERE district_type IS NOT NULL GROUP BY district_type HAVING (district_type, n) NOT IN (('Unified', 10867), ('Elementary', 1971), ('Secondary', 478), ('Administrative', 52));
 -->
 
-`district_type` comes from the LEA code column that holds a value, not
-from `mtfcc`. [AGENTS.md](AGENTS.md#district-type-and-mtfcc) gives the
+`district_type` comes from the LEA code column with a value, never from
+`mtfcc`. [AGENTS.md](AGENTS.md#district-type-and-mtfcc) gives the
 measured cross-tab and the reason.
 
 ## Coverage
 
 - 13,223 of the 13,368 boundary features
   matched a characteristics row. 145
-  did not, and those rows carry NULL in every Common Core of Data column.
+  did not, and those rows have NULL in every Common Core of Data column.
   0 characteristics rows had no
   boundary feature and are not in this file.
-- 13,223 rows carry an `enrollment_total`. Those rows
-  report 45,374,513 students in 89,709
+- 13,223 rows have an `enrollment_total`. They report
+  45,374,513 students in 89,709
   operational schools.
-- The measured extent is
-  [-179.1686, -14.5487, 179.7487, 71.3896] (longitude,
-  latitude).
+- The measured extent in longitude and latitude order is
+  `[-179.1686, -14.5487, 179.7487, 71.3896]`.
 - The file covers 56 state-level FIPS codes.
 
-## Quick Start
+## Quick start
 
 The largest districts by student membership:
 
@@ -61,11 +60,11 @@ Result:
 
 | District | State | Students | Schools |
 |---|---|---:|---:|
-| Los Angeles Unified School District | CA | 408,026 | 784 |
-| Dade County School District | FL | 333,233 | 530 |
-| Chicago Public School District 299 | IL | 324,130 | 643 |
-| Clark County School District | NV | 301,697 | 379 |
-| Broward County School District | FL | 243,553 | 325 |
+| `Los Angeles Unified School District` | CA | 408,026 | 784 |
+| `Dade County School District` | FL | 333,233 | 530 |
+| `Chicago Public School District 299` | IL | 324,130 | 643 |
+| `Clark County School District` | NV | 301,697 | 379 |
+| `Broward County School District` | FL | 243,553 | 325 |
 
 The largest districts whose agency office sits in a St. Louis, MO-IL
 metropolitan county:
@@ -83,11 +82,11 @@ Result:
 
 | District | County | Students |
 |---|---|---:|
-| Rockwood R-VI School District | St. Louis County | 19,597 |
-| Wentzville R-IV School District | St. Charles County | 17,973 |
-| St. Louis City School District | St. Louis city | 17,933 |
-| Francis Howell R-III School District | St. Charles County | 17,047 |
-| Parkway C-2 School District | St. Louis County | 16,759 |
+| `Rockwood R-VI School District` | St. Louis County | 19,597 |
+| `Wentzville R-IV School District` | St. Charles County | 17,973 |
+| `St. Louis City School District` | St. Louis city | 17,933 |
+| `Francis Howell R-III School District` | St. Charles County | 17,047 |
+| `Parkway C-2 School District` | St. Louis County | 16,759 |
 
 That filter returns 123 districts across the 15 counties
 of that metropolitan area.
@@ -97,20 +96,22 @@ SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirror
 
 ## Suggested uses
 
-- The [EDGE district boundaries page](https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries) says: "The Census Bureau collects school district boundaries for NCES to support spatial analytic needs and to develop a broad collection of district-level demographic estimates." Use the polygons to find the district that serves an address, then read the enrollment columns on the same row.
-- The [CCD data files page](https://nces.ed.gov/ccd/files.asp) publishes the district directory and membership files for every school year, so a reader who needs an earlier year can take this schema and read the matching CCD file.
+- The [EDGE page for district boundaries](https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries) says: "The Census Bureau collects school district boundaries for NCES to support spatial analytic needs and to develop a broad collection of district-level demographic estimates." Use the polygons to find the district that serves an address, then read the enrollment columns on the same row.
+- The [page of CCD data files](https://nces.ed.gov/ccd/files.asp) publishes the district directory and membership files for every school year. A reader who needs an earlier year can take this schema and read the matching CCD file.
 
-Other uses: a point-in-polygon lookup of the district that covers an
-address, a map of `students_per_km2` to separate a dense urban district
-from a large rural one, and a join to
-[`public_schools`](../public_schools/README.md) on `leaid` to list every
-school of one district.
+Other uses:
+
+- A point-in-polygon lookup of the district that covers an address.
+- A map of `students_per_km2`, which separates a dense urban district
+  from a large rural one.
+- A join to [`public_schools`](../public_schools/README.md) on `leaid`,
+  which lists every school of one district.
 
 ## Limitations
 
-- A district polygon can cross a county line, so `county_fips_ccd` names
-  the county of the agency office rather than every county the polygon
-  covers. Use a spatial join for the second question.
+- A district polygon can cross a county line. `county_fips_ccd` gives
+  the county of the agency office alone. Use a spatial join to list the
+  counties under one polygon.
 - The boundary file and the attributes both describe school year
   2024-2025. The boundary geography is TIGER/Line
   2025, one vintage behind the
@@ -142,7 +143,7 @@ Row count: 13,368 (`table:row_count` in
 | `district_type` | string | Derived. The type named by whichever of the four LEA code columns holds a value. Not read from MTFCC, whose codes in this file do not follow the Census TIGER meaning. See AGENTS.md. |
 | `grade_lowest_sdb` | string | Lowest grade of the district on the boundary file (LOGRADE). |
 | `grade_highest_sdb` | string | Highest grade of the district on the boundary file (HIGRADE). |
-| `grade_lowest_ccd` | string | Lowest grade the CCD directory reports (GSLO). NULL where the source holds a letter code for a missing value. |
+| `grade_lowest_ccd` | string | Lowest grade the CCD directory reports (GSLO). NULL where the source writes a letter code for a missing value. |
 | `grade_highest_ccd` | string | Highest grade the CCD directory reports (GSHI). |
 | `mtfcc` | string | MTFCC feature class code as the boundary file writes it. AGENTS.md gives the measured cross-tab against `district_type`. |
 | `sdtyp` | string | School district type flag (SDTYP). It has a value on 238 rows. |
@@ -165,12 +166,12 @@ Row count: 13,368 (`table:row_count` in
 | `zip` | string | Agency ZIP code (LZIP). |
 | `phone` | string | Agency phone number (PHONE). |
 | `agency_type_code` | int32 | Agency type code (LEA_TYPE). |
-| `agency_type` | string | Agency type label (LEA_TYPE_TEXT), for example 'Regular local school district that is NOT a component of a supervisory union'. |
-| `status` | string | Agency status label (SY_STATUS_TEXT), for example 'Open'. |
+| `agency_type` | string | Agency type label (LEA_TYPE_TEXT), such as `Regular local school district that is NOT a component of a supervisory union`. |
+| `status` | string | Agency status label (SY_STATUS_TEXT), such as `Open`. |
 | `locale_code` | int32 | Derived. The digits at the start of LOCALE_TEXT, the urban-centric locale code. |
-| `locale` | string | Derived. The text after the hyphen in LOCALE_TEXT, for example 'Rural: Distant'. |
+| `locale` | string | Derived. The text after the hyphen in LOCALE_TEXT, such as `Rural: Distant`. |
 | `county_name_ccd` | string | County name the CCD directory reports (CONAME). |
-| `county_fips_ccd` | string | County FIPS code the CCD directory reports (COID), 5 characters. It names the county of the agency office, not every county the polygon covers. |
+| `county_fips_ccd` | string | County FIPS code the CCD directory reports (COID), 5 characters. It gives the county of the agency office. A polygon can reach into other counties too. |
 | `schools_operational` | int32 | Operational schools in the district (SCH). |
 | `enrollment_total` | int32 | Student membership (MEMBER), which the source labels 'Total Students (Excludes AE)'. It has a value on 13,223 rows. |
 | `teachers_fte` | double | Teachers in full-time equivalents (TOTTCH). |
@@ -197,8 +198,8 @@ the [agent guide](AGENTS.md) for join keys, quirks and tested queries.
 ## Source and license
 
 Producer: [National Center for Education Statistics](https://nces.ed.gov/programs/edge/).
-Original source: [EDGE composite school district boundaries and CCD district characteristics](https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries).
-- [EDGE composite school district boundaries, school year 2024-25](https://nces.ed.gov/programs/edge/data/EDGE_SCHOOLDISTRICT_TL25_SY2425.zip)
+Original source: [EDGE boundaries for school districts, with CCD district characteristics](https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries).
+- [EDGE composite boundary file for school districts, 2024-25](https://nces.ed.gov/programs/edge/data/EDGE_SCHOOLDISTRICT_TL25_SY2425.zip)
 - [School District Characteristics - Current (ArcGIS item page)](https://nces.maps.arcgis.com/home/item.html?id=87e37a1b882a4c6999c2892d1ce6c465)
 - [School_District_Characteristics_Current feature service](https://services1.arcgis.com/Ua5sjt3LWTPigjyD/arcgis/rest/services/School_District_Characteristics_Current/FeatureServer)
 
@@ -208,5 +209,5 @@ Attribution: *U.S. Department of Education, National Center for Education Statis
 
 Cite as: *U.S. Department of Education, National Center for Education Statistics, Education Demographic and Geographic Estimates (EDGE), Composite School District Boundaries, and Common Core of Data (CCD), 2024-25. https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries*
 
-Changes from the source: the two sources are joined on the agency id, which the boundary file calls GEOID and the characteristics service calls LEAID. The column names are in snake_case. The geometry is reprojected from the boundary file's own NAD83 to OGC:CRS84. `district_type` is derived from the LEA code column that holds a value, because the MTFCC codes in this file do not follow the meaning the Census TIGER documentation gives them. `land_area_km2` and `students_per_km2` are computed from the published area and membership. A letter code for a missing value in a text column becomes NULL. The columns the boundary file carries for drawing software, and the service's own shape area and shape length, are not kept. Columns marked *Derived.* in the schema are computed by this catalog. Each other value is as published by NCES.
+Changes from the source: the two sources are joined on the agency id, which the boundary file calls GEOID and the characteristics service calls LEAID. The column names are in snake_case. The geometry is reprojected from the boundary file's own NAD83 to OGC:CRS84. `district_type` is derived from the LEA code column with a value, because the MTFCC codes in this file do not follow the meaning the Census TIGER documentation gives them. `land_area_km2` and `students_per_km2` are computed from the published area and membership. A letter code for a missing value in a text column becomes NULL. The columns the boundary file adds for drawing software, and the service's own shape area and shape length, are not kept. Apart from the columns marked *Derived.* in the schema, which this catalog computes, every value appears as NCES published it.
 The producer does not endorse this mirror.

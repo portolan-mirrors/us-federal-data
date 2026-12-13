@@ -6,16 +6,16 @@ Public elementary and secondary schools from the NCES
 [Common Core of Data](https://nces.ed.gov/ccd/files.asp) collection for school year
 2024-2025:
 **101,110 rows**, one for each school in the current CCD collection, as
-points. The source item says: "CCD school and agency point locations are derived from reported information about the physical location of schools and agency administrative offices." Each row carries
+points. The source item says: "CCD school and agency point locations are derived from reported information about the physical location of schools and agency administrative offices." Every row has
 directory columns, a grade span, a school level, a locale class,
 enrollment by grade and by race, staff counts and lunch eligibility.
 <!-- claim-check: ccd-row-count
 SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/public_schools/public_schools.parquet') HAVING n != 101110;
 -->
 
-## What a row is
+## One row for each school
 
-One row for each school, keyed on `ncessch`. Rows and student membership
+Every row is one school, keyed on `ncessch`. Rows and student membership
 by `school_level`:
 
 | `school_level` | Rows | Students |
@@ -43,15 +43,14 @@ SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirror
 
 - 99,245 rows have an `enrollment_total`, 80,413 a
   `frl_eligible` and 80,354 a `frl_share_pct`.
-- The measured extent is
-  [-174.1986, -14.3489, 145.7844, 71.3003] (longitude,
-  latitude). It covers the states, the District of Columbia and the
+- The measured extent in longitude and latitude order is
+  `[-174.1986, -14.3489, 145.7844, 71.3003]`. It covers the states, the District of Columbia and the
   territories the CCD collects.
 - `county_geoid` is NULL on 0 rows.
   [AGENTS.md](AGENTS.md#county-columns) compares it with
   `county_fips_ccd`.
 
-## Quick Start
+## Quick start
 
 The largest schools by student membership:
 
@@ -66,11 +65,11 @@ Result:
 
 | School | Place | Students |
 |---|---|---:|
-| Commonwealth Charter Academy CS | Harrisburg, PA | 29,320 |
-| TEXAS VIRTUAL ACADEMY AT HALLSVILLE | HALLSVILLE, TX | 19,731 |
-| Ohio Virtual Academy | Maumee, OH | 15,339 |
-| EPIC CHARTER VIRTUAL HS | Oklahoma City, OK | 14,517 |
-| EPIC CHARTER VIRTUAL ES | Oklahoma City, OK | 14,019 |
+| `Commonwealth Charter Academy CS` | Harrisburg, PA | 29,320 |
+| `TEXAS VIRTUAL ACADEMY AT HALLSVILLE` | HALLSVILLE, TX | 19,731 |
+| `Ohio Virtual Academy` | Maumee, OH | 15,339 |
+| `EPIC CHARTER VIRTUAL HS` | Oklahoma City, OK | 14,517 |
+| `EPIC CHARTER VIRTUAL ES` | Oklahoma City, OK | 14,019 |
 
 Schools in the St. Louis, MO-IL metropolitan counties, by level:
 
@@ -90,13 +89,16 @@ SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirror
 
 ## Suggested uses
 
-- The [EDGE school locations page](https://nces.ed.gov/programs/edge/Geographic/SchoolLocations) says: "Geocodes for public schools and school district administrative offices are based on data reported in the NCES Common Core of Data (CCD), an annual collection of administrative data about enrollment, staffing, and program participation for schools, local education agencies (LEAs), and state education agencies (SEAs)." Use the points to measure how far a neighbourhood sits from its nearest school of a given level.
-- The [CCD data files page](https://nces.ed.gov/ccd/files.asp) publishes the same collection as flat files for every school year, so a reader who needs an earlier year can take this schema and read the matching CCD file.
+- The [EDGE school locations page](https://nces.ed.gov/programs/edge/Geographic/SchoolLocations) says: "Geocodes for public schools and school district administrative offices are based on data reported in the NCES Common Core of Data (CCD), an annual collection of administrative data about enrollment, staffing, and program participation for schools, local education agencies (LEAs), and state education agencies (SEAs)." Use the points to measure how far a neighbourhood sits from its nearest school at one level.
+- The [page of CCD data files](https://nces.ed.gov/ccd/files.asp) publishes the same collection as flat files for every school year. A reader who needs an earlier year can take this schema and read the matching CCD file.
 
-Other uses: a map of schools by `school_level` or `locale`, a count of
-charter schools for each state, and a join to
-[`ipeds_institutions`](../ipeds_institutions/README.md) on `county_geoid`
-to compare school and college coverage in one county.
+Other uses:
+
+- A map of schools by `school_level` or by `locale`.
+- A count of charter schools for each state.
+- A join to [`ipeds_institutions`](../ipeds_institutions/README.md) on
+  `county_geoid`, which puts school and college coverage in one county
+  side by side.
 
 ## Limitations
 
@@ -137,19 +139,19 @@ Row count: 101,110 (`table:row_count` in
 | `state` | string | State or territory abbreviation (LSTATE). The column has 56 values. |
 | `zip` | string | ZIP code (LZIP). |
 | `phone` | string | Phone number (PHONE). |
-| `school_level` | string | School level (SCHOOL_LEVEL), for example 'Elementary'. The source writes 'Not Reported' and 'Not Applicable' as labels, not as NULL. |
-| `school_type` | string | School type (SCHOOL_TYPE_TEXT), for example 'Regular School'. |
+| `school_level` | string | School level (SCHOOL_LEVEL), such as `Elementary`. The source writes `Not Reported` and `Not Applicable` as labels rather than as NULL. |
+| `school_type` | string | School type (SCHOOL_TYPE_TEXT), such as `Regular School`. |
 | `status_code` | int32 | School status code (STATUS). |
-| `status` | string | School status label (SY_STATUS_TEXT), for example 'Open'. It is the label of `status_code`. |
-| `virtual_status` | string | Virtual school status (VIRTUAL). NULL where the source holds a letter code for a missing value. |
+| `status` | string | School status label (SY_STATUS_TEXT), such as `Open`. It is the label of `status_code`. |
+| `virtual_status` | string | Virtual school status (VIRTUAL). NULL where the source writes a letter code for a missing value. |
 | `is_charter` | bool | Derived. True where CHARTER_TEXT is 'Yes', false where it is 'No', NULL for the letter codes. True on 8,234 rows. |
 | `grade_lowest_code` | string | Lowest grade offered (GSLO), as the source code. NULL for the letter codes for a missing value. |
 | `grade_highest_code` | string | Highest grade offered (GSHI), as the source code. |
-| `grade_lowest` | string | Derived. `grade_lowest_code` as text, for example 'Prekindergarten'. |
+| `grade_lowest` | string | Derived. `grade_lowest_code` as text, such as `Prekindergarten`. |
 | `grade_highest` | string | Derived. `grade_highest_code` as text. |
-| `grade_span` | string | Derived. `grade_lowest_code` and `grade_highest_code` joined with a hyphen, for example `PK-05`. The file has 112 distinct spans. NULL where either code is NULL. |
-| `locale_code` | int32 | Derived. The two digits at the start of ULOCALE, the urban-centric locale code. |
-| `locale` | string | Derived. The text after the hyphen in ULOCALE, for example 'Suburb: Large'. |
+| `grade_span` | string | Derived. `grade_lowest_code` and `grade_highest_code` joined with a hyphen, such as `PK-05`. The file has 112 distinct spans. NULL where either code is NULL. |
+| `locale_code` | int32 | Derived. The leading digits of ULOCALE, which give the urban-centric locale code. |
+| `locale` | string | Derived. The text after the hyphen in ULOCALE, such as `Suburb: Large`. |
 | `county_name_ccd` | string | County name (NMCNTY). |
 | `county_fips_ccd` | string | County FIPS code (CNTY), 5 characters. |
 | `county_geoid` | string | Derived. County GEOID from a point-in-polygon join to the US Census TIGER county polygons of TIGER 2026. NULL for a point outside all county polygons. NULL on 0 rows. |
@@ -158,7 +160,7 @@ Row count: 101,110 (`table:row_count` in
 | `students_total` | int32 | Total students (TOTAL), which the source labels 'Total Students (Includes AE)'. |
 | `enrollment_male` | int32 | Total male enrollment (TOTMENROL). |
 | `enrollment_female` | int32 | Total female enrollment (TOTFENROL). |
-| `enrollment_missing_reason` | string | Derived. The reason the source gives for a value that is not a count, read from the same source column as `enrollment_total`. NULL where `enrollment_total` holds a count. Each other enrollment column carries its own code, and AGENTS.md gives the measured NULL count of each. |
+| `enrollment_missing_reason` | string | Derived. The reason the source gives for a value that is not a count, read from the same source column as `enrollment_total`. NULL where `enrollment_total` gives a count. The remaining enrollment columns use their own codes, and AGENTS.md gives the measured NULL count of each. |
 | `enrollment_pk` | int32 | Students reported in this grade (PK in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer. |
 | `enrollment_kg` | int32 | Students reported in this grade (KG in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer. |
 | `enrollment_g01` | int32 | Students reported in this grade (G01 in the source). NULL for a code for a missing value, which includes the code for a grade the school does not offer. |
@@ -189,7 +191,7 @@ Row count: 101,110 (`table:row_count` in
 | `free_lunch_eligible` | int32 | Students eligible for free lunch (FRELCH). |
 | `reduced_price_lunch_eligible` | int32 | Students eligible for reduced-price lunch (REDLCH). |
 | `direct_certification` | int32 | Students in the direct certification total (DIRECTCERT). |
-| `frl_missing_reason` | string | Derived. The reason the source gives for a value that is not a count, for `frl_eligible`. NULL where `frl_eligible` holds a count. |
+| `frl_missing_reason` | string | Derived. The reason the source gives for a value that is not a count, for `frl_eligible`. NULL where `frl_eligible` gives a count. |
 | `frl_share_pct` | double | Derived. 100 * `frl_eligible` / `enrollment_total`, rounded to 1 decimal. NULL where either column is NULL or `enrollment_total` is 0. It has a value on 80,354 rows. |
 | `geometry` | geometry | Derived. Point (WKB, OGC:CRS84) from LONCOD and LATCOD. NULL on 0 of 101,110 rows. |
 | `bbox` | struct | Derived. GeoParquet 1.1 bounding-box covering column (xmin, ymin, xmax, ymax). For a point it repeats the coordinates. |
@@ -221,5 +223,5 @@ Attribution: *U.S. Department of Education, National Center for Education Statis
 
 Cite as: *U.S. Department of Education, National Center for Education Statistics, Common Core of Data (CCD), Public School Characteristics. https://nces.ed.gov/programs/edge/Geographic/SchoolLocations*
 
-Changes from the source: the column names are in snake_case. Each code for a value that is not a count becomes NULL, and two derived columns, `enrollment_missing_reason` and `frl_missing_reason`, carry the reason the source gives. The letter codes `M` and `N` in a text column become NULL. ULOCALE becomes `locale_code` and `locale`. GSLO and GSHI keep their codes and gain a text label and a `grade_span` column. CHARTER_TEXT becomes the boolean `is_charter`. The point geometry comes from LONCOD and LATCOD, and the projected `X` and `Y` columns are not kept. The layer carries a male and a female count for each race and ethnicity group as well as the total, and this mirror keeps the totals. Columns marked *Derived.* in the schema are computed by this catalog. Each other value is as published by NCES.
+Changes from the source: the column names are in snake_case. Each code for a value that is not a count becomes NULL, and two derived columns, `enrollment_missing_reason` and `frl_missing_reason`, record the reason the source gives. The letter codes `M` and `N` in a text column become NULL. ULOCALE becomes `locale_code` and `locale`. GSLO and GSHI keep their codes and gain a text label and a `grade_span` column. CHARTER_TEXT becomes the boolean `is_charter`. The point geometry comes from LONCOD and LATCOD, and the projected `X` and `Y` columns are not kept. The layer gives a male and a female count for each race and ethnicity group as well as the total, and this mirror keeps the totals. Apart from the columns marked *Derived.* in the schema, which this catalog computes, every value appears as NCES published it.
 The producer does not endorse this mirror.

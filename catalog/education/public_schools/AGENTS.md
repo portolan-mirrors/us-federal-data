@@ -1,4 +1,4 @@
-# Agent guide: Public schools
+# Agent guide: public schools
 
 One row for each public school in the NCES Common Core of Data
 collection for school year 2024-2025. The file is GeoParquet 1.1 with
@@ -41,8 +41,8 @@ of the same collection.
 
 The download comes from the ArcGIS Hub download API with the layer id in
 the query string. The service publishes one layer, and its id is
-`1`. A request with `layers=0` answers 404, so the
-builder reads the id from the service root rather than assuming it.
+`1`. A request with `layers=0` answers 404. The
+builder reads the id from the service root rather than an assumption.
 
 ## Codes for a value that is not a count
 
@@ -55,8 +55,7 @@ The item description gives three codes for a value that is not a count:
 | -9 | Indicates that the data do not meet NCES data quality standards. |
 
 This mirror writes NULL in place of each one, in every count column. A
-NULL is not a zero. Two reason columns say why one headline value is
-NULL.
+NULL is not a zero. Reason columns say why one headline value is NULL.
 
 `enrollment_missing_reason` reads the same source column as
 `enrollment_total`, so it explains that column and no other:
@@ -70,8 +69,8 @@ NULL.
 SELECT enrollment_missing_reason, count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/public_schools/public_schools.parquet') WHERE enrollment_missing_reason IS NOT NULL GROUP BY 1 HAVING (enrollment_missing_reason, n) NOT IN (('Indicates that the data are not applicable.', 1662), ('Indicates that the data are missing.', 149), ('Indicates that the data do not meet NCES data quality standards.', 54));
 -->
 
-Each other enrollment column carries its own code. The NULL counts are
-close to the one above and are not identical, so do not read
+The remaining enrollment columns use their own codes. Their NULL counts
+come close to the one above without matching it. Do not read
 `enrollment_missing_reason` as the reason for a NULL in one of these:
 
 | Column | NULL rows |
@@ -88,7 +87,7 @@ close to the one above and are not identical, so do not read
 | `enrollment_two_or_more_races` | 1,880 |
 | `enrollment_white` | 1,878 |
 
-`frl_missing_reason` carries the reason for `frl_eligible`:
+`frl_missing_reason` gives the reason for `frl_eligible`:
 
 | `frl_missing_reason` | Rows |
 |---|---:|
@@ -98,14 +97,14 @@ close to the one above and are not identical, so do not read
 
 The per-grade columns (`enrollment_pk`, `enrollment_kg`, `enrollment_g01`, `enrollment_g02`, `enrollment_g03`, `enrollment_g04`, `enrollment_g05`, `enrollment_g06`, `enrollment_g07`, `enrollment_g08`, `enrollment_g09`, `enrollment_g10`, `enrollment_g11`, `enrollment_g12`, `enrollment_g13`, `enrollment_ungraded`, `enrollment_adult_education`) and the staff columns
 hold NULL for the same codes and have no reason column. For a per-grade
-column the code -2 means the school does not offer that grade, so a NULL
-there is common and is not a data gap.
+column the code `-2` means the school does not offer that grade. A NULL
+there is common, and it marks an absent grade rather than a data gap.
 
-A text column holds the letter `M` for a missing value and `N` for one
+A text column uses the letter `M` for a missing value and `N` for one
 that is not applicable. This mirror writes NULL for both in
 `st_leaid`, `virtual_status`, `grade_lowest_code` and
-`grade_highest_code`. `school_level` keeps its own labels 'Not Reported'
-and 'Not Applicable', because the source writes them as words there.
+`grade_highest_code`. `school_level` keeps the labels `Not Reported`
+and `Not Applicable`, because the source writes them as words there.
 
 ## Status and locale
 
@@ -139,7 +138,7 @@ and 'Not Applicable', because the source writes them as words there.
 `county_fips_ccd` is CNTY of the source layer. `county_geoid` is from a
 point-in-polygon join of the school point to the
 [us-census-tiger](https://parquetry.geomermaids.com/census/catalog/catalog.json) county polygons of TIGER
-2026. The two columns differ on
+2026. They differ on
 0 of the 101,110 rows that have both.
 
 | | Rows |
@@ -170,10 +169,10 @@ catalog that have a county GEOID.
 - `students_total` includes adult education and `enrollment_total` does
   not. The source labels them 'Total Students (Includes AE)' and 'Total
   Student (Excludes AE)'.
-- The source CSV also carries `X` and `Y`, the same point in Web
+- The source CSV also has `X` and `Y`, the same point in Web
   Mercator metres. The builder reads LONCOD and LATCOD, the degree pair,
-  and keeps neither projected column.
-- The layer carries a male and a female count for each race and
+  and drops both projected columns.
+- The layer gives a male and a female count for each race and
   ethnicity group as well as the total. This mirror keeps the totals.
 - The geometry is in degrees. Use `ST_Distance_Sphere` for a distance in
   metres.
@@ -240,14 +239,15 @@ ORDER BY frl_share_pct DESC, school_name
 LIMIT 10;
 ```
 
-## How this file was built
+## Build steps
 
 `tools/build_ccd_schools.py` reads the layer id from the feature service
-root, downloads the layer as CSV through the ArcGIS Hub download API,
-replaces each code for a value that is not a count with NULL, writes the
-two reason columns, splits ULOCALE into a code and a label, makes the
-point from LONCOD and LATCOD, joins the point to the TIGER county
-polygons, and sorts the rows with `gpio sort hilbert`.
+root. It then downloads the layer as CSV through the ArcGIS Hub download
+API. Each code for a value that is not a count becomes NULL, and the
+reason columns record why. ULOCALE splits into a code and a label. The
+point comes from LONCOD and LATCOD. A point-in-polygon join against the
+TIGER county polygons adds `county_geoid`. `gpio sort hilbert` then
+orders the rows.
 
 The PMTiles layer is `schools`. It has 18 attributes:
 `agency_name`, `city`, `county_geoid`, `enrollment_total`, `frl_share_pct`, `grade_span`, `is_charter`, `leaid`, `locale`, `ncessch`, `school_level`, `school_name`, `school_type`, `state`, `state_geoid`, `status`, `student_teacher_ratio`, `teachers_fte`.
