@@ -63,7 +63,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T19:14:18Z",
+  "updated": "2026-12-13T22:08:09Z",
   "table:row_count": 737,
   "table:columns": [
     {
@@ -156,7 +156,7 @@
         "data"
       ],
       "file:size": 56241,
-      "file:checksum": "12207ee04bc73413439835ce7475268a9145918daf7da9d7ec4a6290f75254161c1e",
+      "file:checksum": "12208a97b2ec4ba9f3b5f8bb03a022592be55e46d1210b9fc6d3fc3cb88710c995dc",
       "description": "One row for each point in the MIRTA layer \"DoD Sites - Point\", with service reporting component, operational status, joint-base flag, FIRRMA flag and county GEOID. See AGENTS.md for tested queries.",
       "table:primary_geometry": "geometry",
       "table:row_count": 737
@@ -169,8 +169,8 @@
       "roles": [
         "visual"
       ],
-      "file:size": 255672,
-      "file:checksum": "1220488563bdc80cff0ca4fdb5db262070206892ed39d40c0a6a32fb9747519df5d6",
+      "file:size": 255673,
+      "file:checksum": "122006d11ad3f2ac3d7b51befbf80648b213f93334dfa7b29f76d2614b474fddbbde",
       "pmtiles:layers": [
         "installations"
       ]
@@ -228,8 +228,8 @@
       "roles": [
         "thumbnail"
       ],
-      "file:size": 80743,
-      "file:checksum": "1220a4dd8dfabff030e2cdf72cd1d3e97d3aa79953042d2ed086ec063faf7f110fef"
+      "file:size": 82967,
+      "file:checksum": "12203a1aa93b41244717a944ccbc2e0ef83018c46924bfcb1f236774767eac1237de"
     }
   },
   "links": [
@@ -338,7 +338,7 @@
   "table:primary_geometry": "geometry",
   "mirta:program_page_year": "2024",
   "mirta:source_modified": "2025-09-03T13:44:47Z",
-  "mirta:extracted": "2026-12-04T19:14:18Z",
+  "mirta:extracted": "2026-12-13T22:08:08Z",
   "mirta:dropped_column_values": {
     "SE_ANNO_CAD_DATA": 0,
     "FEATUREDESCRIPTION": 0,

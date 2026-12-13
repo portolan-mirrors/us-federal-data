@@ -57,7 +57,7 @@ SELECT count(*) FILTER (WHERE is_joint_base) AS joint, count(*) FILTER (WHERE is
   boundaries "as reported in the Fiscal Year 2025 DoW Real Property Inventory".
 - Layer 0 of the feature service gives 2025-09-03T13:44:47Z
   as its last data edit (`editingInfo.dataLastEditDate`). The builder read
-  the layer on 2026-12-04.
+  the layer on 2026-12-13.
 
 These sources do not give one release year for the points, and this
 catalog does not assign one. `mirta:source_modified` and `mirta:extracted`
