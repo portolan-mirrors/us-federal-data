@@ -1402,14 +1402,14 @@ WHERE bbox.xmin <= -90.1994 AND bbox.xmax >= -90.1994
 ```
 
 Every school of one district, by joining `education/public_schools` on
-`leaid`:
+`leaid`. `2929280` is the St. Louis City School District:
 
 ```sql
 SELECT d.district_name, s.school_name, s.school_level, s.enrollment_total
 FROM read_parquet('{data_url}') d
 JOIN read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/public_schools/public_schools.parquet') s
   ON s.leaid = d.leaid
-WHERE d.leaid = '2927900'
+WHERE d.leaid = '2929280'
 ORDER BY s.enrollment_total DESC NULLS LAST, s.school_name
 LIMIT 10;
 ```
