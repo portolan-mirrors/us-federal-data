@@ -1,0 +1,108 @@
+{
+  "version": 8,
+  "name": "District type",
+  "metadata": {
+    "portolan:collection": "education/school_districts",
+    "description": "Districts colored by `district_type`: unified, elementary, secondary or administrative."
+  },
+  "sources": {
+    "districts": {
+      "type": "vector",
+      "url": "pmtiles://../school_districts.pmtiles",
+      "attribution": "NCES EDGE and Common Core of Data (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "district-type",
+      "type": "fill",
+      "source": "districts",
+      "source-layer": "school_districts",
+      "paint": {
+        "fill-color": [
+          "match",
+          [
+            "get",
+            "district_type"
+          ],
+          "Unified",
+          "#1d4ed8",
+          "Elementary",
+          "#60a5fa",
+          "Secondary",
+          "#f59e0b",
+          "Administrative",
+          "#94a3b8",
+          "#cbd5e1"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      }
+    },
+    {
+      "id": "district-type-point",
+      "type": "circle",
+      "source": "districts",
+      "source-layer": "school_districts",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "district_type"
+          ],
+          "Unified",
+          "#1d4ed8",
+          "Elementary",
+          "#60a5fa",
+          "Secondary",
+          "#f59e0b",
+          "Administrative",
+          "#94a3b8",
+          "#cbd5e1"
+        ],
+        "circle-radius": 3,
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "district_type"
+          ],
+          "Unified",
+          "rgba(255,255,255,0.85)",
+          "Elementary",
+          "rgba(20,20,20,0.6)",
+          "Secondary",
+          "rgba(20,20,20,0.6)",
+          "Administrative",
+          "rgba(20,20,20,0.6)",
+          "rgba(20,20,20,0.6)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Point"
+      ]
+    }
+  ]
+}

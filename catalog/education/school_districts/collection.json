@@ -1,0 +1,565 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/table/v1.2.0/schema.json",
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json"
+  ],
+  "id": "education/school_districts",
+  "title": "School districts",
+  "description": "Public school district boundaries from the NCES EDGE composite school district boundary file for school year 2024-2025: 13,368 rows, one for each district, as polygons. The Common Core of Data directory and membership columns are joined on the agency id, so 13,223 rows carry a student membership, a count of operational schools, teachers in full-time equivalents and a locale class. The districts with a membership report 45,374,513 students in 89,709 operational schools. The [AGENTS.md](AGENTS.md) guide lists the keys, the district-type derivation and tested queries. Source: EDGE composite school district boundaries and CCD district characteristics (https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries). License: Public domain (US government work).",
+  "license": "other",
+  "keywords": [
+    "education",
+    "school districts",
+    "boundaries",
+    "K-12",
+    "Common Core of Data",
+    "CCD",
+    "EDGE",
+    "NCES",
+    "enrollment",
+    "local education agency"
+  ],
+  "providers": [
+    {
+      "name": "National Center for Education Statistics",
+      "description": "The producer of the EDGE boundary files and of the Common Core of Data. The boundaries page says: \"School district boundaries are updated annually along with district names, agency codes, and grade ranges based on information provided by state education officials.\" The CCD program collects the directory, membership and staff figures that this collection joins onto each boundary.",
+      "roles": [
+        "producer",
+        "licensor"
+      ],
+      "url": "https://nces.ed.gov/programs/edge/"
+    },
+    {
+      "name": "Portolan Mirrors",
+      "description": "Republishes open federal statistical and geospatial data as cloud-native GeoParquet and PMTiles with documentation, map styles and GEOID joins to US Census TIGER/Line boundaries. Converts formats, builds geometry where a source ships coordinates or codes, and renames columns to snake_case; derived columns are marked 'Derived.' in their descriptions. Replaces a source's suppression codes with NULL plus a reason column; it never substitutes a zero for a withheld value.",
+      "roles": [
+        "processor",
+        "host"
+      ],
+      "url": "https://github.com/portolan-mirrors/us-federal-data"
+    }
+  ],
+  "attribution": "U.S. Department of Education, National Center for Education Statistics, EDGE school district boundaries and Common Core of Data (CCD)",
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -179.168551,
+          -14.548699,
+          179.748724,
+          71.38961
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2024-08-01T00:00:00Z",
+          "2025-07-31T00:00:00Z"
+        ]
+      ]
+    }
+  },
+  "updated": "2026-12-13T21:16:51Z",
+  "table:row_count": 13368,
+  "table:columns": [
+    {
+      "name": "leaid",
+      "type": "string",
+      "description": "NCES agency id, 7 characters (GEOID on the boundary file, LEAID on the characteristics service). It is the join key to `education/public_schools`. The file has 13,368 distinct values in 13,368 rows."
+    },
+    {
+      "name": "district_name",
+      "type": "string",
+      "description": "District name (NAME on the boundary file)."
+    },
+    {
+      "name": "state_fips",
+      "type": "string",
+      "description": "State FIPS code (STATEFP), 2 characters. It is the first two characters of `leaid`."
+    },
+    {
+      "name": "unsdlea",
+      "type": "string",
+      "description": "Unified school district LEA code (UNSDLEA). NULL for a district of another type."
+    },
+    {
+      "name": "elsdlea",
+      "type": "string",
+      "description": "Elementary school district LEA code (ELSDLEA)."
+    },
+    {
+      "name": "scsdlea",
+      "type": "string",
+      "description": "Secondary school district LEA code (SCSDLEA)."
+    },
+    {
+      "name": "sdadmlea",
+      "type": "string",
+      "description": "Administrative school district LEA code (SDADMLEA)."
+    },
+    {
+      "name": "district_type",
+      "type": "string",
+      "description": "Derived. The type named by whichever of the four LEA code columns holds a value. Not read from MTFCC, whose codes in this file do not follow the Census TIGER meaning. See AGENTS.md."
+    },
+    {
+      "name": "grade_lowest_sdb",
+      "type": "string",
+      "description": "Lowest grade of the district on the boundary file (LOGRADE)."
+    },
+    {
+      "name": "grade_highest_sdb",
+      "type": "string",
+      "description": "Highest grade of the district on the boundary file (HIGRADE)."
+    },
+    {
+      "name": "grade_lowest_ccd",
+      "type": "string",
+      "description": "Lowest grade the CCD directory reports (GSLO). NULL where the source holds a letter code for a missing value."
+    },
+    {
+      "name": "grade_highest_ccd",
+      "type": "string",
+      "description": "Highest grade the CCD directory reports (GSHI)."
+    },
+    {
+      "name": "mtfcc",
+      "type": "string",
+      "description": "MTFCC feature class code as the boundary file writes it. AGENTS.md gives the measured cross-tab against `district_type`."
+    },
+    {
+      "name": "sdtyp",
+      "type": "string",
+      "description": "School district type flag (SDTYP). It has a value on 238 rows."
+    },
+    {
+      "name": "funcstat",
+      "type": "string",
+      "description": "Functional status (FUNCSTAT)."
+    },
+    {
+      "name": "land_area_m2",
+      "type": "double",
+      "description": "Land area in square metres (ALAND)."
+    },
+    {
+      "name": "water_area_m2",
+      "type": "double",
+      "description": "Water area in square metres (AWATER)."
+    },
+    {
+      "name": "land_area_km2",
+      "type": "double",
+      "description": "Derived. `land_area_m2` divided by one million, rounded to 3 decimals."
+    },
+    {
+      "name": "internal_point_latitude",
+      "type": "double",
+      "description": "Latitude of the boundary file's own internal point (INTPTLAT). It is inside the polygon and is not the office location."
+    },
+    {
+      "name": "internal_point_longitude",
+      "type": "double",
+      "description": "Longitude of the internal point (INTPTLON)."
+    },
+    {
+      "name": "geo_year",
+      "type": "string",
+      "description": "Geography year of the boundary file (GEO_YEAR), the TIGER/Line vintage the boundaries come from."
+    },
+    {
+      "name": "boundary_school_year",
+      "type": "string",
+      "description": "School year of the boundary file (SCHOOLYEAR)."
+    },
+    {
+      "name": "survey_year",
+      "type": "string",
+      "description": "School year of the CCD attributes (SURVYEAR). NULL on the 145 rows with no characteristics match."
+    },
+    {
+      "name": "state_name",
+      "type": "string",
+      "description": "State name from the characteristics service (STATENAME)."
+    },
+    {
+      "name": "st_leaid",
+      "type": "string",
+      "description": "State agency id (ST_LEAID). It is not `leaid`."
+    },
+    {
+      "name": "agency_name",
+      "type": "string",
+      "description": "Agency name the CCD directory reports (LEA_NAME). It can differ from `district_name`."
+    },
+    {
+      "name": "street",
+      "type": "string",
+      "description": "Agency street address (LSTREET1)."
+    },
+    {
+      "name": "street_2",
+      "type": "string",
+      "description": "Second address line (LSTREET2)."
+    },
+    {
+      "name": "city",
+      "type": "string",
+      "description": "Agency city (LCITY)."
+    },
+    {
+      "name": "state",
+      "type": "string",
+      "description": "Agency state abbreviation (LSTATE)."
+    },
+    {
+      "name": "zip",
+      "type": "string",
+      "description": "Agency ZIP code (LZIP)."
+    },
+    {
+      "name": "phone",
+      "type": "string",
+      "description": "Agency phone number (PHONE)."
+    },
+    {
+      "name": "agency_type_code",
+      "type": "int32",
+      "description": "Agency type code (LEA_TYPE)."
+    },
+    {
+      "name": "agency_type",
+      "type": "string",
+      "description": "Agency type label (LEA_TYPE_TEXT), for example 'Regular local school district that is NOT a component of a supervisory union'."
+    },
+    {
+      "name": "status",
+      "type": "string",
+      "description": "Agency status label (SY_STATUS_TEXT), for example 'Open'."
+    },
+    {
+      "name": "locale_code",
+      "type": "int32",
+      "description": "Derived. The digits at the start of LOCALE_TEXT, the urban-centric locale code."
+    },
+    {
+      "name": "locale",
+      "type": "string",
+      "description": "Derived. The text after the hyphen in LOCALE_TEXT, for example 'Rural: Distant'."
+    },
+    {
+      "name": "county_name_ccd",
+      "type": "string",
+      "description": "County name the CCD directory reports (CONAME)."
+    },
+    {
+      "name": "county_fips_ccd",
+      "type": "string",
+      "description": "County FIPS code the CCD directory reports (COID), 5 characters. It names the county of the agency office, not every county the polygon covers."
+    },
+    {
+      "name": "schools_operational",
+      "type": "int32",
+      "description": "Operational schools in the district (SCH)."
+    },
+    {
+      "name": "enrollment_total",
+      "type": "int32",
+      "description": "Student membership (MEMBER), which the source labels 'Total Students (Excludes AE)'. It has a value on 13,223 rows."
+    },
+    {
+      "name": "teachers_fte",
+      "type": "double",
+      "description": "Teachers in full-time equivalents (TOTTCH)."
+    },
+    {
+      "name": "student_teacher_ratio",
+      "type": "double",
+      "description": "Pupil/teacher ratio (STUTERATIO) as published. It is not recomputed here."
+    },
+    {
+      "name": "office_latitude",
+      "type": "double",
+      "description": "Latitude of the agency office (Lat)."
+    },
+    {
+      "name": "office_longitude",
+      "type": "double",
+      "description": "Longitude of the agency office (Long)."
+    },
+    {
+      "name": "students_per_km2",
+      "type": "double",
+      "description": "Derived. `enrollment_total` divided by `land_area_km2`, rounded to 2 decimals. NULL where either is NULL or the land area is 0."
+    },
+    {
+      "name": "geometry",
+      "type": "geometry",
+      "description": "District boundary polygon or multipolygon (WKB, OGC:CRS84), reprojected from the boundary file's own NAD83."
+    },
+    {
+      "name": "bbox",
+      "type": "struct",
+      "description": "Derived. GeoParquet 1.1 bounding-box covering column (xmin, ymin, xmax, ymax)."
+    }
+  ],
+  "assets": {
+    "data": {
+      "href": "./school_districts.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "School districts, GeoParquet (polygons)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 149444381,
+      "file:checksum": "12201ff0c601146c74029a8440d8a7ad0f8b51c499d6cd225bdcc5ab447697f463a1",
+      "description": "One row for each district of the EDGE composite school district boundary file for school year 2024-2025, with the Common Core of Data directory and membership columns joined on the agency id, and polygon geometry in OGC:CRS84. See AGENTS.md for tested queries.",
+      "table:primary_geometry": "geometry",
+      "table:row_count": 13368
+    },
+    "pmtiles": {
+      "href": "./school_districts.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "School districts, PMTiles (layer: school_districts)",
+      "description": "Vector tiles of the same polygons. The layer `school_districts` has 20 attributes: agency_name, agency_type, city, county_fips_ccd, district_name, district_type, enrollment_total, grade_highest_ccd, grade_lowest_ccd, land_area_km2, leaid, locale, locale_code, schools_operational, state, state_fips, status, student_teacher_ratio, students_per_km2, teachers_fte.",
+      "roles": [
+        "visual"
+      ],
+      "file:size": 11979257,
+      "file:checksum": "1220099a2bedde476547ba05aa45e2d8ede514cc30fbe3008e8afc590c0315926e75",
+      "pmtiles:layers": [
+        "school_districts"
+      ]
+    },
+    "style-district-type": {
+      "href": "./styles/district-type.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "District type",
+      "description": "Districts colored by `district_type`: unified, elementary, secondary or administrative.",
+      "roles": [
+        "style",
+        "default"
+      ],
+      "file:size": 2307,
+      "file:checksum": "12204c5f4aa0df3ca07eb71c1213db0202c98173dbece39b903d222e617868bb888e"
+    },
+    "style-enrollment": {
+      "href": "./styles/enrollment.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Enrollment",
+      "description": "Districts colored by `enrollment_total` on a sequential ramp with measured quantile breaks.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 2234,
+      "file:checksum": "1220a7d78d39e0663395b569aeff3cd3cb1119100cc921164ee3272eef0e5ddfeb2f"
+    },
+    "style-students-per-km2": {
+      "href": "./styles/students-per-km2.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Students per square kilometre",
+      "description": "Districts colored by `students_per_km2`, which separates a dense urban district from a large rural one.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 2259,
+      "file:checksum": "1220e666950aae993d8ef80f2dc61e73aba6829346e65a966264d4b287327584d917"
+    },
+    "style-student-teacher-ratio": {
+      "href": "./styles/student-teacher-ratio.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Student teacher ratio",
+      "description": "Districts colored by `student_teacher_ratio` on a sequential ramp with measured quantile breaks.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 2269,
+      "file:checksum": "122008f4c29d76a8369f2fee789544ccd31f65ab244541d9c1e1102f23ae0215b1f0"
+    },
+    "style-locale": {
+      "href": "./styles/locale.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Locale",
+      "description": "Districts colored by `locale`, the urban-centric locale class of the agency, from city to remote rural.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 3570,
+      "file:checksum": "1220fc1859d9aea0055be1cb849318bbc9ae62257df201d613147fa21a883eeb6f20"
+    },
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "title": "Thumbnail rendered from the default style",
+      "description": "Preview rendered from the default District type style, colored by `district_type`.",
+      "roles": [
+        "thumbnail"
+      ],
+      "file:size": 434777,
+      "file:checksum": "1220210a36e7cac7a2d1d08dedbddf4b6ba4eb22c45099e01d31b114c2ca47f4d0f5"
+    },
+    "source-boundaries": {
+      "href": "https://nces.ed.gov/programs/edge/data/EDGE_SCHOOLDISTRICT_TL25_SY2425.zip",
+      "type": "application/zip",
+      "title": "EDGE composite school district boundaries, school year 2024-25",
+      "roles": [
+        "source"
+      ],
+      "description": "The national composite boundary file, one shapefile holding every district of every type. The geometry, the LEA code columns, the grade range and the area figures come from it.",
+      "file:size": 211514345,
+      "file:checksum": "1220b730eabe9962897877284f9c3ab549605880b7da7dee175b88b8731355639728"
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../catalog.json",
+      "type": "application/json",
+      "title": "US Federal Data"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Collection README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Collection agent guide"
+    },
+    {
+      "rel": "via",
+      "href": "https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries",
+      "type": "text/html",
+      "title": "EDGE composite school district boundaries and CCD district characteristics (original source)"
+    },
+    {
+      "rel": "license",
+      "href": "https://www.law.cornell.edu/uscode/text/17/105",
+      "type": "text/html",
+      "title": "Public domain (US government work)"
+    },
+    {
+      "rel": "alternate",
+      "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/education/school_districts/collection.json",
+      "type": "text/html",
+      "title": "Open in data browser"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "type": "text/html",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "type": "text/html",
+      "title": "Issue tracker"
+    },
+    {
+      "rel": "about",
+      "href": "https://source.coop/portolan-mirrors/us-federal-data",
+      "type": "text/html",
+      "title": "View on Source Cooperative"
+    },
+    {
+      "rel": "related",
+      "href": "https://nces.maps.arcgis.com/home/item.html?id=87e37a1b882a4c6999c2892d1ce6c465",
+      "type": "text/html",
+      "title": "School District Characteristics - Current (ArcGIS item page)",
+      "description": "The item page of the characteristics layer. The Common Core of Data directory, enrollment and staff columns of this collection come from the feature service behind it."
+    },
+    {
+      "rel": "related",
+      "href": "https://services1.arcgis.com/Ua5sjt3LWTPigjyD/arcgis/rest/services/School_District_Characteristics_Current/FeatureServer",
+      "type": "application/json",
+      "title": "School_District_Characteristics_Current feature service",
+      "description": "The hosted feature service. The builder reads every attribute row from it with returnGeometry set to false, because it already holds the polygons from the boundary file."
+    },
+    {
+      "rel": "related",
+      "href": "https://nces.ed.gov/ccd/files.asp",
+      "type": "text/html",
+      "title": "CCD data files (NCES)"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.census.gov/programs-surveys/sdrp.html",
+      "type": "text/html",
+      "title": "School District Review Program (US Census Bureau)"
+    },
+    {
+      "rel": "related",
+      "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
+      "type": "application/json",
+      "title": "US Census TIGER/Line boundaries"
+    },
+    {
+      "rel": "related",
+      "href": "https://www.census.gov/programs-surveys/saipe/data/datasets.html",
+      "type": "text/html",
+      "title": "SAIPE school district poverty estimates (US Census Bureau)"
+    },
+    {
+      "rel": "pmtiles",
+      "href": "./school_districts.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "School districts, PMTiles (layer: school_districts)",
+      "pmtiles:layers": [
+        "school_districts"
+      ]
+    }
+  ],
+  "table:primary_geometry": "geometry",
+  "edge:school_year": "2024-2025",
+  "edge:boundary_file": "EDGE_SCHOOLDISTRICT_TL25_SY2425",
+  "edge:boundary_geo_year": "2025",
+  "edge:boundary_source_crs": "EPSG:4269",
+  "edge:item_id": "87e37a1b882a4c6999c2892d1ce6c465",
+  "edge:item_modified": 1796248707000,
+  "edge:layer_id": 0,
+  "edge:attribute_join": {
+    "boundary_rows": 13368,
+    "attribute_rows": 13223,
+    "matched": 13223,
+    "boundary_without_attributes": 145,
+    "attributes_without_boundary": 0,
+    "attributes_without_boundary_examples": []
+  },
+  "edge:extracted": "2026-12-13T21:16:50Z",
+  "edge:mtfcc_by_district_type": [
+    {
+      "mtfcc": "G5400",
+      "district_type": "Elementary",
+      "rows": 1971
+    },
+    {
+      "mtfcc": "G5410",
+      "district_type": "Secondary",
+      "rows": 478
+    },
+    {
+      "mtfcc": "G5420",
+      "district_type": "Unified",
+      "rows": 10867
+    },
+    {
+      "mtfcc": "G5430",
+      "district_type": "Administrative",
+      "rows": 52
+    }
+  ]
+}

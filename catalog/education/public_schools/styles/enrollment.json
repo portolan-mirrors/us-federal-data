@@ -1,0 +1,50 @@
+{
+  "version": 8,
+  "name": "Enrollment",
+  "metadata": {
+    "portolan:collection": "education/public_schools",
+    "description": "Circles in one color, sized by `enrollment_total`."
+  },
+  "sources": {
+    "schools": {
+      "type": "vector",
+      "url": "pmtiles://../public_schools.pmtiles",
+      "attribution": "NCES Common Core of Data (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "schools",
+      "type": "circle",
+      "source": "schools",
+      "source-layer": "schools",
+      "paint": {
+        "circle-color": "#0d9488",
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "coalesce",
+            [
+              "get",
+              "enrollment_total"
+            ],
+            0
+          ],
+          0,
+          1.2,
+          100,
+          2,
+          500,
+          3.5,
+          1500,
+          6,
+          4000,
+          10
+        ]
+      }
+    }
+  ]
+}

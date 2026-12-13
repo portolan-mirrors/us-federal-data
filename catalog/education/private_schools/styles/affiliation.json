@@ -1,0 +1,94 @@
+{
+  "version": 8,
+  "name": "Affiliation",
+  "metadata": {
+    "portolan:collection": "education/private_schools",
+    "description": "Circles colored by `affiliation_code` (Catholic, other religious, nonsectarian) and sized by `students_k12_ug`."
+  },
+  "sources": {
+    "private-schools": {
+      "type": "vector",
+      "url": "pmtiles://../private_schools.pmtiles",
+      "attribution": "NCES Private School Universe Survey (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "private-schools",
+      "type": "circle",
+      "source": "private-schools",
+      "source-layer": "private_schools",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "affiliation_code"
+          ],
+          1,
+          "#9f1239",
+          2,
+          "#fb7185",
+          3,
+          "#475569",
+          "#94a3b8"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "coalesce",
+            [
+              "get",
+              "students_k12_ug"
+            ],
+            0
+          ],
+          0,
+          1.4,
+          50,
+          2.2,
+          150,
+          3.2,
+          500,
+          6,
+          1500,
+          10
+        ],
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "affiliation_code"
+          ],
+          1,
+          "rgba(255,255,255,0.85)",
+          2,
+          "rgba(20,20,20,0.6)",
+          3,
+          "rgba(255,255,255,0.85)",
+          "rgba(20,20,20,0.6)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}

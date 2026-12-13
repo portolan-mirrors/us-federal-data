@@ -1,0 +1,130 @@
+{
+  "version": 8,
+  "name": "Locale",
+  "metadata": {
+    "portolan:collection": "education/public_schools",
+    "description": "Circles colored by `locale`, the urban-centric locale class, from city to remote rural."
+  },
+  "sources": {
+    "schools": {
+      "type": "vector",
+      "url": "pmtiles://../public_schools.pmtiles",
+      "attribution": "NCES Common Core of Data (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "schools",
+      "type": "circle",
+      "source": "schools",
+      "source-layer": "schools",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "locale"
+          ],
+          "City: Large",
+          "#134e4a",
+          "City: Mid-size",
+          "#0f766e",
+          "City: Small",
+          "#14b8a6",
+          "Suburb: Large",
+          "#2dd4bf",
+          "Suburb: Mid-size",
+          "#5eead4",
+          "Suburb: Small",
+          "#99f6e4",
+          "Town: Fringe",
+          "#fcd34d",
+          "Town: Distant",
+          "#f59e0b",
+          "Town: Remote",
+          "#d97706",
+          "Rural: Fringe",
+          "#b45309",
+          "Rural: Distant",
+          "#92400e",
+          "Rural: Remote",
+          "#78350f",
+          "#94a3b8"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "coalesce",
+            [
+              "get",
+              "enrollment_total"
+            ],
+            0
+          ],
+          0,
+          1.2,
+          100,
+          2,
+          500,
+          3.5,
+          1500,
+          6,
+          4000,
+          10
+        ],
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "locale"
+          ],
+          "City: Large",
+          "rgba(255,255,255,0.85)",
+          "City: Mid-size",
+          "rgba(255,255,255,0.85)",
+          "City: Small",
+          "rgba(20,20,20,0.6)",
+          "Suburb: Large",
+          "rgba(20,20,20,0.6)",
+          "Suburb: Mid-size",
+          "rgba(20,20,20,0.6)",
+          "Suburb: Small",
+          "rgba(20,20,20,0.6)",
+          "Town: Fringe",
+          "rgba(20,20,20,0.6)",
+          "Town: Distant",
+          "rgba(20,20,20,0.6)",
+          "Town: Remote",
+          "rgba(20,20,20,0.6)",
+          "Rural: Fringe",
+          "rgba(255,255,255,0.85)",
+          "Rural: Distant",
+          "rgba(255,255,255,0.85)",
+          "Rural: Remote",
+          "rgba(255,255,255,0.85)",
+          "rgba(20,20,20,0.6)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      }
+    }
+  ]
+}

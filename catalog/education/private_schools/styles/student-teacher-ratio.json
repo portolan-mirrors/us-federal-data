@@ -1,0 +1,119 @@
+{
+  "version": 8,
+  "name": "Student teacher ratio",
+  "metadata": {
+    "portolan:collection": "education/private_schools",
+    "description": "Circles colored by `student_teacher_ratio` on a sequential ramp with measured quantile breaks. A grey layer shows the schools where the ratio is NULL."
+  },
+  "sources": {
+    "private-schools": {
+      "type": "vector",
+      "url": "pmtiles://../private_schools.pmtiles",
+      "attribution": "NCES Private School Universe Survey (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "no-ratio",
+      "type": "circle",
+      "source": "private-schools",
+      "source-layer": "private_schools",
+      "paint": {
+        "circle-color": "#5b5f66",
+        "circle-radius": 1.5
+      },
+      "filter": [
+        "!",
+        [
+          "has",
+          "student_teacher_ratio"
+        ]
+      ]
+    },
+    {
+      "id": "ratio",
+      "type": "circle",
+      "source": "private-schools",
+      "source-layer": "private_schools",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "student_teacher_ratio"
+          ],
+          "#ffe4e6",
+          5.4,
+          "#fda4af",
+          8.0,
+          "#fb7185",
+          10.5,
+          "#e11d48",
+          13.7,
+          "#881337"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "coalesce",
+            [
+              "get",
+              "students_k12_ug"
+            ],
+            0
+          ],
+          0,
+          1.4,
+          50,
+          2.2,
+          150,
+          3.2,
+          500,
+          6,
+          1500,
+          10
+        ],
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "student_teacher_ratio"
+          ],
+          "rgba(20,20,20,0.6)",
+          5.4,
+          "rgba(20,20,20,0.6)",
+          8.0,
+          "rgba(20,20,20,0.6)",
+          10.5,
+          "rgba(255,255,255,0.85)",
+          13.7,
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "has",
+        "student_teacher_ratio"
+      ]
+    }
+  ]
+}

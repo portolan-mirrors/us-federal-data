@@ -46,17 +46,26 @@ its measured unmatched rows.
   the nation. The BEA `AGENTS.md` lists the codes that match no TIGER
   county.
 - `county_geoid` is in `defense/mirta_installations`,
-  `education/ipeds_institutions`, `energy/msha_mines`,
+  `education/ipeds_institutions`, `education/private_schools`,
+  `education/public_schools`, `energy/msha_mines`,
   `hazards/fema_disaster_declarations`, `health/places_tract`,
   `transport/faa_airports` and `transport/usace_ports`.
+- `leaid` is in `education/public_schools` and
+  `education/school_districts`. It is the NCES agency id of a school
+  district, and it joins a school to the district polygon that covers
+  it. `education/school_districts` has no `county_geoid`, because a
+  district polygon can cross a county line; it carries
+  `county_fips_ccd`, the county of the agency office.
 - `county_geoid` is also in a crosswalk asset of `public-lands/nps_parks`
   and of `transport/faf5_zones`, not in their main tables.
 - `cbsa_geoid` is in `education/ipeds_institutions` only. It is the
   Core-Based Statistical Area code that the IPEDS directory reports, and
   it is NULL for some institutions.
-- `defense/mirta_ranges`, `energy/eia860m_generators`,
-  `transport/faf5_flows` and `transport/faf5_network` have no column with
-  `geoid` in its name.
+- `defense/mirta_ranges`, `education/school_districts`,
+  `energy/eia860m_generators`, `transport/faf5_flows` and
+  `transport/faf5_network` have no column with `geoid` in its name.
+  `education/school_districts` keys on `leaid` instead, which is the
+  `GEOID` of the EDGE boundary file under another name.
 
 The builders read TIGER/Line geometry through `tools/lib/tiger_join.py`.
 That module reads one vintage, `tiger_vintage` in `tools/sources.yaml`,
@@ -71,8 +80,8 @@ join across catalogs.
 
 ## Suppression: NULL and reason columns
 
-Only the economy collections carry a column that says why a value is
-NULL. Its name differs between them:
+Three collections carry a column that says why a value is NULL. The
+name differs between them:
 
 - `economy/bea_regional_accounts` has `value_suppressed_reason` for its
   `value` column. `tools/build_bea.py` calls `suppress_to_null` in
@@ -80,8 +89,14 @@ NULL. Its name differs between them:
 - `economy/qcew_county` has `value_suppressed`, `lq_suppressed` and
   `oty_suppressed`. Each covers its own group of value columns.
   `tools/build_qcew.py` writes them from the BLS disclosure flags.
+- `education/public_schools` has `enrollment_missing_reason` for
+  `enrollment_total` and `frl_missing_reason` for `frl_eligible`. Each
+  holds the sentence the source gives for a value that is not a count.
+  Its own `AGENTS.md` lists the three codes and warns that every other
+  count column of that collection holds NULL for the same codes without
+  a reason column.
 
-In both, a literal `0` also occurs in the value columns of rows that have
+In the two economy collections, a literal `0` also occurs in the value columns of rows that have
 no reason set. This query measures that for BEA, and returns a NULL
 `value` only with a reason:
 

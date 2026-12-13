@@ -1,0 +1,108 @@
+# Authored facts for education/public_schools. Do not type a measured
+# number here. tools/build_ccd_schools.py measures the data and writes the
+# numbers to collection.json, README.md and AGENTS.md.
+source_name: Common Core of Data (CCD) Public School Characteristics
+source_page: https://nces.ed.gov/programs/edge/Geographic/SchoolLocations
+tagline: >-
+  Public elementary and secondary schools in the current NCES Common Core
+  of Data collection, as points with grade span, level, locale and
+  enrollment.
+suggested_uses:
+  - >-
+    The [EDGE school locations page](https://nces.ed.gov/programs/edge/Geographic/SchoolLocations)
+    says: "Geocodes for public schools and school district
+    administrative offices are based on data reported in the NCES Common
+    Core of Data (CCD), an annual collection of administrative data about
+    enrollment, staffing, and program participation for schools, local
+    education agencies (LEAs), and state education agencies (SEAs)." Use
+    the points to measure how far a neighbourhood sits from its nearest
+    school of a given level.
+  - >-
+    The [CCD data files page](https://nces.ed.gov/ccd/files.asp) publishes
+    the same collection as flat files for every school year, so a reader
+    who needs an earlier year can take this schema and read the matching
+    CCD file.
+license: other
+license_title: Public domain (US government work)
+license_url: https://www.law.cornell.edu/uscode/text/17/105
+license_note: >-
+  [Section 105 of title 17 of the US Code](https://www.law.cornell.edu/uscode/text/17/105)
+  says: "Copyright protection under this title is not available for any
+  work of the United States Government". NCES is part of the US
+  Department of Education, and the source item states the same thing
+  about this layer in its own words.
+attribution: U.S. Department of Education, National Center for Education Statistics, Common Core of Data (CCD)
+citation: >-
+  U.S. Department of Education, National Center for Education Statistics,
+  Common Core of Data (CCD), Public School Characteristics.
+  https://nces.ed.gov/programs/edge/Geographic/SchoolLocations
+providers:
+  - name: National Center for Education Statistics
+    description: >-
+      The producer of the Common Core of Data and of the EDGE point
+      locations. The source item says: "The CCD program annually collects
+      administrative and fiscal data about all public schools, school
+      districts, and state education agencies in the United States." It
+      also says: "The data are supplied by state education agency
+      officials and include basic directory and contact information for
+      schools and school districts, as well as characteristics about
+      student demographics, number of teachers, school grade span, and
+      various other administrative conditions." On the licence it says:
+      "All information contained in this file is in the public domain."
+      (https://nces.maps.arcgis.com/home/item.html?id=5cd68dad64f641f6b847367493e92657)
+    roles: [producer, licensor]
+    url: https://nces.ed.gov/ccd/
+source_assets:
+  - key: source-csv
+    href: https://hub.arcgis.com/api/download/v1/items/5cd68dad64f641f6b847367493e92657/csv?redirect=true&layers=1
+    type: text/csv
+    title: Public School Characteristics, current collection, as CSV
+    roles: [source]
+    local_path: staging/ccd_schools/public_schools_2024-2025.csv
+    description: >-
+      The layer as CSV, from the ArcGIS Hub download API. The layer id in
+      the query string is read from the feature service root at build
+      time. Every column of this collection comes from this file.
+source_links:
+  - rel: related
+    href: https://nces.maps.arcgis.com/home/item.html?id=5cd68dad64f641f6b847367493e92657
+    type: text/html
+    title: Public School Characteristics - Current (ArcGIS item page)
+    description: >-
+      The item page of the source layer. Its description holds the table
+      of codes for a value that is not a count, and the list of earlier
+      school years NCES keeps as separate items.
+  - rel: related
+    href: https://services1.arcgis.com/Ua5sjt3LWTPigjyD/arcgis/rest/services/School_Characteristics_Current/FeatureServer
+    type: application/json
+    title: School_Characteristics_Current feature service
+    description: >-
+      The hosted feature service behind the item. The builder reads the
+      layer id and the feature count from it, and checks the feature
+      count against the row count of the downloaded CSV.
+links:
+  - rel: related
+    href: https://nces.ed.gov/ccd/files.asp
+    type: text/html
+    title: CCD data files (NCES)
+  - rel: related
+    href: https://parquetry.geomermaids.com/census/catalog/catalog.json
+    type: application/json
+    title: US Census TIGER/Line boundaries (the county polygons for county_geoid)
+  - rel: related
+    href: https://nces.ed.gov/ccd/schoolsearch/
+    type: text/html
+    title: Search for Public Schools (NCES)
+changes_note: >-
+  Changes from the source: the column names are in snake_case. Each code
+  for a value that is not a count becomes NULL, and two derived columns,
+  `enrollment_missing_reason` and `frl_missing_reason`, carry the reason
+  the source gives. The letter codes `M` and `N` in a text column become
+  NULL. ULOCALE becomes `locale_code` and `locale`. GSLO and GSHI keep
+  their codes and gain a text label and a `grade_span` column. CHARTER_TEXT
+  becomes the boolean `is_charter`. The point geometry comes from LONCOD
+  and LATCOD, and the projected `X` and `Y` columns are not kept. The
+  layer carries a male and a female count for each race and ethnicity
+  group as well as the total, and this mirror keeps the totals. Columns
+  marked *Derived.* in the schema are computed by this catalog. Each
+  other value is as published by NCES.

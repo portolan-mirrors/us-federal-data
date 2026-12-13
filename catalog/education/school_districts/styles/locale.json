@@ -1,0 +1,156 @@
+{
+  "version": 8,
+  "name": "Locale",
+  "metadata": {
+    "portolan:collection": "education/school_districts",
+    "description": "Districts colored by `locale`, the urban-centric locale class of the agency, from city to remote rural."
+  },
+  "sources": {
+    "districts": {
+      "type": "vector",
+      "url": "pmtiles://../school_districts.pmtiles",
+      "attribution": "NCES EDGE and Common Core of Data (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "locale",
+      "type": "fill",
+      "source": "districts",
+      "source-layer": "school_districts",
+      "paint": {
+        "fill-color": [
+          "match",
+          [
+            "get",
+            "locale"
+          ],
+          "City: Large",
+          "#1e3a8a",
+          "City: Mid-size",
+          "#1d4ed8",
+          "City: Small",
+          "#3b82f6",
+          "Suburb: Large",
+          "#60a5fa",
+          "Suburb: Mid-size",
+          "#93c5fd",
+          "Suburb: Small",
+          "#bfdbfe",
+          "Town: Fringe",
+          "#fcd34d",
+          "Town: Distant",
+          "#f59e0b",
+          "Town: Remote",
+          "#d97706",
+          "Rural: Fringe",
+          "#b45309",
+          "Rural: Distant",
+          "#92400e",
+          "Rural: Remote",
+          "#78350f",
+          "#cbd5e1"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      }
+    },
+    {
+      "id": "locale-point",
+      "type": "circle",
+      "source": "districts",
+      "source-layer": "school_districts",
+      "paint": {
+        "circle-color": [
+          "match",
+          [
+            "get",
+            "locale"
+          ],
+          "City: Large",
+          "#1e3a8a",
+          "City: Mid-size",
+          "#1d4ed8",
+          "City: Small",
+          "#3b82f6",
+          "Suburb: Large",
+          "#60a5fa",
+          "Suburb: Mid-size",
+          "#93c5fd",
+          "Suburb: Small",
+          "#bfdbfe",
+          "Town: Fringe",
+          "#fcd34d",
+          "Town: Distant",
+          "#f59e0b",
+          "Town: Remote",
+          "#d97706",
+          "Rural: Fringe",
+          "#b45309",
+          "Rural: Distant",
+          "#92400e",
+          "Rural: Remote",
+          "#78350f",
+          "#cbd5e1"
+        ],
+        "circle-radius": 3,
+        "circle-stroke-color": [
+          "match",
+          [
+            "get",
+            "locale"
+          ],
+          "City: Large",
+          "rgba(255,255,255,0.85)",
+          "City: Mid-size",
+          "rgba(255,255,255,0.85)",
+          "City: Small",
+          "rgba(20,20,20,0.6)",
+          "Suburb: Large",
+          "rgba(20,20,20,0.6)",
+          "Suburb: Mid-size",
+          "rgba(20,20,20,0.6)",
+          "Suburb: Small",
+          "rgba(20,20,20,0.6)",
+          "Town: Fringe",
+          "rgba(20,20,20,0.6)",
+          "Town: Distant",
+          "rgba(20,20,20,0.6)",
+          "Town: Remote",
+          "rgba(20,20,20,0.6)",
+          "Rural: Fringe",
+          "rgba(255,255,255,0.85)",
+          "Rural: Distant",
+          "rgba(255,255,255,0.85)",
+          "Rural: Remote",
+          "rgba(255,255,255,0.85)",
+          "rgba(20,20,20,0.6)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Point"
+      ]
+    }
+  ]
+}

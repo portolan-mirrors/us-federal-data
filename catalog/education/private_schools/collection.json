@@ -1,0 +1,728 @@
+{
+  "type": "Collection",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json",
+    "https://stac-extensions.github.io/table/v1.2.0/schema.json",
+    "https://stac-extensions.github.io/file/v2.1.0/schema.json",
+    "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json"
+  ],
+  "id": "education/private_schools",
+  "title": "Private schools",
+  "description": "Private schools from the NCES Private School Universe Survey, school year 2023-24: 22,510 rows, one for each school in the public-use file, as points with affiliation, typology, level of instruction, grade range, enrollment by grade and by race, staff counts and a sampling weight. The survey reports 3,823,699 students in kindergarten through grade 12 and ungraded across these rows. The [AGENTS.md](AGENTS.md) guide lists the keys, the two frames and tested queries. Source: Private School Universe Survey (PSS) (https://nces.ed.gov/surveys/pss/). License: Public domain (US government work).",
+  "license": "other",
+  "keywords": [
+    "education",
+    "schools",
+    "K-12",
+    "private schools",
+    "Private School Universe Survey",
+    "PSS",
+    "NCES",
+    "enrollment",
+    "religious affiliation",
+    "grade span"
+  ],
+  "providers": [
+    {
+      "name": "National Center for Education Statistics",
+      "description": "The producer of the Private School Universe Survey. The overview page says: \"The PSS began with the 1989-90 school year and has been conducted every two years since.\" It also describes the frames: \"The main source is a list frame, initially developed for the 1989-90 survey.\" and \"Additionally, an area frame search is conducted by the Bureau of the Census.\" (https://nces.ed.gov/surveys/pss/)",
+      "roles": [
+        "producer",
+        "licensor"
+      ],
+      "url": "https://nces.ed.gov/surveys/pss/"
+    },
+    {
+      "name": "Portolan Mirrors",
+      "description": "Republishes open federal statistical and geospatial data as cloud-native GeoParquet and PMTiles with documentation, map styles and GEOID joins to US Census TIGER/Line boundaries. Converts formats, builds geometry where a source ships coordinates or codes, and renames columns to snake_case; derived columns are marked 'Derived.' in their descriptions. Replaces a source's suppression codes with NULL plus a reason column; it never substitutes a zero for a withheld value.",
+      "roles": [
+        "processor",
+        "host"
+      ],
+      "url": "https://github.com/portolan-mirrors/us-federal-data"
+    }
+  ],
+  "attribution": "U.S. Department of Education, National Center for Education Statistics, Private School Universe Survey (PSS)",
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          -159.713009,
+          19.490814,
+          -67.38874,
+          64.874143
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2023-08-01T00:00:00Z",
+          "2024-07-31T00:00:00Z"
+        ]
+      ]
+    }
+  },
+  "updated": "2026-12-13T21:01:40Z",
+  "table:row_count": 22510,
+  "table:columns": [
+    {
+      "name": "ppin",
+      "type": "string",
+      "description": "Permanent identification number of the school (PPIN), 8 characters. The file has 22,510 distinct values in 22,510 rows."
+    },
+    {
+      "name": "school_name",
+      "type": "string",
+      "description": "School Name (PINST)."
+    },
+    {
+      "name": "mailing_address",
+      "type": "string",
+      "description": "Mailing Address (PADDRS)."
+    },
+    {
+      "name": "mailing_city",
+      "type": "string",
+      "description": "Mailing City (PCITY)."
+    },
+    {
+      "name": "mailing_state",
+      "type": "string",
+      "description": "Mailing State Postal Code (PSTABB)."
+    },
+    {
+      "name": "mailing_zip",
+      "type": "string",
+      "description": "Mailing Zip Code (PZIP)."
+    },
+    {
+      "name": "phone",
+      "type": "string",
+      "description": "School phone number (PPHONE)."
+    },
+    {
+      "name": "location_address",
+      "type": "string",
+      "description": "Street address of the school building (PL_ADD). It has a value on 3,054 rows, where the source holds one that differs from the mailing address."
+    },
+    {
+      "name": "location_city",
+      "type": "string",
+      "description": "Location City (PL_CIT)."
+    },
+    {
+      "name": "location_state",
+      "type": "string",
+      "description": "Location State Postal Code (PL_STABB)."
+    },
+    {
+      "name": "location_zip",
+      "type": "string",
+      "description": "Location Zip Code (PL_ZIP)."
+    },
+    {
+      "name": "state_fips",
+      "type": "string",
+      "description": "ANSI State Code (physical location of school) (PSTANSI)."
+    },
+    {
+      "name": "county_fips_pss",
+      "type": "string",
+      "description": "Derived. The state ANSI code (PSTANSI) followed by the county ANSI code (PCNTY), 5 characters, in the order a county GEOID uses."
+    },
+    {
+      "name": "county_code_pss_source",
+      "type": "string",
+      "description": "The source's own combined code (PCNTY24), which writes the county code before the state code. It is not a county GEOID. See AGENTS.md."
+    },
+    {
+      "name": "county_name_pss",
+      "type": "string",
+      "description": "County Name (PCNTNM)."
+    },
+    {
+      "name": "congressional_district",
+      "type": "string",
+      "description": "118th Congressional District (STCD24)."
+    },
+    {
+      "name": "state_leg_lower",
+      "type": "string",
+      "description": "State Legislative District - Lower (SLDLST24)."
+    },
+    {
+      "name": "state_leg_upper",
+      "type": "string",
+      "description": "State Legislative District - Upper (SLDUST24)."
+    },
+    {
+      "name": "region_code",
+      "type": "int32",
+      "description": "Census Region (REGION)."
+    },
+    {
+      "name": "region",
+      "type": "string",
+      "description": "Derived. `region_code` decoded with the SAS format table of the source. Values: 'Northeast' (1), 'Midwest' (2), 'South' (3), 'West' (4)."
+    },
+    {
+      "name": "locale_code",
+      "type": "int32",
+      "description": "Urban-centric Locale Code (ULOCALE24)."
+    },
+    {
+      "name": "locale",
+      "type": "string",
+      "description": "Derived. `locale_code` decoded with the SAS format table of the source. Values: 'City, Large' (11), 'City, Midsize' (12), 'City, Small' (13), 'Suburb, Large' (21), 'Suburb, Midsize' (22), 'Suburb, Small' (23), 'Town, Fringe' (31), 'Town, Distant' (32), 'Town, Remote' (33), 'Rural, Fringe' (41), 'Rural, Distant' (42), 'Rural, Remote' (43)."
+    },
+    {
+      "name": "community_type_code",
+      "type": "int32",
+      "description": "Urban-centric Community Type (UCOMMTYP)."
+    },
+    {
+      "name": "community_type",
+      "type": "string",
+      "description": "Derived. `community_type_code` decoded with the SAS format table of the source. Values: 'City   (ULOCALE22 = 11, 12, 13)' (1), 'Suburb  (ULOCALE22= 21, 22, 23)' (2), 'Town  (ULOCALE22= 31, 32, 33)' (3), 'Rural  (ULOCALE22 = 41, 42, 43)' (4)."
+    },
+    {
+      "name": "grade_lowest_code",
+      "type": "int32",
+      "description": "2023-24 Lowest Grade Level Recode (LOGR2024)."
+    },
+    {
+      "name": "grade_lowest",
+      "type": "string",
+      "description": "Derived. `grade_lowest_code` decoded with the SAS format table of the source. Values: 'All Ungraded' (1), 'Lowest grade in school is prekindergarten' (2), 'Lowest grade in school is kindergarten' (3), 'Lowest grade in school is transitional kindergarten' (4), 'Lowest grade in school is transitional first grade' (5), 'Lowest grade in school is 1st grade' (6), 'Lowest grade in school is 2nd grade' (7), 'Lowest grade in school is 3rd grade' (8), 'Lowest grade in school is 4th grade' (9), 'Lowest grade in school is 5th grade' (10), 'Lowest grade in school is 6th grade' (11), 'Lowest grade in school is 7th grade' (12), 'Lowest grade in school is 8th grade' (13), 'Lowest grade in school is 9th grade' (14), 'Lowest grade in school is 10th grade' (15), 'Lowest grade in school is 11th grade' (16), 'Lowest grade in school is 12th grade' (17)."
+    },
+    {
+      "name": "grade_highest_code",
+      "type": "int32",
+      "description": "2023-24 Highest Grade Level Recode (HIGR2024)."
+    },
+    {
+      "name": "grade_highest",
+      "type": "string",
+      "description": "Derived. `grade_highest_code` decoded with the SAS format table of the source. Values: 'All Ungraded' (1), 'Highest grade in school is prekindergarten' (2), 'Highest grade in school is kindergarten' (3), 'Highest grade in school is transitional kindergarten' (4), 'Highest grade in school is transitional first grade' (5), 'Highest grade in school is 1st grade' (6), 'Highest grade in school is 2nd grade' (7), 'Highest grade in school is 3rd grade' (8), 'Highest grade in school is 4th grade' (9), 'Highest grade in school is 5th grade' (10), 'Highest grade in school is 6th grade' (11), 'Highest grade in school is 7th grade' (12), 'Highest grade in school is 8th grade' (13), 'Highest grade in school is 9th grade' (14), 'Highest grade in school is 10th grade' (15), 'Highest grade in school is 11th grade' (16), 'Highest grade in school is 12th grade' (17)."
+    },
+    {
+      "name": "level_code",
+      "type": "int32",
+      "description": "Level of Instruction (Three Categories) (LEVEL)."
+    },
+    {
+      "name": "level",
+      "type": "string",
+      "description": "Derived. `level_code` decoded with the SAS format table of the source. Values: 'Elementary' (1), 'Secondary' (2), 'Combined elementary and secondary' (3)."
+    },
+    {
+      "name": "level_4cat_code",
+      "type": "int32",
+      "description": "Level of Instruction (Four Categories) (GRADE2)."
+    },
+    {
+      "name": "level_4cat",
+      "type": "string",
+      "description": "Derived. `level_4cat_code` decoded with the SAS format table of the source. Values: 'K-Terminal' (0), 'Elementary/Middle' (1), 'Secondary/High' (2), 'Combined/Other' (3)."
+    },
+    {
+      "name": "size_class_code",
+      "type": "int32",
+      "description": "Size of School (K-12, UG) (SIZE)."
+    },
+    {
+      "name": "size_class",
+      "type": "string",
+      "description": "Derived. `size_class_code` decoded with the SAS format table of the source. Values: 'Less than 50 students' (1), '50-149 students' (2), '150-299 students' (3), '300-499 students' (4), '500-749 students' (5), '750 students or more' (6)."
+    },
+    {
+      "name": "affiliation_code",
+      "type": "int32",
+      "description": "Affiliation (RELIG)."
+    },
+    {
+      "name": "affiliation",
+      "type": "string",
+      "description": "Derived. `affiliation_code` decoded with the SAS format table of the source. Values: 'Catholic  (P430=1 and P440=1)' (1), 'Other religious  (P430=1 and P440 ne 1)' (2), 'Nonsectarian  (P430=2)' (3)."
+    },
+    {
+      "name": "orientation_code",
+      "type": "int32",
+      "description": "School Orientation (ORIENT)."
+    },
+    {
+      "name": "orientation",
+      "type": "string",
+      "description": "Derived. `orientation_code` decoded with the SAS format table of the source. Values: 'Roman Catholic' (1), 'African Methodist Episcopal' (2), 'Amish' (3), 'Assembly of God' (4), 'Baptist' (5), 'Brethren' (6), 'Calvinist' (7), 'Christian (no specific denomination)' (8), 'Church of Christ' (9), 'Church of God' (10), 'Church of God in Christ' (11), 'Church of the Nazarene' (12), 'Disciples of Christ' (13), 'Episcopal' (14), 'Friends' (15), 'Greek Orthodox' (16), 'Islamic' (17), 'Jewish' (18), 'Latter Day Saints' (19), 'Lutheran Church - Missouri Synod' (20), 'Evangelical Lutheran Church in America' (21), 'Wisconsin Evangelical Lutheran Synod' (22), 'Other Lutheran' (23), 'Mennonite' (24), 'Methodist' (25), 'Pentecostal' (26), 'Presbyterian' (27), 'Seventh-Day Adventist' (28), 'Other' (29), 'Nonsectarian' (30)."
+    },
+    {
+      "name": "typology_code",
+      "type": "int32",
+      "description": "School Typology (TYPOLOGY)."
+    },
+    {
+      "name": "typology",
+      "type": "string",
+      "description": "Derived. `typology_code` decoded with the SAS format table of the source. Values: 'Catholic, parochial' (1), 'Catholic, diocesan' (2), 'Catholic, private' (3), 'Other religious, conservative Christian' (4), 'Other relig., affiliated w/ established denomination' (5), 'Other relig., not affiliated w/ any denomination' (6), 'Nonsectarian, regular school' (7), 'Nonsectarian, special program' (8), 'Nonsectarian, special education' (9)."
+    },
+    {
+      "name": "interview_method_code",
+      "type": "int32",
+      "description": "Method of Interview (CSOURCE)."
+    },
+    {
+      "name": "interview_method",
+      "type": "string",
+      "description": "Derived. `interview_method_code` decoded with the SAS format table of the source. Values: 'Mail' (1), 'Internet' (2), 'Regional Office follow-up' (3), 'CATI (computer-assisted telephone interview)' (4)."
+    },
+    {
+      "name": "frame_code",
+      "type": "string",
+      "description": "Universe frame to which  school belongs (FRAME)."
+    },
+    {
+      "name": "frame",
+      "type": "string",
+      "description": "Derived. `frame_code` decoded with the SAS format table of the source."
+    },
+    {
+      "name": "diocese_code",
+      "type": "string",
+      "description": "Diocese or archdiocese for Catholic schools (DIOCESE)."
+    },
+    {
+      "name": "diocese",
+      "type": "string",
+      "description": "Derived. `diocese_code` decoded with the SAS format table of the source."
+    },
+    {
+      "name": "county_geoid",
+      "type": "string",
+      "description": "Derived. County GEOID from a point-in-polygon join to the US Census TIGER county polygons of TIGER 2026. NULL for a point outside all county polygons. NULL on 0 rows."
+    },
+    {
+      "name": "state_geoid",
+      "type": "string",
+      "description": "Derived. The first two characters of `county_geoid` (state FIPS). NULL where `county_geoid` is NULL."
+    },
+    {
+      "name": "students_k12_ug",
+      "type": "int32",
+      "description": "Students in kindergarten through grade 12 and ungraded (NUMSTUDS). It does not count prekindergarten."
+    },
+    {
+      "name": "students_total",
+      "type": "int32",
+      "description": "Total student enrollment (P305), which counts prekindergarten as well."
+    },
+    {
+      "name": "students_male",
+      "type": "int32",
+      "description": "Number of Male Students (K-12, UG) (MALES)."
+    },
+    {
+      "name": "students_kindergarten",
+      "type": "int32",
+      "description": "Total Number of Kindergarten Students (S_KG)."
+    },
+    {
+      "name": "enrollment_ungraded",
+      "type": "int32",
+      "description": "4A Ungraded Enrollment (P140)."
+    },
+    {
+      "name": "enrollment_prekindergarten",
+      "type": "int32",
+      "description": "4B Nursery/Prekindergarten Enrollment (P150)."
+    },
+    {
+      "name": "enrollment_kindergarten",
+      "type": "int32",
+      "description": "4C Kindergarten Enrollment (P160)."
+    },
+    {
+      "name": "enrollment_transitional_kindergarten",
+      "type": "int32",
+      "description": "4D Transitional Kindergarten Enrollment (P170)."
+    },
+    {
+      "name": "enrollment_transitional_first",
+      "type": "int32",
+      "description": "4E Transitional First Grade Enrollment (P180)."
+    },
+    {
+      "name": "enrollment_g01",
+      "type": "int32",
+      "description": "4F First Grade Enrollment (P190)."
+    },
+    {
+      "name": "enrollment_g02",
+      "type": "int32",
+      "description": "4G Second Grade Enrollment (P200)."
+    },
+    {
+      "name": "enrollment_g03",
+      "type": "int32",
+      "description": "4H Third Grade Enrollment (P210)."
+    },
+    {
+      "name": "enrollment_g04",
+      "type": "int32",
+      "description": "4I Fourth Grade Enrollment (P220)."
+    },
+    {
+      "name": "enrollment_g05",
+      "type": "int32",
+      "description": "4J Fifth Grade Enrollment (P230)."
+    },
+    {
+      "name": "enrollment_g06",
+      "type": "int32",
+      "description": "4K Sixth Grade Enrollment (P240)."
+    },
+    {
+      "name": "enrollment_g07",
+      "type": "int32",
+      "description": "4L Seventh Grade Enrollment (P250)."
+    },
+    {
+      "name": "enrollment_g08",
+      "type": "int32",
+      "description": "4M Eighth Grade Enrollment (P260)."
+    },
+    {
+      "name": "enrollment_g09",
+      "type": "int32",
+      "description": "4N Ninth Grade Enrollment (P270)."
+    },
+    {
+      "name": "enrollment_g10",
+      "type": "int32",
+      "description": "4O Tenth Grade Enrollment (P280)."
+    },
+    {
+      "name": "enrollment_g11",
+      "type": "int32",
+      "description": "4P Eleventh Grade Enrollment (P290)."
+    },
+    {
+      "name": "enrollment_g12",
+      "type": "int32",
+      "description": "4Q Twelfth Grade Enrollment (P300)."
+    },
+    {
+      "name": "students_hispanic",
+      "type": "int32",
+      "description": "6A Hispanic or Latino Students (P320)."
+    },
+    {
+      "name": "students_white",
+      "type": "int32",
+      "description": "6B White Students (P330)."
+    },
+    {
+      "name": "students_black",
+      "type": "int32",
+      "description": "6C Black Students (P325)."
+    },
+    {
+      "name": "students_asian",
+      "type": "int32",
+      "description": "6D Asian Students (P316)."
+    },
+    {
+      "name": "students_pacific_islander",
+      "type": "int32",
+      "description": "6E Native Hawaiian/Pacific Islander Students (P318)."
+    },
+    {
+      "name": "students_american_indian_alaska_native",
+      "type": "int32",
+      "description": "6F American Indian/Alaska Native Students (P310)."
+    },
+    {
+      "name": "students_two_or_more_races",
+      "type": "int32",
+      "description": "6G Students of Two or More Races (P332)."
+    },
+    {
+      "name": "teachers_fte",
+      "type": "double",
+      "description": "Teachers in full-time equivalents (NUMTEACH)."
+    },
+    {
+      "name": "teachers_headcount",
+      "type": "int32",
+      "description": "Teachers as a headcount (P410). It is not `teachers_fte`."
+    },
+    {
+      "name": "student_teacher_ratio",
+      "type": "double",
+      "description": "Student/teacher ratio (STTCH_RT) as published. It is not recomputed here."
+    },
+    {
+      "name": "school_day_hours",
+      "type": "double",
+      "description": "Length of School Day in Hours (TOTHRS)."
+    },
+    {
+      "name": "final_weight",
+      "type": "double",
+      "description": "Final sampling weight of the school (PFNLWT). A national total needs this weight. See AGENTS.md."
+    },
+    {
+      "name": "geometry",
+      "type": "geometry",
+      "description": "Derived. Point (WKB, OGC:CRS84) from LONGITUDE24 and LATITUDE24. NULL on 0 of 22,510 rows."
+    },
+    {
+      "name": "bbox",
+      "type": "struct",
+      "description": "Derived. GeoParquet 1.1 bounding-box covering column (xmin, ymin, xmax, ymax). For a point it repeats the coordinates."
+    }
+  ],
+  "assets": {
+    "data": {
+      "href": "./private_schools.parquet",
+      "type": "application/vnd.apache.parquet",
+      "title": "Private schools, GeoParquet (points)",
+      "roles": [
+        "data"
+      ],
+      "file:size": 2320924,
+      "file:checksum": "12204dbda38e39979f0f0a7f8c26bafda95f586c88e13f4d96cc21d76f385d187268",
+      "description": "One row for each school in the 2023-24 PSS public-use file, with affiliation, typology, level, grade range, enrollment and staff columns and a point geometry in OGC:CRS84. See AGENTS.md for tested queries.",
+      "table:primary_geometry": "geometry",
+      "table:row_count": 22510
+    },
+    "pmtiles": {
+      "href": "./private_schools.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "Private schools, PMTiles (layer: private_schools)",
+      "description": "Vector tiles of the same points. The layer `private_schools` has 18 attributes: affiliation, affiliation_code, county_geoid, level, level_code, locale, mailing_city, mailing_state, orientation, ppin, school_name, size_class, state_geoid, student_teacher_ratio, students_k12_ug, teachers_fte, typology, typology_code.",
+      "roles": [
+        "visual"
+      ],
+      "file:size": 9641519,
+      "file:checksum": "12205a6bccea32bfc1abfd241e9709b6c137d8531c2a9d0696ecadcb1865d303b7ab",
+      "pmtiles:layers": [
+        "private_schools"
+      ]
+    },
+    "style-affiliation": {
+      "href": "./styles/affiliation.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Affiliation",
+      "description": "Circles colored by `affiliation_code` (Catholic, other religious, nonsectarian) and sized by `students_k12_ug`.",
+      "roles": [
+        "style",
+        "default"
+      ],
+      "file:size": 1878,
+      "file:checksum": "1220e3173007e6fedbaec6f846d1633420f9235bc58f395f530e1725de79f3b12916"
+    },
+    "style-enrollment": {
+      "href": "./styles/enrollment.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Enrollment",
+      "description": "Circles in one color, sized by `students_k12_ug`.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 1013,
+      "file:checksum": "1220337c60105d4804e2647080e3ae08a4eac7783ef383b362e77b9a1f5d69da6b6a"
+    },
+    "style-level": {
+      "href": "./styles/level.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Level of instruction",
+      "description": "Circles colored by `level_code`, the three-category level recode of the source.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 1843,
+      "file:checksum": "12206dc3a4be84362fcb7deeb967d3919fef8040c51c71f80da3c67f9cda976892f9"
+    },
+    "style-typology": {
+      "href": "./styles/typology.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Typology",
+      "description": "Circles colored by `typology_code`, the nine-category typology that splits each affiliation further.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 2344,
+      "file:checksum": "1220952a5a6c2a23dd4795d5af186a9a0cb134cf2ce08e249cf24f76a8f1ee22d692"
+    },
+    "style-student-teacher-ratio": {
+      "href": "./styles/student-teacher-ratio.json",
+      "type": "application/vnd.mapbox.style+json",
+      "title": "Student teacher ratio",
+      "description": "Circles colored by `student_teacher_ratio` on a sequential ramp with measured quantile breaks. A grey layer shows the schools where the ratio is NULL.",
+      "roles": [
+        "style"
+      ],
+      "file:size": 2435,
+      "file:checksum": "1220d271f4f341e92fb9484565ebca78a0d7d865773040dc64d77c8653a6addc3e19"
+    },
+    "thumbnail": {
+      "href": "./thumbnail.png",
+      "type": "image/png",
+      "title": "Thumbnail rendered from the default style",
+      "description": "Preview rendered from the default Affiliation style, one dot for each school, colored by `affiliation_code`.",
+      "roles": [
+        "thumbnail"
+      ],
+      "file:size": 147445,
+      "file:checksum": "1220e5a6e6173dbcedfee6459f0ef1f80f290c8712e24d2cf3fd65faf881cb721bba"
+    },
+    "source-csv": {
+      "href": "https://nces.ed.gov/surveys/pss/zip/pss2324_pu_csv.zip",
+      "type": "application/zip",
+      "title": "PSS 2023-24 public-use data file, CSV",
+      "roles": [
+        "source"
+      ],
+      "description": "The public-use data file. Every value column of this collection comes from it.",
+      "file:size": 3970317,
+      "file:checksum": "1220b9c85d08071b9e85bca5678e56fc9d78da0af97774703e4f332775f58283f01f"
+    },
+    "source-sas": {
+      "href": "https://nces.ed.gov/surveys/pss/zip/pss2324_pu_sas.zip",
+      "type": "application/zip",
+      "title": "PSS 2023-24 public-use SAS programs",
+      "roles": [
+        "metadata"
+      ],
+      "description": "Two SAS programs. One creates the user-defined formats, which give the code-to-label table of every coded column. One creates the data set, which gives the variable labels and the format of each variable. The builder parses both, so it types no code list by hand.",
+      "file:size": 13268,
+      "file:checksum": "12206ce1dec4627f99d83cc9a093495f1aa37d4f6e4f82ad86b39cc931a8411454cb"
+    }
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../../catalog.json",
+      "type": "application/json",
+      "title": "US Federal Data"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "describedby",
+      "href": "./README.md",
+      "type": "text/markdown",
+      "title": "Collection README"
+    },
+    {
+      "rel": "agents",
+      "href": "./AGENTS.md",
+      "type": "text/markdown",
+      "title": "Collection agent guide"
+    },
+    {
+      "rel": "via",
+      "href": "https://nces.ed.gov/surveys/pss/",
+      "type": "text/html",
+      "title": "Private School Universe Survey (PSS) (original source)"
+    },
+    {
+      "rel": "license",
+      "href": "https://www.law.cornell.edu/uscode/text/17/105",
+      "type": "text/html",
+      "title": "Public domain (US government work)"
+    },
+    {
+      "rel": "alternate",
+      "href": "https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/education/private_schools/collection.json",
+      "type": "text/html",
+      "title": "Open in data browser"
+    },
+    {
+      "rel": "vcs",
+      "href": "https://github.com/portolan-mirrors/us-federal-data",
+      "type": "text/html",
+      "title": "Source repository"
+    },
+    {
+      "rel": "issues",
+      "href": "https://github.com/portolan-mirrors/us-federal-data/issues",
+      "type": "text/html",
+      "title": "Issue tracker"
+    },
+    {
+      "rel": "about",
+      "href": "https://source.coop/portolan-mirrors/us-federal-data",
+      "type": "text/html",
+      "title": "View on Source Cooperative"
+    },
+    {
+      "rel": "related",
+      "href": "https://nces.ed.gov/surveys/pss/pdf/codebook2023_24.pdf",
+      "type": "application/pdf",
+      "title": "PSS 2023-24 public-use data file codebook",
+      "description": "The codebook of the same collection. It gives the question wording and the unweighted and weighted frequency of each category, and it describes how each level recode treats a transitional grade."
+    },
+    {
+      "rel": "related",
+      "href": "https://nces.ed.gov/surveys/pss/pssdata.asp",
+      "type": "text/html",
+      "title": "PSS data files (NCES)"
+    },
+    {
+      "rel": "related",
+      "href": "https://parquetry.geomermaids.com/census/catalog/catalog.json",
+      "type": "application/json",
+      "title": "US Census TIGER/Line boundaries (the county polygons for county_geoid)"
+    },
+    {
+      "rel": "related",
+      "href": "https://nces.ed.gov/surveys/pss/privateschoolsearch/",
+      "type": "text/html",
+      "title": "Private School Search (NCES)"
+    },
+    {
+      "rel": "pmtiles",
+      "href": "./private_schools.pmtiles",
+      "type": "application/vnd.pmtiles",
+      "title": "Private schools, PMTiles (layer: private_schools)",
+      "pmtiles:layers": [
+        "private_schools"
+      ]
+    }
+  ],
+  "table:primary_geometry": "geometry",
+  "pss:school_year": "2023-24",
+  "pss:file_years": "2324",
+  "pss:sas_formats": 198,
+  "pss:sas_labels": 359,
+  "pss:alternative_level_agreement": {
+    "LEVEL2": 21666,
+    "LEVEL3": 21767,
+    "LEVEL4": 21811
+  },
+  "pss:county_spatial_join": {
+    "tiger_vintage": 2026,
+    "level": "county",
+    "points": 22510,
+    "no_geometry": 0,
+    "matched": 22510,
+    "unmatched": {
+      "count": 0,
+      "examples": []
+    },
+    "multi_match": 0
+  },
+  "pss:extracted": "2026-12-13T21:01:40Z",
+  "pss:county_fips_vs_geoid": {
+    "agree": 22510,
+    "disagree": 0,
+    "pss_only": 0,
+    "spatial_only": 0
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "version": 8,
+  "name": "Free or reduced-price lunch share",
+  "metadata": {
+    "portolan:collection": "education/public_schools",
+    "description": "Circles colored by `frl_share_pct` on a sequential ramp with measured quantile breaks. A grey layer shows the schools where the share is NULL."
+  },
+  "sources": {
+    "schools": {
+      "type": "vector",
+      "url": "pmtiles://../public_schools.pmtiles",
+      "attribution": "NCES Common Core of Data (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "no-frl-share",
+      "type": "circle",
+      "source": "schools",
+      "source-layer": "schools",
+      "paint": {
+        "circle-color": "#5b5f66",
+        "circle-radius": 1.5
+      },
+      "filter": [
+        "!",
+        [
+          "has",
+          "frl_share_pct"
+        ]
+      ]
+    },
+    {
+      "id": "frl-share",
+      "type": "circle",
+      "source": "schools",
+      "source-layer": "schools",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "frl_share_pct"
+          ],
+          "#ccfbf1",
+          32.3,
+          "#5eead4",
+          49.9,
+          "#2dd4bf",
+          67.2,
+          "#0d9488",
+          86.7,
+          "#115e59"
+        ],
+        "circle-radius": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "coalesce",
+            [
+              "get",
+              "enrollment_total"
+            ],
+            0
+          ],
+          0,
+          1.2,
+          100,
+          2,
+          500,
+          3.5,
+          1500,
+          6,
+          4000,
+          10
+        ],
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "frl_share_pct"
+          ],
+          "rgba(20,20,20,0.6)",
+          32.3,
+          "rgba(20,20,20,0.6)",
+          49.9,
+          "rgba(20,20,20,0.6)",
+          67.2,
+          "rgba(20,20,20,0.6)",
+          86.7,
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "has",
+        "frl_share_pct"
+      ]
+    }
+  ]
+}

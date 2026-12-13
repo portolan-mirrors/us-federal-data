@@ -1,0 +1,108 @@
+{
+  "version": 8,
+  "name": "Students per square kilometre",
+  "metadata": {
+    "portolan:collection": "education/school_districts",
+    "description": "Districts colored by `students_per_km2`, which separates a dense urban district from a large rural one."
+  },
+  "sources": {
+    "districts": {
+      "type": "vector",
+      "url": "pmtiles://../school_districts.pmtiles",
+      "attribution": "NCES EDGE and Common Core of Data (public domain)"
+    }
+  },
+  "layers": [
+    {
+      "id": "students-per-km2",
+      "type": "fill",
+      "source": "districts",
+      "source-layer": "school_districts",
+      "paint": {
+        "fill-color": [
+          "step",
+          [
+            "get",
+            "students_per_km2"
+          ],
+          "#dbeafe",
+          0.7,
+          "#93c5fd",
+          2.22,
+          "#3b82f6",
+          6.44,
+          "#1d4ed8",
+          38.46,
+          "#1e3a8a"
+        ],
+        "fill-opacity": 0.75,
+        "fill-outline-color": "rgba(20,20,20,0.4)"
+      }
+    },
+    {
+      "id": "students-per-km2-point",
+      "type": "circle",
+      "source": "districts",
+      "source-layer": "school_districts",
+      "paint": {
+        "circle-color": [
+          "step",
+          [
+            "get",
+            "students_per_km2"
+          ],
+          "#dbeafe",
+          0.7,
+          "#93c5fd",
+          2.22,
+          "#3b82f6",
+          6.44,
+          "#1d4ed8",
+          38.46,
+          "#1e3a8a"
+        ],
+        "circle-radius": 3,
+        "circle-stroke-color": [
+          "step",
+          [
+            "get",
+            "students_per_km2"
+          ],
+          "rgba(20,20,20,0.6)",
+          0.7,
+          "rgba(20,20,20,0.6)",
+          2.22,
+          "rgba(20,20,20,0.6)",
+          6.44,
+          "rgba(255,255,255,0.85)",
+          38.46,
+          "rgba(255,255,255,0.85)"
+        ],
+        "circle-stroke-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          0,
+          0.3,
+          6,
+          0.5,
+          10,
+          0.9,
+          14,
+          1.2
+        ]
+      },
+      "filter": [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Point"
+      ]
+    }
+  ]
+}
