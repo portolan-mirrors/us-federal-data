@@ -36,8 +36,8 @@ same row count.
 collection.json is 2024-08-01 to 2025-07-31, the school year that string names.
 For the point locations the item says: "CCD school and agency point locations are derived from reported information about the physical location of schools and agency administrative offices." The
 [EDGE school locations page](https://nces.ed.gov/programs/edge/Geographic/SchoolLocations) describes the point program,
-and the [CCD data files page](https://nces.ed.gov/ccd/files.asp) holds the flat files of
-the same collection.
+and the [page of CCD data files](https://nces.ed.gov/ccd/files.asp) serves the flat files
+of the same collection.
 
 The download comes from the ArcGIS Hub download API with the layer id in
 the query string. The service publishes one layer, and its id is
@@ -152,8 +152,8 @@ point-in-polygon join of the school point to the
 SELECT count(*) FILTER (WHERE county_fips_ccd = county_geoid) AS agree, count(*) FILTER (WHERE county_fips_ccd != county_geoid) AS disagree, count(*) FILTER (WHERE county_fips_ccd IS NOT NULL AND county_geoid IS NULL) AS ccd_only, count(*) FILTER (WHERE county_fips_ccd IS NULL AND county_geoid IS NOT NULL) AS spatial_only FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/public_schools/public_schools.parquet') HAVING agree != 101110 OR disagree != 0 OR ccd_only != 0 OR spatial_only != 0;
 -->
 
-The build measured 0 point(s) outside all
-county polygons and 0 point(s) that matched more
+The build measured 0 points outside all
+county polygons and 0 points that matched more
 than one polygon, where it kept the first match. `state_geoid` is NULL
 wherever `county_geoid` is.
 
@@ -166,7 +166,7 @@ catalog that have a county GEOID.
 - `student_teacher_ratio` is the published ratio. Its measured range is
   0.0 to 56,200, and
   216 rows hold a value above 100. A virtual or
-  adult-education school can carry a very large ratio.
+  adult-education school can reach a ratio in the thousands.
 - `students_total` includes adult education and `enrollment_total` does
   not. The source labels them 'Total Students (Includes AE)' and 'Total
   Student (Excludes AE)'.

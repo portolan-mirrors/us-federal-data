@@ -1206,8 +1206,8 @@ every row:
 | Only `county_geoid` has a value | {diff['spatial_only']:,} |
 {check}
 
-The build measured {join['unmatched']['count']:,} point(s) outside all
-county polygons and {join['multi_match']:,} point(s) that matched more
+The build measured {join['unmatched']['count']:,} points outside all
+county polygons and {join['multi_match']:,} points that matched more
 than one polygon, where it kept the first match. `state_geoid` is NULL
 wherever `county_geoid` is.
 """

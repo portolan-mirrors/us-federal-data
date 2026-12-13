@@ -168,8 +168,8 @@ SELECT ppin, county_fips_pss, county_code_pss_source FROM read_parquet('https://
 SELECT count(*) FILTER (WHERE county_fips_pss = county_geoid) AS agree, count(*) FILTER (WHERE county_fips_pss != county_geoid) AS disagree, count(*) FILTER (WHERE county_fips_pss IS NOT NULL AND county_geoid IS NULL) AS pss_only, count(*) FILTER (WHERE county_fips_pss IS NULL AND county_geoid IS NOT NULL) AS spatial_only FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/education/private_schools/private_schools.parquet') HAVING agree != 22510 OR disagree != 0 OR pss_only != 0 OR spatial_only != 0;
 -->
 
-The build measured 0 point(s) outside all
-county polygons and 0 point(s) that matched more
+The build measured 0 points outside all
+county polygons and 0 points that matched more
 than one polygon, where it kept the first match. `state_geoid` is NULL
 wherever `county_geoid` is.
 

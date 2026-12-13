@@ -1074,7 +1074,8 @@ def _readme_body(s: dict, stamps: dict) -> str:
     bbox = s["bbox"]
     return f"""
 Public elementary and secondary schools from the NCES
-[Common Core of Data]({CCD_FILES_PAGE}), school year {SURVEY_YEAR}:
+[Common Core of Data]({CCD_FILES_PAGE}) collection for school year
+{SURVEY_YEAR}:
 **{total:,} rows**, one for each school in the current CCD collection, as
 points. The source item says: "{ITEM_POINT_QUOTE}" Each row carries
 directory columns, a grade span, a school level, a locale class,
@@ -1214,8 +1215,8 @@ point-in-polygon join of the school point to the
 | Only `county_geoid` has a value | {diff['spatial_only']:,} |
 {check}
 
-The build measured {join['unmatched']['count']:,} point(s) outside all
-county polygons and {join['multi_match']:,} point(s) that matched more
+The build measured {join['unmatched']['count']:,} points outside all
+county polygons and {join['multi_match']:,} points that matched more
 than one polygon, where it kept the first match. `state_geoid` is NULL
 wherever `county_geoid` is.
 
@@ -1298,8 +1299,8 @@ same row count.
 collection.json is {start} to {end}, the school year that string names.
 For the point locations the item says: "{ITEM_POINT_QUOTE}" The
 [EDGE school locations page]({EDGE_PAGE}) describes the point program,
-and the [CCD data files page]({CCD_FILES_PAGE}) holds the flat files of
-the same collection.
+and the [page of CCD data files]({CCD_FILES_PAGE}) serves the flat files
+of the same collection.
 
 The download comes from the ArcGIS Hub download API with the layer id in
 the query string. The service publishes one layer, and its id is
@@ -1367,7 +1368,7 @@ and 'Not Applicable', because the source writes them as words there.
 - `student_teacher_ratio` is the published ratio. Its measured range is
   {s['ratio_range'][0]:,.1f} to {s['ratio_range'][1]:,.0f}, and
   {s['n_ratio_over_100']:,} rows hold a value above 100. A virtual or
-  adult-education school can carry a very large ratio.
+  adult-education school can reach a ratio in the thousands.
 - `students_total` includes adult education and `enrollment_total` does
   not. The source labels them 'Total Students (Includes AE)' and 'Total
   Student (Excludes AE)'.

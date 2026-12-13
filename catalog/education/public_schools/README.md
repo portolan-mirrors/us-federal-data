@@ -3,7 +3,8 @@
 [Open in data browser](https://browser.portolan-sdi.org/#/external/data.source.coop/portolan-mirrors/us-federal-data/education/public_schools/collection.json) · [Source repository](https://github.com/portolan-mirrors/us-federal-data) · [Report a problem](https://github.com/portolan-mirrors/us-federal-data/issues) · [Hosting repository](https://source.coop/portolan-mirrors/us-federal-data)
 
 Public elementary and secondary schools from the NCES
-[Common Core of Data](https://nces.ed.gov/ccd/files.asp), school year 2024-2025:
+[Common Core of Data](https://nces.ed.gov/ccd/files.asp) collection for school year
+2024-2025:
 **101,110 rows**, one for each school in the current CCD collection, as
 points. The source item says: "CCD school and agency point locations are derived from reported information about the physical location of schools and agency administrative offices." Each row carries
 directory columns, a grade span, a school level, a locale class,
