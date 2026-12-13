@@ -53,7 +53,7 @@ from less than 0.001 km2 to 11,700 km2, with a median of
 | Naval Air Weapons Station China Lake | 4,621 |
 | Fort Bliss | 4,521 |
 <!-- claim-check: mirta-ranges-area-bounds
-SELECT site_name, area_km2 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_ranges/mirta_ranges.parquet') WHERE area_km2 <= 0 OR area_km2 < 3.1374701213515767e-06 OR area_km2 > 11699.669571755801 LIMIT 10;
+SELECT site_name, area_km2 FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_ranges/mirta_ranges.parquet') WHERE area_km2 <= 0 OR area_km2 < 3.1374701186512877e-06 OR area_km2 > 11699.669571755943 LIMIT 10;
 -->
 <!-- claim-check: mirta-ranges-joint-base-count
 SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirrors/us-federal-data/defense/mirta_ranges/mirta_ranges.parquet') WHERE is_joint_base HAVING n != 15;
@@ -63,7 +63,7 @@ SELECT count(*) AS n FROM read_parquet('https://data.source.coop/portolan-mirror
 
 Layer 1 of the feature service gives 2026-11-03T18:24:28Z as
 its last data edit (`editingInfo.dataLastEditDate`). The builder read the
-layer on 2026-12-04. Each layer has its own last data edit. The
+layer on 2026-12-13. Each layer has its own last data edit. The
 [`mirta_installations` README](../mirta_installations/README.md#release-and-dates)
 gives the date of the point layer, and quotes the DISDI program page and
 the release notes. The temporal extent of this collection starts at the

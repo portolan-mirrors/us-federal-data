@@ -64,7 +64,7 @@
       ]
     }
   },
-  "updated": "2026-12-04T22:25:17Z",
+  "updated": "2026-12-13T22:08:10Z",
   "table:row_count": 825,
   "table:columns": [
     {
@@ -151,8 +151,8 @@
       "roles": [
         "data"
       ],
-      "file:size": 9637808,
-      "file:checksum": "1220aa6716955902b78f1a726d0b2d5042412f14db58fa69b28ffad091ed01f5b595",
+      "file:size": 9637804,
+      "file:checksum": "1220b8315d1e14246adc19cf975c94a05669a4f6d7905b6cc2c185ff519eac394dc7",
       "description": "One row for each polygon in the MIRTA layer \"DoD Sites - Boundary\", with service reporting component, operational status, joint-base flag and a derived area_km2. See AGENTS.md for tested queries.",
       "table:primary_geometry": "geometry",
       "table:row_count": 825
@@ -165,8 +165,8 @@
       "roles": [
         "visual"
       ],
-      "file:size": 497761,
-      "file:checksum": "1220b26b45a2f1fc5cc0726b85c22df9ad6d4126bdd8be7576a97599d94c6c5096fd",
+      "file:size": 497758,
+      "file:checksum": "1220e4cb3290fae856626bc9013071ba24dde3e52ef673bfea1ac846aae4015a11fa",
       "pmtiles:layers": [
         "ranges"
       ]
@@ -213,8 +213,8 @@
       "roles": [
         "thumbnail"
       ],
-      "file:size": 60577,
-      "file:checksum": "1220383d5af5a905f4c0369016dbc8540cb5a9426904aa85a38af7a60468e08b518b"
+      "file:size": 62230,
+      "file:checksum": "1220b56537297f4eecb7c28dc2ce3d3ff5e4e5c8672657054038172abbce7939d3d6"
     }
   },
   "links": [
@@ -323,7 +323,7 @@
   "table:primary_geometry": "geometry",
   "mirta:program_page_year": "2024",
   "mirta:source_modified": "2026-11-03T18:24:28Z",
-  "mirta:extracted": "2026-12-04T19:14:23Z",
+  "mirta:extracted": "2026-12-13T22:08:08Z",
   "mirta:dropped_column_values": {
     "SE_ANNO_CAD_DATA": 0,
     "FEATUREDESCRIPTION": 0,
